@@ -118,7 +118,10 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     await expect(page.locator('#courses-showcase a[href^="/learning-paths/"]').first()).toBeVisible();
     await expect(page.locator('#courses-showcase a[href^="/diplomas/"]').first()).toBeVisible();
 
-    // Submit Partner Application Form (#partner-apply)
+    // Verify Partner CTA on homepage links to /partner-apply (NO inline form on /)
+    await expect(page.locator('#partner-full-name')).toHaveCount(0);
+    await page.getByTestId('partners-cta-btn').click();
+    await expect(page).toHaveURL(/\/partner-apply/);
     await page.fill('#partner-full-name', 'د. أحمد سامي E2E');
     await page.fill('#partner-org-name', 'شركة النيل للأعلاف');
     await page.fill('#partner-phone', '01099776655');

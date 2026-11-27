@@ -21,11 +21,12 @@ import { useAuth } from '@/lib/auth-context';
 import { getDefaultDashboardForUser } from '@/lib/labels';
 import { NotificationBell } from '@/components/community/NotificationBell';
 import { ScrollMotionSystem } from '@/components/motion/ScrollMotionSystem';
+import { BoslaSiteEditTrigger } from '@/components/live-editor/BoslaSiteEditTrigger';
 import { Button, NativeModal, inputClassName } from '@/components/ui/primitives';
 
 const UNAUTH_LINKS = [
   { href: '/courses', label: 'الكورسات' },
-  { href: '/#storytelling', label: 'رحلة التعلم' },
+  { href: '/#courses-showcase', label: 'البرامج التدريبية' },
   { href: '/#trainers', label: 'المدربون' },
   { href: '/#partners', label: 'شركاؤنا' },
   { href: '/pricing', label: 'العضويات' },
@@ -551,11 +552,11 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
                 </>
               ) : (
                 <>
-                  <li><Link href="/courses" className="inline-block py-1 hover:text-[#C084FC] transition-colors">الكورسات المعتمدة</Link></li>
-                  <li><Link href="/#methodology" className="inline-block py-1 hover:text-[#C084FC] transition-colors">الأركان التشغيلية</Link></li>
-                  <li><Link href="/#partners" className="inline-block py-1 hover:text-[#C084FC] transition-colors">شركاؤنا</Link></li>
-                  <li><Link href="/#partner-apply" className="inline-block py-1 hover:text-[#C084FC] transition-colors">انضم كشريك</Link></li>
-                  <li><Link href="/pricing" className="inline-block py-1 hover:text-[#C084FC] transition-colors">باقات العضوية</Link></li>
+                  <li><Link href="/courses" className="inline-block py-1 hover:text-[#D8CEFF] transition-colors">الكورسات المعتمدة</Link></li>
+                  <li><Link href="/#courses-showcase" className="inline-block py-1 hover:text-[#D8CEFF] transition-colors">البرامج والمسارات</Link></li>
+                  <li><Link href="/#partners" className="inline-block py-1 hover:text-[#D8CEFF] transition-colors">شركاؤنا</Link></li>
+                  <li><Link href="/partner-apply" className="inline-block py-1 hover:text-[#D8CEFF] transition-colors">انضم كشريك نجاح</Link></li>
+                  <li><Link href="/pricing" className="inline-block py-1 hover:text-[#D8CEFF] transition-colors">باقات العضوية</Link></li>
                 </>
               )}
               <li><Link href="/instructors" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">الخبراء والمدربون</Link></li>
@@ -575,8 +576,8 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
               <li><Link href="/org" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">الشركات والمؤسسات B2B</Link></li>
               <li><Link href="/support" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">تذاكر الدعم الفني</Link></li>
               <li><Link href="/recovery" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">استرداد الحساب</Link></li>
-              <li><Link href="/#partner-apply" className="inline-block py-1 hover:text-[#C084FC] transition-colors">طلبات الشراكة والتعاون</Link></li>
-              <li><Link href="/contact" className="inline-block py-1 hover:text-[#C084FC] transition-colors">قنوات التدريب المؤسسي</Link></li>
+              <li><Link href="/partner-apply" className="inline-block py-1 hover:text-[#D8CEFF] transition-colors">طلبات الشراكة والتعاون</Link></li>
+              <li><Link href="/contact" className="inline-block py-1 hover:text-[#D8CEFF] transition-colors">قنوات التدريب المؤسسي</Link></li>
               <li><Link href="/about" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">عن أكاديمية بوصلة</Link></li>
               <li><Link href="/privacy" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">سياسة الخصوصية</Link></li>
               <li><Link href="/terms" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">الشروط والأحكام</Link></li>
@@ -605,17 +606,30 @@ export function PublicPageLayout({
   children: React.ReactNode;
   isRolePortal?: boolean;
 }) {
+  const pathname = usePathname();
+  const pageKey = (() => {
+    const clean = (pathname || '/').replace(/^\/+|\/+$/g, '');
+    return clean || 'home';
+  })();
+
   return (
     <div
       className={`flex min-h-screen flex-col ${
-        isRolePortal ? 'bg-[#050A24] text-[#EEF0FF]' : 'bosla-public-scope bg-[#050A24] text-[#EEF0FF]'
+        isRolePortal
+          ? 'bg-[#080F3A] text-[#EDEDFD]'
+          : 'bosla-public-scope bg-[#080F3A] text-[#EDEDFD]'
       }`}
     >
-      <SiteHeader isRolePortal={isRolePortal} />
+      <div data-bosla-section="header" data-bosla-section-label="الشريط العلوي والقائمة">
+        <SiteHeader isRolePortal={isRolePortal} />
+      </div>
       <main id="main-content" className="flex-1">
         {children}
       </main>
-      <SiteFooter isRolePortal={isRolePortal} />
+      <div data-bosla-section="footer" data-bosla-section-label="تذييل الموقع (Footer)">
+        <SiteFooter isRolePortal={isRolePortal} />
+      </div>
+      {!isRolePortal && <BoslaSiteEditTrigger pageKey={pageKey} />}
     </div>
   );
 }

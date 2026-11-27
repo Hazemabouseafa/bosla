@@ -305,17 +305,17 @@ export function BoslaCoursesShowcase({
   const renderCard = (item: UnifiedMarqueeItem, isClone = false) => {
     const badgeClass =
       item.accessTone === 'free'
-        ? 'bg-[var(--bosla-color-success-bg)] text-[var(--bosla-color-white)]'
+        ? 'bg-[#0F5C4E] text-[var(--bosla-color-white)] border border-[#77E2B5]/35'
         : item.accessTone === 'paid'
-          ? 'bg-[var(--bosla-color-purple-royal)] text-[var(--bosla-color-white)]'
+          ? 'bg-[var(--bosla-color-purple-royal)] text-[var(--bosla-color-white)] border border-white/20'
           : item.accessTone === 'program'
-            ? 'bg-[var(--bosla-color-purple-support)] text-[var(--bosla-color-white)]'
-            : 'bg-[var(--bosla-color-white)] text-[var(--bosla-color-ink)] border border-[var(--bosla-home-border)]';
+            ? 'bg-[var(--bosla-color-purple-deep)] text-[var(--bosla-color-white)] border border-white/20'
+            : 'bg-[var(--bosla-navy-deep)]/95 text-[var(--bosla-color-ink)] border border-[var(--bosla-home-border-strong)]';
 
     const cardBody = (
-      <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)] transition-colors hover:border-[var(--bosla-color-purple-royal)] shadow-[0_14px_30px_-22px_rgba(23,36,61,0.18)]">
-        <div className="relative bg-[var(--bosla-color-blue-light)] p-2.5">
-          <div className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-ink)]">
+      <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] transition-colors hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] shadow-[0_18px_36px_-22px_rgba(4,8,28,0.68)]">
+        <div className="relative bg-[var(--bosla-navy-deep)] p-2.5">
+          <div className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-primary)]">
             <img
               src={item.thumbnailUrl}
               alt={isClone ? '' : item.titleAr}
@@ -327,7 +327,7 @@ export function BoslaCoursesShowcase({
                 objectPosition: `${item.coverFocalX}% ${item.coverFocalY}%`,
               }}
               className={`h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.03] ${
-                item.coverFitMode === 'CONTAIN' ? 'object-contain p-1.5 bg-[var(--bosla-color-white)]' : 'object-cover'
+                item.coverFitMode === 'CONTAIN' ? 'object-contain p-1.5 bg-[var(--bosla-navy-deep)]' : 'object-cover'
               }`}
             />
           </div>
@@ -340,7 +340,7 @@ export function BoslaCoursesShowcase({
 
         <div className="flex flex-1 flex-col p-5">
           <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
-            <span className="inline-flex items-center gap-1 text-[var(--bosla-color-purple-royal)] truncate">
+            <span className="inline-flex items-center gap-1 text-[var(--bosla-color-purple-ink)] truncate">
               {item.kind === 'path' ? (
                 <Route className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               ) : item.kind === 'diploma' ? (
@@ -352,7 +352,7 @@ export function BoslaCoursesShowcase({
             </span>
           </div>
 
-          <h3 className="mt-2 text-base sm:text-lg font-extrabold leading-[1.45] text-[var(--bosla-color-ink)] transition-colors group-hover:text-[var(--bosla-color-purple-royal)] line-clamp-2 bosla-display-font">
+          <h3 className="mt-2 text-base sm:text-lg font-extrabold leading-[1.45] text-[var(--bosla-color-ink)] transition-colors group-hover:text-white line-clamp-2 bosla-display-font">
             <bdi>{item.titleAr}</bdi>
           </h3>
 
@@ -365,11 +365,11 @@ export function BoslaCoursesShowcase({
           <div className="mt-auto pt-4 space-y-3">
             <div className="flex items-center justify-between border-t border-[var(--bosla-home-divider)] pt-3 text-xs font-bold text-[var(--bosla-color-ink-muted)] tabular-nums">
               <span className="inline-flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5 text-[var(--bosla-color-purple-royal)]" strokeWidth={1.8} aria-hidden="true" />
+                <Clock className="h-3.5 w-3.5 text-[var(--bosla-color-purple-ink)]" strokeWidth={1.8} aria-hidden="true" />
                 <span>{item.durationLabelAr}</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Layers className="h-3.5 w-3.5 text-[var(--bosla-color-purple-support)]" strokeWidth={1.8} aria-hidden="true" />
+                <Layers className="h-3.5 w-3.5 text-[var(--bosla-color-purple-ink)]" strokeWidth={1.8} aria-hidden="true" />
                 <span>{item.secondaryMetaAr}</span>
               </span>
             </div>
@@ -442,8 +442,8 @@ export function BoslaCoursesShowcase({
         {/* Clean Editorial Header + Direct Links + Slow Ribbon Pause Control (No Classification Tabs) */}
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-[66ch] space-y-2.5">
-            <div className="inline-flex items-center gap-2 text-xs font-extrabold text-[var(--bosla-color-purple-royal)]">
-              <Compass className="h-4 w-4 text-[var(--bosla-color-purple-support)]" aria-hidden="true" />
+            <div className="inline-flex items-center gap-2 text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
+              <Compass className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
               <span>بوصلة المحتوى التعليمي المعتمد</span>
             </div>
             <h2
@@ -468,12 +468,12 @@ export function BoslaCoursesShowcase({
                   setRibbonPaused((p) => !p);
                 }}
                 aria-pressed={effectivePaused}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)]/92 px-4 text-xs sm:text-sm font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-color-purple-royal)] hover:bg-[var(--bosla-color-white)] cursor-pointer"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-4 text-xs sm:text-sm font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] cursor-pointer"
               >
                 {effectivePaused ? (
-                  <Play className="h-3.5 w-3.5 text-[var(--bosla-color-purple-royal)]" aria-hidden="true" />
+                  <Play className="h-3.5 w-3.5 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
                 ) : (
-                  <Pause className="h-3.5 w-3.5 text-[var(--bosla-color-purple-royal)]" aria-hidden="true" />
+                  <Pause className="h-3.5 w-3.5 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
                 )}
                 <span>{effectivePaused ? 'تشغيل الشريط' : 'إيقاف الشريط'}</span>
               </button>
@@ -493,7 +493,7 @@ export function BoslaCoursesShowcase({
             {learningPaths.length > 0 && (
               <Link
                 href="/learning-paths"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)]/92 px-4 text-xs sm:text-sm font-bold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-color-purple-royal)] hover:bg-[var(--bosla-color-white)]"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-4 text-xs sm:text-sm font-bold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)]"
               >
                 المسارات ({formatNumber(learningPaths.length)})
               </Link>
@@ -501,7 +501,7 @@ export function BoslaCoursesShowcase({
             {diplomas.length > 0 && (
               <Link
                 href="/diplomas"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)]/92 px-4 text-xs sm:text-sm font-bold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-color-purple-royal)] hover:bg-[var(--bosla-color-white)]"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-4 text-xs sm:text-sm font-bold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)]"
               >
                 الدبلومات ({formatNumber(diplomas.length)})
               </Link>
@@ -515,11 +515,11 @@ export function BoslaCoursesShowcase({
             {[1, 2, 3].map((item) => (
               <div
                 key={item}
-                className="w-[300px] sm:w-[340px] shrink-0 overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)] p-4 space-y-4"
+                className="w-[300px] sm:w-[340px] shrink-0 overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-4 space-y-4"
               >
-                <div className="aspect-[16/10] w-full rounded-xl bg-[var(--bosla-color-blue-light)]" />
-                <div className="h-4 w-24 rounded bg-[var(--bosla-color-blue-light)]" />
-                <div className="h-6 w-4/5 rounded bg-[var(--bosla-color-blue-light)]" />
+                <div className="aspect-[16/10] w-full rounded-xl bg-[var(--bosla-navy-deep)]" />
+                <div className="h-4 w-24 rounded bg-[var(--bosla-navy-deep)]" />
+                <div className="h-6 w-4/5 rounded bg-[var(--bosla-navy-deep)]" />
               </div>
             ))}
           </div>
@@ -528,7 +528,7 @@ export function BoslaCoursesShowcase({
         {!loading && error && (
           <div
             role="alert"
-            className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)] p-8 text-center sm:flex-row sm:text-start"
+            className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-8 text-center sm:flex-row sm:text-start"
           >
             <div className="space-y-1.5">
               <h3 className="text-lg font-bold text-[var(--bosla-color-ink)] bosla-display-font">
@@ -549,7 +549,7 @@ export function BoslaCoursesShowcase({
               </button>
               <Link
                 href="/courses"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-blue-light)] px-5 text-sm font-bold text-[var(--bosla-color-ink)] hover:border-[var(--bosla-color-purple-royal)]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] px-5 text-sm font-bold text-[var(--bosla-color-ink)] hover:border-[var(--bosla-home-border-strong)]"
               >
                 فتح الكتالوج
               </Link>
@@ -558,13 +558,13 @@ export function BoslaCoursesShowcase({
         )}
 
         {!loading && !error && marqueeItems.length === 0 && (
-          <div className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)] px-6 py-12 text-center space-y-4">
+          <div className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-6 py-12 text-center space-y-4">
             <h3 className="text-xl font-bold text-[var(--bosla-color-ink)] bosla-display-font">
               لا توجد برامج أو كورسات منشورة للعرض العام حالياً
             </h3>
             <Link
               href="/courses"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-blue-light)] px-5 text-sm font-bold text-[var(--bosla-color-ink)] hover:border-[var(--bosla-color-purple-royal)]"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] px-5 text-sm font-bold text-[var(--bosla-color-ink)] hover:border-[var(--bosla-home-border-strong)]"
             >
               الانتقال لصفحة الكورسات
             </Link>

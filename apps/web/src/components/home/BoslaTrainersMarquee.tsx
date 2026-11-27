@@ -77,8 +77,8 @@ export function BoslaTrainersMarquee({
       : [];
 
     const inner = (
-      <div className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)] transition-all hover:border-[var(--bosla-color-purple-royal)] hover:shadow-[0_18px_36px_-22px_rgba(74,31,176,0.28)]">
-        <div className="relative aspect-[3/4] w-full overflow-hidden bg-[var(--bosla-color-blue-light)]">
+      <div className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] transition-all hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] shadow-[0_16px_30px_-20px_rgba(4,8,28,0.72)]">
+        <div className="relative aspect-square w-full overflow-hidden bg-[var(--bosla-navy-deep)]">
           <img
             src={trainer.avatarUrl || '/images/brand/instructor-1.webp'}
             alt={isClone ? '' : trainer.fullName}
@@ -88,31 +88,31 @@ export function BoslaTrainersMarquee({
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[var(--bosla-color-ink)]/68 via-[var(--bosla-color-ink)]/15 to-transparent"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#080F3A]/80 via-[#080F3A]/20 to-transparent"
           />
           {coursesCount > 0 && (
-            <span className="absolute bottom-3 start-3 inline-flex items-center gap-1 rounded-full bg-[var(--bosla-color-white)] border border-[var(--bosla-home-border)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--bosla-color-ink)] shadow-sm">
-              <BookOpen className="h-3 w-3 text-[var(--bosla-color-purple-royal)]" aria-hidden="true" />
+            <span className="absolute bottom-2.5 start-2.5 inline-flex items-center gap-1 rounded-full bg-[rgba(8,15,58,0.88)] border border-[var(--bosla-home-border-strong)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--bosla-color-white)] shadow-sm backdrop-blur-sm">
+              <BookOpen className="h-3 w-3 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
               {formatNumber(coursesCount)} كورس
             </span>
           )}
         </div>
 
-        <div className="flex flex-1 flex-col justify-between p-4 space-y-2 text-start">
+        <div className="flex flex-1 flex-col justify-between p-3 space-y-1.5 text-start">
           <div>
-            <h3 className="text-base font-extrabold text-[var(--bosla-color-ink)] group-hover:text-[var(--bosla-color-purple-royal)] transition-colors line-clamp-1 bosla-display-font">
+            <h3 className="text-sm font-extrabold text-[var(--bosla-color-ink)] group-hover:text-white transition-colors line-clamp-1 bosla-display-font">
               {trainer.fullName}
             </h3>
-            <p className="mt-1 text-xs font-medium text-[var(--bosla-color-ink-muted)] line-clamp-2">
+            <p className="mt-0.5 text-[11px] font-medium text-[var(--bosla-color-ink-muted)] line-clamp-1">
               {trainer.headlineAr || 'خبير ومدرب معتمد بأكاديمية بوصلة'}
             </p>
           </div>
           {specs.length > 0 && (
-            <div className="flex flex-wrap gap-1 pt-1">
-              {specs.map((sp) => (
+            <div className="flex flex-wrap gap-1 pt-0.5">
+              {specs.slice(0, 2).map((sp) => (
                 <span
                   key={sp}
-                  className="rounded-md border border-[var(--bosla-home-border)] bg-[var(--bosla-color-purple-soft)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--bosla-color-purple-royal)]"
+                  className="rounded-md border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-purple-soft)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--bosla-color-purple-ink)] truncate max-w-[140px]"
                 >
                   {sp}
                 </span>
@@ -128,7 +128,7 @@ export function BoslaTrainersMarquee({
         <div
           key={`clone-${trainer.id}`}
           aria-hidden="true"
-          className="w-[240px] sm:w-[260px] shrink-0 select-none"
+          className="w-[176px] sm:w-[190px] shrink-0 select-none"
         >
           {inner}
         </div>
@@ -140,7 +140,7 @@ export function BoslaTrainersMarquee({
         key={trainer.id}
         type="button"
         onClick={() => void openTrainerProfile(trainer)}
-        className="w-[240px] sm:w-[260px] shrink-0 text-start cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bosla-color-purple-royal)] rounded-2xl"
+        className="w-[176px] sm:w-[190px] shrink-0 text-start cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bosla-color-purple-ink)] rounded-2xl"
       >
         {inner}
       </button>
@@ -159,14 +159,14 @@ export function BoslaTrainersMarquee({
         backgroundColor: 'var(--bosla-color-blue-light)',
         backgroundImage: 'var(--bosla-band-trainers)',
       }}
-      className="relative overflow-hidden py-16 sm:py-20 text-[var(--bosla-color-ink)]"
+      className="relative overflow-hidden py-12 sm:py-16 text-[var(--bosla-color-ink)]"
       aria-labelledby="trainers-heading"
     >
-      <div className="mx-auto max-w-[1320px] px-4 sm:px-8 space-y-8">
+      <div className="mx-auto max-w-[1320px] px-4 sm:px-8 space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-[58ch] space-y-2">
-            <div className="inline-flex items-center gap-2 text-xs font-extrabold text-[var(--bosla-color-purple-royal)]">
-              <Users className="h-4 w-4 text-[var(--bosla-color-purple-support)]" aria-hidden="true" />
+            <div className="inline-flex items-center gap-2 text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
+              <Users className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
               <span>هيئة التدريب والخبرة الميدانية</span>
             </div>
             <h2
@@ -189,9 +189,9 @@ export function BoslaTrainersMarquee({
                   setMotionPaused((p) => !p);
                 }}
                 aria-pressed={motionPaused}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)]/92 px-3.5 text-xs font-extrabold text-[var(--bosla-color-ink)] hover:border-[var(--bosla-color-purple-royal)] hover:bg-[var(--bosla-color-white)] cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-3.5 text-xs font-extrabold text-[var(--bosla-color-ink)] hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] cursor-pointer"
               >
-                {motionPaused ? <Play className="h-3.5 w-3.5 text-[var(--bosla-color-purple-royal)]" /> : <Pause className="h-3.5 w-3.5 text-[var(--bosla-color-purple-royal)]" />}
+                {motionPaused ? <Play className="h-3.5 w-3.5 text-[var(--bosla-color-purple-ink)]" /> : <Pause className="h-3.5 w-3.5 text-[var(--bosla-color-purple-ink)]" />}
                 <span>{motionPaused ? 'تشغيل العرض التلقائي' : 'إيقاف العرض التلقائي'}</span>
               </button>
             )}
@@ -205,16 +205,16 @@ export function BoslaTrainersMarquee({
         </div>
 
         {!useMarquee ? (
-          <div className="flex flex-wrap justify-center gap-5">
+          <div className="flex flex-wrap justify-center gap-4">
             {trainers.map((t) => renderCard(t, false))}
           </div>
         ) : (
           <div
-            className="bosla-marquee-shell relative overflow-hidden py-2"
+            className="bosla-marquee-shell relative overflow-hidden py-1.5"
             onClick={(e) => e.stopPropagation()}
           >
             <div
-              className="bosla-marquee-track flex w-max gap-5"
+              className="bosla-marquee-track flex w-max gap-4"
               data-paused={motionPaused ? 'true' : 'false'}
               style={{
                 ['--marquee-duration' as any]: `${durationSec}s`,
@@ -240,7 +240,7 @@ export function BoslaTrainersMarquee({
         {detail && (
           <div className="space-y-5 text-sm text-[var(--bosla-color-ink)]">
             <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
-              <div className="w-28 aspect-[3/4] shrink-0 overflow-hidden rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-blue-light)]">
+              <div className="w-24 aspect-square shrink-0 overflow-hidden rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)]">
                 <img
                   src={detail.avatarUrl || '/images/brand/instructor-1.webp'}
                   alt={detail.fullName}
@@ -249,17 +249,17 @@ export function BoslaTrainersMarquee({
               </div>
               <div className="space-y-2 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center rounded-full border border-[var(--bosla-home-border)] bg-[var(--bosla-color-purple-soft)] px-3 py-0.5 text-xs font-extrabold text-[var(--bosla-color-purple-royal)]">
+                  <span className="inline-flex items-center rounded-full border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-purple-soft)] px-3 py-0.5 text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
                     خبير معتمد
                   </span>
                   {detail.instructorProfile?.yearsExperience && (
-                    <span className="inline-flex items-center rounded-full border border-[var(--bosla-home-border)] bg-[var(--bosla-color-blue-light)] px-3 py-0.5 text-xs font-extrabold text-[var(--bosla-color-ink)]">
+                    <span className="inline-flex items-center rounded-full border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-3 py-0.5 text-xs font-extrabold text-[var(--bosla-color-ink)]">
                       خبرة {formatNumber(detail.instructorProfile.yearsExperience)} سنة
                     </span>
                   )}
                 </div>
                 {detail.headlineAr && (
-                  <p className="font-extrabold text-[var(--bosla-color-purple-royal)]">{detail.headlineAr}</p>
+                  <p className="font-extrabold text-[var(--bosla-color-purple-ink)]">{detail.headlineAr}</p>
                 )}
                 <p className="text-xs leading-relaxed font-medium text-[var(--bosla-color-ink-muted)]">
                   {detail.bioAr ||
@@ -270,7 +270,7 @@ export function BoslaTrainersMarquee({
 
             <div className="space-y-2.5 border-t border-[var(--bosla-home-divider)] pt-4">
               <h4 className="text-xs font-extrabold text-[var(--bosla-color-ink)] flex items-center gap-1.5">
-                <Award className="h-4 w-4 text-[var(--bosla-color-purple-royal)]" aria-hidden="true" />
+                <Award className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
                 الكورسات المنشورة للمدرب ({detail.instructedCourses?.length ?? 0})
               </h4>
               {detailLoading ? (
@@ -283,9 +283,9 @@ export function BoslaTrainersMarquee({
                     <Link
                       key={c.id}
                       href={`/courses/${c.slug}`}
-                      className="rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-blue-light)]/60 p-3 hover:border-[var(--bosla-color-purple-royal)] hover:bg-[var(--bosla-color-white)] transition-colors flex items-center gap-2.5"
+                      className="rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-3 hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] transition-colors flex items-center gap-2.5"
                     >
-                      <Sparkles className="h-4 w-4 text-[var(--bosla-color-purple-royal)] shrink-0" aria-hidden="true" />
+                      <Sparkles className="h-4 w-4 text-[var(--bosla-color-purple-ink)] shrink-0" aria-hidden="true" />
                       <span className="text-xs font-extrabold text-[var(--bosla-color-ink)] line-clamp-2">
                         {c.publishedVersion?.titleAr || c.slug}
                       </span>

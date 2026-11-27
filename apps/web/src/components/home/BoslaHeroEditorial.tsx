@@ -36,6 +36,10 @@ export interface BoslaHeroEditorialProps {
   heroVideoMobileUrl?: string | null;
   heroPosterDesktopUrl?: string | null;
   heroPosterMobileUrl?: string | null;
+  posterAltAr?: string | null;
+  focalX?: number | null;
+  focalY?: number | null;
+  fitMode?: 'cover' | 'contain' | string | null;
   onJumpToCatalog: (collection?: HeroCollectionTarget) => void;
   onSelectSectionInEditor?: () => void;
 }
@@ -67,6 +71,10 @@ export function BoslaHeroEditorial({
   heroVideoMobileUrl,
   heroPosterDesktopUrl,
   heroPosterMobileUrl,
+  posterAltAr,
+  focalX,
+  focalY,
+  fitMode,
   onJumpToCatalog,
   onSelectSectionInEditor,
 }: BoslaHeroEditorialProps) {
@@ -180,7 +188,7 @@ export function BoslaHeroEditorial({
   const renderSecondaryCta = (inactive: boolean, compact: boolean) => {
     const cls = `inline-flex ${
       compact ? 'min-h-[44px] sm:min-h-[46px] px-4 sm:px-5 text-xs sm:text-sm' : 'min-h-[46px] px-5 text-sm'
-    } items-center justify-center rounded-xl border-2 border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-white)] font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-color-purple-royal)] hover:bg-[var(--bosla-color-blue-light)] shadow-sm`;
+    } items-center justify-center rounded-xl border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-surface)] font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-color-purple-ink)] hover:bg-[var(--bosla-color-surface-elevated)] shadow-sm`;
     if (isSecondaryAnchor) {
       return (
         <a
@@ -394,6 +402,19 @@ export function BoslaHeroEditorial({
     };
   }, [activeVideoSrc, shouldReduceMotion]);
 
+  const resolvedAlt = posterAltAr?.trim() || 'بوابة أكاديمية بوصلة للتأهيل التطبيقي';
+  const safeFocalX = clamp(Number.isFinite(Number(focalX)) ? Number(focalX) : 50, 0, 100);
+  const safeFocalY = clamp(Number.isFinite(Number(focalY)) ? Number(focalY) : 20, 0, 100);
+  const mediaInlineStyle: React.CSSProperties = !isMobileViewport
+    ? {
+        objectFit: fitMode === 'contain' ? 'contain' : 'cover',
+        objectPosition: `${safeFocalX}% ${safeFocalY}%`,
+        filter: 'none',
+      }
+    : {
+        filter: 'none',
+      };
+
   // Static accessible hero under OS Reduced Motion or user motion toggle
   if (shouldReduceMotion) {
     return (
@@ -402,12 +423,12 @@ export function BoslaHeroEditorial({
         ref={rootSectionRef}
         onClick={() => onSelectSectionInEditor?.()}
         aria-label="الواجهة الرئيسية واستعراض بوابة الأكاديمية"
-        style={{ backgroundColor: 'var(--bosla-color-blue-primary)' }}
-        className="relative w-full bg-gradient-to-b from-[var(--bosla-color-blue-light)] via-[var(--bosla-color-blue-primary)] to-[var(--bosla-color-blue-primary)] pt-[88px] pb-10 sm:pt-[100px] sm:pb-12 text-[var(--bosla-color-ink)]"
+        style={{ backgroundColor: 'var(--bosla-navy-deep)' }}
+        className="relative w-full bg-gradient-to-b from-[var(--bosla-navy-primary)] via-[var(--bosla-navy-deep)] to-[var(--bosla-navy-deep)] pt-[88px] pb-10 sm:pt-[100px] sm:pb-12 text-[var(--bosla-color-ink)]"
       >
         <div className="mx-auto max-w-[1200px] px-4 sm:px-8 space-y-6 sm:space-y-8">
           <div className="mx-auto max-w-3xl text-center space-y-3.5">
-            <h1 className="bosla-display-font text-[clamp(1.9rem,4.2vw,3.35rem)] font-black leading-[1.18] text-[var(--bosla-color-ink)]">
+            <h1 className="bosla-display-font text-[clamp(1.9rem,4.2vw,3.35rem)] font-black leading-[1.18] text-[var(--bosla-color-white)]">
               {titleAr || 'معرفة تتحوّل إلى خبرة'}
             </h1>
             <p className="mx-auto max-w-[60ch] text-sm sm:text-base leading-[1.75] font-medium text-[var(--bosla-color-ink-muted)]">
@@ -421,17 +442,18 @@ export function BoslaHeroEditorial({
 
           <div
             data-testid="hero-door-media-stage"
-            className="mx-auto max-w-[980px] overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-blue-light)] shadow-[0_24px_56px_-26px_rgba(23,36,61,0.28)]"
+            className="mx-auto max-w-[980px] overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-primary)] shadow-[0_24px_56px_-26px_rgba(4,8,28,0.68)]"
           >
             <picture>
               <source media="(max-width: 767px)" srcSet={resolvedPosterMobile} />
               <img
                 src={resolvedPosterDesktop}
-                alt="بوابة أكاديمية بوصلة للتأهيل التطبيقي"
+                alt={resolvedAlt}
                 width={1920}
                 height={1080}
                 fetchPriority="high"
                 decoding="async"
+                style={mediaInlineStyle}
                 className="aspect-video w-full h-auto object-cover"
               />
             </picture>
@@ -447,35 +469,35 @@ export function BoslaHeroEditorial({
       ref={rootSectionRef}
       onClick={() => onSelectSectionInEditor?.()}
       aria-label="الواجهة الرئيسية واستعراض بوابة الأكاديمية"
-      style={{ backgroundColor: 'var(--bosla-color-blue-primary)' }}
+      style={{ backgroundColor: 'var(--bosla-navy-deep)' }}
       className="relative w-full text-[var(--bosla-color-ink)]"
     >
       <div
         ref={stageRef}
         className="bosla-door-hero-stage relative flex w-full flex-col justify-start gap-4 overflow-hidden pt-[80px] pb-8 lg:block lg:h-[100svh] lg:min-h-[600px] lg:pt-[68px] lg:pb-0"
       >
-        {/* Door Video Stage: sits high & uncropped on mobile/tablet so opening motion stays anchored; spans cleanly under header on desktop */}
+        {/* Door Video Stage: keeps original video colors with zero recoloring overlays */}
         <div
           data-testid="hero-door-media-stage"
-          className="relative z-10 order-1 mx-auto w-[min(94vw,860px)] overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-blue-primary)] shadow-[0_24px_54px_-26px_rgba(23,36,61,0.3)] aspect-video lg:mx-0 lg:w-full lg:max-w-none lg:h-full lg:aspect-auto lg:rounded-none lg:border-0 lg:shadow-none"
+          className="relative z-10 order-1 mx-auto w-[min(94vw,860px)] overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] shadow-[0_24px_54px_-26px_rgba(4,8,28,0.65)] aspect-video lg:mx-0 lg:w-full lg:max-w-none lg:h-full lg:aspect-auto lg:rounded-none lg:border-0 lg:shadow-none"
         >
           <div
             ref={mediaWrapRef}
             className="relative h-full w-full will-change-transform origin-[50%_54%]"
           >
-            {/* High-priority first-frame closed-door WebP poster (Zero white/black flash & resilient error fallback) */}
             <img
               src={activePoster}
-              alt="بوابة أكاديمية بوصلة"
+              alt={resolvedAlt}
               width={isMobileViewport ? 960 : 1920}
               height={isMobileViewport ? 540 : 1080}
               fetchPriority="high"
               decoding="async"
               data-testid="hero-door-poster"
+              style={mediaInlineStyle}
               className="bosla-hero-door-media h-full w-full"
             />
 
-            {/* Scrubbed MP4 sliding-doors video (NO autoPlay, NO loop, strictly scrubbed via ScrollTrigger) */}
+            {/* Scrubbed MP4 sliding-doors video (NO autoPlay, NO loop, original colors) */}
             {!saveData && !videoErrored && (
               <video
                 ref={videoRef}
@@ -489,6 +511,7 @@ export function BoslaHeroEditorial({
                 data-testid="hero-door-video"
                 width={isMobileViewport ? 960 : 1920}
                 height={isMobileViewport ? 540 : 1080}
+                style={mediaInlineStyle}
                 className={`bosla-hero-door-media pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-200 ${
                   videoReady ? 'opacity-100' : 'opacity-0'
                 }`}
@@ -496,24 +519,24 @@ export function BoslaHeroEditorial({
             )}
           </div>
 
-          {/* Seamless Sky-Atrium Bottom Blend synced to end frames (preserves open doorway clarity without harsh cut) */}
+          {/* Seamless Navy Atrium Transition synced into #courses-showcase (#080F3A) without color cast */}
           <div
             ref={exitVeilRef}
             aria-hidden="true"
             style={{
               opacity: 0,
               background:
-                'linear-gradient(180deg, rgba(173, 213, 240, 0.14) 0%, rgba(198, 226, 245, 0.56) 58%, var(--bosla-color-blue-primary) 100%)',
+                'linear-gradient(180deg, rgba(8, 15, 58, 0) 0%, rgba(12, 20, 68, 0.54) 60%, var(--bosla-navy-deep) 100%)',
             }}
             className="pointer-events-none absolute inset-0 z-10"
           />
 
-          {/* Subtle bottom lip gradient matching #courses-showcase top #ADD5F0 stop */}
+          {/* Subtle bottom lip gradient matching #courses-showcase top #080F3A stop */}
           <div
             aria-hidden="true"
             style={{
               background:
-                'linear-gradient(180deg, rgba(173, 213, 240, 0) 0%, rgba(173, 213, 240, 0.65) 68%, var(--bosla-color-blue-primary) 100%)',
+                'linear-gradient(180deg, rgba(8, 15, 58, 0) 0%, rgba(8, 15, 58, 0.72) 68%, var(--bosla-navy-deep) 100%)',
             }}
             className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-16 sm:h-24"
           />
@@ -527,12 +550,12 @@ export function BoslaHeroEditorial({
             heroCopyInactive ? 'pointer-events-none' : 'pointer-events-auto'
           }`}
         >
-          <div className="mx-auto rounded-2xl border border-[var(--bosla-home-border)] bg-[rgba(255,255,255,0.9)] px-4 py-4 sm:px-6 sm:py-5 backdrop-blur-md shadow-[0_20px_50px_-24px_rgba(23,36,61,0.28)] space-y-2.5 sm:space-y-3">
-            <h1 className="bosla-display-font text-[clamp(1.7rem,3.6vw,3.1rem)] font-black leading-[1.18] text-[var(--bosla-color-ink)]">
+          <div className="mx-auto rounded-2xl border border-[var(--bosla-home-border-strong)] bg-[rgba(8,15,58,0.88)] px-4 py-4 sm:px-6 sm:py-5 backdrop-blur-md shadow-[0_24px_56px_-22px_rgba(4,8,28,0.82)] space-y-2.5 sm:space-y-3">
+            <h1 className="bosla-display-font text-[clamp(1.7rem,3.6vw,3.1rem)] font-black leading-[1.18] text-[var(--bosla-color-white)]">
               {titleAr || 'معرفة تتحوّل إلى خبرة'}
             </h1>
 
-            <p className="mx-auto max-w-[58ch] text-xs sm:text-[0.94rem] leading-[1.68] font-semibold text-[var(--bosla-color-ink-muted)] line-clamp-2 sm:line-clamp-none">
+            <p className="mx-auto max-w-[58ch] text-xs sm:text-[0.94rem] leading-[1.68] font-medium text-[var(--bosla-color-ink-muted)] line-clamp-2 sm:line-clamp-none">
               {subtitleAr}
             </p>
 
@@ -544,7 +567,7 @@ export function BoslaHeroEditorial({
         </div>
 
         {/* Mobile quiet scroll prompt directly beneath uncropped architectural portal */}
-        <p className="relative z-10 order-3 text-center text-xs font-extrabold text-[var(--bosla-color-purple-royal)] lg:hidden">
+        <p className="relative z-10 order-3 text-center text-xs font-extrabold text-[var(--bosla-color-purple-ink)] lg:hidden">
           مرّر لأسفل لفتح البوابة واستعراض الكورسات
         </p>
       </div>

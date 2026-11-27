@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, Inject, Param, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { leadSubmissionSchema, partnerApplicationSchema } from '@bosla/shared';
@@ -17,6 +17,7 @@ export class CatalogController {
   ) {}
 
   @Get('live-layout')
+  @Header('Cache-Control', 'no-store, must-revalidate')
   @ApiOperation({ summary: 'Get published Live Editor layout, ordered pricing plans, partners, and FAQs (never exposes drafts)' })
   getPublicLiveLayout(@Query('pageKey') pageKey?: string) {
     return this.liveEditor.getPublicLiveLayout(pageKey || 'home');

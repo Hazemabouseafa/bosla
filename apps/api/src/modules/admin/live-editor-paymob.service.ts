@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import { createHmac } from 'node:crypto';
 import {
+  type BoslaLiveThemeConfig,
+  type BoslaTypographyConfig,
   decryptSecretAesGcm,
   encryptSecretAesGcm,
   isMaskedSecretPlaceholder,
@@ -13,6 +15,8 @@ import {
   liveEditorPublishSchema,
   maskSecretValue,
   paymobSettingsUpdateSchema,
+  resolveBoslaThemeConfig,
+  resolveBoslaTypographyConfig,
   sanitizeLiveEditorConfig,
 } from '@bosla/shared';
 import { AuditService } from '../../core/audit.service';
@@ -43,6 +47,8 @@ export interface LiveSiteLayoutConfig {
     heroImage2Url?: string;
     heroVideoDesktopUrl?: string;
     heroVideoMobileUrl?: string;
+    posterAltAr?: string;
+    fitMode?: 'cover' | 'contain';
     focalX?: number;
     focalY?: number;
   };
@@ -149,6 +155,18 @@ export interface LiveSiteLayoutConfig {
     careersLabelAr: string;
     careersHref: string;
   };
+  typography: BoslaTypographyConfig;
+  theme: BoslaLiveThemeConfig;
+  pageOverrides: Record<
+    string,
+    {
+      titleAr?: string;
+      subtitleAr?: string;
+      badgeAr?: string;
+      ctaLabelAr?: string;
+      ctaHref?: string;
+    }
+  >;
 }
 
 @Injectable()
@@ -194,7 +212,6 @@ export class LiveEditorAndPaymobService {
         'trainers',
         'testimonials',
         'partners',
-        'partner_apply',
         'faq',
         'careers',
         'contact',
@@ -223,8 +240,10 @@ export class LiveEditorAndPaymobService {
         heroImage2Url: '/images/homepage/bosla-door-poster-mobile.webp',
         heroVideoDesktopUrl: '/videos/bosla-door-hero-desktop.mp4',
         heroVideoMobileUrl: '/videos/bosla-door-hero-mobile.mp4',
+        posterAltAr: 'بوابة أكاديمية بوصلة للتأهيل التطبيقي',
+        fitMode: 'cover',
         focalX: 50,
-        focalY: 48,
+        focalY: 20,
       },
       storytelling: {
         visible: true,
@@ -307,7 +326,7 @@ export class LiveEditorAndPaymobService {
         titleAr: 'شركاؤنا في التدريب وقطاع الأعمال',
         subtitleAr: 'مؤسسات وشركات رائدة تثق في مخرجات بوصلة التطبيقية.',
         ctaLabelAr: 'انضم كشريك نجاح',
-        ctaHref: '#partner-apply',
+        ctaHref: '/partner-apply',
       },
       partner_apply: {
         visible: true,
@@ -350,6 +369,9 @@ export class LiveEditorAndPaymobService {
         careersLabelAr: 'الوظائف والانضمام إلينا',
         careersHref: '/careers',
       },
+      typography: resolveBoslaTypographyConfig(undefined),
+      theme: resolveBoslaThemeConfig(undefined),
+      pageOverrides: {},
     };
   }
 
@@ -365,6 +387,7 @@ export class LiveEditorAndPaymobService {
       'pillars',
       'thesis',
       'elevation',
+      'partner_apply',
     ]);
     const rawOrder =
       Array.isArray(cleaned.sectionOrder) && cleaned.sectionOrder.length > 0
@@ -447,13 +470,31 @@ export class LiveEditorAndPaymobService {
           ? cleaned.pricing.orderedPlanIds
           : base.pricing.orderedPlanIds,
       },
-      partners: { ...base.partners, ...(cleaned.partners || {}) },
+      partners: (() => {
+        const mergedPartners = {
+          ...base.partners,
+          ...(!Array.isArray(cleaned.partners) && cleaned.partners ? cleaned.partners : {}),
+        };
+        const rawHref = (mergedPartners.ctaHref ?? '').trim();
+        if (rawHref === '#partner-apply') {
+          mergedPartners.ctaHref = '/partner-apply';
+        } else if (rawHref === '#') {
+          mergedPartners.ctaHref = '';
+        }
+        return mergedPartners;
+      })(),
       partner_apply: { ...base.partner_apply, ...(cleaned.partner_apply || {}) },
       careers: { ...base.careers, ...(cleaned.careers || {}) },
       faq: { ...base.faq, ...(cleaned.faq || {}) },
       social: { ...base.social, ...(cleaned.social || {}) },
       contact: { ...base.contact, ...(cleaned.contact || {}) },
       footer: { ...base.footer, ...(cleaned.footer || {}) },
+      typography: resolveBoslaTypographyConfig(cleaned.typography ?? base.typography),
+      theme: resolveBoslaThemeConfig(cleaned.theme ?? base.theme),
+      pageOverrides:
+        cleaned.pageOverrides && typeof cleaned.pageOverrides === 'object' && !Array.isArray(cleaned.pageOverrides)
+          ? cleaned.pageOverrides
+          : base.pageOverrides,
     };
   }
 

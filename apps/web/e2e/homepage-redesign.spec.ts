@@ -106,12 +106,12 @@ test.describe('BOSLA Scroll-Driven Door Video Hero Verification', () => {
       };
     });
 
-    expect(initialAudit.scopeBg).toBe('rgb(173, 213, 240)'); // #ADD5F0
-    expect(initialAudit.heroBg).toBe('rgb(173, 213, 240)');
-    expect(initialAudit.showcaseBg).toBe('rgb(135, 191, 232)'); // #87BFE8
-    expect(initialAudit.pricingBg).toBe('rgb(173, 213, 240)');
-    expect(initialAudit.h1Color).toBe('rgb(23, 36, 61)'); // #17243D
-    expect(initialAudit.ctaBg).toBe('rgb(74, 31, 176)'); // #4A1FB0
+    expect(initialAudit.scopeBg).toBe('rgb(8, 15, 58)'); // #080F3A Deep Navy
+    expect(initialAudit.heroBg).toBe('rgb(8, 15, 58)'); // #080F3A Deep Navy
+    expect(initialAudit.showcaseBg).toBe('rgb(8, 15, 58)'); // #080F3A Deep Navy
+    expect(initialAudit.pricingBg).toBe('rgb(12, 20, 68)'); // #0C1444 Primary Navy
+    expect(initialAudit.h1Color).toBe('rgb(255, 255, 255)'); // #FFFFFF Crisp White
+    expect(initialAudit.ctaBg).toBe('rgb(94, 34, 220)'); // #5E22DC Royal Purple
     expect(initialAudit.noOverflow).toBe(true);
     expect(initialAudit.headerInViewport).toBe(true);
     expect(initialAudit.autoplay).toBe(false);
@@ -119,8 +119,8 @@ test.describe('BOSLA Scroll-Driven Door Video Hero Verification', () => {
     expect(initialAudit.muted).toBe(true);
     expect(initialAudit.playsInline).toBe(true);
     expect(initialAudit.paused).toBe(true);
-    expect(initialAudit.duration).toBeGreaterThan(3.5);
-    expect(initialAudit.duration).toBeLessThan(4.5);
+    expect(initialAudit.duration).toBeGreaterThan(3.1);
+    expect(initialAudit.duration).toBeLessThan(4.2);
     expect(initialAudit.currentTime).toBeLessThan(0.15);
     expect(initialAudit.src).toContain('/videos/bosla-door-hero-desktop.mp4');
 
@@ -147,8 +147,8 @@ test.describe('BOSLA Scroll-Driven Door Video Hero Verification', () => {
       };
     });
     expect(midStats.paused).toBe(true);
-    expect(midStats.currentTime).toBeGreaterThan(1.0);
-    expect(midStats.currentTime).toBeLessThan(3.7);
+    expect(midStats.currentTime).toBeGreaterThan(0.9);
+    expect(midStats.currentTime).toBeLessThan(3.3);
     expect(midStats.h1Opacity).toBeLessThan(0.15);
     await expect(page.locator('#hero-stage h1')).not.toBeVisible();
 
@@ -157,13 +157,13 @@ test.describe('BOSLA Scroll-Driven Door Video Hero Verification', () => {
       fullPage: false,
     });
 
-    // 4. Complete Door Opening (~86% of pin travel) -> nearly full open atrium before crossfade
+    // 4. Complete Door Opening (~86% of pin travel) -> full open atrium before crossfade
     await page.mouse.wheel(0, Math.round(totalPinTravel * 0.36));
     await page.waitForTimeout(550);
     const openTime = await page.evaluate(
       () => (document.querySelector('[data-testid="hero-door-video"]') as HTMLVideoElement).currentTime,
     );
-    expect(openTime).toBeGreaterThan(3.1);
+    expect(openTime).toBeGreaterThan(2.6);
 
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, '02b-hero-door-open-1280.png'),

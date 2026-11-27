@@ -44,8 +44,8 @@ export function BoslaTestimonialsSection({
     >
       <div className="mx-auto max-w-[1320px] px-4 sm:px-8 space-y-10">
         <div className="max-w-[58ch] space-y-2">
-          <div className="inline-flex items-center gap-2 text-xs font-extrabold text-[var(--bosla-color-purple-royal)]">
-            <MessageSquareQuote className="h-4 w-4 text-[var(--bosla-color-purple-support)]" aria-hidden="true" />
+          <div className="inline-flex items-center gap-2 text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
+            <MessageSquareQuote className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
             <span>تجارب وشهادات موثّقة</span>
           </div>
           <h2
@@ -79,10 +79,10 @@ export function BoslaTestimonialsSection({
             return (
               <article
                 key={t.id}
-                className={`flex flex-col justify-between gap-5 rounded-3xl border p-6 shadow-[0_14px_30px_-22px_rgba(23,36,61,0.18)] ${
+                className={`flex flex-col justify-between gap-5 rounded-3xl border p-6 shadow-[0_18px_36px_-22px_rgba(4,8,28,0.65)] ${
                   isPurpleHighlight
-                    ? 'border-[var(--bosla-color-purple-royal)] bg-[image:var(--bosla-gradient-purple)] text-[var(--bosla-color-white)]'
-                    : 'border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)] text-[var(--bosla-color-ink)]'
+                    ? 'border-[var(--bosla-home-border-strong)] bg-[image:var(--bosla-gradient-purple)] text-[var(--bosla-color-white)]'
+                    : 'border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] text-[var(--bosla-color-ink)]'
                 }`}
               >
                 <div className="space-y-3">
@@ -99,7 +99,7 @@ export function BoslaTestimonialsSection({
                     </div>
                     <span
                       className={`text-xs font-extrabold ${
-                        isPurpleHighlight ? 'text-[var(--bosla-color-blue-light)]' : 'text-[var(--bosla-color-purple-royal)]'
+                        isPurpleHighlight ? 'text-[#EDE9FE]' : 'text-[var(--bosla-color-purple-ink)]'
                       }`}
                       aria-hidden="true"
                     >
@@ -140,7 +140,7 @@ export function BoslaTestimonialsSection({
                     {roleLine && (
                       <p
                         className={`text-xs font-bold truncate ${
-                          isPurpleHighlight ? 'text-[var(--bosla-color-blue-light)]' : 'text-[var(--bosla-color-purple-royal)]'
+                          isPurpleHighlight ? 'text-[#EDE9FE]' : 'text-[var(--bosla-color-purple-ink)]'
                         }`}
                       >
                         {roleLine}

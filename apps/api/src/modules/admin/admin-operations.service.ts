@@ -18,6 +18,7 @@ import {
   adminUpdateSubscriptionStatusSchema,
   adminUpdateUserProfileSchema,
   normalizePhoneToE164,
+  sanitizeLiveEditorHref,
 } from '@bosla/shared';
 import { AuditService } from '../../core/audit.service';
 import {
@@ -254,6 +255,13 @@ export class AdminOperationsService {
       updateData.bioAr = parsed.bioAr?.trim() || null;
     }
 
+    if (parsed.avatarUrl !== undefined) {
+      const cleanAvatar = parsed.avatarUrl?.trim() || '';
+      updateData.avatarUrl = cleanAvatar
+        ? sanitizeLiveEditorHref(cleanAvatar)
+        : null;
+    }
+
     const passwordReset = Boolean(parsed.newPassword && parsed.newPassword.length >= 8);
     if (passwordReset && parsed.newPassword) {
       updateData.passwordHash = await argon2.hash(parsed.newPassword, {
@@ -278,6 +286,7 @@ export class AdminOperationsService {
         status: true,
         headlineAr: true,
         bioAr: true,
+        avatarUrl: true,
       },
     });
 

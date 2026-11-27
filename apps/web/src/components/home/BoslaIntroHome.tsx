@@ -22,18 +22,14 @@ import {
   type HomepageCoursesPayload,
   type HomepageDiplomaItem,
 } from './BoslaCoursesShowcase';
-import {
-  BoslaHeroEditorial,
-  type HeroCollectionTarget,
-  type HomeStoryCardItem,
-} from './BoslaHeroEditorial';
-import { BoslaPartnerApplySection } from './BoslaPartnerApplySection';
+import { BoslaHeroEditorial, type HeroCollectionTarget, type HomeStoryCardItem } from './BoslaHeroEditorial';
 import { BoslaPartnersSection } from './BoslaPartnersSection';
 import { BoslaPricingSection } from './BoslaPricingSection';
 import { BoslaTestimonialsSection } from './BoslaTestimonialsSection';
 import { BoslaTrainersMarquee } from './BoslaTrainersMarquee';
 import { BoslaLenisProvider, useHomeLenis } from './BoslaLenisProvider';
 import { HomepageShell } from './HomepageShell';
+import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
 
 export interface HomeIntroContent {
   titleAr?: string | null;
@@ -49,6 +45,7 @@ const REMOVED_SECTION_KEYS = new Set([
   'pillars',
   'thesis',
   'elevation',
+  'partner_apply',
 ]);
 
 const DEFAULT_SECTION_ORDER = [
@@ -58,7 +55,6 @@ const DEFAULT_SECTION_ORDER = [
   'trainers',
   'testimonials',
   'partners',
-  'partner_apply',
   'faq',
   'careers',
   'contact',
@@ -76,6 +72,7 @@ export interface BoslaIntroHomeProps {
 
 export function BoslaIntroHome(props: BoslaIntroHomeProps) {
   const [motionPaused, setMotionPaused] = useState(false);
+  const [editorActive, setEditorActive] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -88,11 +85,15 @@ export function BoslaIntroHome(props: BoslaIntroHomeProps) {
     return () => mq?.removeEventListener?.('change', onMqChange);
   }, []);
 
+  const effectiveMotionPaused = motionPaused || editorActive;
+
   return (
-    <BoslaLenisProvider motionPaused={motionPaused}>
+    <BoslaLenisProvider motionPaused={effectiveMotionPaused}>
       <BoslaIntroHomeInner
         {...props}
-        motionPaused={motionPaused}
+        motionPaused={effectiveMotionPaused}
+        editorActive={editorActive}
+        onEditorActiveChange={setEditorActive}
         onToggleMotion={() => setMotionPaused((prev) => !prev)}
       />
     </BoslaLenisProvider>
@@ -108,15 +109,21 @@ function BoslaIntroHomeInner({
   liveLayout,
   onSelectSectionInEditor,
   motionPaused,
+  editorActive,
+  onEditorActiveChange,
   onToggleMotion,
 }: BoslaIntroHomeProps & {
   motionPaused: boolean;
+  editorActive: boolean;
+  onEditorActiveChange: (active: boolean) => void;
   onToggleMotion: () => void;
 }) {
   const { user, requiresPasskeyEnrollment } = useAuth();
   const lenisControl = useHomeLenis();
+  const { liveConfig: contextLiveConfig } = useBoslaLiveTheme();
+  const [externalSelectedSection, setExternalSelectedSection] = useState<string | null>(null);
 
-  const liveConfig = liveLayout?.layout ?? liveLayout?.config;
+  const liveConfig = contextLiveConfig ?? liveLayout?.layout ?? liveLayout?.config;
 
   const isSectionVisible = (key: string) => {
     if (REMOVED_SECTION_KEYS.has(key)) return false;
@@ -398,55 +405,72 @@ function BoslaIntroHomeInner({
         }))
       : (liveLayout?.partners?.length ? liveLayout.partners : coursesData?.partners) ?? [];
 
+  const selectSection = (sectionKey: string) => {
+    if (onSelectSectionInEditor) {
+      onSelectSectionInEditor(sectionKey);
+    }
+    if (editorActive) {
+      setExternalSelectedSection(sectionKey);
+    }
+  };
+
   const renderSection = (key: string) => {
     switch (key) {
       case 'hero':
         if (!isSectionVisible('hero')) return null;
         return (
-          <BoslaHeroEditorial
-            key="hero"
-            badgeAr={liveConfig?.hero?.badgeAr || 'أكاديمية بوصلة للتأهيل الميداني'}
-            titleAr={heroTitleAr}
-            subtitleAr={heroSubtitleAr}
-            primaryCtaLabelAr={resolvedPrimaryLabelAr}
-            primaryCtaHref={liveConfig?.hero?.primaryCtaHref || '#courses-showcase'}
-            secondaryCtaLabelAr={liveConfig?.hero?.secondaryCtaLabelAr || 'ابدأ الانضمام للأكاديمية'}
-            secondaryCtaHref={
-              !user
-                ? liveConfig?.hero?.secondaryCtaHref || '/register'
-                : requiresPasskeyEnrollment
-                  ? '/security/passkey-setup'
-                  : primaryDash.href
-            }
-            heroVideoDesktopUrl={resolveHeroAssetUrl(
-              liveConfig?.hero?.heroVideoDesktopUrl,
-              '/videos/bosla-door-hero-desktop.mp4',
-            )}
-            heroVideoMobileUrl={resolveHeroAssetUrl(
-              liveConfig?.hero?.heroVideoMobileUrl,
-              '/videos/bosla-door-hero-mobile.mp4',
-            )}
-            heroPosterDesktopUrl={resolveHeroAssetUrl(
-              liveConfig?.hero?.heroImage1Url || liveConfig?.hero?.backgroundDesktopUrl,
-              '/images/homepage/bosla-door-poster-desktop.webp',
-            )}
-            heroPosterMobileUrl={resolveHeroAssetUrl(
-              liveConfig?.hero?.heroImage2Url || liveConfig?.hero?.backgroundMobileUrl,
-              '/images/homepage/bosla-door-poster-mobile.webp',
-            )}
-            motionPaused={motionPaused}
-            storyItems={storyItems}
-            onJumpToCatalog={handleJumpToCatalog}
-            onSelectSectionInEditor={
-              onSelectSectionInEditor ? () => onSelectSectionInEditor('hero') : undefined
-            }
-          />
+          <div key="hero" data-bosla-section="hero" data-bosla-section-label="المشهد الافتتاحي (Hero)">
+            <BoslaHeroEditorial
+              badgeAr={liveConfig?.hero?.badgeAr || 'أكاديمية بوصلة للتأهيل الميداني'}
+              titleAr={heroTitleAr}
+              subtitleAr={heroSubtitleAr}
+              primaryCtaLabelAr={resolvedPrimaryLabelAr}
+              primaryCtaHref={liveConfig?.hero?.primaryCtaHref || '#courses-showcase'}
+              secondaryCtaLabelAr={liveConfig?.hero?.secondaryCtaLabelAr || 'ابدأ الانضمام للأكاديمية'}
+              secondaryCtaHref={
+                !user
+                  ? liveConfig?.hero?.secondaryCtaHref || '/register'
+                  : requiresPasskeyEnrollment
+                    ? '/security/passkey-setup'
+                    : primaryDash.href
+              }
+              heroVideoDesktopUrl={resolveHeroAssetUrl(
+                liveConfig?.hero?.heroVideoDesktopUrl,
+                '/videos/bosla-door-hero-desktop.mp4',
+              )}
+              heroVideoMobileUrl={resolveHeroAssetUrl(
+                liveConfig?.hero?.heroVideoMobileUrl,
+                '/videos/bosla-door-hero-mobile.mp4',
+              )}
+              heroPosterDesktopUrl={resolveHeroAssetUrl(
+                liveConfig?.hero?.heroImage1Url || liveConfig?.hero?.backgroundDesktopUrl,
+                '/images/homepage/bosla-door-poster-desktop.webp',
+              )}
+              heroPosterMobileUrl={resolveHeroAssetUrl(
+                liveConfig?.hero?.heroImage2Url || liveConfig?.hero?.backgroundMobileUrl,
+                '/images/homepage/bosla-door-poster-mobile.webp',
+              )}
+              posterAltAr={liveConfig?.hero?.posterAltAr}
+              focalX={liveConfig?.hero?.focalX}
+              focalY={liveConfig?.hero?.focalY}
+              fitMode={liveConfig?.hero?.fitMode}
+              motionPaused={motionPaused}
+              storyItems={storyItems}
+              onJumpToCatalog={handleJumpToCatalog}
+              onSelectSectionInEditor={() => selectSection('hero')}
+            />
+          </div>
         );
 
       case 'courses':
         if (!isSectionVisible('courses')) return null;
         return (
-          <div key="courses" onClick={() => onSelectSectionInEditor?.('courses')}>
+          <div
+            key="courses"
+            data-bosla-section="courses"
+            data-bosla-section-label="البرامج والكورسات التطبيقية"
+            onClick={() => selectSection('courses')}
+          >
             <BoslaCoursesShowcase
               initialData={coursesData}
               initialFailed={coursesFetchFailed}
@@ -465,33 +489,31 @@ function BoslaIntroHomeInner({
       case 'pricing':
         if (!isSectionVisible('pricing')) return null;
         return (
-          <BoslaPricingSection
-            key="pricing"
-            plans={liveLayout?.pricingPlans ?? []}
-            titleAr={liveConfig?.pricing?.titleAr || 'الباقات والأسعار'}
-            subtitleAr={
-              liveConfig?.pricing?.subtitleAr ||
-              'اختر خطة العضوية المناسبة لمسارك المهني مع وصول فوري للكورسات والشهادات المعتمدة'
-            }
-            onSelectSectionInEditor={
-              onSelectSectionInEditor ? () => onSelectSectionInEditor('pricing') : undefined
-            }
-          />
+          <div key="pricing" data-bosla-section="pricing" data-bosla-section-label="الباقات والأسعار">
+            <BoslaPricingSection
+              plans={liveLayout?.pricingPlans ?? []}
+              titleAr={liveConfig?.pricing?.titleAr || 'الباقات والأسعار'}
+              subtitleAr={
+                liveConfig?.pricing?.subtitleAr ||
+                'اختر خطة العضوية المناسبة لمسارك المهني مع وصول فوري للكورسات والشهادات المعتمدة'
+              }
+              onSelectSectionInEditor={() => selectSection('pricing')}
+            />
+          </div>
         );
 
       case 'trainers':
         if (!isSectionVisible('trainers') || !(liveLayout?.trainers?.length > 0)) return null;
         return (
-          <BoslaTrainersMarquee
-            key="trainers"
-            trainers={liveLayout.trainers}
-            titleAr={liveConfig?.trainers?.titleAr}
-            subtitleAr={liveConfig?.trainers?.subtitleAr}
-            autoSpeedSeconds={liveConfig?.trainers?.autoSpeedSeconds}
-            onSelectSectionInEditor={
-              onSelectSectionInEditor ? () => onSelectSectionInEditor('trainers') : undefined
-            }
-          />
+          <div key="trainers" data-bosla-section="trainers" data-bosla-section-label="المدربون والخبراء">
+            <BoslaTrainersMarquee
+              trainers={liveLayout.trainers}
+              titleAr={liveConfig?.trainers?.titleAr}
+              subtitleAr={liveConfig?.trainers?.subtitleAr}
+              autoSpeedSeconds={liveConfig?.trainers?.autoSpeedSeconds}
+              onSelectSectionInEditor={() => selectSection('trainers')}
+            />
+          </div>
         );
 
       case 'testimonials':
@@ -499,52 +521,44 @@ function BoslaIntroHomeInner({
           return null;
         }
         return (
-          <BoslaTestimonialsSection
+          <div
             key="testimonials"
-            testimonials={liveLayout.testimonials}
-            titleAr={liveConfig?.testimonials?.titleAr}
-            subtitleAr={liveConfig?.testimonials?.subtitleAr}
-            onSelectSectionInEditor={
-              onSelectSectionInEditor ? () => onSelectSectionInEditor('testimonials') : undefined
-            }
-          />
-        );
-
-      case 'partners':
-        if (!isSectionVisible('partners')) return null;
-        return (
-          <div key="partners" onClick={() => onSelectSectionInEditor?.('partners')}>
-            <BoslaPartnersSection
-              partners={partnersList}
-              titleAr={
-                (!Array.isArray(liveConfig?.partners) && liveConfig?.partners?.titleAr) ||
-                undefined
-              }
-              subtitleAr={
-                (!Array.isArray(liveConfig?.partners) && liveConfig?.partners?.subtitleAr) ||
-                undefined
-              }
-              ctaLabelAr={
-                (!Array.isArray(liveConfig?.partners) && liveConfig?.partners?.ctaLabelAr) ||
-                'انضم كشريك نجاح'
-              }
-              ctaHref={
-                (!Array.isArray(liveConfig?.partners) && liveConfig?.partners?.ctaHref) ||
-                '#partner-apply'
-              }
+            data-bosla-section="testimonials"
+            data-bosla-section-label="تجارب المتدربين"
+          >
+            <BoslaTestimonialsSection
+              testimonials={liveLayout.testimonials}
+              titleAr={liveConfig?.testimonials?.titleAr}
+              subtitleAr={liveConfig?.testimonials?.subtitleAr}
+              onSelectSectionInEditor={() => selectSection('testimonials')}
             />
           </div>
         );
 
-      case 'partner_apply':
-        if (!isSectionVisible('partner_apply') && !isSectionVisible('partners')) return null;
+      case 'partners': {
+        if (!isSectionVisible('partners')) return null;
+        const partnersCfg = !Array.isArray(liveConfig?.partners) ? liveConfig?.partners : undefined;
+        const resolvedPartnersHref =
+          partnersCfg && 'ctaHref' in partnersCfg
+            ? partnersCfg.ctaHref
+            : '/partner-apply';
         return (
-          <BoslaPartnerApplySection
-            key="partner_apply"
-            titleAr={liveConfig?.partner_apply?.titleAr || 'انضم كشريك'}
-            subtitleAr={liveConfig?.partner_apply?.subtitleAr}
-          />
+          <div
+            key="partners"
+            data-bosla-section="partners"
+            data-bosla-section-label="شركاؤنا وزر الشراكة"
+            onClick={() => selectSection('partners')}
+          >
+            <BoslaPartnersSection
+              partners={partnersList}
+              titleAr={partnersCfg?.titleAr || undefined}
+              subtitleAr={partnersCfg?.subtitleAr || undefined}
+              ctaLabelAr={partnersCfg?.ctaLabelAr || 'انضم كشريك نجاح'}
+              ctaHref={resolvedPartnersHref}
+            />
+          </div>
         );
+      }
 
       case 'faq':
       case 'faqs':
@@ -555,16 +569,18 @@ function BoslaIntroHomeInner({
             key="faq"
             id="faqs"
             data-testid="homepage-faqs-section"
-            onClick={() => onSelectSectionInEditor?.('faqs')}
+            data-bosla-section="faqs"
+            data-bosla-section-label="الأسئلة الشائعة"
+            onClick={() => selectSection('faqs')}
             style={{
-              backgroundColor: 'var(--bosla-color-blue-light)',
+              backgroundColor: 'var(--bosla-navy-deep)',
               backgroundImage: 'var(--bosla-band-faq)',
             }}
             className="py-16 sm:py-20 text-[var(--bosla-color-ink)]"
           >
             <div className="mx-auto max-w-4xl px-4 sm:px-6 space-y-6">
               <div className="text-center space-y-2">
-                <p className="text-xs font-extrabold text-[var(--bosla-color-purple-royal)]">الأسئلة الشائعة</p>
+                <p className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">الأسئلة الشائعة</p>
                 <h2 className="text-2xl sm:text-3xl font-black text-[var(--bosla-color-ink)] bosla-display-font">
                   {liveConfig?.faq?.titleAr || 'إجابات واضحة حول الدراسة والاشتراك في بوصلة'}
                 </h2>
@@ -574,7 +590,7 @@ function BoslaIntroHomeInner({
                   <details
                     key={faq.id || idx}
                     open={idx === 0}
-                    className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-blue-light)] p-4 transition-colors open:border-[var(--bosla-color-purple-royal)] open:bg-[var(--bosla-color-white)]"
+                    className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-4 transition-colors open:border-[var(--bosla-home-border-strong)] open:bg-[var(--bosla-color-surface-elevated)]"
                   >
                     <summary className="cursor-pointer text-sm sm:text-base font-extrabold text-[var(--bosla-color-ink)]">
                       {faq.questionAr}
@@ -589,15 +605,19 @@ function BoslaIntroHomeInner({
           </section>
         );
 
-      case 'contact':
+      case 'contact': {
         if (!isSectionVisible('contact')) return null;
+        const partnersHrefForContact =
+          (!Array.isArray(liveConfig?.partners) && liveConfig?.partners?.ctaHref) || '/partner-apply';
         return (
           <section
             key="contact"
             id="contact"
-            onClick={() => onSelectSectionInEditor?.('contact')}
+            data-bosla-section="contact"
+            data-bosla-section-label="التواصل والقنوات الرسمية"
+            onClick={() => selectSection('contact')}
             style={{
-              backgroundColor: 'var(--bosla-color-blue-primary)',
+              backgroundColor: 'var(--bosla-navy-primary)',
               backgroundImage: 'var(--bosla-band-contact)',
             }}
             className="relative overflow-hidden py-16 sm:py-20 text-[var(--bosla-color-ink)]"
@@ -607,7 +627,7 @@ function BoslaIntroHomeInner({
               <div className="grid gap-10 lg:grid-cols-12 items-start">
                 <div className="lg:col-span-5 space-y-6">
                   <div className="space-y-3">
-                    <p className="text-xs font-extrabold text-[var(--bosla-color-purple-royal)]">القنوات الرسمية</p>
+                    <p className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">القنوات الرسمية</p>
                     <h2 className="text-[clamp(1.75rem,3vw,2.5rem)] font-black leading-[1.28] text-[var(--bosla-color-ink)] bosla-display-font">
                       {liveConfig?.contact?.titleAr || 'التواصل المباشر وخطط التأهيل المؤسسي'}
                     </h2>
@@ -636,10 +656,10 @@ function BoslaIntroHomeInner({
                     <a
                       href={`mailto:${supportEmail}`}
                       onClick={(e) => e.stopPropagation()}
-                      className="flex min-h-[48px] items-center justify-between py-2.5 text-sm font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:text-[var(--bosla-color-purple-royal)]"
+                      className="flex min-h-[48px] items-center justify-between py-2.5 text-sm font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:text-[var(--bosla-color-purple-ink)]"
                     >
                       <span className="flex items-center gap-2.5">
-                        <Mail className="h-4 w-4 text-[var(--bosla-color-purple-royal)]" strokeWidth={1.8} aria-hidden="true" />
+                        <Mail className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" strokeWidth={1.8} aria-hidden="true" />
                         <span>البريد الرسمي</span>
                       </span>
                       <bdi dir="ltr" className="text-xs font-extrabold text-[var(--bosla-color-ink-muted)]">
@@ -647,14 +667,14 @@ function BoslaIntroHomeInner({
                       </bdi>
                     </a>
                     <div className="flex min-h-[48px] items-center gap-2.5 py-2.5 text-xs font-extrabold text-[var(--bosla-color-ink-muted)]">
-                      <MapPin className="h-4 w-4 text-[var(--bosla-color-purple-royal)] shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                      <MapPin className="h-4 w-4 text-[var(--bosla-color-purple-ink)] shrink-0" strokeWidth={1.8} aria-hidden="true" />
                       <span>{liveConfig?.contact?.addressAr || 'القاهرة، جمهورية مصر العربية'}</span>
                     </div>
                   </div>
                 </div>
 
                 <div className="lg:col-span-7">
-                  <div className="rounded-3xl border-2 border-[var(--bosla-home-border)] bg-[var(--bosla-color-blue-light)] p-6 sm:p-8 space-y-6">
+                  <div className="rounded-3xl border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-surface)] p-6 sm:p-8 space-y-6">
                     <div className="border-b border-[var(--bosla-home-divider)] pb-4 space-y-1.5">
                       <h3 className="text-lg sm:text-xl font-black text-[var(--bosla-color-ink)] bosla-display-font">
                         القنوات المباشرة والخدمات الرسمية
@@ -665,27 +685,27 @@ function BoslaIntroHomeInner({
                     </div>
 
                     <div className="grid gap-3.5 sm:grid-cols-2 text-xs sm:text-sm">
-                      <a
-                        href="#partner-apply"
+                      <Link
+                        href={partnersHrefForContact}
                         onClick={(e) => e.stopPropagation()}
-                        className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)] p-4 hover:border-[var(--bosla-color-purple-royal)] transition-colors space-y-1.5 block"
+                        className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] p-4 hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] transition-colors space-y-1.5 block"
                       >
                         <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--bosla-color-ink)]">
-                          <Building2 className="h-4 w-4 text-[var(--bosla-color-purple-royal)]" aria-hidden="true" />
+                          <Building2 className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
                           انضم كشريك نجاح
                         </span>
                         <p className="text-xs font-medium text-[var(--bosla-color-ink-muted)]">
                           لتدريب الفرق والشراكات الميدانية ورعاية المناهج.
                         </p>
-                      </a>
+                      </Link>
 
                       <Link
                         href="/support"
                         onClick={(e) => e.stopPropagation()}
-                        className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)] p-4 hover:border-[var(--bosla-color-purple-royal)] transition-colors space-y-1.5 block"
+                        className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] p-4 hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] transition-colors space-y-1.5 block"
                       >
                         <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--bosla-color-ink)]">
-                          <LifeBuoy className="h-4 w-4 text-[var(--bosla-color-purple-royal)]" aria-hidden="true" />
+                          <LifeBuoy className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
                           مركز الدعم والتذاكر
                         </span>
                         <p className="text-xs font-medium text-[var(--bosla-color-ink-muted)]">
@@ -696,7 +716,7 @@ function BoslaIntroHomeInner({
                       <Link
                         href="/certificates/verify"
                         onClick={(e) => e.stopPropagation()}
-                        className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)] p-4 hover:border-[var(--bosla-color-success-bg)] transition-colors space-y-1.5 block"
+                        className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] p-4 hover:border-[#77E2B5]/45 hover:bg-[var(--bosla-color-surface-elevated)] transition-colors space-y-1.5 block"
                       >
                         <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--bosla-color-ink)]">
                           <Award className="h-4 w-4 text-[var(--bosla-color-success-bg)]" aria-hidden="true" />
@@ -710,10 +730,10 @@ function BoslaIntroHomeInner({
                       <Link
                         href="/careers"
                         onClick={(e) => e.stopPropagation()}
-                        className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)] p-4 hover:border-[var(--bosla-color-purple-royal)] transition-colors space-y-1.5 block"
+                        className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] p-4 hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] transition-colors space-y-1.5 block"
                       >
                         <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--bosla-color-ink)]">
-                          <Briefcase className="h-4 w-4 text-[var(--bosla-color-purple-royal)]" aria-hidden="true" />
+                          <Briefcase className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
                           الوظائف وفرص الانضمام
                         </span>
                         <p className="text-xs font-medium text-[var(--bosla-color-ink-muted)]">
@@ -732,7 +752,7 @@ function BoslaIntroHomeInner({
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className="rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)] px-3 py-1.5 font-extrabold text-[var(--bosla-color-ink)] hover:border-[var(--bosla-color-purple-royal)] hover:text-[var(--bosla-color-purple-royal)]"
+                            className="rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] px-3 py-1.5 font-extrabold text-[var(--bosla-color-ink)] hover:border-[var(--bosla-home-border-strong)] hover:text-white"
                           >
                             {s.label}
                           </a>
@@ -744,7 +764,7 @@ function BoslaIntroHomeInner({
               </div>
 
               {/* Grounded Royal-Purple Portal Bar */}
-              <div className="rounded-3xl bg-[image:var(--bosla-gradient-purple)] p-6 sm:p-9 text-[var(--bosla-color-white)] flex flex-wrap items-center justify-between gap-6 shadow-[0_24px_48px_-24px_rgba(74,31,176,0.45)]">
+              <div className="rounded-3xl bg-[image:var(--bosla-gradient-purple)] p-6 sm:p-9 text-[var(--bosla-color-white)] flex flex-wrap items-center justify-between gap-6 shadow-[0_24px_48px_-24px_rgba(94,34,220,0.48)]">
                 <div className="flex flex-wrap items-center gap-4">
                   <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 p-2">
                     <img
@@ -759,7 +779,7 @@ function BoslaIntroHomeInner({
                     <h2 className="text-[clamp(1.2rem,2vw,1.6rem)] font-black text-[var(--bosla-color-white)] mb-1 bosla-display-font">
                       بوصلة للإنتاج الحيواني والداجني
                     </h2>
-                    <p className="text-xs sm:text-sm text-[var(--bosla-color-blue-light)] font-semibold">
+                    <p className="text-xs sm:text-sm text-[#EDE9FE] font-semibold">
                       بوابة الدخول الآمن للمتدربين والمدربين والمؤسسات المسجلة
                     </p>
                   </div>
@@ -785,7 +805,7 @@ function BoslaIntroHomeInner({
                       <Link
                         href="/register"
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--bosla-color-white)] px-5 text-sm font-extrabold text-[var(--bosla-color-purple-royal)] transition-colors hover:bg-[var(--bosla-color-blue-light)]"
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--bosla-color-white)] px-5 text-sm font-extrabold text-[#3002A5] transition-colors hover:bg-[#EDEDFD]"
                       >
                         إنشاء حساب جديد
                       </Link>
@@ -794,7 +814,7 @@ function BoslaIntroHomeInner({
                     <Link
                       href="/security/passkey-setup"
                       onClick={(e) => e.stopPropagation()}
-                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--bosla-color-white)] px-5 text-sm font-extrabold text-[var(--bosla-color-purple-royal)] transition-colors hover:bg-[var(--bosla-color-blue-light)]"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--bosla-color-white)] px-5 text-sm font-extrabold text-[#3002A5] transition-colors hover:bg-[#EDEDFD]"
                     >
                       استكمال تفعيل الحساب
                     </Link>
@@ -802,7 +822,7 @@ function BoslaIntroHomeInner({
                     <Link
                       href={primaryDash.href}
                       onClick={(e) => e.stopPropagation()}
-                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--bosla-color-white)] px-5 text-sm font-extrabold text-[var(--bosla-color-purple-royal)] transition-colors hover:bg-[var(--bosla-color-blue-light)]"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--bosla-color-white)] px-5 text-sm font-extrabold text-[#3002A5] transition-colors hover:bg-[#EDEDFD]"
                     >
                       الدخول إلى البوابة
                     </Link>
@@ -812,6 +832,7 @@ function BoslaIntroHomeInner({
             </div>
           </section>
         );
+      }
 
       default:
         return null;
@@ -824,6 +845,9 @@ function BoslaIntroHomeInner({
       onToggleMotion={onToggleMotion}
       liveConfig={liveConfig}
       careersCount={liveLayout?.careersCount ?? 0}
+      onEditorActiveChange={onEditorActiveChange}
+      externalSelectedSection={externalSelectedSection}
+      onSelectSectionInEditor={selectSection}
     >
       <div ref={rootRef} className="w-full overflow-x-clip">
         {orderedSectionKeys.map((key) => renderSection(key))}

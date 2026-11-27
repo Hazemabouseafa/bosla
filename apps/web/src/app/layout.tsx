@@ -1,48 +1,14 @@
 import type { Metadata } from 'next';
-import {
-  Alexandria,
-  Beiruti,
-  IBM_Plex_Sans_Arabic,
-  Kufam,
-  Readex_Pro,
-} from 'next/font/google';
 import { AppProviders } from '@/lib/auth-context';
+import { serverApiGet } from '@/lib/api';
+import {
+  buildPublicThemeCssText,
+  getActiveFontVarClasses,
+} from '@/lib/bosla-fonts';
+import { BoslaLiveThemeProvider } from '@/components/layout/BoslaLiveThemeProvider';
 import './globals.css';
 
-const alexandria = Alexandria({
-  subsets: ['arabic', 'latin'],
-  weight: ['700', '800', '900'],
-  variable: '--font-alexandria',
-  display: 'swap',
-});
-
-const ibmArabic = IBM_Plex_Sans_Arabic({
-  subsets: ['arabic', 'latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-ibm-arabic',
-  display: 'swap',
-});
-
-const kufam = Kufam({
-  subsets: ['arabic', 'latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-kufam',
-  display: 'swap',
-});
-
-const beiruti = Beiruti({
-  subsets: ['arabic', 'latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-beiruti',
-  display: 'swap',
-});
-
-const readexPro = Readex_Pro({
-  subsets: ['arabic', 'latin'],
-  weight: ['300', '400', '500', '600', '700'],
-  variable: '--font-readex-pro',
-  display: 'swap',
-});
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: {
@@ -53,19 +19,28 @@ export const metadata: Metadata = {
     'بيئة تعليمية وتطبيقية متخصصة في الثروة الحيوانية والداجنة والطب البيطري وتغذية الحيوان والإدارة التجارية.',
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const liveLayout = await serverApiGet<any>('/catalog/live-layout');
+  const liveCfg = liveLayout?.layout ?? liveLayout?.config ?? null;
+  const activeFontClasses = getActiveFontVarClasses(liveCfg?.typography);
+  const themeCss = buildPublicThemeCssText(liveCfg?.typography, liveCfg?.theme);
+
   return (
     <html
       lang="ar"
       dir="rtl"
       suppressHydrationWarning
-      className={`${alexandria.variable} ${ibmArabic.variable} ${kufam.variable} ${beiruti.variable} ${readexPro.variable}`}
+      className={activeFontClasses}
     >
       <head>
+        <style
+          id="bosla-public-theme-tokens"
+          dangerouslySetInnerHTML={{ __html: themeCss }}
+        />
         <script
           dangerouslySetInnerHTML={{
             __html: `try{var t=localStorage.getItem('bosla_dashboard_theme');document.documentElement.dataset.boslaDashTheme=(t==='light'?'light':'dark');}catch(e){}`,
@@ -73,7 +48,11 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans antialiased">
-        <AppProviders>{children}</AppProviders>
+        <AppProviders>
+          <BoslaLiveThemeProvider initialLiveLayout={liveLayout}>
+            {children}
+          </BoslaLiveThemeProvider>
+        </AppProviders>
       </body>
     </html>
   );

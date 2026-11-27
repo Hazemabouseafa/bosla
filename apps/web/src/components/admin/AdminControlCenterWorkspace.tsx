@@ -44,6 +44,7 @@ import { useAuth } from '@/lib/auth-context';
 import { DashboardShell, type DashboardNavItem } from '@/components/layout/DashboardShell';
 import { AdminCommunitiesPanel } from '@/components/community/AdminCommunitiesPanel';
 import { AdminCmsSettingsPanel } from '@/components/admin/AdminCmsSettingsPanel';
+import { AdminAppearanceSettingsCard } from '@/components/admin/AdminAppearanceSettingsCard';
 import { AdminOfflineEventsPanel } from '@/components/admin/AdminOfflineEventsPanel';
 import { AdminOverviewLedger } from '@/components/admin/AdminOverviewLedger';
 import { AdminSectionVisibilityPanel } from '@/components/admin/AdminSectionVisibilityPanel';
@@ -2328,6 +2329,7 @@ export function AdminControlCenterWorkspace({
 
         {activeSection === 'settings' && (
           <div className="space-y-8">
+            {settingsFocus !== 'paymob' && <AdminAppearanceSettingsCard />}
             {settingsFocus !== 'paymob' && <AdminGoogleAndMailSettingsPanel mode="both" />}
             <AdminPaymobSettingsPanel />
           </div>

@@ -71,16 +71,16 @@ export function BoslaPricingSection({
       <svg
         aria-hidden="true"
         viewBox="0 0 800 800"
-        className="pointer-events-none absolute -top-40 end-[-120px] h-[540px] w-[540px] opacity-25"
+        className="pointer-events-none absolute -top-40 end-[-120px] h-[540px] w-[540px] opacity-20"
         fill="none"
       >
-        <circle cx="400" cy="400" r="320" stroke="#4A1FB0" strokeWidth="1.5" strokeDasharray="8 12" />
-        <circle cx="400" cy="400" r="220" stroke="#FFFFFF" strokeWidth="1.2" />
+        <circle cx="400" cy="400" r="320" stroke="#D8CEFF" strokeWidth="1.5" strokeDasharray="8 12" />
+        <circle cx="400" cy="400" r="220" stroke="#5E22DC" strokeWidth="1.4" />
       </svg>
 
       <div className="relative z-10 mx-auto max-w-[1320px] px-4 sm:px-8">
         <div className="mx-auto max-w-3xl text-center space-y-3.5">
-          <p className="text-xs font-extrabold text-[var(--bosla-color-purple-royal)]">عضويات أكاديمية بوصلة</p>
+          <p className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">عضويات أكاديمية بوصلة</p>
 
           <h2 className="text-[clamp(1.8rem,3.1vw,2.65rem)] font-black leading-[1.26] text-[var(--bosla-color-ink)] bosla-display-font">
             {titleAr}
@@ -92,7 +92,7 @@ export function BoslaPricingSection({
           {hasBothIntervals && (
             <div
               data-testid="homepage-pricing-interval-switcher"
-              className="inline-flex items-center rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)]/92 p-1.5 mt-2 shadow-sm"
+              className="inline-flex items-center rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-1.5 mt-2 shadow-sm"
               role="tablist"
               aria-label="تصفية الباقات حسب مدة الاشتراك"
             >
@@ -108,7 +108,7 @@ export function BoslaPricingSection({
                 className={`min-h-[38px] rounded-xl px-4 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
                   intervalFilter === 'ALL'
                     ? 'bg-[var(--bosla-color-purple-royal)] text-[var(--bosla-color-white)]'
-                    : 'text-[var(--bosla-color-ink)] hover:bg-[var(--bosla-color-blue-light)]'
+                    : 'text-[var(--bosla-color-ink-muted)] hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white'
                 }`}
               >
                 جميع الباقات
@@ -125,7 +125,7 @@ export function BoslaPricingSection({
                 className={`min-h-[38px] rounded-xl px-4 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
                   intervalFilter === 'MONTHLY'
                     ? 'bg-[var(--bosla-color-purple-royal)] text-[var(--bosla-color-white)]'
-                    : 'text-[var(--bosla-color-ink)] hover:bg-[var(--bosla-color-blue-light)]'
+                    : 'text-[var(--bosla-color-ink-muted)] hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white'
                 }`}
               >
                 اشتراك شهري
@@ -142,7 +142,7 @@ export function BoslaPricingSection({
                 className={`min-h-[38px] rounded-xl px-4 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
                   intervalFilter === 'ANNUAL'
                     ? 'bg-[var(--bosla-color-purple-royal)] text-[var(--bosla-color-white)]'
-                    : 'text-[var(--bosla-color-ink)] hover:bg-[var(--bosla-color-blue-light)]'
+                    : 'text-[var(--bosla-color-ink-muted)] hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white'
                 }`}
               >
                 اشتراك سنوي
@@ -205,8 +205,8 @@ export function BoslaPricingSection({
                 data-featured={isFeatured ? 'true' : 'false'}
                 className={`relative flex flex-col justify-between rounded-3xl p-7 transition-all duration-200 ${
                   isFeatured
-                    ? 'border-2 border-[var(--bosla-color-purple-royal)] bg-[image:var(--bosla-gradient-purple)] text-[var(--bosla-color-white)] shadow-[0_26px_54px_-20px_rgba(74,31,176,0.45)]'
-                    : 'border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)] text-[var(--bosla-color-ink)] hover:border-[var(--bosla-color-purple-royal)] shadow-[0_14px_32px_-24px_rgba(23,36,61,0.2)]'
+                    ? 'border-2 border-[var(--bosla-home-border-strong)] bg-[image:var(--bosla-gradient-purple)] text-[var(--bosla-color-white)] shadow-[0_26px_54px_-20px_rgba(94,34,220,0.45)]'
+                    : 'border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] text-[var(--bosla-color-ink)] hover:border-[var(--bosla-home-border-strong)] shadow-[0_14px_32px_-24px_rgba(4,8,28,0.62)]'
                 }`}
               >
                 <div className="space-y-5">
@@ -215,7 +215,7 @@ export function BoslaPricingSection({
                       className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-extrabold ${
                         isFeatured
                           ? 'border border-white/25 bg-white/15 text-[var(--bosla-color-white)]'
-                          : 'border border-[var(--bosla-home-border)] bg-[var(--bosla-color-blue-light)] text-[var(--bosla-color-ink)]'
+                          : 'border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] text-[var(--bosla-color-ink)]'
                       }`}
                     >
                       {plan.interval === 'ANNUAL' ? 'عضوية سنوية' : 'عضوية شهرية'}
@@ -224,7 +224,7 @@ export function BoslaPricingSection({
                     {isFeatured && (plan.badgeLabelAr || 'الأفضل قيمة') && (
                       <span
                         data-testid={`homepage-pricing-featured-badge-${plan.id}`}
-                        className="inline-flex items-center gap-1 rounded-full bg-[var(--bosla-color-white)] px-3 py-1 text-xs font-extrabold text-[var(--bosla-color-purple-royal)] shadow-sm"
+                        className="inline-flex items-center gap-1 rounded-full bg-[var(--bosla-color-white)] px-3 py-1 text-xs font-extrabold text-[#3002A5] shadow-sm"
                       >
                         <Sparkles className="h-3 w-3" aria-hidden="true" />
                         {plan.badgeLabelAr || 'الأفضل قيمة'}
@@ -243,7 +243,7 @@ export function BoslaPricingSection({
                     {plan.descriptionAr && (
                       <p
                         className={`mt-1.5 text-xs sm:text-sm font-medium leading-relaxed ${
-                          isFeatured ? 'text-[var(--bosla-color-blue-light)]' : 'text-[var(--bosla-color-ink-muted)]'
+                          isFeatured ? 'text-[#EDE9FE]' : 'text-[var(--bosla-color-ink-muted)]'
                         }`}
                       >
                         {plan.descriptionAr}
@@ -255,19 +255,31 @@ export function BoslaPricingSection({
                   <div
                     className={`rounded-2xl p-4 shadow-sm ${
                       isFeatured
-                        ? 'bg-[var(--bosla-color-white)] text-[var(--bosla-color-ink)]'
-                        : 'border border-[var(--bosla-home-border)] bg-[var(--bosla-color-blue-light)]/65'
+                        ? 'bg-[var(--bosla-color-white)] text-[#0C1444]'
+                        : 'border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)]/78 text-[var(--bosla-color-ink)]'
                     }`}
                   >
                     <div className="flex items-baseline gap-2">
-                      <span className="text-3xl font-black text-[var(--bosla-color-purple-royal)] tabular-nums">
+                      <span
+                        className={`text-3xl font-black tabular-nums ${
+                          isFeatured ? 'text-[#5E22DC]' : 'text-[var(--bosla-color-purple-ink)]'
+                        }`}
+                      >
                         {formatEgp(plan.priceCents)}
                       </span>
-                      <span className="text-xs font-extrabold text-[var(--bosla-color-ink-muted)]">
+                      <span
+                        className={`text-xs font-extrabold ${
+                          isFeatured ? 'text-[#334155]' : 'text-[var(--bosla-color-ink-muted)]'
+                        }`}
+                      >
                         / {intervalLabel}
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] font-bold text-[var(--bosla-color-ink-muted)]">
+                    <p
+                      className={`mt-1 text-[11px] font-bold ${
+                        isFeatured ? 'text-[#475569]' : 'text-[var(--bosla-color-ink-muted)]'
+                      }`}
+                    >
                       {plan.autoRenewSupported
                         ? 'يدعم التجديد التلقائي الاختياري'
                         : 'اشتراك محدد المدة بدون سحب أو تجديد تلقائي'}
@@ -284,7 +296,7 @@ export function BoslaPricingSection({
                       <li key={idx} className="flex items-start gap-2.5">
                         <CheckCircle2
                           className={`h-4 w-4 shrink-0 mt-0.5 ${
-                            isFeatured ? 'text-[var(--bosla-color-blue-light)]' : 'text-[var(--bosla-color-purple-royal)]'
+                            isFeatured ? 'text-[#EDE9FE]' : 'text-[var(--bosla-color-purple-ink)]'
                           }`}
                           aria-hidden="true"
                         />
@@ -305,7 +317,7 @@ export function BoslaPricingSection({
                     onClick={(e) => e.stopPropagation()}
                     className={`flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-extrabold transition-colors shadow-sm ${
                       isFeatured
-                        ? 'bg-[var(--bosla-color-white)] text-[var(--bosla-color-purple-royal)] hover:bg-[var(--bosla-color-blue-light)]'
+                        ? 'bg-[var(--bosla-color-white)] text-[#3002A5] hover:bg-[#EDEDFD]'
                         : 'bg-[var(--bosla-color-purple-royal)] text-[var(--bosla-color-white)] hover:bg-[var(--bosla-color-purple-support)]'
                     }`}
                   >
@@ -314,7 +326,7 @@ export function BoslaPricingSection({
                   </Link>
                   <div
                     className={`flex items-center justify-center gap-1.5 text-[11px] font-bold ${
-                      isFeatured ? 'text-[var(--bosla-color-blue-light)]' : 'text-[var(--bosla-color-ink-muted)]'
+                      isFeatured ? 'text-[#EDE9FE]' : 'text-[var(--bosla-color-ink-muted)]'
                     }`}
                   >
                     <ShieldCheck

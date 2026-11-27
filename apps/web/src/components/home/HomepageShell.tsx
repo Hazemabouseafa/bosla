@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { getDefaultDashboardForUser } from '@/lib/labels';
+import { BoslaSiteEditTrigger } from '@/components/live-editor/BoslaSiteEditTrigger';
 import { useHomeLenis } from './BoslaLenisProvider';
 
 const HOME_ANCHORS = [
@@ -25,22 +26,25 @@ const HOME_ANCHORS = [
   { href: '#contact', label: 'التواصل' },
 ];
 
-const DRAWER_ANCHORS = [
-  ...HOME_ANCHORS,
-  { href: '#partner-apply', label: 'انضم كشريك' },
-];
+const DRAWER_ANCHORS = HOME_ANCHORS;
 
 export function HomepageShell({
   motionPaused,
   onToggleMotion,
   liveConfig,
   careersCount = 0,
+  onEditorActiveChange,
+  onSelectSectionInEditor,
+  externalSelectedSection,
   children,
 }: {
   motionPaused: boolean;
   onToggleMotion: () => void;
   liveConfig?: any;
   careersCount?: number;
+  onEditorActiveChange?: (active: boolean) => void;
+  onSelectSectionInEditor?: (sectionKey: string) => void;
+  externalSelectedSection?: string | null;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -145,7 +149,7 @@ export function HomepageShell({
 
   return (
     <div
-      style={{ backgroundColor: 'var(--bosla-color-blue-primary)' }}
+      style={{ backgroundColor: 'var(--bosla-navy-deep)' }}
       className="bosla-public-scope bosla-home-scope flex min-h-screen flex-col text-[var(--bosla-color-ink)]"
     >
       <a
@@ -155,12 +159,14 @@ export function HomepageShell({
         تخطي إلى المحتوى الرئيسي
       </a>
 
-      {/* Fixed Luminous Sky-Blue Header Bar with Subtle Royal-Purple Accents */}
+      {/* Fixed BOSLA Navy Header Bar with Royal Purple Accents */}
       <header
+        data-bosla-section="header"
+        data-bosla-section-label="الشريط العلوي والقائمة"
         className={`fixed inset-x-0 top-0 z-50 transition-[background-color,border-color,box-shadow] duration-300 ${
           scrolled
-            ? 'border-b border-[var(--bosla-home-border)] bg-[var(--bosla-color-blue-support)]/92 backdrop-blur-xl shadow-[0_12px_30px_-18px_rgba(23,36,61,0.22)]'
-            : 'border-b border-[rgba(74,31,176,0.12)] bg-[var(--bosla-color-blue-light)]/78 backdrop-blur-md'
+            ? 'border-b border-[var(--bosla-home-border-strong)] bg-[rgba(8,15,58,0.94)] backdrop-blur-xl shadow-[0_14px_34px_-16px_rgba(4,8,28,0.78)]'
+            : 'border-b border-[var(--bosla-home-border)] bg-[rgba(12,20,68,0.84)] backdrop-blur-md'
         }`}
       >
         {showAnnouncement && (
@@ -171,7 +177,7 @@ export function HomepageShell({
 
         <div className="mx-auto flex h-[68px] w-full max-w-[1360px] items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 lg:px-8">
           <Link href="/" className="group inline-flex min-w-0 items-center gap-2 sm:gap-2.5 shrink">
-            <span className="inline-flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bosla-color-ink)] p-1.5 shadow-sm transition-transform group-hover:scale-[1.03]">
+            <span className="inline-flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-1.5 shadow-sm transition-transform group-hover:scale-[1.03]">
               <img
                 src="/images/brand/bosla-logo.webp"
                 alt="شعار أكاديمية بوصلة الرسمي"
@@ -181,7 +187,7 @@ export function HomepageShell({
               />
             </span>
             <div className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-[0.95rem] sm:text-lg font-extrabold text-[var(--bosla-color-ink)] transition-colors group-hover:text-[var(--bosla-color-purple-royal)] bosla-display-font whitespace-nowrap">
+              <span className="truncate text-[0.95rem] sm:text-lg font-extrabold text-[var(--bosla-color-white)] transition-colors group-hover:text-[var(--bosla-color-purple-ink)] bosla-display-font whitespace-nowrap">
                 {liveConfig?.header?.brandNameAr || 'بوصلة'}
               </span>
               <small className="hidden 2xl:inline-block border-s border-[var(--bosla-home-divider)] ps-2.5 text-xs font-bold text-[var(--bosla-color-ink-muted)] whitespace-nowrap">
@@ -193,14 +199,14 @@ export function HomepageShell({
           {/* Desktop Center Navigation Rail */}
           <nav
             aria-label="التنقل الرئيسي"
-            className="hidden lg:flex items-center gap-0.5 rounded-full border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)]/82 px-1.5 py-1 min-w-0 shadow-sm"
+            className="hidden lg:flex items-center gap-0.5 rounded-full border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)]/92 px-1.5 py-1 min-w-0 shadow-sm"
           >
             {HOME_ANCHORS.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
                 onClick={(e) => handleAnchorNav(e, item.href)}
-                className="rounded-full px-2.5 xl:px-3 py-1.5 text-[0.8rem] xl:text-[0.84rem] font-bold text-[var(--bosla-color-ink)] transition-colors hover:bg-[var(--bosla-color-blue-light)] hover:text-[var(--bosla-color-purple-royal)] whitespace-nowrap"
+                className="rounded-full px-2.5 xl:px-3 py-1.5 text-[0.8rem] xl:text-[0.84rem] font-bold text-[var(--bosla-color-ink)] transition-colors hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white whitespace-nowrap"
               >
                 {item.label}
               </a>
@@ -208,14 +214,14 @@ export function HomepageShell({
             <span className="mx-0.5 h-4 w-px bg-[var(--bosla-home-border)] shrink-0" aria-hidden="true" />
             <Link
               href="/courses"
-              className="rounded-full px-2.5 xl:px-3 py-1.5 text-[0.8rem] xl:text-[0.84rem] font-extrabold text-[var(--bosla-color-purple-royal)] transition-colors hover:bg-[var(--bosla-color-purple-soft)] whitespace-nowrap"
+              className="rounded-full px-2.5 xl:px-3 py-1.5 text-[0.8rem] xl:text-[0.84rem] font-extrabold text-[var(--bosla-color-purple-ink)] transition-colors hover:bg-[var(--bosla-color-purple-soft)] whitespace-nowrap"
             >
               جميع الكورسات
             </Link>
             {careersVisible && (
               <Link
                 href="/careers"
-                className="hidden xl:inline-block rounded-full px-2.5 py-1.5 text-[0.8rem] font-bold text-[var(--bosla-color-ink-muted)] transition-colors hover:bg-[var(--bosla-color-blue-light)] hover:text-[var(--bosla-color-purple-royal)] whitespace-nowrap"
+                className="hidden xl:inline-block rounded-full px-2.5 py-1.5 text-[0.8rem] font-bold text-[var(--bosla-color-ink-muted)] transition-colors hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white whitespace-nowrap"
               >
                 {careersLabel}
               </Link>
@@ -229,7 +235,7 @@ export function HomepageShell({
               onClick={onToggleMotion}
               aria-label={motionPaused ? 'تشغيل المؤثرات الحركية' : 'تقليل المؤثرات الحركية'}
               title={motionPaused ? 'تشغيل الحركة' : 'تقليل الحركة'}
-              className="hidden sm:inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)]/88 text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-color-purple-royal)] hover:bg-[var(--bosla-color-white)] hover:text-[var(--bosla-color-purple-royal)] cursor-pointer"
+              className="hidden sm:inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white cursor-pointer"
             >
               {motionPaused ? (
                 <Play className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
@@ -242,7 +248,7 @@ export function HomepageShell({
               <>
                 <Link
                   href="/login"
-                  className="hidden sm:inline-flex min-h-[44px] items-center justify-center rounded-xl border-2 border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-white)] px-3.5 md:px-4 text-xs md:text-[0.875rem] font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-color-purple-royal)] hover:bg-[var(--bosla-color-blue-light)] whitespace-nowrap"
+                  className="hidden sm:inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-surface)] px-3.5 md:px-4 text-xs md:text-[0.875rem] font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-color-purple-ink)] hover:bg-[var(--bosla-color-surface-elevated)] whitespace-nowrap"
                 >
                   {liveConfig?.header?.loginLabelAr || 'دخول المتدربين'}
                 </Link>
@@ -258,7 +264,7 @@ export function HomepageShell({
             {user && requiresPasskeyEnrollment && (
               <Link
                 href="/security/passkey-setup"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-white)] px-3.5 md:px-4 text-xs md:text-sm font-bold text-[var(--bosla-color-purple-royal)] transition-colors hover:bg-[var(--bosla-color-purple-royal)] hover:text-[var(--bosla-color-white)] whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-surface)] px-3.5 md:px-4 text-xs md:text-sm font-bold text-[var(--bosla-color-purple-ink)] transition-colors hover:bg-[var(--bosla-color-purple-royal)] hover:text-[var(--bosla-color-white)] whitespace-nowrap"
               >
                 <ShieldCheck className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
                 <span>استكمال التفعيل</span>
@@ -278,7 +284,7 @@ export function HomepageShell({
                   type="button"
                   onClick={() => void handleLogout()}
                   aria-label="تسجيل الخروج"
-                  className="hidden sm:inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[rgba(190,18,60,0.35)] bg-[var(--bosla-color-white)] text-[var(--bosla-color-danger-ink)] transition-colors hover:bg-[var(--bosla-color-danger-tint)] cursor-pointer"
+                  className="hidden sm:inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[rgba(255,156,170,0.35)] bg-[var(--bosla-color-surface)] text-[var(--bosla-color-danger-ink)] transition-colors hover:bg-[var(--bosla-color-danger-tint)] cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
                 </button>
@@ -292,7 +298,7 @@ export function HomepageShell({
               aria-expanded={mobileOpen}
               aria-controls="home-mobile-drawer"
               aria-label="فتح قائمة التنقل"
-              className="inline-flex lg:hidden h-11 w-11 items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)]/92 text-[var(--bosla-color-ink)] cursor-pointer"
+              className="inline-flex lg:hidden h-11 w-11 items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] text-[var(--bosla-color-ink)] cursor-pointer"
             >
               <Menu className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
             </button>
@@ -306,7 +312,7 @@ export function HomepageShell({
           <div
             aria-hidden="true"
             onClick={closeMenu}
-            className="absolute inset-0 bg-[var(--bosla-color-ink)]/45 backdrop-blur-sm"
+            className="absolute inset-0 bg-[#050920]/75 backdrop-blur-sm"
           />
           <aside
             id="home-mobile-drawer"
@@ -314,12 +320,12 @@ export function HomepageShell({
             aria-modal="true"
             aria-label="قائمة التنقل السريع"
             data-lenis-prevent
-            className="relative flex h-full w-[min(86vw,340px)] flex-col justify-between overflow-y-auto overscroll-contain border-e border-[var(--bosla-home-border)] bg-[var(--bosla-color-blue-light)] p-5 text-[var(--bosla-color-ink)]"
+            className="relative flex h-full w-[min(86vw,340px)] flex-col justify-between overflow-y-auto overscroll-contain border-e border-[var(--bosla-home-border)] bg-[var(--bosla-navy-primary)] p-5 text-[var(--bosla-color-ink)]"
           >
             <div className="space-y-6">
               <div className="flex items-center justify-between border-b border-[var(--bosla-home-divider)] pb-4">
                 <div className="flex items-center gap-2.5">
-                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--bosla-color-ink)] p-1.5">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-1.5">
                     <img
                       src="/images/brand/bosla-logo.webp"
                       alt="شعار أكاديمية بوصلة"
@@ -328,7 +334,7 @@ export function HomepageShell({
                       className="h-full w-full object-contain"
                     />
                   </span>
-                  <span className="font-bold text-sm bosla-display-font text-[var(--bosla-color-ink)]">
+                  <span className="font-bold text-sm bosla-display-font text-[var(--bosla-color-white)]">
                     أكاديمية بوصلة
                   </span>
                 </div>
@@ -337,7 +343,7 @@ export function HomepageShell({
                   type="button"
                   onClick={closeMenu}
                   aria-label="إغلاق القائمة"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)] text-[var(--bosla-color-ink)]"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] text-[var(--bosla-color-ink)]"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -352,27 +358,35 @@ export function HomepageShell({
                     key={item.href}
                     href={item.href}
                     onClick={(e) => handleAnchorNav(e, item.href, true)}
-                    className="flex min-h-[48px] items-center justify-between px-2 text-sm font-bold text-[var(--bosla-color-ink)] hover:bg-[var(--bosla-color-white)]/65 hover:text-[var(--bosla-color-purple-royal)]"
+                    className="flex min-h-[48px] items-center justify-between px-2 text-sm font-bold text-[var(--bosla-color-ink)] hover:bg-[var(--bosla-color-surface)] hover:text-white"
                   >
                     <span>{item.label}</span>
-                    <ArrowLeft className="h-4 w-4 text-[var(--bosla-color-purple-royal)]" strokeWidth={1.8} aria-hidden="true" />
+                    <ArrowLeft className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" strokeWidth={1.8} aria-hidden="true" />
                   </a>
                 ))}
                 <Link
                   href="/courses"
                   onClick={() => setMobileOpen(false)}
-                  className="flex min-h-[48px] items-center justify-between px-2 text-sm font-extrabold text-[var(--bosla-color-purple-royal)] hover:bg-[var(--bosla-color-white)]/65"
+                  className="flex min-h-[48px] items-center justify-between px-2 text-sm font-extrabold text-[var(--bosla-color-purple-ink)] hover:bg-[var(--bosla-color-surface)]"
                 >
                   <span>كتالوج الكورسات الكامل</span>
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
+                  href="/partner-apply"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex min-h-[48px] items-center justify-between px-2 text-sm font-bold text-[var(--bosla-color-ink)] hover:bg-[var(--bosla-color-surface)] hover:text-white"
+                >
+                  <span>انضم كشريك نجاح</span>
+                  <ArrowLeft className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
+                </Link>
+                <Link
                   href="/careers"
                   onClick={() => setMobileOpen(false)}
-                  className="flex min-h-[48px] items-center justify-between px-2 text-sm font-bold text-[var(--bosla-color-ink-muted)] hover:bg-[var(--bosla-color-white)]/65 hover:text-[var(--bosla-color-purple-royal)]"
+                  className="flex min-h-[48px] items-center justify-between px-2 text-sm font-bold text-[var(--bosla-color-ink-muted)] hover:bg-[var(--bosla-color-surface)] hover:text-white"
                 >
                   <span>{careersLabel}</span>
-                  <ArrowLeft className="h-4 w-4 text-[var(--bosla-color-purple-royal)]" aria-hidden="true" />
+                  <ArrowLeft className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
                 </Link>
               </nav>
 
@@ -382,13 +396,13 @@ export function HomepageShell({
                   onToggleMotion();
                   setMobileOpen(false);
                 }}
-                className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-white)] px-3.5 text-xs font-extrabold text-[var(--bosla-color-ink)]"
+                className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-3.5 text-xs font-extrabold text-[var(--bosla-color-ink)]"
               >
                 <span>{motionPaused ? 'تشغيل المؤثرات الحركية' : 'وضع تقليل الحركة'}</span>
                 {motionPaused ? (
-                  <Play className="h-4 w-4 text-[var(--bosla-color-purple-royal)]" aria-hidden="true" />
+                  <Play className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
                 ) : (
-                  <Pause className="h-4 w-4 text-[var(--bosla-color-purple-royal)]" aria-hidden="true" />
+                  <Pause className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
                 )}
               </button>
             </div>
@@ -406,7 +420,7 @@ export function HomepageShell({
                   <Link
                     href="/login"
                     onClick={() => setMobileOpen(false)}
-                    className="flex min-h-[46px] w-full items-center justify-center rounded-xl border-2 border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-white)] px-4 text-sm font-bold text-[var(--bosla-color-ink)]"
+                    className="flex min-h-[46px] w-full items-center justify-center rounded-xl border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-surface)] px-4 text-sm font-bold text-[var(--bosla-color-ink)]"
                   >
                     تسجيل الدخول
                   </Link>
@@ -431,7 +445,7 @@ export function HomepageShell({
                   <button
                     type="button"
                     onClick={() => void handleLogout()}
-                    className="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[rgba(190,18,60,0.35)] bg-[var(--bosla-color-white)] text-sm font-bold text-[var(--bosla-color-danger-ink)]"
+                    className="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[rgba(255,156,170,0.35)] bg-[var(--bosla-color-surface)] text-sm font-bold text-[var(--bosla-color-danger-ink)]"
                   >
                     تسجيل الخروج
                   </button>
@@ -446,19 +460,21 @@ export function HomepageShell({
         {children}
       </main>
 
-      {/* Luminous Sky-Blue Architectural Footer with Royal-Purple Accents */}
+      {/* BOSLA Deep Navy Architectural Footer */}
       <footer
+        data-bosla-section="footer"
+        data-bosla-section-label="تذييل الموقع (Footer)"
         style={{
-          backgroundColor: 'var(--bosla-color-blue-support)',
+          backgroundColor: 'var(--bosla-navy-deep)',
           backgroundImage: 'var(--bosla-band-footer)',
         }}
-        className="border-t-2 border-[rgba(74,31,176,0.22)] text-[var(--bosla-color-ink)]"
+        className="border-t border-[var(--bosla-home-border)] text-[var(--bosla-color-ink)]"
       >
         <div className="mx-auto max-w-[1320px] px-5 py-14 sm:px-9">
           <div className="grid gap-10 border-b border-[var(--bosla-home-divider)] pb-12 md:grid-cols-12">
             <div className="md:col-span-5 space-y-4">
               <div className="flex items-center gap-3">
-                <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--bosla-color-ink)] p-2 shadow-sm">
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-2 shadow-sm">
                   <img
                     src="/images/brand/bosla-logo.webp"
                     alt="شعار أكاديمية بوصلة الرسمي"
@@ -468,10 +484,10 @@ export function HomepageShell({
                   />
                 </span>
                 <div>
-                  <p className="text-base font-extrabold text-[var(--bosla-color-ink)] bosla-display-font">
+                  <p className="text-base font-extrabold text-[var(--bosla-color-white)] bosla-display-font">
                     أكاديمية بوصلة
                   </p>
-                  <p className="text-xs font-extrabold text-[var(--bosla-color-purple-royal)]">
+                  <p className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
                     <bdi>BOSLA Academy</bdi> — التعليم التطبيقي والقيادة الميدانية
                   </p>
                 </div>
@@ -483,14 +499,14 @@ export function HomepageShell({
             </div>
 
             <div className="md:col-span-3 space-y-3">
-              <p className="text-xs font-extrabold text-[var(--bosla-color-purple-royal)]">أقسام الأكاديمية</p>
+              <p className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">أقسام الأكاديمية</p>
               <ul className="space-y-1.5 text-sm">
                 {DRAWER_ANCHORS.map((item) => (
                   <li key={item.href}>
                     <a
                       href={item.href}
                       onClick={(e) => handleAnchorNav(e, item.href)}
-                      className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] transition-colors hover:text-[var(--bosla-color-purple-royal)]"
+                      className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] transition-colors hover:text-[var(--bosla-color-purple-ink)]"
                     >
                       {item.label}
                     </a>
@@ -498,8 +514,16 @@ export function HomepageShell({
                 ))}
                 <li>
                   <Link
+                    href="/partner-apply"
+                    className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-ink)]"
+                  >
+                    {liveConfig?.partners?.ctaLabelAr || 'انضم كشريك نجاح'}
+                  </Link>
+                </li>
+                <li>
+                  <Link
                     href="/courses"
-                    className="inline-block py-1 font-extrabold text-[var(--bosla-color-purple-royal)] hover:underline"
+                    className="inline-block py-1 font-extrabold text-[var(--bosla-color-purple-ink)] hover:underline"
                   >
                     جميع الكورسات المعتمدة
                   </Link>
@@ -507,7 +531,7 @@ export function HomepageShell({
                 <li>
                   <Link
                     href="/careers"
-                    className="inline-block py-1 font-bold text-[var(--bosla-color-ink-muted)] hover:text-[var(--bosla-color-purple-royal)]"
+                    className="inline-block py-1 font-bold text-[var(--bosla-color-ink-muted)] hover:text-white"
                   >
                     {liveConfig?.footer?.careersLabelAr || 'الوظائف والانضمام إلينا'}
                   </Link>
@@ -516,14 +540,14 @@ export function HomepageShell({
             </div>
 
             <div className="md:col-span-4 space-y-3">
-              <p className="text-xs font-extrabold text-[var(--bosla-color-purple-royal)]">البوابة والاتصال</p>
+              <p className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">البوابة والاتصال</p>
               <ul className="space-y-1.5 text-sm">
                 {!user ? (
                   <>
                     <li>
                       <Link
                         href="/login"
-                        className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-royal)]"
+                        className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-ink)]"
                       >
                         تسجيل الدخول للأعضاء
                       </Link>
@@ -531,7 +555,7 @@ export function HomepageShell({
                     <li>
                       <Link
                         href="/register"
-                        className="inline-block py-1 font-extrabold text-[var(--bosla-color-purple-royal)] hover:underline"
+                        className="inline-block py-1 font-extrabold text-[var(--bosla-color-purple-ink)] hover:underline"
                       >
                         إنشاء حساب جديد
                       </Link>
@@ -541,7 +565,7 @@ export function HomepageShell({
                   <li>
                     <Link
                       href={primaryDash.href}
-                      className="inline-block py-1 font-extrabold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-royal)]"
+                      className="inline-block py-1 font-extrabold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-ink)]"
                     >
                       دخول البوابة التعليمية
                     </Link>
@@ -550,7 +574,7 @@ export function HomepageShell({
                 <li>
                   <Link
                     href={liveConfig?.footer?.verifyHref || '/certificates/verify'}
-                    className="inline-block py-1 font-bold text-[var(--bosla-color-ink-muted)] hover:text-[var(--bosla-color-purple-royal)]"
+                    className="inline-block py-1 font-bold text-[var(--bosla-color-ink-muted)] hover:text-white"
                   >
                     {liveConfig?.footer?.verifyLabelAr || 'التحقق من الشهادات والتوصيات'}
                   </Link>
@@ -571,17 +595,17 @@ export function HomepageShell({
                 <li>
                   <a
                     href={`mailto:${supportEmail}`}
-                    className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-royal)]"
+                    className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-ink)]"
                     dir="ltr"
                   >
                     {supportEmail}
                   </a>
                 </li>
                 <li className="flex flex-wrap items-center gap-4 pt-2 text-xs font-bold text-[var(--bosla-color-ink-muted)]">
-                  <Link href="/terms" className="hover:text-[var(--bosla-color-purple-royal)] underline-offset-4 hover:underline">
+                  <Link href="/terms" className="hover:text-white underline-offset-4 hover:underline">
                     الشروط والأحكام
                   </Link>
-                  <Link href="/privacy" className="hover:text-[var(--bosla-color-purple-royal)] underline-offset-4 hover:underline">
+                  <Link href="/privacy" className="hover:text-white underline-offset-4 hover:underline">
                     سياسة الخصوصية
                   </Link>
                 </li>
@@ -599,6 +623,13 @@ export function HomepageShell({
           </div>
         </div>
       </footer>
+
+      <BoslaSiteEditTrigger
+        pageKey="home"
+        onEditingActiveChange={onEditorActiveChange}
+        externalSelectedSection={externalSelectedSection}
+        onSelectSectionExternal={onSelectSectionInEditor}
+      />
     </div>
   );
 }

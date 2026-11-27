@@ -196,6 +196,9 @@ export function AdminLiveSiteEditorPanel({
         hasUnpublishedChanges: false,
       }));
       setPublishSummary('');
+      await fetch('/api/revalidate', { method: 'POST', credentials: 'include' }).catch(
+        () => {},
+      );
       pushToast('تم نشر التعديلات للزوار بنجاح!', 'success');
     } catch (err: any) {
       if (err?.status === 409 || String(err?.message || '').includes('تعارض')) {
@@ -218,6 +221,9 @@ export function AdminLiveSiteEditorPanel({
       await apiFetch<any>(
         `/admin/live-editor/rollback/${revisionId}?pageKey=home`,
         { method: 'POST' },
+      );
+      await fetch('/api/revalidate', { method: 'POST', credentials: 'include' }).catch(
+        () => {},
       );
       await loadEditorState();
       pushToast('تمت استعادة الإصدار السابق ونشره للزوار فوراً', 'success');
@@ -354,6 +360,15 @@ export function AdminLiveSiteEditorPanel({
               ) : (
                 <Badge tone="info">المسودة مطابقة للمنشور</Badge>
               )}
+              <a
+                href="/?liveEdit=1"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#5E22DC] px-3 py-1 text-xs font-extrabold text-white hover:bg-[#3002A5] transition-colors"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>فتح المحرر التفاعلي فوق الموقع (WYSIWYG)</span>
+              </a>
             </div>
             <h2 className="mt-1 text-lg font-extrabold text-slate-100">
               إدارة الصفحة الرئيسية والهيدر والفوتر والباقات بمعاينة فورية
@@ -1370,7 +1385,7 @@ export function AdminLiveSiteEditorPanel({
                       <Field label="وجهة الزر (Href)">
                         <input
                           dir="ltr"
-                          value={draftConfig.partners?.ctaHref ?? '#partner-apply'}
+                          value={draftConfig.partners?.ctaHref ?? '/partner-apply'}
                           onChange={(e) =>
                             setDraftConfig({
                               ...draftConfig,
@@ -1741,31 +1756,31 @@ export function AdminLiveSiteEditorPanel({
                       key="hero"
                       onClick={() => setActiveArea('hero')}
                       style={{
-                        backgroundImage: 'linear-gradient(180deg, #C6E2F5 0%, #ADD5F0 100%)',
+                        backgroundImage: 'linear-gradient(180deg, #0C1444 0%, #080F3A 100%)',
                       }}
-                      className={`relative cursor-pointer overflow-hidden p-5 sm:p-6 transition-all hover:ring-2 hover:ring-[#4A1FB0] ${
-                        activeArea === 'hero' ? 'ring-2 ring-[#4A1FB0]' : ''
+                      className={`relative cursor-pointer overflow-hidden p-5 sm:p-6 transition-all hover:ring-2 hover:ring-[#5E22DC] ${
+                        activeArea === 'hero' ? 'ring-2 ring-[#5E22DC]' : ''
                       }`}
                     >
-                      <div className="mx-auto max-w-md overflow-hidden rounded-xl border border-[#4A1FB0]/25 bg-white shadow-sm">
+                      <div className="mx-auto max-w-md overflow-hidden rounded-xl border border-[#D8CEFF]/25 bg-[#080F3A] shadow-sm">
                         <img
                           src={previewPosterUrl}
                           alt="معاينة بوابة الهيرو"
                           className="aspect-video w-full object-cover"
                         />
                       </div>
-                      <div className="mt-3 text-center space-y-2 max-w-xl mx-auto rounded-xl border border-[#4A1FB0]/20 bg-white/88 px-4 py-3">
-                        <h3 className="text-base sm:text-lg font-black text-[#17243D] leading-snug">
+                      <div className="mt-3 text-center space-y-2 max-w-xl mx-auto rounded-xl border border-[#D8CEFF]/25 bg-[#142660]/90 px-4 py-3">
+                        <h3 className="text-base sm:text-lg font-black text-white leading-snug">
                           {draftConfig.hero?.titleAr}
                         </h3>
-                        <p className="text-[11px] text-[#263959] leading-relaxed">
+                        <p className="text-[11px] text-[#C2C9EC] leading-relaxed">
                           {draftConfig.hero?.subtitleAr}
                         </p>
                         <div className="flex flex-wrap justify-center gap-2 pt-0.5">
-                          <span className="rounded-lg bg-[#4A1FB0] px-3 py-1 text-[11px] font-extrabold text-white">
+                          <span className="rounded-lg bg-[#5E22DC] px-3 py-1 text-[11px] font-extrabold text-white">
                             {draftConfig.hero?.primaryCtaLabelAr || 'استكشف الكورسات'}
                           </span>
-                          <span className="rounded-lg border border-[#4A1FB0]/35 bg-white px-3 py-1 text-[11px] font-bold text-[#17243D]">
+                          <span className="rounded-lg border border-white/25 bg-[#0C1444] px-3 py-1 text-[11px] font-bold text-[#EDEDFD]">
                             {draftConfig.hero?.secondaryCtaLabelAr}
                           </span>
                         </div>
@@ -1779,14 +1794,14 @@ export function AdminLiveSiteEditorPanel({
                     <div
                       key="trainers"
                       onClick={() => setActiveArea('trainers')}
-                      className={`cursor-pointer bg-gradient-to-b from-[#C6E2F5] to-[#87BFE8] p-5 text-xs space-y-1 hover:ring-2 hover:ring-[#4A1FB0] ${
-                        activeArea === 'trainers' ? 'ring-2 ring-[#4A1FB0]' : ''
+                      className={`cursor-pointer bg-gradient-to-b from-[#0C1444] to-[#080F3A] p-5 text-xs space-y-1 hover:ring-2 hover:ring-[#5E22DC] ${
+                        activeArea === 'trainers' ? 'ring-2 ring-[#5E22DC]' : ''
                       }`}
                     >
-                      <h4 className="text-sm font-extrabold text-[#17243D]">
+                      <h4 className="text-sm font-extrabold text-[#EDEDFD]">
                         {draftConfig.trainers?.titleAr || 'نخبة المدربين وخبراء الميدان'}
                       </h4>
-                      <p className="text-[#263959]">
+                      <p className="text-[#C2C9EC]">
                         شريط أفقي متواصل (Marquee) • سرعة {draftConfig.trainers?.autoSpeedSeconds ?? 32} ثانية
                       </p>
                     </div>
@@ -1798,16 +1813,16 @@ export function AdminLiveSiteEditorPanel({
                     <div
                       key="partners"
                       onClick={() => setActiveArea('partners')}
-                      className={`cursor-pointer bg-gradient-to-b from-[#ADD5F0] to-[#C6E2F5] p-5 text-xs flex items-center justify-between gap-2 hover:ring-2 hover:ring-[#4A1FB0] ${
-                        activeArea === 'partners' ? 'ring-2 ring-[#4A1FB0]' : ''
+                      className={`cursor-pointer bg-gradient-to-b from-[#080F3A] to-[#0C1444] p-5 text-xs flex items-center justify-between gap-2 hover:ring-2 hover:ring-[#5E22DC] ${
+                        activeArea === 'partners' ? 'ring-2 ring-[#5E22DC]' : ''
                       }`}
                     >
                       <div>
-                        <h4 className="text-sm font-extrabold text-[#17243D]">
+                        <h4 className="text-sm font-extrabold text-[#EDEDFD]">
                           {(!Array.isArray(draftConfig.partners) && draftConfig.partners?.titleAr) || 'شركاؤنا'}
                         </h4>
                       </div>
-                      <span className="rounded-lg bg-[#4A1FB0] px-2.5 py-1 text-[11px] font-bold text-white">
+                      <span className="rounded-lg bg-[#5E22DC] px-2.5 py-1 text-[11px] font-bold text-white">
                         {(!Array.isArray(draftConfig.partners) && draftConfig.partners?.ctaLabelAr) || 'انضم كشريك نجاح'}
                       </span>
                     </div>
@@ -1824,15 +1839,15 @@ export function AdminLiveSiteEditorPanel({
                     <div
                       key="courses"
                       onClick={() => setActiveArea('courses')}
-                      className={`cursor-pointer bg-gradient-to-b from-[#ADD5F0] to-[#87BFE8] p-5 space-y-3 hover:ring-2 hover:ring-[#4A1FB0] ${
-                        activeArea === 'courses' ? 'ring-2 ring-[#4A1FB0]' : ''
+                      className={`cursor-pointer bg-gradient-to-b from-[#080F3A] to-[#0C1444] p-5 space-y-3 hover:ring-2 hover:ring-[#5E22DC] ${
+                        activeArea === 'courses' ? 'ring-2 ring-[#5E22DC]' : ''
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <h4 className="text-sm font-extrabold text-[#17243D]">
+                        <h4 className="text-sm font-extrabold text-[#EDEDFD]">
                           الكورسات والمسارات والدبلومات ({formatNumber(previewCourses.length)})
                         </h4>
-                        <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-bold text-[#4A1FB0]">
+                        <span className="rounded-full bg-[#142660] px-2.5 py-0.5 text-[11px] font-bold text-[#D8CEFF]">
                           انقر لتخصيص الكورسات
                         </span>
                       </div>
@@ -1840,10 +1855,10 @@ export function AdminLiveSiteEditorPanel({
                         {previewCourses.slice(0, 4).map((c) => (
                           <div
                             key={c.id}
-                            className="rounded-xl border border-[#4A1FB0]/20 bg-white p-3 text-xs space-y-1"
+                            className="rounded-xl border border-white/15 bg-[#142660] p-3 text-xs space-y-1"
                           >
-                            <p className="font-extrabold text-[#17243D] truncate">{c.titleAr}</p>
-                            <p className="text-[11px] font-bold text-[#4A1FB0]">
+                            <p className="font-extrabold text-[#EDEDFD] truncate">{c.titleAr}</p>
+                            <p className="text-[11px] font-bold text-[#D8CEFF]">
                               {c.isFree ? 'مجاني' : formatEgp(c.priceCents)}
                             </p>
                           </div>
@@ -1866,20 +1881,20 @@ export function AdminLiveSiteEditorPanel({
                     <div
                       key="pricing"
                       onClick={() => setActiveArea('pricing')}
-                      className={`cursor-pointer bg-gradient-to-b from-[#87BFE8] to-[#C6E2F5] p-5 space-y-3 hover:ring-2 hover:ring-[#4A1FB0] ${
-                        activeArea === 'pricing' ? 'ring-2 ring-[#4A1FB0]' : ''
+                      className={`cursor-pointer bg-gradient-to-b from-[#0C1444] to-[#080F3A] p-5 space-y-3 hover:ring-2 hover:ring-[#5E22DC] ${
+                        activeArea === 'pricing' ? 'ring-2 ring-[#5E22DC]' : ''
                       }`}
                     >
                       <div className="text-center space-y-1">
-                        <h4 className="text-base font-extrabold text-[#17243D]">
+                        <h4 className="text-base font-extrabold text-[#EDEDFD]">
                           {draftConfig.pricing?.titleAr || 'الباقات والأسعار'}
                         </h4>
-                        <p className="text-xs text-[#263959]">
+                        <p className="text-xs text-[#C2C9EC]">
                           {draftConfig.pricing?.subtitleAr}
                         </p>
                       </div>
                       {activePlans.length === 0 ? (
-                        <p className="text-center text-xs font-bold text-[#4A1FB0]">
+                        <p className="text-center text-xs font-bold text-[#D8CEFF]">
                           (قسم الأسعار مخفي للزوار لعدم وجود باقات منشورة)
                         </p>
                       ) : (
@@ -1894,8 +1909,8 @@ export function AdminLiveSiteEditorPanel({
                                 key={pl.id}
                                 className={`rounded-2xl p-4 text-xs space-y-2 ${
                                   isFeat
-                                    ? 'bg-gradient-to-br from-[#4A1FB0] to-[#7046C8] text-white'
-                                    : 'border border-[#4A1FB0]/25 bg-white text-[#17243D]'
+                                    ? 'bg-gradient-to-br from-[#5E22DC] to-[#3002A5] text-white'
+                                    : 'border border-white/15 bg-[#142660] text-[#EDEDFD]'
                                 }`}
                               >
                                 <div className="flex items-center justify-between">
@@ -1903,13 +1918,13 @@ export function AdminLiveSiteEditorPanel({
                                     {pl.nameAr}
                                   </span>
                                   {isFeat && (
-                                    <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#4A1FB0]">
+                                    <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#3002A5]">
                                       {draftConfig.pricing?.featuredBadgeAr ||
                                         'الأكثر اختياراً'}
                                     </span>
                                   )}
                                 </div>
-                                <p className={`text-lg font-extrabold tabular-nums ${isFeat ? 'text-white' : 'text-[#4A1FB0]'}`}>
+                                <p className={`text-lg font-extrabold tabular-nums ${isFeat ? 'text-white' : 'text-[#D8CEFF]'}`}>
                                   {formatEgp(pl.priceCents)}
                                 </p>
                               </div>
@@ -1926,20 +1941,20 @@ export function AdminLiveSiteEditorPanel({
                     <div
                       key="faqs"
                       onClick={() => setActiveArea('faqs')}
-                      className={`cursor-pointer bg-gradient-to-b from-[#87BFE8] to-[#C6E2F5] p-5 space-y-2 hover:ring-2 hover:ring-[#4A1FB0] ${
-                        activeArea === 'faqs' ? 'ring-2 ring-[#4A1FB0]' : ''
+                      className={`cursor-pointer bg-gradient-to-b from-[#080F3A] to-[#0C1444] p-5 space-y-2 hover:ring-2 hover:ring-[#5E22DC] ${
+                        activeArea === 'faqs' ? 'ring-2 ring-[#5E22DC]' : ''
                       }`}
                     >
-                      <h4 className="text-sm font-extrabold text-[#17243D]">
+                      <h4 className="text-sm font-extrabold text-[#EDEDFD]">
                         الأسئلة الشائعة ({formatNumber((draftConfig.faqs ?? []).length)})
                       </h4>
                       {(draftConfig.faqs ?? []).slice(0, 2).map((f: any, i: number) => (
                         <div
                           key={f.id || i}
-                          className="rounded-xl border border-[#4A1FB0]/20 bg-white p-2.5 text-xs"
+                          className="rounded-xl border border-white/15 bg-[#142660] p-2.5 text-xs"
                         >
-                          <p className="font-bold text-[#17243D]">{f.questionAr}</p>
-                          <p className="text-[11px] text-[#263959] truncate">{f.answerAr}</p>
+                          <p className="font-bold text-[#EDEDFD]">{f.questionAr}</p>
+                          <p className="text-[11px] text-[#C2C9EC] truncate">{f.answerAr}</p>
                         </div>
                       ))}
                     </div>
@@ -1951,14 +1966,14 @@ export function AdminLiveSiteEditorPanel({
                     <div
                       key="contact"
                       onClick={() => setActiveArea('contact')}
-                      className={`cursor-pointer bg-gradient-to-b from-[#C6E2F5] to-[#ADD5F0] p-5 text-xs space-y-1 hover:ring-2 hover:ring-[#4A1FB0] ${
-                        activeArea === 'contact' ? 'ring-2 ring-[#4A1FB0]' : ''
+                      className={`cursor-pointer bg-gradient-to-b from-[#0C1444] to-[#080F3A] p-5 text-xs space-y-1 hover:ring-2 hover:ring-[#5E22DC] ${
+                        activeArea === 'contact' ? 'ring-2 ring-[#5E22DC]' : ''
                       }`}
                     >
-                      <h4 className="text-sm font-extrabold text-[#17243D]">
+                      <h4 className="text-sm font-extrabold text-[#EDEDFD]">
                         التواصل المباشر
                       </h4>
-                      <p className="text-[#263959]">
+                      <p className="text-[#C2C9EC]">
                         {draftConfig.contact?.email} • {draftConfig.contact?.phone} •{' '}
                         {draftConfig.contact?.addressAr}
                       </p>
@@ -1972,14 +1987,14 @@ export function AdminLiveSiteEditorPanel({
               {/* Preview Footer */}
               <div
                 onClick={() => setActiveArea('footer')}
-                className={`cursor-pointer bg-gradient-to-b from-[#ADD5F0] to-[#87BFE8] border-t border-[#4A1FB0]/20 px-5 py-4 text-center text-[11px] text-[#17243D] space-y-1 hover:ring-2 hover:ring-[#4A1FB0] ${
-                  activeArea === 'footer' ? 'ring-2 ring-[#4A1FB0]' : ''
+                className={`cursor-pointer bg-[#080F3A] border-t border-white/15 px-5 py-4 text-center text-[11px] text-[#EDEDFD] space-y-1 hover:ring-2 hover:ring-[#5E22DC] ${
+                  activeArea === 'footer' ? 'ring-2 ring-[#5E22DC]' : ''
                 }`}
               >
-                <p className="font-bold text-[#17243D]">
+                <p className="font-bold text-[#EDEDFD]">
                   {draftConfig.footer?.taglineAr}
                 </p>
-                <p className="text-[#263959]">{draftConfig.footer?.copyrightTextAr || draftConfig.footer?.copyrightAr}</p>
+                <p className="text-[#C2C9EC]">{draftConfig.footer?.copyrightTextAr || draftConfig.footer?.copyrightAr}</p>
               </div>
             </div>
           </Card>

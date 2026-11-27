@@ -453,6 +453,7 @@ export const adminUpdateUserProfileSchema = z.object({
   status: z.enum(['ENROLLMENT_PENDING', 'ACTIVE', 'LOCKED', 'SUSPENDED']).optional(),
   headlineAr: z.string().trim().max(180).optional().nullable(),
   bioAr: z.string().trim().max(2000).optional().nullable(),
+  avatarUrl: z.string().trim().max(500).optional().nullable(),
   newPassword: z
     .union([z.string().min(8, 'كلمة المرور الجديدة 8 أحرف على الأقل').max(128), z.literal('')])
     .optional(),

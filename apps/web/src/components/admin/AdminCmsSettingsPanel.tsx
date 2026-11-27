@@ -18,6 +18,7 @@ import {
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { Badge, Button, Card, Field, inputClassName } from '@/components/ui/primitives';
+import { AdminAppearanceSettingsCard } from './AdminAppearanceSettingsCard';
 
 /**
  * Unified Admin Full-Control CMS, SiteSettings, Student Reviews Moderation & Broadcast Notifications Panel
@@ -285,6 +286,8 @@ export function AdminCmsSettingsPanel({ courses }: { courses: any[] }) {
 
   return (
     <div className="space-y-8">
+      <AdminAppearanceSettingsCard />
+
       {/* Platform Global Settings & Broadcast Notifications */}
       <div className="grid gap-6 lg:grid-cols-2 items-stretch">
         <Card className="p-6 flex flex-col justify-between gap-4 border-[#8CA2FF]/18">

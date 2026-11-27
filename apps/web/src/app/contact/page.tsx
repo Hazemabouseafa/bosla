@@ -73,7 +73,7 @@ export default async function ContactHubPage() {
               انضم كشريك نجاح أو قدّم طلب انضمام برنامج مؤسسي مباشرة عبر نموذج الشراكات الرسمي.
             </p>
             <div className="flex flex-wrap gap-2.5">
-              <Link href="/#partner-apply">
+              <Link href="/partner-apply">
                 <Button variant="primary" size="sm">طلب شراكة مؤسسية</Button>
               </Link>
               <Link href="/careers">

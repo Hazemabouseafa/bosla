@@ -561,45 +561,82 @@ details[open] summary .bosla-chevron {
 }
 
 /* =========================================================================
-   CREATIVE REDESIGN SCOPES (STRICT ROUTE ISOLATION)
-   1. .bosla-home-scope   -> Approved Living Threshold (Alexandria + IBM Plex Arabic)
-   2. .bosla-admin-scope  -> Architectural Cobalt Operations Ledger (Readex Pro)
-   Non-scoped member portals preserve IBM Plex Sans Arabic and original visuals.
-   ========================================================================= */
-
-/* =========================================================================
-   PUBLIC WEBSITE ROYAL PURPLE SCOPE (STRICTLY ISOLATED FROM ROLE DASHBOARDS)
-   Dashboards (/admin, /instructor, /student, /seller, /org, /support) stay
-   100% visually unchanged outside .bosla-public-scope.
+   PUBLIC WEBSITE BOSLA NAVY IDENTITY SCOPE
+   (Primary Navy #0C1444 / Deep #080F3A / Surface #142660 / Purple #5E22DC)
+   Strictly isolated from .bosla-dash-root Light/Dark toggle & .bosla-admin-scope
    ========================================================================= */
 .bosla-public-scope {
   color-scheme: dark;
-  --bosla-pub-accent: #4a1fb0;
-  --bosla-pub-accent-hover: #5e2cd6;
-  --bosla-pub-accent-active: #2f1675;
-  --bosla-pub-accent-text: #c084fc;
-  --bosla-pub-accent-ink: #e9d5ff;
-  --bosla-pub-accent-soft: rgba(74, 31, 176, 0.22);
-  --bosla-pub-accent-border: rgba(192, 132, 252, 0.38);
-  --bosla-pub-focus: #c084fc;
-  font-family: var(--font-ibm-arabic), system-ui, sans-serif;
+  --bosla-navy-primary: var(--bosla-pub-navy-primary, #0c1444);
+  --bosla-navy-deep: var(--bosla-pub-navy-deep, #080f3a);
+  --bosla-navy-surface: var(--bosla-pub-navy-surface, #142660);
+  --bosla-purple-royal: var(--bosla-pub-purple-royal, #5e22dc);
+  --bosla-purple-deep: var(--bosla-pub-purple-deep, #3002a5);
+  --bosla-soft-white: var(--bosla-pub-text-soft-white, #ededfd);
+  --bosla-text-muted: #c2c9ec;
+  --bosla-purple-ink: #d8ceff;
+
+  --bosla-pub-accent: var(--bosla-purple-royal);
+  --bosla-pub-accent-hover: #6d33e6;
+  --bosla-pub-accent-active: var(--bosla-purple-deep);
+  --bosla-pub-accent-text: #d8ceff;
+  --bosla-pub-accent-ink: #ededfd;
+  --bosla-pub-accent-soft: rgba(94, 34, 220, 0.22);
+  --bosla-pub-accent-border: rgba(216, 206, 255, 0.34);
+  --bosla-pub-focus: #d8ceff;
+
+  /* Inherited tokens for subpage components inside PublicPageLayout & BoslaPartnerApplySection */
+  --bosla-canvas: var(--bosla-navy-deep);
+  --bosla-bg-void: var(--bosla-navy-deep);
+  --bosla-bg-deep: var(--bosla-navy-primary);
+  --bosla-bg-surface: var(--bosla-navy-surface);
+  --bosla-bg-surface-hover: #1b3178;
+  --bosla-border-subtle: rgba(237, 237, 253, 0.15);
+  --bosla-text-primary: var(--bosla-soft-white);
+  --bosla-text-secondary: var(--bosla-text-muted);
+  --bosla-royal-purple: var(--bosla-purple-royal);
+  --bosla-deep-purple: var(--bosla-purple-deep);
+
+  --bosla-color-surface: var(--bosla-navy-surface);
+  --bosla-color-surface-elevated: #1b3178;
+  --bosla-color-purple-royal: var(--bosla-purple-royal);
+  --bosla-color-purple-support: var(--bosla-purple-deep);
+  --bosla-color-purple-deep: var(--bosla-purple-deep);
+  --bosla-color-purple-soft: rgba(94, 34, 220, 0.22);
+  --bosla-color-purple-ink: #d8ceff;
+  --bosla-color-white: #ffffff;
+  --bosla-color-ink: var(--bosla-soft-white);
+  --bosla-color-ink-muted: var(--bosla-text-muted);
+  --bosla-color-success-bg: #77e2b5;
+  --bosla-color-success-tint: rgba(15, 92, 78, 0.28);
+  --bosla-color-danger-ink: #ff9caa;
+  --bosla-color-danger-tint: rgba(190, 18, 60, 0.22);
+  --bosla-home-border: rgba(237, 237, 253, 0.14);
+  --bosla-home-border-strong: rgba(216, 206, 255, 0.42);
+  --bosla-home-divider: rgba(237, 237, 253, 0.11);
+  --bosla-band-partners: linear-gradient(180deg, var(--bosla-navy-primary) 0%, var(--bosla-navy-deep) 100%);
+  --bosla-gradient-purple: linear-gradient(135deg, var(--bosla-purple-royal) 0%, var(--bosla-purple-deep) 100%);
+
+  font-family: var(--bosla-pub-font-body, var(--font-ibm-arabic), system-ui, sans-serif);
   font-synthesis: none;
-  background-color: #050a24;
-  color: #eef0ff;
+  font-size-adjust: from-font;
+  background-color: var(--bosla-navy-deep);
+  color: var(--bosla-soft-white);
 }
 
 .bosla-public-scope h1,
 .bosla-public-scope h2,
 .bosla-public-scope h3,
 .bosla-public-scope .bosla-display-font {
-  font-family: var(--font-alexandria), var(--font-ibm-arabic), sans-serif;
+  font-family: var(--bosla-pub-font-heading, var(--font-ibm-arabic), system-ui, sans-serif);
   font-synthesis: none;
   letter-spacing: 0 !important;
   text-wrap: balance;
 }
 
 .bosla-public-scope h1 {
-  line-height: 1.38 !important;
+  line-height: 1.3 !important;
+  font-size: calc(clamp(1.75rem, 3.6vw, 3.1rem) * var(--bosla-pub-heading-scale, 1));
 }
 
 .bosla-public-scope p {
@@ -612,64 +649,94 @@ details[open] summary .bosla-chevron {
 }
 
 .bosla-public-scope :where(input, select, textarea):focus {
-  border-color: var(--bosla-pub-accent-text);
-  box-shadow: 0 0 0 2px rgba(107, 33, 168, 0.28);
+  border-color: var(--bosla-purple-ink);
+  box-shadow: 0 0 0 3px rgba(94, 34, 220, 0.28);
 }
 
 .bosla-public-scope .bosla-ui-btn-primary {
-  background-color: var(--bosla-pub-accent);
+  background-color: var(--bosla-purple-royal);
   color: #ffffff;
-  border: 1px solid rgba(192, 132, 252, 0.42);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(216, 206, 255, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 .bosla-public-scope .bosla-ui-btn-primary:hover:not(:disabled) {
-  background-color: var(--bosla-pub-accent-hover);
+  background-color: var(--bosla-purple-deep);
 }
 
 .bosla-public-scope .bosla-ui-btn-primary:active:not(:disabled) {
-  background-color: var(--bosla-pub-accent-active);
+  background-color: var(--bosla-purple-deep);
 }
 
 .bosla-public-scope .bosla-ui-btn-gold {
   background-color: var(--bosla-pub-accent-soft);
   color: var(--bosla-pub-accent-ink);
   border: 1px solid var(--bosla-pub-accent-border);
-  box-shadow: inset 0 1px 0 rgba(192, 132, 252, 0.16);
+  box-shadow: inset 0 1px 0 rgba(216, 206, 255, 0.16);
 }
 
 .bosla-public-scope .bosla-ui-btn-gold:hover:not(:disabled) {
-  background-color: rgba(126, 34, 206, 0.28);
-  border-color: var(--bosla-pub-accent-text);
+  background-color: rgba(94, 34, 220, 0.34);
+  border-color: var(--bosla-purple-ink);
 }
 
 .bosla-public-scope .bosla-ui-btn-outline:hover:not(:disabled) {
-  border-color: var(--bosla-pub-accent-border);
-  background-color: rgba(15, 26, 74, 0.96);
+  border-color: rgba(216, 206, 255, 0.45);
+  background-color: var(--bosla-navy-surface);
 }
 
 .bosla-public-scope .bosla-ui-badge-info,
 .bosla-public-scope .bosla-ui-badge-purple {
-  background-color: rgba(107, 33, 168, 0.2);
-  color: #e9d5ff;
-  border-color: rgba(192, 132, 252, 0.36);
+  background-color: rgba(94, 34, 220, 0.22);
+  color: #d8ceff;
+  border-color: rgba(216, 206, 255, 0.34);
 }
 
 .bosla-public-scope .bosla-ui-skeleton {
   animation: none !important;
-  background-color: rgba(24, 38, 110, 0.65);
+  background-color: rgba(20, 38, 96, 0.72);
 }
 
 .bosla-public-scope .scroll-progress-bar {
-  background-color: var(--bosla-pub-accent-text);
+  background-color: var(--bosla-purple-royal);
+}
+
+.bosla-public-scope .bosla-liquid-glass,
+.bosla-public-scope .bosla-liquid-glass-portal {
+  background: var(--bosla-navy-surface);
+  border-color: rgba(237, 237, 253, 0.14);
+}
+
+/* Harmonize legacy hardcoded indigo subpage utilities cleanly within public scope only */
+.bosla-public-scope [class*='bg-[#050A24]']:not([data-bosla-editor-chrome]) {
+  background-color: var(--bosla-navy-deep);
+}
+
+.bosla-public-scope [class*='bg-[#070D2B]']:not([data-bosla-editor-chrome]) {
+  background-color: var(--bosla-navy-primary);
+}
+
+.bosla-public-scope [class*='bg-[#0B1440]']:not([data-bosla-editor-chrome]),
+.bosla-public-scope [class*='bg-[#0F1A4A]']:not([data-bosla-editor-chrome]),
+.bosla-public-scope [class*='bg-[#09123A]']:not([data-bosla-editor-chrome]) {
+  background-color: var(--bosla-navy-surface);
+}
+
+.bosla-public-scope [class*='text-[#EEF0FF]']:not([data-bosla-editor-chrome]) {
+  color: var(--bosla-soft-white);
+}
+
+.bosla-public-scope [class*='text-[#A9B1E0]']:not([data-bosla-editor-chrome]),
+.bosla-public-scope [class*='text-[#C2CAF2]']:not([data-bosla-editor-chrome]) {
+  color: var(--bosla-text-muted);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .bosla-public-scope .bosla-card-hover:hover {
-    border-color: rgba(192, 132, 252, 0.42);
-    background-color: #101b52;
+    border-color: rgba(216, 206, 255, 0.42);
+    background-color: #182e74;
     transform: translate3d(0, -2px, 0);
-    box-shadow: 0 16px 36px -14px rgba(3, 7, 28, 0.72), inset 0 1px 0 rgba(233, 213, 255, 0.12);
+    box-shadow: 0 18px 38px -16px rgba(4, 8, 30, 0.78), inset 0 1px 0 rgba(237, 237, 253, 0.12);
   }
 }
 
@@ -679,62 +746,64 @@ html.lenis {
 }
 
 .bosla-home-scope {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* Unified BOSLA Homepage Design Tokens (60% Sky Blue / 25% Royal Purple / 15% White) */
-  --bosla-color-blue-primary: #add5f0;
-  --bosla-color-blue-support: #87bfe8;
-  --bosla-color-blue-light: #c6e2f5;
-  --bosla-color-purple-royal: #4a1fb0;
-  --bosla-color-purple-support: #7046c8;
-  --bosla-color-purple-deep: #371588;
-  --bosla-color-purple-soft: #ebe4fb;
+  /* Unified BOSLA Navy Design Tokens (#0C1444 / #080F3A / #142660 / #5E22DC / #3002A5 / #EDEDFD / #FFFFFF) */
+  --bosla-color-blue-primary: var(--bosla-navy-primary);
+  --bosla-color-blue-support: var(--bosla-navy-deep);
+  --bosla-color-blue-light: var(--bosla-navy-surface);
+  --bosla-color-surface: var(--bosla-navy-surface);
+  --bosla-color-surface-elevated: #1b3178;
+  --bosla-color-purple-royal: var(--bosla-purple-royal);
+  --bosla-color-purple-support: var(--bosla-purple-deep);
+  --bosla-color-purple-deep: var(--bosla-purple-deep);
+  --bosla-color-purple-soft: rgba(94, 34, 220, 0.22);
+  --bosla-color-purple-ink: #d8ceff;
   --bosla-color-white: #ffffff;
-  --bosla-color-ink: #17243d;
-  --bosla-color-ink-muted: #263959;
-  --bosla-color-success-bg: #0f5c4e;
-  --bosla-color-success-tint: #f0fdfa;
-  --bosla-color-danger-ink: #be123c;
-  --bosla-color-danger-tint: #fff1f2;
-  --bosla-color-gold: #9a5b00;
+  --bosla-color-ink: var(--bosla-soft-white);
+  --bosla-color-ink-muted: #c2c9ec;
+  --bosla-color-success-bg: #77e2b5;
+  --bosla-color-success-tint: rgba(15, 92, 78, 0.28);
+  --bosla-color-danger-ink: #ff9caa;
+  --bosla-color-danger-tint: rgba(190, 18, 60, 0.22);
+  --bosla-color-gold: #f5b94a;
 
   /* Semantic Surface & Border Tokens */
-  --bosla-home-bg: var(--bosla-color-blue-primary);
-  --bosla-home-bg-support: var(--bosla-color-blue-support);
-  --bosla-home-bg-soft: var(--bosla-color-blue-light);
-  --bosla-home-card: var(--bosla-color-white);
-  --bosla-home-accent: var(--bosla-color-purple-royal);
-  --bosla-home-accent-soft: var(--bosla-color-purple-support);
-  --bosla-home-border: rgba(74, 31, 176, 0.22);
-  --bosla-home-border-strong: rgba(74, 31, 176, 0.42);
-  --bosla-home-divider: rgba(23, 36, 61, 0.12);
+  --bosla-home-bg: var(--bosla-navy-deep);
+  --bosla-home-bg-support: var(--bosla-navy-primary);
+  --bosla-home-bg-soft: var(--bosla-navy-surface);
+  --bosla-home-card: var(--bosla-navy-surface);
+  --bosla-home-accent: var(--bosla-purple-royal);
+  --bosla-home-accent-soft: var(--bosla-purple-deep);
+  --bosla-home-border: rgba(237, 237, 253, 0.14);
+  --bosla-home-border-strong: rgba(216, 206, 255, 0.42);
+  --bosla-home-divider: rgba(237, 237, 253, 0.11);
 
-  /* Seamless Band Gradients (match adjacent edge stops to eliminate harsh cuts) */
-  --bosla-band-courses: linear-gradient(180deg, var(--bosla-color-blue-primary) 0%, var(--bosla-color-blue-support) 100%);
-  --bosla-band-pricing: linear-gradient(180deg, var(--bosla-color-blue-support) 0%, var(--bosla-color-blue-primary) 55%, var(--bosla-color-blue-light) 100%);
-  --bosla-band-trainers: linear-gradient(180deg, var(--bosla-color-blue-light) 0%, var(--bosla-color-blue-support) 100%);
-  --bosla-band-testimonials: linear-gradient(180deg, var(--bosla-color-blue-support) 0%, var(--bosla-color-blue-primary) 100%);
-  --bosla-band-partners: linear-gradient(180deg, var(--bosla-color-blue-primary) 0%, var(--bosla-color-blue-light) 100%);
-  --bosla-band-partner-apply: linear-gradient(180deg, var(--bosla-color-blue-light) 0%, var(--bosla-color-blue-support) 100%);
-  --bosla-band-faq: linear-gradient(180deg, var(--bosla-color-blue-support) 0%, var(--bosla-color-blue-light) 100%);
-  --bosla-band-contact: linear-gradient(180deg, var(--bosla-color-blue-light) 0%, var(--bosla-color-blue-primary) 100%);
-  --bosla-band-footer: linear-gradient(180deg, var(--bosla-color-blue-primary) 0%, var(--bosla-color-blue-support) 100%);
-  --bosla-gradient-purple: linear-gradient(135deg, var(--bosla-color-purple-royal) 0%, var(--bosla-color-purple-support) 100%);
+  /* Seamless Navy Band Gradients (matched edge stops eliminate any hard seam) */
+  --bosla-band-courses: linear-gradient(180deg, var(--bosla-navy-deep) 0%, var(--bosla-navy-primary) 100%);
+  --bosla-band-pricing: linear-gradient(180deg, var(--bosla-navy-primary) 0%, var(--bosla-navy-deep) 55%, var(--bosla-navy-primary) 100%);
+  --bosla-band-trainers: linear-gradient(180deg, var(--bosla-navy-primary) 0%, var(--bosla-navy-deep) 100%);
+  --bosla-band-testimonials: linear-gradient(180deg, var(--bosla-navy-deep) 0%, var(--bosla-navy-primary) 100%);
+  --bosla-band-partners: linear-gradient(180deg, var(--bosla-navy-primary) 0%, var(--bosla-navy-deep) 100%);
+  --bosla-band-faq: linear-gradient(180deg, var(--bosla-navy-deep) 0%, var(--bosla-navy-primary) 100%);
+  --bosla-band-contact: linear-gradient(180deg, var(--bosla-navy-primary) 0%, var(--bosla-navy-deep) 100%);
+  --bosla-band-footer: linear-gradient(180deg, var(--bosla-navy-deep) 0%, #050a28 100%);
+  --bosla-gradient-purple: linear-gradient(135deg, var(--bosla-purple-royal) 0%, var(--bosla-purple-deep) 100%);
 
   /* Compatibility mappings for shared .bosla-public-scope tokens inside / */
-  --bosla-pub-accent: var(--bosla-color-purple-royal);
-  --bosla-pub-accent-hover: var(--bosla-color-purple-support);
-  --bosla-pub-accent-active: var(--bosla-color-purple-deep);
-  --bosla-pub-accent-text: var(--bosla-color-purple-royal);
-  --bosla-pub-accent-ink: var(--bosla-color-purple-deep);
-  --bosla-pub-accent-soft: var(--bosla-color-purple-soft);
+  --bosla-pub-accent: var(--bosla-purple-royal);
+  --bosla-pub-accent-hover: var(--bosla-purple-deep);
+  --bosla-pub-accent-active: var(--bosla-purple-deep);
+  --bosla-pub-accent-text: #d8ceff;
+  --bosla-pub-accent-ink: var(--bosla-soft-white);
+  --bosla-pub-accent-soft: rgba(94, 34, 220, 0.24);
   --bosla-pub-accent-border: var(--bosla-home-border-strong);
-  --bosla-pub-focus: var(--bosla-color-purple-royal);
+  --bosla-pub-focus: #d8ceff;
 
-  font-family: var(--font-ibm-arabic), system-ui, sans-serif;
+  font-family: var(--bosla-pub-font-body, var(--font-ibm-arabic), system-ui, sans-serif);
   font-synthesis: none;
-  background-color: var(--bosla-color-blue-primary);
-  color: var(--bosla-color-ink);
+  background-color: var(--bosla-navy-deep);
+  color: var(--bosla-soft-white);
   --threshold-gutter: clamp(18px, 4vw, 52px);
 }
 
@@ -742,7 +811,7 @@ html.lenis {
 .bosla-home-scope h2,
 .bosla-home-scope h3,
 .bosla-home-scope .bosla-display-font {
-  font-family: var(--font-alexandria), var(--font-ibm-arabic), sans-serif;
+  font-family: var(--bosla-pub-font-heading, var(--font-ibm-arabic), system-ui, sans-serif);
   font-synthesis: none;
   letter-spacing: 0 !important;
   text-wrap: balance;
@@ -758,43 +827,40 @@ html.lenis {
 }
 
 .bosla-home-scope ::selection {
-  background-color: var(--bosla-color-purple-royal);
+  background-color: var(--bosla-purple-royal);
   color: var(--bosla-color-white);
 }
 
 .bosla-home-scope :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2.5px solid var(--bosla-color-purple-royal);
+  outline: 2.5px solid var(--bosla-purple-ink);
   outline-offset: 2px;
 }
 
 .bosla-home-scope :where(input, select, textarea):focus {
-  border-color: var(--bosla-color-purple-royal);
-  box-shadow: 0 0 0 3px rgba(74, 31, 176, 0.16);
+  border-color: var(--bosla-purple-ink);
+  box-shadow: 0 0 0 3px rgba(94, 34, 220, 0.28);
 }
 
 .bosla-home-scope .bosla-ui-badge-info,
 .bosla-home-scope .bosla-ui-badge-purple {
-  background-color: var(--bosla-color-purple-soft);
-  color: var(--bosla-color-purple-royal);
-  border-color: var(--bosla-home-border);
+  background-color: rgba(94, 34, 220, 0.24);
+  color: #e4dcff;
+  border-color: var(--bosla-home-border-strong);
 }
 
 .bosla-home-scope .bosla-card-hover:hover {
-  border-color: var(--bosla-color-purple-royal) !important;
-  background-color: var(--bosla-color-white) !important;
+  border-color: rgba(216, 206, 255, 0.45) !important;
+  background-color: var(--bosla-color-surface-elevated) !important;
   transform: translate3d(0, -3px, 0);
-  box-shadow: 0 18px 36px -20px rgba(23, 36, 61, 0.2);
+  box-shadow: 0 20px 42px -18px rgba(4, 8, 28, 0.72);
 }
 
-/* Instant Hero CSS Mesh Fallback (frame 0 + no-WebGL + Reduced Motion fallback) */
+/* Instant Hero CSS Navy Fallback (frame 0 + Reduced Motion fallback) */
 .bosla-hero-mesh-fallback {
-  background-color: var(--bosla-color-blue-primary);
+  background-color: var(--bosla-navy-deep);
   background-image:
-    radial-gradient(48% 42% at 14% 22%, rgba(112, 70, 200, 0.3) 0%, transparent 72%),
-    radial-gradient(46% 42% at 86% 24%, rgba(74, 31, 176, 0.22) 0%, transparent 72%),
-    radial-gradient(56% 44% at 50% 62%, rgba(255, 255, 255, 0.56) 0%, transparent 72%),
-    radial-gradient(58% 48% at 22% 84%, rgba(135, 191, 232, 0.72) 0%, transparent 76%),
-    linear-gradient(180deg, var(--bosla-color-blue-light) 0%, var(--bosla-color-blue-primary) 58%, var(--bosla-color-blue-support) 100%);
+    radial-gradient(50% 44% at 50% 30%, rgba(94, 34, 220, 0.22) 0%, transparent 72%),
+    linear-gradient(180deg, var(--bosla-navy-primary) 0%, var(--bosla-navy-deep) 100%);
 }
 
 /* Scroll-Driven Architectural Door Hero Stage */
@@ -802,7 +868,7 @@ html.lenis {
 .bosla-door-hero-stage {
   position: relative;
   width: 100%;
-  background-color: var(--bosla-color-blue-primary);
+  background-color: var(--bosla-navy-deep);
 }
 
 @media (min-width: 1024px) {
@@ -817,12 +883,13 @@ html.lenis {
 .bosla-hero-door-media {
   object-fit: contain;
   object-position: center center;
+  filter: none !important;
 }
 
 @media (min-width: 1024px) and (min-aspect-ratio: 6/5) {
   .bosla-hero-door-media {
     object-fit: cover;
-    object-position: 50% 18%;
+    object-position: 50% 20%;
   }
 }
 
@@ -834,49 +901,59 @@ html.lenis {
   transform-origin: center center;
   will-change: transform, opacity;
   box-shadow:
-    0 18px 36px -14px rgba(23, 36, 61, 0.22),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+    0 18px 36px -14px rgba(4, 8, 28, 0.55),
+    inset 0 1px 0 0 rgba(237, 237, 253, 0.14);
 }
 
-/* Native <dialog> (Trainer Detail Modal) Tokenized Surface */
+/* Native <dialog> (Trainer Detail Modal) Tokenized Navy Surface */
 .bosla-home-scope dialog,
 .bosla-home-scope dialog.bosla-liquid-glass {
-  background: var(--bosla-color-white) !important;
+  background: var(--bosla-navy-primary) !important;
   background-image: none !important;
-  color: var(--bosla-color-ink) !important;
+  color: var(--bosla-soft-white) !important;
   border: 1.5px solid var(--bosla-home-border-strong) !important;
-  box-shadow: 0 28px 64px -20px rgba(23, 36, 61, 0.28) !important;
+  box-shadow: 0 28px 64px -18px rgba(4, 8, 30, 0.85) !important;
 }
 
 .bosla-home-scope dialog::backdrop {
-  background: rgba(23, 36, 61, 0.52);
-  backdrop-filter: blur(4px);
+  background: rgba(5, 9, 32, 0.78);
+  backdrop-filter: blur(6px);
 }
 
 .bosla-home-scope dialog > div:first-child {
-  background-color: var(--bosla-color-blue-light);
+  background-color: var(--bosla-navy-surface);
   border-bottom-color: var(--bosla-home-border);
-  color: var(--bosla-color-ink);
+  color: var(--bosla-soft-white);
 }
 
 .bosla-home-scope dialog > div:first-child h2 {
-  color: var(--bosla-color-ink);
+  color: var(--bosla-soft-white);
 }
 
 .bosla-home-scope dialog > div:first-child button {
-  background-color: var(--bosla-color-white);
-  border-color: var(--bosla-home-border);
-  color: var(--bosla-color-ink);
+  background-color: var(--bosla-navy-primary);
+  border-color: var(--bosla-home-border-strong);
+  color: var(--bosla-soft-white);
 }
 
 .bosla-home-scope dialog > div:first-child button:hover {
-  border-color: var(--bosla-color-purple-royal);
-  background-color: var(--bosla-color-purple-royal);
+  border-color: var(--bosla-purple-royal);
+  background-color: var(--bosla-purple-royal);
   color: var(--bosla-color-white);
 }
 
 .bosla-home-scope dialog > div:last-child {
-  color: var(--bosla-color-ink);
+  color: var(--bosla-soft-white);
+}
+
+/* Smooth offsets while On-Site Contextual Visual Editor Toolbar is active */
+html[data-bosla-editing] .bosla-public-scope > header,
+html[data-bosla-editing] [data-bosla-section='header'] > header {
+  top: 52px !important;
+}
+
+html[data-bosla-editing] main#main-content {
+  padding-top: 52px;
 }
 
 @media (forced-colors: active) {
