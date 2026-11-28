@@ -1,0 +1,118 @@
+{
+  "executedAt": "2026-11-28T12:43:33.010Z",
+  "environment": "local-production-next-start",
+  "homepagePerformance": {
+    "ttfbMs": 70,
+    "domContentLoadedMs": 998,
+    "loadEventMs": 1155,
+    "fcpMs": 516,
+    "cls": 0.0031,
+    "lcpMs": 516,
+    "lcpTag": "IMG",
+    "domNodeCount": 1310,
+    "lang": "ar",
+    "dir": "rtl",
+    "horizontalOverflowDesktop": false,
+    "bodyFontFamily": "\"IBM Plex Sans Arabic\", \"IBM Plex Sans Arabic Fallback\", \"IBM Plex Sans Arabic\", system-ui, sans-serif",
+    "scriptRequestsCount": 76,
+    "totalScriptContentLengthBytes": 2840,
+    "fontRequestsCount": 40,
+    "loadedFonts": [
+      "/_next/static/media/17efc7caebbb6a73-s.p.woff2",
+      "/_next/static/media/79d9077e4fd7eddc-s.p.woff2",
+      "/_next/static/media/b729ad8c86c7d641-s.p.woff2",
+      "/_next/static/media/fb66eb17bf011c3b-s.p.woff2",
+      "/_next/static/media/99dc19e540dbb87b-s.p.woff2",
+      "/_next/static/media/f022b1629605b85c-s.p.woff2",
+      "/_next/static/media/9da48a48bf6500f8-s.p.woff2",
+      "/_next/static/media/e4efb0298547fad0-s.p.woff2",
+      "/_next/static/media/9da48a48bf6500f8-s.p.woff2",
+      "/_next/static/media/17efc7caebbb6a73-s.p.woff2",
+      "/_next/static/media/f022b1629605b85c-s.p.woff2",
+      "/_next/static/media/b729ad8c86c7d641-s.p.woff2",
+      "/_next/static/media/e4efb0298547fad0-s.p.woff2",
+      "/_next/static/media/79d9077e4fd7eddc-s.p.woff2",
+      "/_next/static/media/fb66eb17bf011c3b-s.p.woff2",
+      "/_next/static/media/99dc19e540dbb87b-s.p.woff2",
+      "/_next/static/media/9da48a48bf6500f8-s.p.woff2",
+      "/_next/static/media/17efc7caebbb6a73-s.p.woff2",
+      "/_next/static/media/f022b1629605b85c-s.p.woff2",
+      "/_next/static/media/b729ad8c86c7d641-s.p.woff2",
+      "/_next/static/media/e4efb0298547fad0-s.p.woff2",
+      "/_next/static/media/79d9077e4fd7eddc-s.p.woff2",
+      "/_next/static/media/fb66eb17bf011c3b-s.p.woff2",
+      "/_next/static/media/99dc19e540dbb87b-s.p.woff2",
+      "/_next/static/media/9da48a48bf6500f8-s.p.woff2",
+      "/_next/static/media/17efc7caebbb6a73-s.p.woff2",
+      "/_next/static/media/f022b1629605b85c-s.p.woff2",
+      "/_next/static/media/b729ad8c86c7d641-s.p.woff2",
+      "/_next/static/media/e4efb0298547fad0-s.p.woff2",
+      "/_next/static/media/79d9077e4fd7eddc-s.p.woff2",
+      "/_next/static/media/fb66eb17bf011c3b-s.p.woff2",
+      "/_next/static/media/99dc19e540dbb87b-s.p.woff2",
+      "/_next/static/media/9da48a48bf6500f8-s.p.woff2",
+      "/_next/static/media/17efc7caebbb6a73-s.p.woff2",
+      "/_next/static/media/f022b1629605b85c-s.p.woff2",
+      "/_next/static/media/b729ad8c86c7d641-s.p.woff2",
+      "/_next/static/media/e4efb0298547fad0-s.p.woff2",
+      "/_next/static/media/79d9077e4fd7eddc-s.p.woff2",
+      "/_next/static/media/fb66eb17bf011c3b-s.p.woff2",
+      "/_next/static/media/99dc19e540dbb87b-s.p.woff2"
+    ],
+    "videoRequests": [
+      {
+        "url": "/videos/bosla-door-hero-desktop.mp4",
+        "status": 206,
+        "contentLength": 4160115
+      },
+      {
+        "url": "/videos/bosla-door-hero-mobile.mp4",
+        "status": 206,
+        "contentLength": 829742
+      }
+    ]
+  },
+  "securityHeadersOnNextHome": {
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "x-content-type-options": null,
+    "strict-transport-security": null,
+    "referrer-policy": null
+  },
+  "accessibilityAndRtl": {
+    "desktop": {
+      "mainCount": 1,
+      "h1Count": 1,
+      "hasSkipLink": true,
+      "firstTabTargetTag": "A",
+      "firstTabTargetClass": "visually-hidden focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[90] focus:rounded-lg focus:bg-[var(--bosla-color-purple-royal)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-[var(--bosla-color-white)]",
+      "imgCount": 46,
+      "imgsMissingAlt": 0,
+      "buttonCount": 16,
+      "unnamedButtons": 0
+    },
+    "mobileOverflowHome": false,
+    "loginFormLabels": {
+      "visibleInputs": 2,
+      "unlabeledInputs": 0
+    }
+  },
+  "uxAndSecurityChecks": {
+    "visitorLiveTriggerCount": 0,
+    "leakedEditorChunk": false,
+    "partnerCtaHref": "/partner-apply",
+    "unauthRevalidateStatus": 401,
+    "studentRevalidateStatus": 403,
+    "studentVisitingInstructorPageUrl": "http://localhost:3000/instructor",
+    "privacyPageRendersHardcodedTextOnly": true,
+    "consoleErrorsCount": 4,
+    "pageErrorsCount": 0,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "pageErrors": []
+  }
+}

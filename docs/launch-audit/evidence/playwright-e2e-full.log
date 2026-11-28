@@ -1,0 +1,430 @@
+﻿[WebServer] (node:7528) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+[WebServer] (Use `Antigravity --trace-deprecation ...` to show where the warning was created)
+[WebServer] [e2e-server] NestJS API listening on http://127.0.0.1:4100
+[WebServer] [e2e-server] Warmed up catalog/home HTTP 200
+[WebServer]    ▲ Next.js 15.5.29
+[WebServer]    - Local:        http://localhost:3000
+[WebServer]    - Network:      http://localhost:3000
+[WebServer] 
+[WebServer]  ✓ Starting...
+[WebServer]  ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+[WebServer]  ✓ Ready in 1467ms
+
+Running 20 tests using 1 worker
+
+  ok  1 e2e\bosla.spec.ts:95:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 1. Public Arabic RTL storefront, specialization quiz, B2B lead, and strict 3-type catalog (no /programs) (5.3s)
+[WebServer] (node:7528) ExperimentalWarning: The supports Web Crypto API method is an experimental feature and might change at any time
+[WebServer] (node:7528) ExperimentalWarning: The ML-DSA-44 Web Crypto API algorithm is an experimental feature and might change at any time
+  ok  2 e2e\bosla.spec.ts:149:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 2. Phone + Password registration -> Mandatory WebAuthn Passkey enrollment (NO OTP) -> Recovery codes -> Passkey login & non-OTP recovery (10.3s)
+  x   3 e2e\bosla.spec.ts:238:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 3. Full End-to-End Flow: Instructor chunked upload + FFmpeg HLS -> Admin editorial publish -> Student Paymob HMAC sandbox -> hls.js playback -> Quiz -> Public Certificate (2.0m)
+  x   4 e2e\bosla.spec.ts:504:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 4. Admin-only Offline Event creation (inline + cover upload) -> Public Catalog -> Electronic Checkout -> Student Ticket (Zero Paymob UI) (2.0m)
+  x   5 e2e\bosla.spec.ts:586:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 5. Admin Section Visibility Control hides a section live on / and restores it (2.0m)
+  x   6 e2e\bosla.spec.ts:622:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 6. Excluded course standalone direct checkout, Quora /community Q&A, 100% attendance + competency cert approval, dual review & admin finance split (2.0m)
+  x   7 e2e\bosla.spec.ts:790:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 9. Super Admin <-> Instructor Direct Chat & Tasks workflow from Admin & Instructor Dashboards (2.0m)
+  x   8 e2e\community.spec.ts:87:3 › BOSLA Academy Course Community & Lesson Q&A E2E › Full Community + Lesson Q&A + Video Timestamp + Instructor Reply + Notifications + Admin Governance flow (2.0m)
+  ok  9 e2e\enterprise-v1_2.spec.ts:23:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 1. Referral link -> Multi-course Cart checkout (no Paymob string) -> Sandbox confirm -> Invoice (6.8s)
+  ok 10 e2e\enterprise-v1_2.spec.ts:68:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 2. Seller Portal (/seller) shows approved codes, SVG QR code, commissions, and strict Arabic RTL (3.0s)
+  ok 11 e2e\enterprise-v1_2.spec.ts:89:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 3. B2B Organization Portal (/org) & Support Portal (/support) (3.8s)
+  x  12 e2e\enterprise-v1_2.spec.ts:109:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 4. Admin Enterprise Control Suite (/admin) renders RBAC, Sellers, Finance Reconciliation & Analytics (15.0s)
+  x  13 e2e\enterprise-v1_2.spec.ts:150:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 5. Dedicated Support Agent Dashboard (SUPPORT) sees only support/CRM tabs, replies to & resolves ticket (12.7s)
+  x  14 e2e\enterprise-v1_2.spec.ts:176:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 6. Dedicated Finance Officer Dashboard (FINANCE_OFFICER) sees only financial/Maker-Checker/audit tabs (12.7s)
+  x  15 e2e\feature-audit.spec.ts:87:3 › BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificates & Commerce › Full Browser Audit Journey: Preserved RTL Homepage -> Admin Watermark, Coupons & Accredited Templates -> Instructor HLS + WebVTT Subtitles + Download Toggle -> Learner Adaptive Playback, Watermark, Speed, Resume, Coupon Preview & 3 Certificate Types (2.1m)
+  ok 16 e2e\homepage-redesign.spec.ts:22:3 › BOSLA Scroll-Driven Door Video Hero Verification › Verify closed->open video scrubbing (forward/reverse), seamless transition to real courses, mobile no-crop, fallback, Reduced Motion, and Live Editor (34.0s)
+  ok 17 e2e\launch-audit-ux-perf.spec.ts:11:3 › BOSLA Launch Readiness Audit — Web Production Performance, UX, Accessibility, Headers & Live Editor Checks › 1. Measures production Web Vitals, bundle scripts, active fonts, RTL/Mobile layout, A11y DOM rules, security headers, CMS gaps, and /api/revalidate RBAC (7.7s)
+  ok 18 e2e\navy-fonts-onsite-editor.spec.ts:9:3 › BOSLA Navy Identity, Compact Trainers, Partner CTA, 5 Fonts & On-Site Visual Live Editor › Full E2E verification across desktop, mobile, visitor security, font editing, and contextual WYSIWYG Live Editor (27.5s)
+  x  19 e2e\platform-expansion.spec.ts:34:3 › BOSLA Platform Expansion — Storefront, Split Admin, Themes, Recommendations, Wishlist & Settings E2E › Full Platform Expansion Journey across Storefront, Guest Cart/Wishlist, Student, Admin, Instructor & Public Verification (2.3s)
+  x  20 e2e\ux-live-editor-paymob.spec.ts:88:3 › BOSLA UX Overhaul E2E — 4-Step Course Wizard, Video Recovery, Live Editor, Pricing & Paymob › Full User Journeys: Instructor 4-Step Wizard + Batch Video HLS -> Admin Live Editor + Encrypted Paymob -> Visitor Free Preview & Homepage Pricing Preservation (2.0m)
+[WebServer] prisma:error Error in PostgreSQL connection: Error { kind: Io, cause: Some(Os { code: 10054, kind: ConnectionReset, message: "An existing connection was forcibly closed by the remote host." }) }
+[WebServer] prisma:error Error in PostgreSQL connection: Error { kind: Io, cause: Some(Os { code: 10054, kind: ConnectionReset, message: "An existing connection was forcibly closed by the remote host." }) }
+[WebServer] prisma:error Error in PostgreSQL connection: Error { kind: Io, cause: Some(Os { code: 10054, kind: ConnectionReset, message: "An existing connection was forcibly closed by the remote host." }) }
+[WebServer] prisma:error Error in PostgreSQL connection: Error { kind: Io, cause: Some(Os { code: 10054, kind: ConnectionReset, message: "An existing connection was forcibly closed by the remote host." }) }
+[WebServer] prisma:error Error in PostgreSQL connection: Error { kind: Io, cause: Some(Os { code: 10054, kind: ConnectionReset, message: "An existing connection was forcibly closed by the remote host." }) }
+
+
+  1) e2e\bosla.spec.ts:238:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 3. Full End-to-End Flow: Instructor chunked upload + FFmpeg HLS -> Admin editorial publish -> Student Paymob HMAC sandbox -> hls.js playback -> Quiz -> Public Certificate 
+
+    Test timeout of 120000ms exceeded.
+
+    Error: page.fill: Test timeout of 120000ms exceeded.
+    Call log:
+      - waiting for locator('#vid-title')
+
+
+      245 |     await page.goto('/instructor/videos');
+      246 |     const videoTitle = 'فيديو التهوية E2E HLS';
+    > 247 |     await page.fill('#vid-title', videoTitle);
+          |                ^
+      248 |     await page.setInputFiles('#vid-file', sampleMp4Path);
+      249 |     await page.getByRole('button', { name: /بدء الرفع المجزأ/ }).click();
+      250 |     await expect(page.getByText(/الفيديو مسجل برقم:/)).toBeVisible();
+        at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\apps\web\e2e\bosla.spec.ts:247:16
+
+    Error Context: test-results\bosla-BOSLA-Academy-Full-S-e9395---Quiz---Public-Certificate\error-context.md
+
+    Error Context: test-results\bosla-BOSLA-Academy-Full-S-e9395---Quiz---Public-Certificate\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\bosla-BOSLA-Academy-Full-S-e9395---Quiz---Public-Certificate\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\bosla-BOSLA-Academy-Full-S-e9395---Quiz---Public-Certificate\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) e2e\bosla.spec.ts:504:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 4. Admin-only Offline Event creation (inline + cover upload) -> Public Catalog -> Electronic Checkout -> Student Ticket (Zero Paymob UI) 
+
+    Test timeout of 120000ms exceeded.
+
+    Error: locator.click: Test timeout of 120000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: /الفعاليات الأوفلاين/ }).first()
+
+
+      518 |     await expect(page).toHaveURL(/\/admin/);
+      519 |
+    > 520 |     await page.getByRole('button', { name: /الفعاليات الأوفلاين/ }).first().click();
+          |                                                                             ^
+      521 |     await expect(page.locator('body')).not.toContainText(/paymob|باي موب|بايموب/i);
+      522 |     await page.getByRole('button', { name: /إضافة فعالية أو كورس أوفلاين/ }).first().click();
+      523 |     await expect(page.locator('dialog[open]')).toHaveCount(0);
+        at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\apps\web\e2e\bosla.spec.ts:520:77
+
+    Error Context: test-results\bosla-BOSLA-Academy-Full-S-6b9d0-dent-Ticket-Zero-Paymob-UI-\error-context.md
+
+    Error Context: test-results\bosla-BOSLA-Academy-Full-S-6b9d0-dent-Ticket-Zero-Paymob-UI-\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\bosla-BOSLA-Academy-Full-S-6b9d0-dent-Ticket-Zero-Paymob-UI-\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\bosla-BOSLA-Academy-Full-S-6b9d0-dent-Ticket-Zero-Paymob-UI-\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) e2e\bosla.spec.ts:586:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 5. Admin Section Visibility Control hides a section live on / and restores it 
+
+    Test timeout of 120000ms exceeded.
+
+    Error: locator.click: Test timeout of 120000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: /أقسام الموقع والظهور/ }).first()
+
+
+      590 |     await expect(page).toHaveURL(/\/admin/);
+      591 |
+    > 592 |     await page.getByRole('button', { name: /أقسام الموقع والظهور/ }).first().click();
+          |                                                                              ^
+      593 |     const toggleDiplomas = page.locator('#toggle-section-diplomas');
+      594 |     await expect(toggleDiplomas).toBeVisible();
+      595 |
+        at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\apps\web\e2e\bosla.spec.ts:592:78
+
+    Error Context: test-results\bosla-BOSLA-Academy-Full-S-04edb-ion-live-on-and-restores-it\error-context.md
+
+    Error Context: test-results\bosla-BOSLA-Academy-Full-S-04edb-ion-live-on-and-restores-it\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\bosla-BOSLA-Academy-Full-S-04edb-ion-live-on-and-restores-it\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\bosla-BOSLA-Academy-Full-S-04edb-ion-live-on-and-restores-it\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) e2e\bosla.spec.ts:622:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 6. Excluded course standalone direct checkout, Quora /community Q&A, 100% attendance + competency cert approval, dual review & admin finance split 
+
+    Test timeout of 120000ms exceeded.
+
+    Error: page.waitForSelector: Test timeout of 120000ms exceeded.
+    Call log:
+      - waiting for locator('dialog[open]') to be visible
+
+
+      632 |
+      633 |     await page.getByRole('button', { name: /إضافة كورس جديد/ }).first().click();
+    > 634 |     await page.waitForSelector('dialog[open]');
+          |                ^
+      635 |     const instOptVal = await page
+      636 |       .locator('#ac-instructor option', { hasText: 'د/ الحسيني داود' })
+      637 |       .first()
+        at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\apps\web\e2e\bosla.spec.ts:634:16
+
+    Error Context: test-results\bosla-BOSLA-Academy-Full-S-6b5af--review-admin-finance-split\error-context.md
+
+    Error Context: test-results\bosla-BOSLA-Academy-Full-S-6b5af--review-admin-finance-split\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\bosla-BOSLA-Academy-Full-S-6b5af--review-admin-finance-split\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\bosla-BOSLA-Academy-Full-S-6b5af--review-admin-finance-split\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) e2e\bosla.spec.ts:790:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 9. Super Admin <-> Instructor Direct Chat & Tasks workflow from Admin & Instructor Dashboards 
+
+    Test timeout of 120000ms exceeded.
+
+    Error: locator.click: Test timeout of 120000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: /التواصل ومهام المدربين/ }).first()
+
+
+      798 |     await expect(page).toHaveURL(/\/admin/);
+      799 |
+    > 800 |     await page.getByRole('button', { name: /التواصل ومهام المدربين/ }).first().click();
+          |                                                                                ^
+      801 |     await expect(page.getByTestId('admin-instructor-collab-panel')).toBeVisible();
+      802 |
+      803 |     // 2. Assign a new task to the selected instructor
+        at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\apps\web\e2e\bosla.spec.ts:800:80
+
+    Error Context: test-results\bosla-BOSLA-Academy-Full-S-efca2-Admin-Instructor-Dashboards\error-context.md
+
+    Error Context: test-results\bosla-BOSLA-Academy-Full-S-efca2-Admin-Instructor-Dashboards\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\bosla-BOSLA-Academy-Full-S-efca2-Admin-Instructor-Dashboards\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\bosla-BOSLA-Academy-Full-S-efca2-Admin-Instructor-Dashboards\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) e2e\community.spec.ts:87:3 › BOSLA Academy Course Community & Lesson Q&A E2E › Full Community + Lesson Q&A + Video Timestamp + Instructor Reply + Notifications + Admin Governance flow 
+
+    Test timeout of 120000ms exceeded.
+
+    Error: page.fill: Test timeout of 120000ms exceeded.
+    Call log:
+      - waiting for locator('#vid-title')
+
+
+       98 |     await page.goto('/instructor/videos');
+       99 |     const videoTitle = `فيديو سؤال الدرس ${Date.now()}`;
+    > 100 |     await page.fill('#vid-title', videoTitle);
+          |                ^
+      101 |     await page.setInputFiles('#vid-file', sampleMp4Path);
+      102 |     await page.getByRole('button', { name: /بدء الرفع المجزأ/ }).click();
+      103 |     await expect(page.getByText(/الفيديو مسجل برقم:/)).toBeVisible();
+        at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\apps\web\e2e\community.spec.ts:100:16
+
+    Error Context: test-results\community-BOSLA-Academy-Co-11ac4-tions-Admin-Governance-flow\error-context.md
+
+    Error Context: test-results\community-BOSLA-Academy-Co-11ac4-tions-Admin-Governance-flow\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\community-BOSLA-Academy-Co-11ac4-tions-Admin-Governance-flow\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\community-BOSLA-Academy-Co-11ac4-tions-Admin-Governance-flow\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  7) e2e\enterprise-v1_2.spec.ts:109:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 4. Admin Enterprise Control Suite (/admin) renders RBAC, Sellers, Finance Reconciliation & Analytics 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('button', { name: /منظومة الإدارة الشاملة v1\.2/ })
+    Expected: visible
+    Timeout: 12000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('button', { name: /منظومة الإدارة الشاملة v1\.2/ }) with timeout 12000ms
+      - waiting for getByRole('button', { name: /منظومة الإدارة الشاملة v1\.2/ })
+
+
+      110 |     await loginWithPhone(page, '01000000001', 'BoslaAdmin#2026');
+      111 |     await page.goto('/admin');
+    > 112 |     await expect(page.getByRole('button', { name: /منظومة الإدارة الشاملة v1\.2/ })).toBeVisible({ timeout: 12_000 });
+          |                                                                                      ^
+      113 |
+      114 |     await page.getByRole('button', { name: /منظومة الإدارة الشاملة v1\.2/ }).click();
+      115 |     await expect(page.getByText(/البائعون الأفراد وطلبات الانضمام/)).toBeVisible({ timeout: 10_000 });
+        at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\apps\web\e2e\enterprise-v1_2.spec.ts:112:86
+
+    Error Context: test-results\enterprise-v1_2-BOSLA-Acad-d1673-ce-Reconciliation-Analytics\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\enterprise-v1_2-BOSLA-Acad-d1673-ce-Reconciliation-Analytics\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\enterprise-v1_2-BOSLA-Acad-d1673-ce-Reconciliation-Analytics\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  8) e2e\enterprise-v1_2.spec.ts:150:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 5. Dedicated Support Agent Dashboard (SUPPORT) sees only support/CRM tabs, replies to & resolves ticket 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('لوحة تحكم خدمة العملاء وتذاكر الدعم')
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('لوحة تحكم خدمة العملاء وتذاكر الدعم') with timeout 10000ms
+      - waiting for getByText('لوحة تحكم خدمة العملاء وتذاكر الدعم')
+
+
+      153 |
+      154 |     // Verify dedicated Support Portal title & role-scoped sidebar (ZERO Super-Admin tabs)
+    > 155 |     await expect(page.getByText('لوحة تحكم خدمة العملاء وتذاكر الدعم')).toBeVisible({ timeout: 10_000 });
+          |                                                                         ^
+      156 |     await expect(page.getByRole('button', { name: /مكتب تذاكر الدعم الفني/ })).toBeVisible();
+      157 |     await expect(page.getByRole('button', { name: /المستخدمون والمدربون/ })).toHaveCount(0);
+      158 |     await expect(page.getByRole('button', { name: /أقسام الموقع والظهور/ })).toHaveCount(0);
+        at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\apps\web\e2e\enterprise-v1_2.spec.ts:155:73
+
+    Error Context: test-results\enterprise-v1_2-BOSLA-Acad-a6fb5--replies-to-resolves-ticket\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\enterprise-v1_2-BOSLA-Acad-a6fb5--replies-to-resolves-ticket\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\enterprise-v1_2-BOSLA-Acad-a6fb5--replies-to-resolves-ticket\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  9) e2e\enterprise-v1_2.spec.ts:176:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 6. Dedicated Finance Officer Dashboard (FINANCE_OFFICER) sees only financial/Maker-Checker/audit tabs 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('لوحة تحكم المسؤول المالي والمراجع المالي')
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('لوحة تحكم المسؤول المالي والمراجع المالي') with timeout 10000ms
+      - waiting for getByText('لوحة تحكم المسؤول المالي والمراجع المالي')
+
+
+      179 |
+      180 |     // Verify dedicated Finance Portal title & strictly finance sidebar
+    > 181 |     await expect(page.getByText('لوحة تحكم المسؤول المالي والمراجع المالي')).toBeVisible({ timeout: 10_000 });
+          |                                                                              ^
+      182 |     await expect(page.getByRole('button', { name: /الطلبات والمدفوعات والتسويات والمطابقة/ })).toBeVisible();
+      183 |     await expect(page.getByRole('button', { name: /قواعد واعتماد عمولات البائعين/ })).toBeVisible();
+      184 |     await expect(page.getByRole('button', { name: /سجل التدقيق المالي والإداري/ })).toBeVisible();
+        at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\apps\web\e2e\enterprise-v1_2.spec.ts:181:78
+
+    Error Context: test-results\enterprise-v1_2-BOSLA-Acad-f71ef-al-Maker-Checker-audit-tabs\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\enterprise-v1_2-BOSLA-Acad-f71ef-al-Maker-Checker-audit-tabs\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\enterprise-v1_2-BOSLA-Acad-f71ef-al-Maker-Checker-audit-tabs\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  10) e2e\feature-audit.spec.ts:87:3 › BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificates & Commerce › Full Browser Audit Journey: Preserved RTL Homepage -> Admin Watermark, Coupons & Accredited Templates -> Instructor HLS + WebVTT Subtitles + Download Toggle -> Learner Adaptive Playback, Watermark, Speed, Resume, Coupon Preview & 3 Certificate Types 
+
+    Test timeout of 120000ms exceeded.
+
+    Error: locator.click: Test timeout of 120000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: /الشهادات والاسترداد/ }).first()
+
+
+      104 |     await expect(page).toHaveURL(/\/admin/);
+      105 |
+    > 106 |     await page.getByRole('button', { name: /الشهادات والاسترداد/ }).first().click();
+          |                                                                             ^
+      107 |     const couponsTemplatesPanel = page.getByTestId('admin-coupons-templates-panel');
+      108 |     await expect(couponsTemplatesPanel).toBeVisible();
+      109 |
+        at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\apps\web\e2e\feature-audit.spec.ts:106:77
+
+    Error Context: test-results\feature-audit-BOSLA-Featur-35468-Preview-3-Certificate-Types\error-context.md
+
+    Error Context: test-results\feature-audit-BOSLA-Featur-35468-Preview-3-Certificate-Types\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\feature-audit-BOSLA-Featur-35468-Preview-3-Certificate-Types\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\feature-audit-BOSLA-Featur-35468-Preview-3-Certificate-Types\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  11) e2e\platform-expansion.spec.ts:34:3 › BOSLA Platform Expansion — Storefront, Split Admin, Themes, Recommendations, Wishlist & Settings E2E › Full Platform Expansion Journey across Storefront, Guest Cart/Wishlist, Student, Admin, Instructor & Public Verification 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('link', { name: 'انضم كشريك نجاح', exact: true })
+    Expected: visible
+    Error: strict mode violation: getByRole('link', { name: 'انضم كشريك نجاح', exact: true }) resolved to 2 elements:
+        1) <a href="/partner-apply" data-testid="partners-cta-btn" class="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--bosla-color-purple-royal)] px-6 text-sm font-extrabold text-[var(--bosla-color-white)] transition-colors hover:bg-[var(--bosla-color-purple-support)] shadow-sm">…</a> aka getByTestId('partners-cta-btn')
+        2) <a href="/partner-apply" class="inline-block py-1 font-bold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-ink)]">انضم كشريك نجاح</a> aka getByRole('contentinfo').getByRole('link', { name: 'انضم كشريك نجاح' })
+
+    Call log:
+      - Expect "toBeVisible" getByRole('link', { name: 'انضم كشريك نجاح', exact: true }) with timeout 15000ms
+      - waiting for getByRole('link', { name: 'انضم كشريك نجاح', exact: true })
+
+
+      47 |     await expect(
+      48 |       page.getByRole('link', { name: 'انضم كشريك نجاح', exact: true }),
+    > 49 |     ).toBeVisible();
+         |       ^
+      50 |
+      51 |     // Testimonials section renders seeded published CMS testimonials cleanly (and hides automatically if none published)
+      52 |     const testimonialsSection = page.locator('#testimonials');
+        at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\apps\web\e2e\platform-expansion.spec.ts:49:7
+
+    Error Context: test-results\platform-expansion-BOSLA-P-c15bd-tructor-Public-Verification\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\platform-expansion-BOSLA-P-c15bd-tructor-Public-Verification\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\platform-expansion-BOSLA-P-c15bd-tructor-Public-Verification\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  12) e2e\ux-live-editor-paymob.spec.ts:88:3 › BOSLA UX Overhaul E2E — 4-Step Course Wizard, Video Recovery, Live Editor, Pricing & Paymob › Full User Journeys: Instructor 4-Step Wizard + Batch Video HLS -> Admin Live Editor + Encrypted Paymob -> Visitor Free Preview & Homepage Pricing Preservation 
+
+    Test timeout of 120000ms exceeded.
+
+    Error: locator.click: Test timeout of 120000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: /تخصيص الموقع \(Live Editor\)/ })
+
+
+      220 |
+      221 |     // Open Live Site Editor tab ("تخصيص الموقع (Live Editor)")
+    > 222 |     await page.getByRole('button', { name: /تخصيص الموقع \(Live Editor\)/ }).click();
+          |                                                                              ^
+      223 |     await expect(page.getByTestId('admin-live-site-editor')).toBeVisible();
+      224 |
+      225 |     // Test responsive preview switcher (Desktop -> Tablet -> Mobile -> Desktop)
+        at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\apps\web\e2e\ux-live-editor-paymob.spec.ts:222:78
+
+    Error Context: test-results\ux-live-editor-paymob-BOSL-3c85e-mepage-Pricing-Preservation\error-context.md
+
+    Error Context: test-results\ux-live-editor-paymob-BOSL-3c85e-mepage-Pricing-Preservation\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\ux-live-editor-paymob-BOSL-3c85e-mepage-Pricing-Preservation\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\ux-live-editor-paymob-BOSL-3c85e-mepage-Pricing-Preservation\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  12 failed
+    e2e\bosla.spec.ts:238:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 3. Full End-to-End Flow: Instructor chunked upload + FFmpeg HLS -> Admin editorial publish -> Student Paymob HMAC sandbox -> hls.js playback -> Quiz -> Public Certificate 
+    e2e\bosla.spec.ts:504:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 4. Admin-only Offline Event creation (inline + cover upload) -> Public Catalog -> Electronic Checkout -> Student Ticket (Zero Paymob UI) 
+    e2e\bosla.spec.ts:586:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 5. Admin Section Visibility Control hides a section live on / and restores it 
+    e2e\bosla.spec.ts:622:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 6. Excluded course standalone direct checkout, Quora /community Q&A, 100% attendance + competency cert approval, dual review & admin finance split 
+    e2e\bosla.spec.ts:790:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 9. Super Admin <-> Instructor Direct Chat & Tasks workflow from Admin & Instructor Dashboards 
+    e2e\community.spec.ts:87:3 › BOSLA Academy Course Community & Lesson Q&A E2E › Full Community + Lesson Q&A + Video Timestamp + Instructor Reply + Notifications + Admin Governance flow 
+    e2e\enterprise-v1_2.spec.ts:109:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 4. Admin Enterprise Control Suite (/admin) renders RBAC, Sellers, Finance Reconciliation & Analytics 
+    e2e\enterprise-v1_2.spec.ts:150:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 5. Dedicated Support Agent Dashboard (SUPPORT) sees only support/CRM tabs, replies to & resolves ticket 
+    e2e\enterprise-v1_2.spec.ts:176:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 6. Dedicated Finance Officer Dashboard (FINANCE_OFFICER) sees only financial/Maker-Checker/audit tabs 
+    e2e\feature-audit.spec.ts:87:3 › BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificates & Commerce › Full Browser Audit Journey: Preserved RTL Homepage -> Admin Watermark, Coupons & Accredited Templates -> Instructor HLS + WebVTT Subtitles + Download Toggle -> Learner Adaptive Playback, Watermark, Speed, Resume, Coupon Preview & 3 Certificate Types 
+    e2e\platform-expansion.spec.ts:34:3 › BOSLA Platform Expansion — Storefront, Split Admin, Themes, Recommendations, Wishlist & Settings E2E › Full Platform Expansion Journey across Storefront, Guest Cart/Wishlist, Student, Admin, Instructor & Public Verification 
+    e2e\ux-live-editor-paymob.spec.ts:88:3 › BOSLA UX Overhaul E2E — 4-Step Course Wizard, Video Recovery, Live Editor, Pricing & Paymob › Full User Journeys: Instructor 4-Step Wizard + Batch Video HLS -> Admin Live Editor + Encrypted Paymob -> Visitor Free Preview & Homepage Pricing Preservation 
+  8 passed (19.6m)

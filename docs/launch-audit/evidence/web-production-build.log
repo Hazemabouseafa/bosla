@@ -1,0 +1,90 @@
+﻿
+> @bosla/web@1.0.0 build
+> next build
+
+   ▲ Next.js 15.5.29
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 73s
+   Linting and checking validity of types ...
+
+ ⚠ The Next.js plugin was not detected in your ESLint configuration. See https://nextjs.org/docs/app/api-reference/config/eslint#migrating-existing-config
+   Collecting page data ...
+   Generating static pages (0/3) ...
+ ✓ Generating static pages (3/3)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ƒ /                                    81.1 kB         249 kB
+├ ƒ /_not-found                            995 B         105 kB
+├ ƒ /about                               2.04 kB         138 kB
+├ ƒ /admin                                 516 B         323 kB
+├ ƒ /admin/analytics                       262 B         323 kB
+├ ƒ /admin/audit                           262 B         323 kB
+├ ƒ /admin/b2b                             262 B         323 kB
+├ ƒ /admin/certificates                    262 B         323 kB
+├ ƒ /admin/cms                             262 B         323 kB
+├ ƒ /admin/communities                     262 B         323 kB
+├ ƒ /admin/coupons                         262 B         323 kB
+├ ƒ /admin/courses                         262 B         323 kB
+├ ƒ /admin/crm                             262 B         323 kB
+├ ƒ /admin/events                          262 B         323 kB
+├ ƒ /admin/finance                         262 B         323 kB
+├ ƒ /admin/instructors/tasks               262 B         323 kB
+├ ƒ /admin/live-editor                     262 B         323 kB
+├ ƒ /admin/lms                             262 B         323 kB
+├ ƒ /admin/media                           262 B         323 kB
+├ ƒ /admin/memberships                     262 B         323 kB
+├ ƒ /admin/programs                        262 B         323 kB
+├ ƒ /admin/sellers                         262 B         323 kB
+├ ƒ /admin/settings                        262 B         323 kB
+├ ƒ /admin/support                         262 B         323 kB
+├ ƒ /admin/users                           262 B         323 kB
+├ ƒ /api/[...path]                         133 B         104 kB
+├ ƒ /api/revalidate                        133 B         104 kB
+├ ƒ /careers                             2.03 kB         138 kB
+├ ƒ /cart                                6.68 kB         145 kB
+├ ƒ /certificates/[code]                 2.03 kB         138 kB
+├ ƒ /certificates/verify                  5.4 kB         141 kB
+├ ƒ /community                           6.98 kB         142 kB
+├ ƒ /contact                             2.04 kB         138 kB
+├ ƒ /courses                             6.68 kB         142 kB
+├ ƒ /courses/[slug]                        212 B         142 kB
+├ ƒ /courses/[slug]/community            1.13 kB         148 kB
+├ ƒ /diplomas                            2.03 kB         138 kB
+├ ƒ /diplomas/[slug]                      2.4 kB         144 kB
+├ ƒ /events                              4.81 kB         140 kB
+├ ƒ /events/[slug]                       6.57 kB         142 kB
+├ ƒ /instructor                          11.5 kB         218 kB
+├ ƒ /instructor/courses/[courseId]       2.77 kB         204 kB
+├ ƒ /instructor/videos                   7.36 kB         139 kB
+├ ƒ /instructors                         2.04 kB         138 kB
+├ ƒ /learn/[slug]                         199 kB         391 kB
+├ ƒ /learning-paths                      2.03 kB         138 kB
+├ ƒ /learning-paths/[slug]                 212 B         142 kB
+├ ƒ /login                               7.14 kB         148 kB
+├ ƒ /membership/checkout-result          4.16 kB         140 kB
+├ ƒ /membership/sandbox-checkout         3.89 kB         139 kB
+├ ƒ /notifications                       3.81 kB         139 kB
+├ ƒ /org                                 7.31 kB         153 kB
+├ ƒ /partner-apply                       5.79 kB         187 kB
+├ ƒ /pricing                             5.24 kB         141 kB
+├ ƒ /privacy                             2.02 kB         138 kB
+├ ƒ /r/[code]                            3.58 kB         139 kB
+├ ƒ /recovery                            6.47 kB         147 kB
+├ ƒ /register                            8.06 kB         144 kB
+├ ƒ /security/passkey-setup              5.27 kB         146 kB
+├ ƒ /seller                              9.85 kB         155 kB
+├ ƒ /student                             19.1 kB         165 kB
+├ ƒ /student/settings                    7.22 kB         153 kB
+├ ƒ /support                             6.39 kB         145 kB
+└ ƒ /terms                               2.02 kB         138 kB
++ First Load JS shared by all             104 kB
+  ├ chunks/18-c3fda279b65b5438.js        46.9 kB
+  ├ chunks/87c73c54-09e1ba5c70e60a51.js  54.2 kB
+  └ other shared chunks (total)          2.58 kB
+
+
+ƒ  (Dynamic)  server-rendered on demand
+
