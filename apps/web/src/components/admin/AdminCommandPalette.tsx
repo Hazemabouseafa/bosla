@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   BookOpen,
   Command,
   Search,
@@ -10,12 +11,21 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { useI18n } from '@/i18n/I18nProvider';
 
 export interface CommandItem {
   id: string;
   label: string;
   subtitle?: string;
-  category: 'تنقل سريع' | 'إجراءات فورية' | 'كورسات' | 'حسابات المستخدمين';
+  category:
+    | 'تنقل سريع'
+    | 'إجراءات فورية'
+    | 'كورسات'
+    | 'حسابات المستخدمين'
+    | 'Navigation'
+    | 'Quick Actions'
+    | 'Courses'
+    | 'Users';
   icon?: React.ReactNode;
   onSelect: () => void;
 }
@@ -33,6 +43,7 @@ export function AdminCommandPalette({
   onClose: () => void;
   items: CommandItem[];
 }) {
+  const { isEn, isRtl } = useI18n();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const pressedOutsideRef = useRef(false);
@@ -90,6 +101,8 @@ export function AdminCommandPalette({
     item.onSelect();
   };
 
+  const ArrowEnterIcon = isRtl ? ArrowLeft : ArrowRight;
+
   return (
     <dialog
       ref={dialogRef}
@@ -104,11 +117,11 @@ export function AdminCommandPalette({
         pressedOutsideRef.current = false;
       }}
       {...({ closedby: 'any' } as any)}
-      aria-label="لوحة الأوامر والوصول السريع"
-      className="bosla-admin-scope w-[min(94vw,680px)] overflow-hidden rounded-xl border border-[#8CA2FF]/30 bg-[#081034] p-0 text-[#EEF0FF] shadow-2xl"
+      aria-label={isEn ? 'Command Palette & Quick Search' : 'لوحة الأوامر والوصول السريع'}
+      className="bosla-dash-dialog bosla-admin-scope w-[min(94vw,680px)] overflow-hidden rounded-xl border border-bosla-line bg-bosla-surface p-0 text-bosla-ink shadow-2xl"
     >
-      <div className="flex items-center gap-3 border-b border-[#8CA2FF]/18 bg-[#0B1440] px-4 py-3">
-        <Search className="h-5 w-5 shrink-0 text-[#8CA2FF]" />
+      <div className="flex items-center gap-3 border-b border-bosla-line bg-bosla-deep px-4 py-3">
+        <Search className="h-5 w-5 shrink-0 text-bosla-tealText" />
         <input
           ref={inputRef}
           type="search"
@@ -129,14 +142,18 @@ export function AdminCommandPalette({
               runItem(filtered[activeIdx]);
             }
           }}
-          placeholder="ابحث عن كورس، مستخدم، تبويب، أو إجراء فوري..."
-          className="w-full bg-transparent py-1.5 text-sm sm:text-base text-[#EEF0FF] placeholder:text-[#A9B1E0]/70 focus:outline-none"
+          placeholder={
+            isEn
+              ? 'Search courses, users, tabs, or quick actions...'
+              : 'ابحث عن كورس، مستخدم، تبويب، أو إجراء فوري...'
+          }
+          className="w-full bg-transparent py-1.5 text-sm sm:text-base text-bosla-ink placeholder:text-bosla-muted/70 focus:outline-none"
         />
         <button
           type="button"
           onClick={onClose}
-          aria-label="إغلاق لوحة الأوامر"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#22307A] bg-[#0B1440] text-[#A9B1E0] hover:text-[#EEF0FF] cursor-pointer"
+          aria-label={isEn ? 'Close command palette' : 'إغلاق لوحة الأوامر'}
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-bosla-line bg-bosla-deep text-bosla-muted hover:text-bosla-ink cursor-pointer"
         >
           <X className="h-4 w-4" />
         </button>
@@ -144,12 +161,15 @@ export function AdminCommandPalette({
 
       <div className="max-h-[60dvh] overflow-y-auto p-2 space-y-1">
         {filtered.length === 0 ? (
-          <div className="py-10 text-center text-sm text-[#A9B1E0]">
-            لا توجد أوامر أو نتائج مطابقة لـ «{query}»
+          <div className="py-10 text-center text-sm text-bosla-muted">
+            {isEn ? `No matching commands or results for "${query}"` : `لا توجد أوامر أو نتائج مطابقة لـ «${query}»`}
           </div>
         ) : (
           filtered.map((item, idx) => {
             const isSelected = idx === activeIdx;
+            const isCourse = item.category === 'كورسات' || item.category === 'Courses';
+            const isUser = item.category === 'حسابات المستخدمين' || item.category === 'Users';
+            const isAction = item.category === 'إجراءات فورية' || item.category === 'Quick Actions';
             return (
               <button
                 key={item.id}
@@ -158,35 +178,39 @@ export function AdminCommandPalette({
                 onClick={() => runItem(item)}
                 className={`w-full flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-start transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-[#7C95FF]/20 border border-[#8CA2FF]/50 text-[#EEF0FF]'
-                    : 'border border-transparent hover:bg-[#0F1A4A] text-[#EEF0FF]'
+                    ? 'bg-bosla-primary/15 border border-bosla-borderActive text-bosla-ink'
+                    : 'border border-transparent hover:bg-bosla-surfaceHover text-bosla-ink'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0F1A4A] border border-[#22307A] text-[#8CA2FF]">
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-bosla-deep border border-bosla-line text-bosla-tealText">
                     {item.icon ||
-                      (item.category === 'كورسات' ? (
+                      (isCourse ? (
                         <BookOpen className="h-4 w-4" />
-                      ) : item.category === 'حسابات المستخدمين' ? (
+                      ) : isUser ? (
                         <User className="h-4 w-4" />
-                      ) : item.category === 'إجراءات فورية' ? (
+                      ) : isAction ? (
                         <Zap className="h-4 w-4" />
                       ) : (
                         <Command className="h-4 w-4" />
                       ))}
                   </span>
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-[#EEF0FF] truncate">{item.label}</p>
+                    <p className="text-sm font-bold text-bosla-ink truncate">
+                      <bdi>{item.label}</bdi>
+                    </p>
                     {item.subtitle && (
-                      <p className="text-xs text-[#A9B1E0] truncate">{item.subtitle}</p>
+                      <p className="text-xs text-bosla-muted truncate">
+                        <bdi>{item.subtitle}</bdi>
+                      </p>
                     )}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="rounded-md bg-[#0F1A4A] border border-[#22307A] px-2 py-0.5 text-[11px] font-bold text-[#A9B1E0]">
+                  <span className="rounded-md bg-bosla-deep border border-bosla-line px-2 py-0.5 text-[11px] font-bold text-bosla-muted">
                     {item.category}
                   </span>
-                  <ArrowLeft className="h-3.5 w-3.5 text-[#8CA2FF]" />
+                  <ArrowEnterIcon className="h-3.5 w-3.5 text-bosla-tealText" />
                 </div>
               </button>
             );
@@ -194,9 +218,11 @@ export function AdminCommandPalette({
         )}
       </div>
 
-      <div className="flex items-center justify-between border-t border-[#22307A] bg-[#0F1A4A] px-4 py-2 text-[11px] text-[#A9B1E0]">
-        <span>استخدم الأسهم ↑↓ للتنقل و Enter للتنفيذ</span>
-        <span dir="ltr" className="font-mono text-[#8CA2FF]">
+      <div className="flex items-center justify-between border-t border-bosla-line bg-bosla-deep px-4 py-2 text-[11px] text-bosla-muted">
+        <span>
+          {isEn ? 'Use ↑↓ arrows to navigate and Enter to run' : 'استخدم الأسهم ↑↓ للتنقل و Enter للتنفيذ'}
+        </span>
+        <span dir="ltr" className="font-mono text-bosla-tealText">
           Ctrl + K / Esc
         </span>
       </div>

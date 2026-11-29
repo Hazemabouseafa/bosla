@@ -19,43 +19,47 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { getDefaultDashboardForUser } from '@/lib/labels';
+import { useI18n, I18nScopeLoader } from '@/i18n/I18nProvider';
+import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
 import { NotificationBell } from '@/components/community/NotificationBell';
 import { ScrollMotionSystem } from '@/components/motion/ScrollMotionSystem';
+import { normalizeLiveEditorPageKey } from '@bosla/shared';
 import { BoslaSiteEditTrigger } from '@/components/live-editor/BoslaSiteEditTrigger';
 import { Button, NativeModal, inputClassName } from '@/components/ui/primitives';
-
-const UNAUTH_LINKS = [
-  { href: '/courses', label: 'الكورسات' },
-  { href: '/#courses-showcase', label: 'البرامج التدريبية' },
-  { href: '/#trainers', label: 'المدربون' },
-  { href: '/#partners', label: 'شركاؤنا' },
-  { href: '/pricing', label: 'العضويات' },
-  { href: '/careers', label: 'الوظائف' },
-  { href: '/about', label: 'عن بوصلة' },
-];
-
-const AUTH_LINKS = [
-  { href: '/', label: 'الرئيسية' },
-  { href: '/student', label: 'لوحة التعلم' },
-  { href: '/courses', label: 'الكورسات' },
-  { href: '/learning-paths', label: 'المسارات' },
-  { href: '/diplomas', label: 'الدبلومات' },
-  { href: '/events', label: 'الفعاليات' },
-  { href: '/community', label: 'المجتمع' },
-  { href: '/instructors', label: 'المدربون' },
-  { href: '/careers', label: 'الوظائف' },
-];
+import { DashboardThemeToggle } from './DashboardAccordionNav';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, requiresPasskeyEnrollment, logout } = useAuth();
+  const { locale, t } = useI18n();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
   const isUnlocked = Boolean(user && !requiresPasskeyEnrollment);
-  const navLinks = isUnlocked ? AUTH_LINKS : UNAUTH_LINKS;
+  const navLinks = isUnlocked
+    ? [
+        { href: '/', label: t('nav.home') },
+        { href: '/student', label: t('dashRoute.STUDENT') },
+        { href: '/courses', label: t('nav.courses') },
+        { href: '/learning-paths', label: t('nav.learningPaths') },
+        { href: '/diplomas', label: t('nav.diplomas') },
+        { href: '/events', label: t('nav.events') },
+        { href: '/community', label: t('nav.community') },
+        { href: '/instructors', label: locale === 'en' ? 'Instructors' : 'المدربون' },
+        { href: '/careers', label: t('nav.careers') },
+      ]
+    : [
+        { href: '/courses', label: t('nav.courses') },
+        { href: '/#courses-showcase', label: locale === 'en' ? 'Programs' : 'البرامج التدريبية' },
+        { href: '/#trainers', label: locale === 'en' ? 'Instructors' : 'المدربون' },
+        { href: '/#partners', label: locale === 'en' ? 'Partners' : 'شركاؤنا' },
+        { href: '/pricing', label: t('nav.pricing') },
+        { href: '/careers', label: t('nav.careers') },
+        { href: '/about', label: t('nav.about') },
+      ];
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -68,7 +72,7 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
 
   const handleLogout = async () => {
     await logout();
-    router.push('/');
+    window.location.assign('/');
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -79,40 +83,57 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
     router.push(q ? `/courses?q=${encodeURIComponent(q)}` : '/courses');
   };
 
+  const firstName = user?.fullName?.split(' ')[0] || '';
+
   return (
     <>
       <ScrollMotionSystem />
-      <header className="sticky top-0 z-40 border-b border-[#8CA2FF]/16 bg-[#070D2B]/90 backdrop-blur-md text-[#EEF0FF]">
+      <header
+        className={`sticky top-0 z-40 border-b backdrop-blur-md ${
+          isRolePortal
+            ? 'bosla-dash-header border-bosla-line bg-bosla-void/95 text-bosla-ink'
+            : 'border-[#8CA2FF]/16 bg-[#070D2B]/90 text-[#EEF0FF]'
+        }`}
+      >
         <a
           href="#main-content"
           className={`visually-hidden focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-50 focus:rounded-lg focus:px-4 focus:py-2 focus:font-semibold ${
-            isRolePortal ? 'focus:bg-[#7C95FF] focus:text-[#070D2B]' : 'focus:bg-[#6B21A8] focus:text-white'
+            isRolePortal ? 'focus:bg-bosla-primary focus:text-bosla-ctaInk' : 'focus:bg-[#6B21A8] focus:text-white'
           }`}
         >
-          تخطي إلى المحتوى الرئيسي
+          {t('a11y.skipToContent')}
         </a>
 
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5 shrink-0">
             <img
               src="/images/brand/bosla-logo.webp"
-              alt="شعار أكاديمية بوصلة"
+              alt={t('brand.logoAlt')}
               width={36}
               height={36}
               className="h-9 w-9 object-contain"
             />
             <span className="flex flex-col leading-tight">
-              <span className="text-sm font-semibold text-[#EEF0FF] sm:text-base whitespace-nowrap">
-                أكاديمية بوصلة
+              <span
+                className={`text-sm font-semibold sm:text-base whitespace-nowrap ${
+                  isRolePortal ? 'text-bosla-ink' : 'text-[#EEF0FF]'
+                }`}
+              >
+                {t('brand.name')}
               </span>
-              <span dir="ltr" className="text-[11px] font-medium text-[#A9B1E0] whitespace-nowrap">
-                BOSLA Academy
+              <span
+                dir="ltr"
+                className={`text-[11px] font-medium whitespace-nowrap ${
+                  isRolePortal ? 'text-bosla-muted' : 'text-[#A9B1E0]'
+                }`}
+              >
+                {t('brand.enSubtitle')}
               </span>
             </span>
           </Link>
 
           <nav
-            aria-label="التنقل الرئيسي"
+            aria-label={t('a11y.mainNav')}
             className="hidden xl:flex items-center gap-4 2xl:gap-5"
           >
             {navLinks.map((item) => {
@@ -127,9 +148,11 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                   className={`relative whitespace-nowrap py-2 text-xs 2xl:text-sm font-medium transition-colors duration-150 ${
                     active
                       ? isRolePortal
-                        ? 'text-[#8CA2FF] font-semibold'
+                        ? 'text-bosla-tealText font-semibold'
                         : 'text-[#C084FC] font-semibold'
-                      : 'text-[#A9B1E0] hover:text-[#EEF0FF]'
+                      : isRolePortal
+                        ? 'text-bosla-muted hover:text-bosla-ink'
+                        : 'text-[#A9B1E0] hover:text-[#EEF0FF]'
                   }`}
                 >
                   {item.label}
@@ -137,7 +160,7 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                     <span
                       aria-hidden="true"
                       className={`absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full ${
-                        isRolePortal ? 'bg-[#8CA2FF]' : 'bg-[#6B21A8]'
+                        isRolePortal ? 'bg-bosla-primary' : 'bg-[#6B21A8]'
                       }`}
                     />
                   )}
@@ -153,29 +176,45 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                   onSubmit={handleSearchSubmit}
                   className="hidden 2xl:flex items-center relative"
                   role="search"
-                  aria-label="البحث السريع في الكورسات"
+                  aria-label={t('nav.quickSearchLabel')}
                 >
                   <input
                     type="search"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="ابحث عن كورس"
-                    aria-label="ابحث عن كورس"
-                    className="h-10 w-40 rounded-lg border border-[#8CA2FF]/20 bg-[#0F1A4A]/90 ps-9 pe-3 text-sm text-[#EEF0FF] placeholder:text-[#A9B1E0]/70 transition-[width,border-color] duration-150 focus:w-48 focus:border-[#8CA2FF] focus:outline-none"
+                    placeholder={t('nav.quickSearchPlaceholder')}
+                    aria-label={t('nav.quickSearchPlaceholder')}
+                    className={`h-10 w-40 rounded-lg border ps-9 pe-3 text-sm transition-[width,border-color] duration-150 focus:w-48 focus:outline-none ${
+                      isRolePortal
+                        ? 'border-bosla-line bg-bosla-surface text-bosla-ink placeholder:text-bosla-muted/70 focus:border-bosla-borderActive'
+                        : 'border-[#8CA2FF]/20 bg-[#0F1A4A]/90 text-[#EEF0FF] placeholder:text-[#A9B1E0]/70 focus:border-[#8CA2FF]'
+                    }`}
                   />
-                  <Search className="pointer-events-none absolute start-3 h-4 w-4 text-[#A9B1E0]" />
+                  <Search
+                    className={`pointer-events-none absolute start-3 h-4 w-4 ${
+                      isRolePortal ? 'text-bosla-muted' : 'text-[#A9B1E0]'
+                    }`}
+                  />
                 </form>
 
                 <button
                   type="button"
                   onClick={() => setSearchOpen(true)}
-                  aria-label="بحث في الكورسات"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#8CA2FF]/20 bg-[#0F1A4A]/90 text-[#A9B1E0] transition-colors duration-150 hover:border-[#8CA2FF] hover:text-[#8CA2FF] 2xl:hidden cursor-pointer"
+                  aria-label={t('nav.search')}
+                  className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150 2xl:hidden cursor-pointer ${
+                    isRolePortal
+                      ? 'border-bosla-line bg-bosla-surface text-bosla-muted hover:border-bosla-borderActive hover:text-bosla-ink'
+                      : 'border-[#8CA2FF]/20 bg-[#0F1A4A]/90 text-[#A9B1E0] hover:border-[#8CA2FF] hover:text-[#8CA2FF]'
+                  }`}
                 >
                   <Search className="h-4 w-4" />
                 </button>
               </>
             )}
+
+            <LanguageSwitcher variant={isRolePortal ? 'compact' : 'pill'} />
+
+            {isRolePortal && <DashboardThemeToggle />}
 
             {!user && (
               <>
@@ -184,11 +223,11 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                   className="inline-flex min-h-[40px] items-center gap-1.5 px-3 text-sm font-medium text-[#A9B1E0] transition-colors hover:text-[#EEF0FF] whitespace-nowrap"
                 >
                   <Lock className="h-3.5 w-3.5 text-[#8CA2FF]" />
-                  تسجيل الدخول
+                  {t('nav.login')}
                 </Link>
                 <Link href="/register">
                   <Button variant="primary" size="sm" className="whitespace-nowrap">
-                    ابدأ رحلتك الآن
+                    {t('nav.startJourney')}
                   </Button>
                 </Link>
               </>
@@ -198,7 +237,7 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
               <Link href="/security/passkey-setup">
                 <Button variant="gold" size="sm" className="whitespace-nowrap">
                   <ShieldCheck className="h-4 w-4" />
-                  استكمال تفعيل الحساب
+                  {t('nav.completeVerification')}
                 </Button>
               </Link>
             )}
@@ -206,7 +245,7 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
             {isUnlocked && user && (
               <>
                 {(() => {
-                  const primaryDash = getDefaultDashboardForUser(user);
+                  const primaryDash = getDefaultDashboardForUser(user, locale);
                   const allRoles = new Set<string>([user.role, ...(user.roles || [])]);
                   return (
                     <>
@@ -215,7 +254,7 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                           <Button
                             variant="outline"
                             size="sm"
-                            className="whitespace-nowrap !px-2.5 xl:!px-3.5 !text-xs xl:!text-sm !border-[#8CA2FF]/35 !bg-[#18266E] !text-[#8CA2FF]"
+                            className="whitespace-nowrap !px-2.5 xl:!px-3.5 !text-xs xl:!text-sm"
                           >
                             <LayoutDashboard className="h-4 w-4 shrink-0" />
                             {primaryDash.label}
@@ -226,14 +265,14 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                         <Link href="/instructor">
                           <Button variant="outline" size="sm" className="whitespace-nowrap !px-2.5">
                             <BookOpen className="h-4 w-4 shrink-0" />
-                            بوابة المدرب
+                            {t('nav.instructorPortal')}
                           </Button>
                         </Link>
                       )}
                       {allRoles.has('AFFILIATE_SELLER') && primaryDash.href !== '/seller' && (
                         <Link href="/seller">
                           <Button variant="outline" size="sm" className="whitespace-nowrap !px-2.5">
-                            لوحة البائع
+                            {t('nav.sellerPortal')}
                           </Button>
                         </Link>
                       )}
@@ -243,15 +282,19 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                 <Link href="/student">
                   <Button variant="primary" size="sm" className="whitespace-nowrap !px-3">
                     <GraduationCap className="h-4 w-4 shrink-0" />
-                    تعلمي ({user.fullName.split(' ')[0]})
+                    {t('nav.myLearning', { firstName })}
                   </Button>
                 </Link>
-                <NotificationBell darkSurface />
+                <NotificationBell />
                 <button
                   type="button"
                   onClick={handleLogout}
-                  aria-label="تسجيل الخروج"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#8CA2FF]/20 bg-[#0F1A4A] text-[#A9B1E0] transition-colors hover:border-[#FF9CAA]/55 hover:text-[#FF9CAA] cursor-pointer"
+                  aria-label={t('nav.logout')}
+                  className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                    isRolePortal
+                      ? 'border-bosla-line bg-bosla-surface text-bosla-muted hover:border-bosla-danger/60 hover:text-bosla-danger'
+                      : 'border-[#8CA2FF]/20 bg-[#0F1A4A] text-[#A9B1E0] hover:border-[#FF9CAA]/55 hover:text-[#FF9CAA]'
+                  }`}
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
@@ -259,20 +302,36 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
             )}
           </div>
 
-          <button
-            type="button"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[#8CA2FF]/20 bg-[#0F1A4A] text-[#EEF0FF] hover:border-[#8CA2FF] xl:hidden cursor-pointer"
-            onClick={() => setMobileOpen((v) => !v)}
-            aria-expanded={mobileOpen}
-            aria-label="فتح القائمة"
-          >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
+          <div className="flex items-center gap-1.5 xl:hidden">
+            <div className="md:hidden flex items-center gap-1.5">
+              <LanguageSwitcher variant={isRolePortal ? 'compact' : 'pill'} />
+              {isRolePortal && <DashboardThemeToggle />}
+            </div>
+            <button
+              type="button"
+              className={`inline-flex h-11 w-11 items-center justify-center rounded-lg border cursor-pointer ${
+                isRolePortal
+                  ? 'border-bosla-line bg-bosla-surface text-bosla-ink hover:border-bosla-borderActive'
+                  : 'border-[#8CA2FF]/20 bg-[#0F1A4A] text-[#EEF0FF] hover:border-[#8CA2FF]'
+              }`}
+              onClick={() => setMobileOpen((v) => !v)}
+              aria-expanded={mobileOpen}
+              aria-label={t('nav.openMenu')}
+            >
+              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
         </div>
 
         {mobileOpen && (
-          <div className="border-t border-[#8CA2FF]/16 bg-[#070D2B] px-4 py-4 xl:hidden">
-            <nav aria-label="قائمة الجوال" className="flex flex-col gap-1.5 mb-4">
+          <div
+            className={`border-t px-4 py-4 xl:hidden ${
+              isRolePortal
+                ? 'border-bosla-line bg-bosla-surface text-bosla-ink'
+                : 'border-[#8CA2FF]/16 bg-[#070D2B] text-[#EEF0FF]'
+            }`}
+          >
+            <nav aria-label={t('a11y.mobileNav')} className="flex flex-col gap-1.5 mb-4">
               {navLinks.map((item) => {
                 const active =
                   item.href === '/'
@@ -286,9 +345,11 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                     className={`min-h-[44px] flex items-center rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
                       active
                         ? isRolePortal
-                          ? 'bg-[#7C95FF] text-[#070D2B] font-semibold'
+                          ? 'bg-bosla-primary text-bosla-ctaInk font-semibold'
                           : 'bg-[#6B21A8] text-white font-semibold'
-                        : 'text-[#A9B1E0] hover:bg-[#0F1A4A] hover:text-[#EEF0FF]'
+                        : isRolePortal
+                          ? 'text-bosla-muted hover:bg-bosla-surfaceHover hover:text-bosla-ink'
+                          : 'text-[#A9B1E0] hover:bg-[#0F1A4A] hover:text-[#EEF0FF]'
                     }`}
                   >
                     {item.label}
@@ -296,7 +357,15 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                 );
               })}
             </nav>
-            <div className="flex flex-col gap-2.5 border-t border-[#8CA2FF]/16 pt-3">
+            <div
+              className={`flex flex-col gap-2.5 border-t pt-3 ${
+                isRolePortal ? 'border-bosla-line' : 'border-[#8CA2FF]/16'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 pb-1">
+                <LanguageSwitcher variant={isRolePortal ? 'compact' : 'pill'} />
+                {isRolePortal && <DashboardThemeToggle />}
+              </div>
               {isUnlocked && (
                 <Button
                   type="button"
@@ -308,26 +377,26 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                   }}
                 >
                   <Search className="h-4 w-4" />
-                  بحث في الكورسات
+                  {t('nav.search')}
                 </Button>
               )}
               {!user ? (
                 <>
                   <Link href="/login" onClick={() => setMobileOpen(false)}>
                     <Button variant="outline" className="w-full">
-                      تسجيل الدخول
+                      {t('nav.login')}
                     </Button>
                   </Link>
                   <Link href="/register" onClick={() => setMobileOpen(false)}>
                     <Button variant="primary" className="w-full">
-                      ابدأ رحلتك الآن
+                      {t('nav.startJourney')}
                     </Button>
                   </Link>
                 </>
               ) : (
                 <>
                   {(() => {
-                    const primaryDash = getDefaultDashboardForUser(user);
+                    const primaryDash = getDefaultDashboardForUser(user, locale);
                     return (
                       primaryDash.href !== '/student' && (
                         <Link href={primaryDash.href} onClick={() => setMobileOpen(false)}>
@@ -343,16 +412,18 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                     onClick={() => setMobileOpen(false)}
                   >
                     <Button variant="primary" className="w-full">
-                      {requiresPasskeyEnrollment ? 'استكمال تفعيل الحساب' : 'بوابتي التعليمية'}
+                      {requiresPasskeyEnrollment
+                        ? t('nav.completeVerification')
+                        : t('dashRoute.STUDENT')}
                     </Button>
                   </Link>
                   <Link href="/notifications" onClick={() => setMobileOpen(false)}>
                     <Button variant="outline" className="w-full">
-                      الإشعارات والتنبيهات
+                      {t('nav.notifications')}
                     </Button>
                   </Link>
                   <Button variant="ghost" onClick={handleLogout} className="w-full">
-                    تسجيل الخروج
+                    {t('nav.logout')}
                   </Button>
                 </>
               )}
@@ -365,23 +436,23 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
         <NativeModal
           open={searchOpen}
           onClose={() => setSearchOpen(false)}
-          title="ابحث في أكاديمية بوصلة"
+          title={t('nav.quickSearchLabel')}
         >
           <form onSubmit={handleSearchSubmit} className="space-y-4">
-            <p className="text-sm text-[#A9B1E0]">
-              ابحث باسم الكورس أو التخصص في الدواجن والإنتاج الحيواني والإدارة البيطرية.
+            <p className="text-sm text-bosla-muted">
+              {t('nav.quickSearchModalPlaceholder')}
             </p>
             <div className="flex gap-2">
               <input
                 type="search"
                 className={inputClassName}
-                placeholder="مثال: الأمن الحيوي، عنابر التسمين، إدارة المبيعات"
+                placeholder={t('nav.quickSearchPlaceholder')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 autoFocus
               />
               <Button type="submit" variant="primary">
-                بحث
+                {t('nav.search')}
               </Button>
             </div>
           </form>
@@ -393,45 +464,78 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
 
 export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean }) {
   const { user, requiresPasskeyEnrollment } = useAuth();
+  const { locale, t, pickValue } = useI18n();
+  const { liveConfig, liveLayoutMeta } = useBoslaLiveTheme();
   const isUnlocked = Boolean(user && !requiresPasskeyEnrollment);
   const [showFooterCta, setShowFooterCta] = useState(true);
-  const [liveMeta, setLiveMeta] = useState<any | null>(null);
+  const [fallbackLiveMeta, setFallbackLiveMeta] = useState<any | null>(null);
+
+  useEffect(() => {
+    if (liveLayoutMeta?.sectionVisibility) {
+      setShowFooterCta(liveLayoutMeta.sectionVisibility.footerCta !== false);
+    }
+  }, [liveLayoutMeta]);
 
   useEffect(() => {
     let active = true;
-    fetch('/api/v1/catalog/section-visibility', { cache: 'no-store' })
+    fetch(`/api/v1/catalog/section-visibility?locale=${locale}`, { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((map) => {
-        if (active && map && map.footerCta === false) {
-          setShowFooterCta(false);
+        if (active && map) {
+          setShowFooterCta(map.footerCta !== false);
         }
       })
       .catch(() => {});
-    fetch('/api/v1/catalog/live-layout', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((layoutRes) => {
-        if (active && layoutRes?.layout) {
-          setLiveMeta(layoutRes.layout);
-        }
-      })
-      .catch(() => {});
+    if (!liveConfig) {
+      fetch(`/api/v1/catalog/live-layout?locale=${locale}`, { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((layoutRes) => {
+          if (active && layoutRes?.layout) {
+            setFallbackLiveMeta(layoutRes.layout);
+          }
+        })
+        .catch(() => {});
+    }
     return () => {
       active = false;
     };
-  }, []);
+  }, [liveConfig, locale]);
+
+  const liveMeta = liveConfig ?? fallbackLiveMeta;
 
   const configuredSocials = [
-    { label: 'فيسبوك', href: liveMeta?.social?.facebookUrl },
-    { label: 'يوتيوب', href: liveMeta?.social?.youtubeUrl },
-    { label: 'لينكدإن', href: liveMeta?.social?.linkedinUrl },
-    { label: 'إنستجرام', href: liveMeta?.social?.instagramUrl },
+    { label: locale === 'en' ? 'Facebook' : 'فيسبوك', href: liveMeta?.social?.facebookUrl },
+    { label: locale === 'en' ? 'YouTube' : 'يوتيوب', href: liveMeta?.social?.youtubeUrl },
+    { label: locale === 'en' ? 'LinkedIn' : 'لينكدإن', href: liveMeta?.social?.linkedinUrl },
+    { label: locale === 'en' ? 'Instagram' : 'إنستجرام', href: liveMeta?.social?.instagramUrl },
     { label: 'X', href: liveMeta?.social?.xUrl },
   ].filter((item) => Boolean(item.href && /^https?:\/\//i.test(item.href)));
 
   const configuredWhatsapp = (liveMeta?.contact?.whatsapp || '').replace(/[^\d]/g, '');
+  const footerTagline = pickValue(
+    liveMeta?.footer?.taglineAr,
+    liveMeta?.footer?.taglineEn,
+    t('footer.intro'),
+  ).text;
+  const careersLinkText = pickValue(
+    liveMeta?.footer?.careersLabelAr,
+    liveMeta?.footer?.careersLabelEn,
+    t('nav.careers'),
+  ).text;
+  const verifyLinkText = pickValue(
+    liveMeta?.footer?.verifyLabelAr,
+    liveMeta?.footer?.verifyLabelEn,
+    t('nav.verifyCert'),
+  ).text;
 
   return (
-    <footer className="relative mt-16 overflow-hidden border-t border-[#8CA2FF]/16 bg-[#070D2B] text-[#A9B1E0]">
+    <footer
+      className={`relative mt-16 overflow-hidden border-t ${
+        isRolePortal
+          ? 'border-bosla-line bg-bosla-deep text-bosla-muted'
+          : 'border-[#8CA2FF]/16 bg-[#070D2B] text-[#A9B1E0]'
+      }`}
+    >
       <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6">
         {showFooterCta && (
           <div className="mb-10 flex flex-col gap-5 rounded-2xl bosla-liquid-glass p-6 md:flex-row md:items-center md:justify-between">
@@ -439,20 +543,30 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
               <span
                 className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border ${
                   isRolePortal
-                    ? 'border-[#8CA2FF]/25 bg-[#0B1440] text-[#8CA2FF]'
+                    ? 'border-bosla-line bg-bosla-surface text-bosla-tealText'
                     : 'border-[#C084FC]/30 bg-[#6B21A8]/18 text-[#C084FC]'
                 }`}
               >
                 <Compass className="h-6 w-6" aria-hidden="true" />
               </span>
               <div>
-                <p className="text-base font-semibold text-[#EEF0FF] sm:text-lg">
-                  جاهز للانتقال من الدراسة النظرية إلى قيادة القطاع؟
+                <p
+                  className={`text-base font-semibold sm:text-lg ${
+                    isRolePortal ? 'text-bosla-ink' : 'text-[#EEF0FF]'
+                  }`}
+                >
+                  {locale === 'en'
+                    ? 'Ready to move from theory to field leadership?'
+                    : 'جاهز للانتقال من الدراسة النظرية إلى قيادة القطاع؟'}
                 </p>
-                <p className="mt-1 text-sm text-[#A9B1E0]">
+                <p className={`mt-1 text-sm ${isRolePortal ? 'text-bosla-muted' : 'text-[#A9B1E0]'}`}>
                   {isUnlocked
-                    ? 'افتح لوحة المتدرب الخاصة بك لمتابعة الكورسات والمسارات والدبلومات المفعّلة.'
-                    : 'سجّل دخولك الآن لفتح منظومة الكورسات التطبيقية والمسارات المهنية والشهادات الموثقة.'}
+                    ? locale === 'en'
+                      ? 'Open your Student Portal to resume your active courses, learning paths, and diplomas.'
+                      : 'افتح لوحة المتدرب الخاصة بك لمتابعة الكورسات والمسارات والدبلومات المفعّلة.'
+                    : locale === 'en'
+                      ? 'Sign in or create an account to access applied training courses, paths, and verified credentials.'
+                      : 'سجّل دخولك الآن لفتح منظومة الكورسات التطبيقية والمسارات المهنية والشهادات الموثقة.'}
                 </p>
               </div>
             </div>
@@ -461,12 +575,12 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
                 <>
                   <Link href="/student">
                     <Button variant="primary" size="md">
-                      لوحة التعلم الخاصة بك
+                      {t('dashRoute.STUDENT')}
                     </Button>
                   </Link>
                   <Link href="/courses">
                     <Button variant="outline" size="md">
-                      تصفح الكورسات
+                      {t('courses.exploreAll')}
                     </Button>
                   </Link>
                 </>
@@ -474,12 +588,12 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
                 <>
                   <Link href="/register">
                     <Button variant="primary" size="md">
-                      ابدأ رحلتك الآن
+                      {t('nav.startJourney')}
                     </Button>
                   </Link>
                   <Link href="/login">
                     <Button variant="outline" size="md">
-                      تسجيل الدخول
+                      {t('nav.login')}
                     </Button>
                   </Link>
                 </>
@@ -493,22 +607,21 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
             <div className="flex items-center gap-3">
               <img
                 src="/images/brand/bosla-logo.webp"
-                alt="شعار بوصلة"
+                alt={t('brand.logoAlt')}
                 width={44}
                 height={44}
-                className="h-11 w-11 rounded-xl border border-[#8CA2FF]/20 bg-[#0F1A4A] p-1 object-contain"
+                className="h-11 w-11 rounded-xl border border-bosla-line bg-bosla-surface p-1 object-contain"
               />
               <div>
-                <p className="text-base font-semibold text-[#EEF0FF]">أكاديمية بوصلة — BOSLA</p>
-                <p className="text-xs font-medium text-[#8CA2FF]">
-                  من الطالب إلى المدير — التعليم البيطري والداجني التطبيقي
+                <p className={`text-base font-semibold ${isRolePortal ? 'text-bosla-ink' : 'text-[#EEF0FF]'}`}>
+                  {t('brand.name')} — {t('brand.shortName')}
+                </p>
+                <p className={`text-xs font-medium ${isRolePortal ? 'text-bosla-tealText' : 'text-[#8CA2FF]'}`}>
+                  {t('brand.tagline')}
                 </p>
               </div>
             </div>
-            <p className="max-w-md text-sm leading-[1.7] text-[#A9B1E0]">
-              {liveMeta?.footer?.taglineAr ||
-                'أول منصة تعليمية متخصصة في الثروة الحيوانية والداجنة والطب البيطري والإدارة التجارية في العالم العربي، لربط الدراسة الجامعية بمتطلبات المزارع والشركات الفعلية.'}
-            </p>
+            <p className="max-w-md text-sm leading-[1.7]">{footerTagline}</p>
             {(configuredSocials.length > 0 || configuredWhatsapp) && (
               <div className="flex flex-wrap items-center gap-2.5 pt-1 text-xs font-medium">
                 {configuredSocials.map((s) => (
@@ -517,7 +630,7 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
                     href={s.href}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-[38px] items-center rounded-lg border border-[#8CA2FF]/20 bg-[#0B1440] px-3.5 text-[#EEF0FF] hover:border-[#8CA2FF] hover:text-[#8CA2FF] transition-colors"
+                    className="inline-flex min-h-[38px] items-center rounded-lg border border-bosla-line bg-bosla-surface px-3.5 text-bosla-ink hover:border-bosla-borderActive transition-colors"
                   >
                     {s.label}
                   </a>
@@ -527,9 +640,9 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
                     href={`https://wa.me/${configuredWhatsapp}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-[38px] items-center rounded-lg border border-[#77E2B5]/35 bg-[#0B1440] px-3.5 text-[#77E2B5] hover:border-[#77E2B5] transition-colors"
+                    className="inline-flex min-h-[38px] items-center rounded-lg border border-bosla-success/40 bg-bosla-surface px-3.5 text-bosla-success hover:border-bosla-success transition-colors"
                   >
-                    تواصل واتساب مباشر
+                    WhatsApp
                   </a>
                 )}
               </div>
@@ -537,61 +650,48 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
           </div>
 
           <div className="space-y-3">
-            <p className="flex items-center gap-1.5 text-sm font-semibold text-[#EEF0FF]">
-              <BookOpen className="h-4 w-4 text-[#8CA2FF]" />
-              الأكاديمية والمنهجية
+            <p className={`flex items-center gap-1.5 text-sm font-semibold ${isRolePortal ? 'text-bosla-ink' : 'text-[#EEF0FF]'}`}>
+              <BookOpen className={`h-4 w-4 ${isRolePortal ? 'text-bosla-tealText' : 'text-[#8CA2FF]'}`} />
+              {t('footer.programsHeading')}
             </p>
             <ul className="space-y-1.5 text-sm">
-              {isUnlocked ? (
-                <>
-                  <li><Link href="/courses" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">الكورسات التدريبية</Link></li>
-                  <li><Link href="/learning-paths" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">المسارات المهنية</Link></li>
-                  <li><Link href="/diplomas" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">الدبلومات التطبيقية</Link></li>
-                  <li><Link href="/events" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">الفعاليات الأوفلاين</Link></li>
-                  <li><Link href="/community" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">مجتمع الأسئلة والأجوبة</Link></li>
-                </>
-              ) : (
-                <>
-                  <li><Link href="/courses" className="inline-block py-1 hover:text-[#D8CEFF] transition-colors">الكورسات المعتمدة</Link></li>
-                  <li><Link href="/#courses-showcase" className="inline-block py-1 hover:text-[#D8CEFF] transition-colors">البرامج والمسارات</Link></li>
-                  <li><Link href="/#partners" className="inline-block py-1 hover:text-[#D8CEFF] transition-colors">شركاؤنا</Link></li>
-                  <li><Link href="/partner-apply" className="inline-block py-1 hover:text-[#D8CEFF] transition-colors">انضم كشريك نجاح</Link></li>
-                  <li><Link href="/pricing" className="inline-block py-1 hover:text-[#D8CEFF] transition-colors">باقات العضوية</Link></li>
-                </>
-              )}
-              <li><Link href="/instructors" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">الخبراء والمدربون</Link></li>
-              <li><Link href="/careers" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">{liveMeta?.footer?.careersLabelAr || 'الوظائف والانضمام إلينا'}</Link></li>
-              <li><Link href="/certificates/verify" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">{liveMeta?.footer?.verifyLabelAr || 'التحقق من الشهادات والتوصيات'}</Link></li>
+              <li><Link href="/courses" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.courses')}</Link></li>
+              <li><Link href="/learning-paths" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.learningPaths')}</Link></li>
+              <li><Link href="/diplomas" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.diplomas')}</Link></li>
+              <li><Link href="/events" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.events')}</Link></li>
+              <li><Link href="/pricing" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.pricing')}</Link></li>
+              <li><Link href="/instructors" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{locale === 'en' ? 'Instructors' : 'الخبراء والمدربون'}</Link></li>
+              <li><Link href="/careers" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{careersLinkText}</Link></li>
+              <li><Link href="/certificates/verify" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{verifyLinkText}</Link></li>
             </ul>
           </div>
 
           <div className="space-y-3">
-            <p className="flex items-center gap-1.5 text-sm font-semibold text-[#EEF0FF]">
-              <Award className="h-4 w-4 text-[#8CA2FF]" />
-              البوابات والدعم
+            <p className={`flex items-center gap-1.5 text-sm font-semibold ${isRolePortal ? 'text-bosla-ink' : 'text-[#EEF0FF]'}`}>
+              <Award className={`h-4 w-4 ${isRolePortal ? 'text-bosla-tealText' : 'text-[#8CA2FF]'}`} />
+              {t('footer.supportHeading')}
             </p>
             <ul className="space-y-1.5 text-sm">
-              <li><Link href="/certificates/verify" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">{liveMeta?.footer?.verifyLabelAr || 'التحقق من الشهادات والتوصيات'}</Link></li>
-              <li><Link href="/student" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">بوابة المتدرب</Link></li>
-              <li><Link href="/org" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">الشركات والمؤسسات B2B</Link></li>
-              <li><Link href="/support" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">تذاكر الدعم الفني</Link></li>
-              <li><Link href="/recovery" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">استرداد الحساب</Link></li>
-              <li><Link href="/partner-apply" className="inline-block py-1 hover:text-[#D8CEFF] transition-colors">طلبات الشراكة والتعاون</Link></li>
-              <li><Link href="/contact" className="inline-block py-1 hover:text-[#D8CEFF] transition-colors">قنوات التدريب المؤسسي</Link></li>
-              <li><Link href="/about" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">عن أكاديمية بوصلة</Link></li>
-              <li><Link href="/privacy" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">سياسة الخصوصية</Link></li>
-              <li><Link href="/terms" className="inline-block py-1 hover:text-[#8CA2FF] transition-colors">الشروط والأحكام</Link></li>
+              <li><Link href="/student" prefetch={false} className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('dashRoute.STUDENT')}</Link></li>
+              <li><Link href="/org" prefetch={false} className="inline-block py-1 hover:text-bosla-tealText transition-colors">{locale === 'en' ? 'Organizations B2B' : 'الشركات والمؤسسات B2B'}</Link></li>
+              <li><Link href="/support" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('dashRoute.SUPPORT')}</Link></li>
+              <li><Link href="/recovery" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('auth.recoveryTitle')}</Link></li>
+              <li><Link href="/partner-apply" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.partnerApply')}</Link></li>
+              <li><Link href="/contact" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.contact')}</Link></li>
+              <li><Link href="/about" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.about')}</Link></li>
+              <li><Link href="/privacy" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.privacy')}</Link></li>
+              <li><Link href="/terms" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.terms')}</Link></li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-[#8CA2FF]/16 pt-6 text-xs sm:text-sm text-[#A9B1E0] sm:flex-row">
+        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-bosla-line pt-6 text-xs sm:text-sm sm:flex-row">
           <p className="flex items-center gap-2">
-            <UserCheck className="h-4 w-4 text-[#8CA2FF]" />
-            <span>© {new Date().getFullYear()} أكاديمية بوصلة — BOSLA Academy. جميع الحقوق محفوظة</span>
+            <UserCheck className={`h-4 w-4 ${isRolePortal ? 'text-bosla-tealText' : 'text-[#8CA2FF]'}`} />
+            <span>{t('brand.footerCopyright', { year: String(new Date().getFullYear()) })}</span>
           </p>
-          <p className="text-[#8CA2FF]/85">
-            منصة تعليمية متخصصة في الثروة الحيوانية والداجنة والأجريبيزنس
+          <p className={isRolePortal ? 'text-bosla-tealText' : 'text-[#8CA2FF]/85'}>
+            {t('brand.footerTagline')}
           </p>
         </div>
       </div>
@@ -607,29 +707,29 @@ export function PublicPageLayout({
   isRolePortal?: boolean;
 }) {
   const pathname = usePathname();
-  const pageKey = (() => {
-    const clean = (pathname || '/').replace(/^\/+|\/+$/g, '');
-    return clean || 'home';
-  })();
+  const { t, dir } = useI18n();
+  const pageKey = normalizeLiveEditorPageKey(pathname);
 
   return (
     <div
+      dir={dir}
       className={`flex min-h-screen flex-col ${
         isRolePortal
-          ? 'bg-[#080F3A] text-[#EDEDFD]'
+          ? 'bosla-dash-root bg-bosla-void text-bosla-ink'
           : 'bosla-public-scope bg-[#080F3A] text-[#EDEDFD]'
       }`}
     >
-      <div data-bosla-section="header" data-bosla-section-label="الشريط العلوي والقائمة">
+      {isRolePortal && <I18nScopeLoader scopes={['learning', 'dashboard']} />}
+      <div data-bosla-section="header" data-bosla-section-label={t('nav.mainSite')}>
         <SiteHeader isRolePortal={isRolePortal} />
       </div>
       <main id="main-content" className="flex-1">
         {children}
       </main>
-      <div data-bosla-section="footer" data-bosla-section-label="تذييل الموقع (Footer)">
+      <div data-bosla-section="footer" data-bosla-section-label="Footer">
         <SiteFooter isRolePortal={isRolePortal} />
       </div>
-      {!isRolePortal && <BoslaSiteEditTrigger pageKey={pageKey} />}
+      <BoslaSiteEditTrigger pageKey={pageKey} />
     </div>
   );
 }

@@ -16,7 +16,9 @@ export interface CommunityNotificationJobPayload {
   userId: string;
   type: NotificationType;
   titleAr: string;
+  titleEn?: string | null;
   bodyAr: string;
+  bodyEn?: string | null;
   actionUrl: string;
   dedupKey: string;
   courseId?: string | null;
@@ -32,6 +34,7 @@ export class RedisService implements OnModuleDestroy {
   private transcodeQueue: Queue<VideoTranscodeJobPayload> | null = null;
   private notificationQueue: Queue<{ items: CommunityNotificationJobPayload[] }> | null = null;
   private readonly memoryCounters = new Map<string, { count: number; expiresAt: number }>();
+  private readonly memoryNonces = new Map<string, number>();
 
   get isInMemoryFallback(): boolean {
     return process.env.ALLOW_INMEMORY_REDIS === 'true' && !this.client;
@@ -103,6 +106,44 @@ export class RedisService implements OnModuleDestroy {
     };
   }
 
+  async setOAuthNonce(nonce: string, ttlSeconds = 600): Promise<void> {
+    const key = `auth:oauth:nonce:${nonce}`;
+    const client = this.getClient();
+    if (client) {
+      try {
+        await client.set(key, '1', 'EX', ttlSeconds);
+        return;
+      } catch {
+        if (process.env.NODE_ENV === 'production') {
+          throw new Error('Redis unavailable for OAuth nonce state tracking');
+        }
+      }
+    }
+    this.memoryNonces.set(key, Date.now() + ttlSeconds * 1000);
+  }
+
+  async consumeOAuthNonce(nonce: string): Promise<boolean> {
+    const key = `auth:oauth:nonce:${nonce}`;
+    const client = this.getClient();
+    if (client) {
+      try {
+        const res = await client.eval(
+          "local v = redis.call('GET', KEYS[1]); if v then redis.call('DEL', KEYS[1]); return 1; end; return 0;",
+          1,
+          key,
+        );
+        return Number(res) === 1;
+      } catch {
+        if (process.env.NODE_ENV === 'production') {
+          throw new Error('Redis unavailable for OAuth nonce consumption');
+        }
+      }
+    }
+    const exp = this.memoryNonces.get(key);
+    this.memoryNonces.delete(key);
+    return Boolean(exp && exp > Date.now());
+  }
+
   async enqueueVideoTranscode(payload: VideoTranscodeJobPayload): Promise<string | null> {
     if (process.env.ALLOW_INMEMORY_REDIS === 'true') {
       return `local-queued-${payload.videoAssetId}`;
@@ -113,13 +154,24 @@ export class RedisService implements OnModuleDestroy {
         connection: { url },
       });
     }
+    const dedupJobId = `transcode-${payload.videoAssetId}`;
+    const existing = await this.transcodeQueue.getJob(dedupJobId).catch(() => null);
+    if (existing) {
+      const state = await existing.getState().catch(() => 'unknown');
+      if (state === 'waiting' || state === 'active' || state === 'delayed' || state === 'prioritized') {
+        return existing.id ?? dedupJobId;
+      }
+      await existing.remove().catch(() => {});
+    }
+
     const job = await this.transcodeQueue.add('transcode', payload, {
+      jobId: dedupJobId,
       attempts: 3,
       backoff: { type: 'exponential', delay: 5000 },
       removeOnComplete: 100,
       removeOnFail: 200,
     });
-    return job.id ?? null;
+    return job.id ?? dedupJobId;
   }
 
   async getQueueStats(): Promise<{

@@ -1,0 +1,234 @@
+
+> @bosla/api@1.0.0 test:integration
+> vitest run test --no-file-parallelism
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mC:/Users/w.i/.gemini/antigravity/scratch/bosla-academy/apps/api[39m
+
+(node:19380) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `Antigravity --trace-deprecation ...` to show where the warning was created)
+ [32m✓[39m test/launch-audit-poc.integration.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 38040[2mms[22m[39m
+     [33m[2m✓[22m[39m 1. Blocks Cross-Instructor Lesson Update/Delete IDOR, Private VideoAsset Attach IDOR, and Horizontal LMS Escalation while permitting owners (AUD-SEC-01, AUD-SEC-02, AUD-SEC-05) [33m 1653[2mms[22m[39m
+     [33m[2m✓[22m[39m 2. Blocks B2B ORG_ADMIN Uncontracted Paid Course Grant (permits contracted org) & Unifies Paymob Config Key/HMAC (AUD-SEC-03, AUD-SEC-04) [33m 798[2mms[22m[39m
+     [33m[2m✓[22m[39m 3. Stops Free-Preview Enrollment & Zoom Leak, Video Completion Forgery, Unenrolled Review Injection, Buyer Lockout on Unpublish, and Revenue-Cascade Delete (AUD-SEC-06..09) [33m 2400[2mms[22m[39m
+     [33m[2m✓[22m[39m 4. Closes CRM PII Leak, Enforces Subscriber Q&A Auth, Grants ACADEMY_MANAGER Scope, Enforces LOCKED/SUSPENDED Session Revocation + OAuth State, and Returns HTTP 503 on Degraded Health (AUD-SEC-10..13, AUD-OPS-01) [33m 2548[2mms[22m[39m
+     [33m[2m✓[22m[39m 5. Rejects Spoofed Image, Fake Video Magic Bytes & HTML Lesson Attachments, Accepts Real Assets, and Preserves Healthy HLS on Failed Transcode (AUD-SEC-14) [33m 378[2mms[22m[39m
+     [33m[2m✓[22m[39m 6. Executes Isolated Database Backup & Restore Round-Trip Verification (Section 8 Requirement) [33m 3175[2mms[22m[39m
+     [33m[2m✓[22m[39m 7. Benchmarks 3 Separated Workloads: (A) Public Storefront Browsing, (B) Authenticated HLS Video Streaming, and (C) Real FFmpeg HLS Transcoding [33m 4668[2mms[22m[39m
+(node:19824) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `Antigravity --trace-deprecation ...` to show where the warning was created)
+(node:19824) ExperimentalWarning: The supports Web Crypto API method is an experimental feature and might change at any time
+(node:19824) ExperimentalWarning: The ML-DSA-44 Web Crypto API algorithm is an experimental feature and might change at any time
+ [32m✓[39m test/api.integration.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 30908[2mms[22m[39m
+     [33m[2m✓[22m[39m serves seeded catalog, enforces ONLY 3 content types (no programs), and computes specialization recommendations [33m 430[2mms[22m[39m
+     [33m[2m✓[22m[39m enforces Option B Phone + Argon2id -> Mandatory WebAuthn Passkey Enrollment -> Active + Non-OTP Recovery + Multi-Passkey Reauth [33m 2347[2mms[22m[39m
+     [33m[2m✓[22m[39m enforces RBAC, Editorial Workflow, Course Revision Versioning, Resumable FFmpeg HLS Upload, Paymob HMAC Webhook, Entitlements, Quizzes & Certificates [33m 7516[2mms[22m[39m
+     [33m[2m✓[22m[39m allows Admin to create courses, assign instructors, edit instructor drafts cross-role, publish, unpublish, and delete unlinked drafts [33m 566[2mms[22m[39m
+     [33m[2m✓[22m[39m enforces ADMIN-only Offline Event creation, standalone EGP pricing, and Paymob HMAC ticket checkout [33m 666[2mms[22m[39m
+     [33m[2m✓[22m[39m enforces excluded-from-membership courses, standalone checkout-item settlement across multi-instructor %, independent accounts, attendance & competency certs, dual reviews, Quora Q&A, and audit logs [33m 1645[2mms[22m[39m
+(node:19764) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `Antigravity --trace-deprecation ...` to show where the warning was created)
+ [32m✓[39m test/audit-regressions.integration.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 30325[2mms[22m[39m
+     [33m[2m✓[22m[39m F-05: admin grantCourseEnrollment grants player access entitlement and revoke cleans up unlinked grant [33m 1435[2mms[22m[39m
+     [33m[2m✓[22m[39m F-04: refunding duplicate Order B preserves access backed by valid paid Order A / admin grant [33m 1011[2mms[22m[39m
+     [33m[2m✓[22m[39m F-01: rejects sandbox-confirm when authenticated caller does not own the order [33m 1383[2mms[22m[39m
+     [33m[2m✓[22m[39m F-02: enforces course maxCapacity on direct order creation and locks coupon usageLimit atomically [33m 872[2mms[22m[39m
+     [33m[2m✓[22m[39m F-03: sellerCode.allowedCourseIds restricts commissions strictly to allowed courses in mixed carts [33m 1015[2mms[22m[39m
+     [33m[2m✓[22m[39m F-07: hides un-enrolled LMS sessions/assignments from outsiders and blocks un-enrolled assignment submit [33m 1028[2mms[22m[39m
+     [33m[2m✓[22m[39m F-08: prevents concurrent overbooking on capacity-limited offline event checkouts [33m 2666[2mms[22m[39m
+     [33m[2m✓[22m[39m F-07 (Instructor isolation): restricts INSTRUCTOR visibility in /lms/sessions and /lms/assignments to assigned/owned courses [33m 359[2mms[22m[39m
+     [33m[2m✓[22m[39m F-02 (Settlement capacity race): prevents two concurrent PENDING_PAYMENT orders from overbooking maxCapacity at settlement [33m 1524[2mms[22m[39m
+(node:13788) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `Antigravity --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | test/enterprise-at.integration.test.ts[2m > [22m[2mBOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency Integration Suite[2m > [22m[2mAT-056, AT-057, AT-060: defeats 5 parallel duplicate Paymob webhooks and concurrent double-refund race
+[22m[39mprisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+
+[90mstdout[2m | test/enterprise-at.integration.test.ts[2m > [22m[2mBOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency Integration Suite[2m > [22m[2mAT-056, AT-057, AT-060: defeats 5 parallel duplicate Paymob webhooks and concurrent double-refund race
+[22m[39mprisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+
+[90mstdout[2m | test/enterprise-at.integration.test.ts[2m > [22m[2mBOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency Integration Suite[2m > [22m[2mAT-056, AT-057, AT-060: defeats 5 parallel duplicate Paymob webhooks and concurrent double-refund race
+[22m[39mprisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+
+[90mstdout[2m | test/enterprise-at.integration.test.ts[2m > [22m[2mBOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency Integration Suite[2m > [22m[2mAT-056, AT-057, AT-060: defeats 5 parallel duplicate Paymob webhooks and concurrent double-refund race
+[22m[39mprisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+
+[90mstderr[2m | test/enterprise-at.integration.test.ts[2m > [22m[2mBOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency Integration Suite[2m > [22m[2mAT-056, AT-057, AT-060: defeats 5 parallel duplicate Paymob webhooks and concurrent double-refund race
+[22m[39mUnhandled API error: PrismaClientKnownRequestError: 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+    at ei.handleRequestError (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:121:7268)
+    at ei.handleAndLogRequestError (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:121:6593)
+    at ei.request (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:121:6300)
+    at a (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:130:9551)
+    at prisma.$transaction.isolationLevel (C:/Users/w.i/.gemini/antigravity/scratch/bosla-academy/apps/api/src/modules/commerce/commerce.service.ts:1106:11)
+    at Proxy._transactionWithCallback (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:130:8120)
+    at CommerceService.settleExternalOrderPayment (C:/Users/w.i/.gemini/antigravity/scratch/bosla-academy/apps/api/src/modules/commerce/commerce.service.ts:1095:14)
+    at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@nestjs\core[24m\router\router-execution-context.js:92:62
+    at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@nestjs\core[24m\router\router-proxy.js:9:17 {
+  code: [32m'P2010'[39m,
+  meta: {
+    code: [32m'40001'[39m,
+    message: [32m'could not serialize access due to concurrent update'[39m
+  },
+  clientVersion: [32m'6.19.3'[39m
+}
+
+[90mstderr[2m | test/enterprise-at.integration.test.ts[2m > [22m[2mBOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency Integration Suite[2m > [22m[2mAT-056, AT-057, AT-060: defeats 5 parallel duplicate Paymob webhooks and concurrent double-refund race
+[22m[39mUnhandled API error: PrismaClientKnownRequestError: 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+    at ei.handleRequestError (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:121:7268)
+    at ei.handleAndLogRequestError (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:121:6593)
+    at ei.request (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:121:6300)
+    at a (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:130:9551)
+    at prisma.$transaction.isolationLevel (C:/Users/w.i/.gemini/antigravity/scratch/bosla-academy/apps/api/src/modules/commerce/commerce.service.ts:1106:11)
+    at Proxy._transactionWithCallback (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:130:8120)
+    at CommerceService.settleExternalOrderPayment (C:/Users/w.i/.gemini/antigravity/scratch/bosla-academy/apps/api/src/modules/commerce/commerce.service.ts:1095:14)
+    at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@nestjs\core[24m\router\router-execution-context.js:92:62
+    at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@nestjs\core[24m\router\router-proxy.js:9:17 {
+  code: [32m'P2010'[39m,
+  meta: {
+    code: [32m'40001'[39m,
+    message: [32m'could not serialize access due to concurrent update'[39m
+  },
+  clientVersion: [32m'6.19.3'[39m
+}
+
+[90mstderr[2m | test/enterprise-at.integration.test.ts[2m > [22m[2mBOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency Integration Suite[2m > [22m[2mAT-056, AT-057, AT-060: defeats 5 parallel duplicate Paymob webhooks and concurrent double-refund race
+[22m[39mUnhandled API error: PrismaClientKnownRequestError: 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+    at ei.handleRequestError (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:121:7268)
+    at ei.handleAndLogRequestError (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:121:6593)
+    at ei.request (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:121:6300)
+    at a (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:130:9551)
+    at prisma.$transaction.isolationLevel (C:/Users/w.i/.gemini/antigravity/scratch/bosla-academy/apps/api/src/modules/commerce/commerce.service.ts:1106:11)
+    at Proxy._transactionWithCallback (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:130:8120)
+    at CommerceService.settleExternalOrderPayment (C:/Users/w.i/.gemini/antigravity/scratch/bosla-academy/apps/api/src/modules/commerce/commerce.service.ts:1095:14)
+    at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@nestjs\core[24m\router\router-execution-context.js:92:62
+    at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@nestjs\core[24m\router\router-proxy.js:9:17 {
+  code: [32m'P2010'[39m,
+  meta: {
+    code: [32m'40001'[39m,
+    message: [32m'could not serialize access due to concurrent update'[39m
+  },
+  clientVersion: [32m'6.19.3'[39m
+}
+
+[90mstderr[2m | test/enterprise-at.integration.test.ts[2m > [22m[2mBOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency Integration Suite[2m > [22m[2mAT-056, AT-057, AT-060: defeats 5 parallel duplicate Paymob webhooks and concurrent double-refund race
+[22m[39mUnhandled API error: PrismaClientKnownRequestError: 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+    at ei.handleRequestError (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:121:7268)
+    at ei.handleAndLogRequestError (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:121:6593)
+    at ei.request (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:121:6300)
+    at a (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:130:9551)
+    at prisma.$transaction.isolationLevel (C:/Users/w.i/.gemini/antigravity/scratch/bosla-academy/apps/api/src/modules/commerce/commerce.service.ts:1106:11)
+    at Proxy._transactionWithCallback (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:130:8120)
+    at CommerceService.settleExternalOrderPayment (C:/Users/w.i/.gemini/antigravity/scratch/bosla-academy/apps/api/src/modules/commerce/commerce.service.ts:1095:14)
+    at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@nestjs\core[24m\router\router-execution-context.js:92:62
+    at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@nestjs\core[24m\router\router-proxy.js:9:17 {
+  code: [32m'P2010'[39m,
+  meta: {
+    code: [32m'40001'[39m,
+    message: [32m'could not serialize access due to concurrent update'[39m
+  },
+  clientVersion: [32m'6.19.3'[39m
+}
+
+[90mstdout[2m | test/enterprise-at.integration.test.ts[2m > [22m[2mBOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency Integration Suite[2m > [22m[2mAT-056, AT-057, AT-060: defeats 5 parallel duplicate Paymob webhooks and concurrent double-refund race
+[22m[39mprisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+
+[90mstderr[2m | test/enterprise-at.integration.test.ts[2m > [22m[2mBOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency Integration Suite[2m > [22m[2mAT-056, AT-057, AT-060: defeats 5 parallel duplicate Paymob webhooks and concurrent double-refund race
+[22m[39mUnhandled API error: PrismaClientKnownRequestError: 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`
+    at ei.handleRequestError (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:121:7268)
+    at ei.handleAndLogRequestError (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:121:6593)
+    at ei.request (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:121:6300)
+    at a (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:130:9551)
+    at result.prisma.$transaction.isolationLevel (C:/Users/w.i/.gemini/antigravity/scratch/bosla-academy/apps/api/src/modules/finance/refund-settlement.service.ts:69:9)
+    at Proxy._transactionWithCallback (C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@prisma\client[24m\runtime\library.js:130:8120)
+    at RefundSettlementService.processRefund (C:/Users/w.i/.gemini/antigravity/scratch/bosla-academy/apps/api/src/modules/finance/refund-settlement.service.ts:66:20)
+    at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@nestjs\core[24m\router\router-execution-context.js:92:62
+    at C:\Users\w.i\.gemini\antigravity\scratch\bosla-academy\node_modules\[4m@nestjs\core[24m\router\router-proxy.js:9:17 {
+  code: [32m'P2010'[39m,
+  meta: {
+    code: [32m'40001'[39m,
+    message: [32m'could not serialize access due to concurrent update'[39m
+  },
+  clientVersion: [32m'6.19.3'[39m
+}
+
+[90mstdout[2m | test/enterprise-at.integration.test.ts[2m > [22m[2mBOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency Integration Suite[2m > [22m[2mAT-026..AT-039, AT-058, AT-059, AT-072..AT-083: 14-day hold, proportional refund, Maker-Checker, 500 EGP threshold, PAYOUT_FAILED 1-retry, ReversalDebit & negative clamp
+[22m[39mprisma:error 
+Invalid `prisma.sellerPayout.create()` invocation:
+
+
+Transaction failed due to a write conflict or a deadlock. Please retry your transaction
+
+ [32m✓[39m test/enterprise-at.integration.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 28216[2mms[22m[39m
+     [33m[2m✓[22m[39m AT-006..AT-015, AT-070, AT-071, AT-061: seller lifecycle, code normalization, QR SVG, referral prefill/override, 5/min rate limit, self-purchase block, cross-seller isolation [33m 1498[2mms[22m[39m
+     [33m[2m✓[22m[39m AT-016..AT-025 & Reference 100+150+200=450 EGP: sequential partial payment allocation, entitlements, commissions, 50% cap, membership exclusion [33m 1501[2mms[22m[39m
+     [33m[2m✓[22m[39m AT-056, AT-057, AT-060: defeats 5 parallel duplicate Paymob webhooks and concurrent double-refund race [33m 923[2mms[22m[39m
+     [33m[2m✓[22m[39m AT-026..AT-039, AT-058, AT-059, AT-072..AT-083: 14-day hold, proportional refund, Maker-Checker, 500 EGP threshold, PAYOUT_FAILED 1-retry, ReversalDebit & negative clamp [33m 1852[2mms[22m[39m
+     [33m[2m✓[22m[39m Verifies CRM duplicate detection, B2B org isolation, LMS sessions/attendance/assignments, cert QR/reissue/revoke, and Support internal-note hiding [33m 1620[2mms[22m[39m
+(node:20312) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `Antigravity --trace-deprecation ...` to show where the warning was created)
+ [32m✓[39m test/feature-audit.integration.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 28025[2mms[22m[39m
+     [33m[2m✓[22m[39m Slice A (3.A–3.I): enforces adaptive HLS, signed session-bound playback + refresh, origin blocking, watermark policy, monotonic resume + restart, speed persistence, WebVTT subtitles (no transcript API), download policy, and meaningful watch analytics [33m 4380[2mms[22m[39m
+     [33m[2m✓[22m[39m Slice B (3.J, 3.K, 5): enforces quiz answer disclosure & concurrent attempt locking, quiz-gated deduplicated certificates, downloadable SVG, unified revocation verify, and all 3 certificate types including strict Accredited Program guard [33m 1225[2mms[22m[39m
+     [33m[2m✓[22m[39m Slice C (4.A–4.E): enforces coupons across diplomas/plans/courses with per-user & stacking limits, duplicate standalone purchase block, Paymob currency & out-of-order webhook guards, and atomic B2B seat lock + revocation preserving personal purchases [33m 3136[2mms[22m[39m
+(node:11352) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `Antigravity --trace-deprecation ...` to show where the warning was created)
+ [32m✓[39m test/platform-expansion.integration.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 24606[2mms[22m[39m
+     [33m[2m✓[22m[39m 1. Enforces standalone membership.grant permission for Support and isolates manual grant from paid revenue [33m 866[2mms[22m[39m
+     [33m[2m✓[22m[39m 2. Stores encrypted Google OAuth & SMTP config, rejects email_verified=false, and validates single-use Email Verify & Recovery tokens [33m 1147[2mms[22m[39m
+     [33m[2m✓[22m[39m 3. Issues idempotent Course & Learning Path attendance certificates with layoutConfig and enforces Recommendation Letter lifecycle & zero-PII verify [33m 1997[2mms[22m[39m
+     [33m[2m✓[22m[39m 4. Handles Wishlist, Duplicate Purchase Prevention, Cover Crop Persistence, Careers CRUD, Trainers Order & Live Editor [33m 1037[2mms[22m[39m
+(node:19784) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `Antigravity --trace-deprecation ...` to show where the warning was created)
+ [32m✓[39m test/ux-live-editor-paymob.integration.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 22743[2mms[22m[39m
+     [33m[2m✓[22m[39m Slice 1 (Sections 2, 3, 4): enforces default locked lessons, bulk free-preview updates, server-side draft course protection on free previews, in-process HLS transcode & duration extraction, re-transcode, and secret-free diagnostics [33m 2315[2mms[22m[39m
+     [33m[2m✓[22m[39m Slice 2 (Sections 6, 7): enforces Live Editor RBAC, separate draft vs published state, XSS sanitization, optimistic concurrency 409 conflict, version rollback, media deletion guard, and server-backed Homepage Pricing [33m 761[2mms[22m[39m
+(node:6720) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `Antigravity --trace-deprecation ...` to show where the warning was created)
+ [32m✓[39m test/community.integration.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 22481[2mms[22m[39m
+     [33m[2m✓[22m[39m enforces all 6 community access rules, course sharing across plans, role boundaries, and expired membership blocking [33m 2007[2mms[22m[39m
+     [33m[2m✓[22m[39m runs complete Lesson Q&A lifecycle, video timestamp navigation, instructor badge, accept answer, reactions, reports, notifications, and admin moderation [33m 1667[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m8 passed[39m[22m[90m (8)[39m
+[2m      Tests [22m [1m[32m45 passed[39m[22m[90m (45)[39m
+[2m   Start at [22m 10:46:41
+[2m   Duration [22m 255.88s[2m (transform 3.30s, setup 0ms, import 27.95s, tests 225.34s, environment 1ms)[22m
+

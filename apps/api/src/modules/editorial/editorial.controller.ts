@@ -2,7 +2,12 @@ import { Body, Controller, Get, Inject, Param, Post, Query, UseGuards } from '@n
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { EditorialStatus } from '@bosla/db';
 import { editorialReviewDecisionSchema, schedulePublishSchema } from '@bosla/shared';
-import { AuthenticatedContextUser, CurrentUser, Roles } from '../../core/decorators';
+import {
+  AuthenticatedContextUser,
+  CurrentUser,
+  RequirePermissions,
+  Roles,
+} from '../../core/decorators';
 import { CsrfGuard, RolesGuard, SessionAuthGuard } from '../../core/guards';
 import { ZodValidationPipe } from '../../core/zod-validation.pipe';
 import { EditorialService } from './editorial.service';
@@ -15,12 +20,16 @@ export class EditorialController {
   constructor(@Inject(EditorialService) private readonly editorial: EditorialService) {}
 
   @Get('queue')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('courses.manage')
   @ApiOperation({ summary: 'List course versions awaiting review or approved for publishing' })
   getQueue(@Query('status') status?: EditorialStatus) {
     return this.editorial.getReviewQueue(status);
   }
 
   @Post('versions/:versionId/review')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.publish')
   @ApiOperation({ summary: 'Approve or request changes on an instructor course submission' })
   reviewVersion(
     @Param('versionId') versionId: string,
@@ -36,6 +45,8 @@ export class EditorialController {
   }
 
   @Post('versions/:versionId/publish')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.publish')
   @ApiOperation({ summary: 'Explicitly publish an APPROVED course revision' })
   publishVersion(
     @Param('versionId') versionId: string,
@@ -45,6 +56,8 @@ export class EditorialController {
   }
 
   @Post('courses/:courseId/unpublish')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.publish')
   @ApiOperation({ summary: 'Unpublish a live course' })
   unpublishCourse(
     @Param('courseId') courseId: string,
@@ -55,6 +68,8 @@ export class EditorialController {
   }
 
   @Post('courses/:courseId/schedule')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.publish')
   @ApiOperation({ summary: 'Schedule publication timestamp for an approved course' })
   scheduleCourse(
     @Param('courseId') courseId: string,

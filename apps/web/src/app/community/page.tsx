@@ -27,14 +27,16 @@ import {
   inputClassName,
   textareaClassName,
 } from '@/components/ui/primitives';
-import { apiFetch, formatDate, formatNumber } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 
 interface SubscriberAuthor {
   id: string;
   fullName: string;
   avatarUrl: string | null;
   headlineAr: string | null;
+  headlineEn?: string | null;
   role: string;
 }
 
@@ -57,6 +59,7 @@ interface SubscriberQuestionItem {
   bodyAr: string;
   courseId: string | null;
   courseTitleAr: string | null;
+  courseTitleEn?: string | null;
   course?: { id: string; slug: string } | null;
   upvoteCount: number;
   answerCount: number;
@@ -68,11 +71,21 @@ interface SubscriberQuestionItem {
   answers: SubscriberAnswerItem[];
 }
 
+const TOPIC_EN_MAP: Record<string, string> = {
+  عام: 'General',
+  'إدارة مزارع الدواجن': 'Poultry Farm Management',
+  'التغذية وصياغة العلائق': 'Nutrition & Feed Formulation',
+  'الأمان الحيوي والأمراض': 'Biosecurity & Diseases',
+  'التسويق والمبيعات البيطرية': 'Veterinary Sales & Marketing',
+  'إنتاج الماشية والألبان': 'Dairy & Cattle Production',
+};
+
 export default function SubscribersQuoraCommunityPage() {
   const { user, pushToast } = useAuth();
+  const { isEn, pick, formatDate, formatNumber, formatApiError } = useI18n();
   const [loading, setLoading] = useState(true);
   const [canParticipate, setCanParticipate] = useState(false);
-  const [accessReasonAr, setAccessReasonAr] = useState('');
+  const [accessReason, setAccessReason] = useState('');
   const [topics, setTopics] = useState<string[]>([
     'عام',
     'إدارة مزارع الدواجن',
@@ -98,6 +111,9 @@ export default function SubscribersQuoraCommunityPage() {
   const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({});
   const [busyAnswerId, setBusyAnswerId] = useState<string | null>(null);
 
+  const getTopicLabel = (topicAr: string) =>
+    isEn ? TOPIC_EN_MAP[topicAr] || topicAr : topicAr;
+
   const loadQuestions = useCallback(async () => {
     setLoading(true);
     try {
@@ -107,21 +123,51 @@ export default function SubscribersQuoraCommunityPage() {
       if (search.trim()) qs.set('search', search.trim());
 
       const res = await apiFetch<{
-        access: { canParticipate: boolean; reasonAr: string };
+        access: { canParticipate: boolean; reasonAr: string; reasonEn?: string | null };
         topics: string[];
         items: SubscriberQuestionItem[];
       }>(`/community/subscribers/questions?${qs.toString()}`);
 
       setCanParticipate(Boolean(res.access?.canParticipate));
-      setAccessReasonAr(res.access?.reasonAr || '');
+      setAccessReason(
+        isEn
+          ? res.access?.reasonEn ||
+              (res.access?.canParticipate
+                ? 'Active subscriber access verified'
+                : 'Available exclusively for active plan or course subscribers')
+          : res.access?.reasonAr || '',
+      );
       if (res.topics?.length) setTopics(res.topics);
       setQuestions(res.items || []);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحميل أسئلة مجتمع المشتركين', 'error');
+      setCanParticipate(false);
+      setQuestions([]);
+      setAccessReason(
+        err?.status === 401
+          ? isEn
+            ? 'Sign in with a subscriber account to participate in Q&A discussions'
+            : 'سجّل الدخول بحساب مشترك للوصول إلى مجتمع الأسئلة والأجوبة'
+          : formatApiError(
+              err?.code,
+              err?.message ||
+                (isEn
+                  ? 'The Q&A community is exclusive to active plan or course subscribers'
+                  : 'مجتمع الأسئلة والأجوبة مخصص للمشتركين في الباقات أو الدورات المعتمدة'),
+            ),
+      );
+      if (err?.status !== 401 && err?.status !== 403) {
+        pushToast(
+          formatApiError(
+            err?.code,
+            err?.message || (isEn ? 'Unable to load community questions' : 'تعذر تحميل أسئلة مجتمع المشتركين'),
+          ),
+          'error',
+        );
+      }
     } finally {
       setLoading(false);
     }
-  }, [selectedTopic, filterMode, search, pushToast]);
+  }, [selectedTopic, filterMode, search, pushToast, isEn, formatApiError]);
 
   useEffect(() => {
     void loadQuestions();
@@ -140,13 +186,19 @@ export default function SubscribersQuoraCommunityPage() {
           bodyAr: qBody.trim(),
         }),
       });
-      pushToast('تم نشر سؤالك في مجتمع المشتركين بنجاح', 'success');
+      pushToast(
+        isEn ? 'Your question has been posted' : 'تم نشر سؤالك في مجتمع المشتركين بنجاح',
+        'success',
+      );
       setQTitle('');
       setQBody('');
       setAskOpen(false);
       await loadQuestions();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر نشر السؤال', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Unable to post question' : 'تعذر نشر السؤال')),
+        'error',
+      );
     } finally {
       setSubmittingQuestion(false);
     }
@@ -155,7 +207,12 @@ export default function SubscribersQuoraCommunityPage() {
   const handleCreateAnswer = async (questionId: string) => {
     const bodyText = (answerDrafts[questionId] || '').trim();
     if (bodyText.length < 5) {
-      pushToast('يرجى كتابة إجابة واضحة (5 أحرف على الأقل)', 'error');
+      pushToast(
+        isEn
+          ? 'Please enter a helpful answer (at least 5 characters)'
+          : 'يرجى كتابة إجابة واضحة (5 أحرف على الأقل)',
+        'error',
+      );
       return;
     }
     setBusyAnswerId(questionId);
@@ -164,11 +221,14 @@ export default function SubscribersQuoraCommunityPage() {
         method: 'POST',
         body: JSON.stringify({ bodyAr: bodyText }),
       });
-      pushToast('تم نشر إجابتك بنجاح', 'success');
+      pushToast(isEn ? 'Answer posted successfully' : 'تم نشر إجابتك بنجاح', 'success');
       setAnswerDrafts((prev) => ({ ...prev, [questionId]: '' }));
       await loadQuestions();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إرسال الإجابة', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Failed to post answer' : 'تعذر إرسال الإجابة')),
+        'error',
+      );
     } finally {
       setBusyAnswerId(null);
     }
@@ -181,7 +241,10 @@ export default function SubscribersQuoraCommunityPage() {
       });
       await loadQuestions();
     } catch (err: any) {
-      pushToast(err?.message || 'يلزم اشتراك نشط للتصويت', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Active subscription required to vote' : 'يلزم اشتراك نشط للتصويت')),
+        'error',
+      );
     }
   };
 
@@ -192,7 +255,10 @@ export default function SubscribersQuoraCommunityPage() {
       });
       await loadQuestions();
     } catch (err: any) {
-      pushToast(err?.message || 'يلزم اشتراك نشط للتصويت', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Active subscription required to vote' : 'يلزم اشتراك نشط للتصويت')),
+        'error',
+      );
     }
   };
 
@@ -202,17 +268,33 @@ export default function SubscribersQuoraCommunityPage() {
         method: 'POST',
         body: JSON.stringify({ answerId }),
       });
-      pushToast(answerId ? 'تم اعتماد الإجابة كأفضل حل' : 'تم إلغاء اعتماد الإجابة', 'success');
+      pushToast(
+        answerId
+          ? isEn
+            ? 'Accepted as best solution'
+            : 'تم اعتماد الإجابة كأفضل حل'
+          : isEn
+            ? 'Best solution status removed'
+            : 'تم إلغاء اعتماد الإجابة',
+        'success',
+      );
       await loadQuestions();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث حالة الإجابة', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Failed to update answer status' : 'تعذر تحديث حالة الإجابة')),
+        'error',
+      );
     }
   };
 
   const renderRoleBadge = (role: string) => {
-    if (role === 'ADMIN') return <Badge tone="purple">إدارة بوصلة</Badge>;
-    if (role === 'INSTRUCTOR') return <Badge tone="info">مدرب وخبير معتمد</Badge>;
-    return <Badge tone="success">مشترك نشط</Badge>;
+    if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
+      return <Badge tone="purple">{isEn ? 'BOSLA Team' : 'إدارة بوصلة'}</Badge>;
+    }
+    if (role === 'INSTRUCTOR') {
+      return <Badge tone="info">{isEn ? 'Certified Instructor' : 'مدرب وخبير معتمد'}</Badge>;
+    }
+    return <Badge tone="success">{isEn ? 'Active Subscriber' : 'مشترك نشط'}</Badge>;
   };
 
   return (
@@ -224,13 +306,17 @@ export default function SubscribersQuoraCommunityPage() {
             <div className="max-w-2xl space-y-3">
               <p className="text-xs sm:text-sm font-medium text-[#8CA2FF] flex items-center gap-2">
                 <Users className="h-4 w-4 shrink-0" />
-                مجتمع المشتركين التفاعلي — أسئلة وأجوبة تطبيقية
+                {isEn
+                  ? 'Interactive Subscribers Community — Practical Q&A'
+                  : 'مجتمع المشتركين التفاعلي — أسئلة وأجوبة تطبيقية'}
               </p>
               <h1 className="text-3xl font-semibold text-[#EEF0FF] sm:text-4xl">
-                مجتمع أسئلة وأجوبة المشتركين
+                {isEn ? 'Subscribers Q&A Community' : 'مجتمع أسئلة وأجوبة المشتركين'}
               </h1>
               <p className="text-base leading-relaxed text-[#A9B1E0]">
-                مساحة معرفية مخصصة لجميع المشتركين في الباقات الشهرية والسنوية أو الدورات والبرامج الفردية لطرح الأسئلة الميدانية وتبادل الخبرات مع المدربين والزملاء بأسلوب مبسط ومباشر.
+                {isEn
+                  ? 'A dedicated space for monthly, annual, and course subscribers to ask field-level questions and exchange solutions directly with certified BOSLA instructors.'
+                  : 'مساحة معرفية مخصصة لجميع المشتركين في الباقات الشهرية والسنوية أو الدورات والبرامج الفردية لطرح الأسئلة الميدانية وتبادل الخبرات مع المدربين والزملاء بأسلوب مبسط ومباشر.'}
               </p>
             </div>
 
@@ -244,17 +330,23 @@ export default function SubscribersQuoraCommunityPage() {
                   onClick={() => setAskOpen((v) => !v)}
                 >
                   <MessageSquarePlus className="h-5 w-5" />
-                  {askOpen ? 'إغلاق نموذج السؤال' : 'اسأل سؤالاً جديداً'}
+                  {askOpen
+                    ? isEn
+                      ? 'Close Question Form'
+                      : 'إغلاق نموذج السؤال'
+                    : isEn
+                      ? 'Ask a New Question'
+                      : 'اسأل سؤالاً جديداً'}
                 </Button>
               ) : (
                 <Link href="/pricing">
                   <Button type="button" variant="primary" size="lg">
                     <ShieldCheck className="h-5 w-5" />
-                    اشترك الآن للمشاركة في المجتمع
+                    {isEn ? 'Subscribe to Join Discussions' : 'اشترك الآن للمشاركة في المجتمع'}
                   </Button>
                 </Link>
               )}
-              <p className="text-xs font-semibold text-[#A9B1E0]">{accessReasonAr}</p>
+              <p className="text-xs font-semibold text-[#A9B1E0]">{accessReason}</p>
             </div>
           </div>
         </div>
@@ -266,24 +358,34 @@ export default function SubscribersQuoraCommunityPage() {
           <Card className="p-6 border-[#8CA2FF]">
             <h2 className="text-lg font-extrabold text-[#EEF0FF] mb-4 flex items-center gap-2">
               <HelpCircle className="h-5 w-5 text-[#8CA2FF]" />
-              اطرح سؤالك على المدربين والمشتركين
+              {isEn
+                ? 'Ask BOSLA Instructors & Subscribers'
+                : 'اطرح سؤالك على المدربين والمشتركين'}
             </h2>
             <form onSubmit={handleCreateQuestion} className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-3">
                 <div className="sm:col-span-2">
-                  <Field id="quora-title" label="عنوان السؤال بوضوح" required>
+                  <Field
+                    id="quora-title"
+                    label={isEn ? 'Clear Question Title' : 'عنوان السؤال بوضوح'}
+                    required
+                  >
                     <input
                       id="quora-title"
                       className={inputClassName}
                       value={qTitle}
                       onChange={(e) => setQTitle(e.target.value)}
-                      placeholder="مثال: كيف أضبط التهوية الدنيا في الأسبوع الأول لتقليل الرطوبة والأمونيا؟"
+                      placeholder={
+                        isEn
+                          ? 'e.g. How to set minimum ventilation in week 1 to control ammonia and humidity?'
+                          : 'مثال: كيف أضبط التهوية الدنيا في الأسبوع الأول لتقليل الرطوبة والأمونيا؟'
+                      }
                       required
                     />
                   </Field>
                 </div>
                 <div>
-                  <Field id="quora-topic" label="التصنيف / المجال">
+                  <Field id="quora-topic" label={isEn ? 'Topic / Track' : 'التصنيف / المجال'}>
                     <select
                       id="quora-topic"
                       className={inputClassName}
@@ -292,7 +394,7 @@ export default function SubscribersQuoraCommunityPage() {
                     >
                       {topics.map((t) => (
                         <option key={t} value={t}>
-                          {t}
+                          {getTopicLabel(t)}
                         </option>
                       ))}
                     </select>
@@ -300,25 +402,39 @@ export default function SubscribersQuoraCommunityPage() {
                 </div>
               </div>
 
-              <Field id="quora-body" label="تفاصيل السؤال أو الحالة الميدانية" required>
+              <Field
+                id="quora-body"
+                label={isEn ? 'Question Details or Field Case' : 'تفاصيل السؤال أو الحالة الميدانية'}
+                required
+              >
                 <textarea
                   id="quora-body"
                   className={textareaClassName}
                   rows={4}
                   value={qBody}
                   onChange={(e) => setQBody(e.target.value)}
-                  placeholder="اذكر العمر، السلالة، الأعراض أو الأرقام المتاحة لديك ليتمكن المدربون والزملاء من إعطائك إجابة دقيقة..."
+                  placeholder={
+                    isEn
+                      ? 'Include bird age, strain, clinical signs, or measurements so instructors can provide accurate feedback...'
+                      : 'اذكر العمر، السلالة، الأعراض أو الأرقام المتاحة لديك ليتمكن المدربون والزملاء من إعطائك إجابة دقيقة...'
+                  }
                   required
                 />
               </Field>
 
               <div className="flex justify-end gap-3">
                 <Button type="button" variant="outline" onClick={() => setAskOpen(false)}>
-                  إلغاء
+                  {isEn ? 'Cancel' : 'إلغاء'}
                 </Button>
                 <Button type="submit" variant="primary" disabled={submittingQuestion}>
                   <Send className="h-4 w-4" />
-                  {submittingQuestion ? 'جاري النشر...' : 'نشر السؤال في المجتمع'}
+                  {submittingQuestion
+                    ? isEn
+                      ? 'Posting...'
+                      : 'جاري النشر...'
+                    : isEn
+                      ? 'Post Question'
+                      : 'نشر السؤال في المجتمع'}
                 </Button>
               </div>
             </form>
@@ -326,8 +442,17 @@ export default function SubscribersQuoraCommunityPage() {
         )}
 
         {!canParticipate && (
-          <AlertBanner tone="info" title="وضع القراءة للزوار — المشاركة للمشتركين فقط">
-            يمكنك تصفح الأسئلة والإجابات المعتمدة. لطرح سؤال جديد أو إضافة إجابة، اشترك في إحدى باقات الأكاديمية الشهرية/السنوية أو اشترك في أي كورس أو برنامج تدريبي منفرد.
+          <AlertBanner
+            tone="info"
+            title={
+              isEn
+                ? 'Visitor Read-Only Mode — Posting is for Subscribers'
+                : 'وضع القراءة للزوار — المشاركة للمشتركين فقط'
+            }
+          >
+            {isEn
+              ? 'You can browse approved questions and answers. To post a new question or contribute answers, subscribe to a membership plan or individual course.'
+              : 'يمكنك تصفح الأسئلة والإجابات المعتمدة. لطرح سؤال جديد أو إضافة إجابة، اشترك في إحدى باقات الأكاديمية الشهرية/السنوية أو اشترك في أي كورس أو برنامج تدريبي منفرد.'}
           </AlertBanner>
         )}
 
@@ -341,19 +466,27 @@ export default function SubscribersQuoraCommunityPage() {
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="ابحث في أسئلة وإجابات المشتركين..."
+                placeholder={
+                  isEn
+                    ? 'Search questions and answers...'
+                    : 'ابحث في أسئلة وإجابات المشتركين...'
+                }
                 className={`${inputClassName} ps-10`}
-                aria-label="ابحث في أسئلة وإجابات المشتركين"
+                aria-label={
+                  isEn
+                    ? 'Search subscriber questions and answers'
+                    : 'ابحث في أسئلة وإجابات المشتركين'
+                }
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               {(
                 [
-                  { id: 'all', label: 'أحدث الأسئلة' },
-                  { id: 'top', label: 'الأكثر تأييداً' },
-                  { id: 'resolved', label: 'تمت الإجابة' },
-                  { id: 'unanswered', label: 'بانتظار الإجابة' },
+                  { id: 'all', label: isEn ? 'Latest Questions' : 'أحدث الأسئلة' },
+                  { id: 'top', label: isEn ? 'Top Upvoted' : 'الأكثر تأييداً' },
+                  { id: 'resolved', label: isEn ? 'Answered' : 'تمت الإجابة' },
+                  { id: 'unanswered', label: isEn ? 'Unanswered' : 'بانتظار الإجابة' },
                 ] as const
               ).map((tab) => (
                 <button
@@ -382,7 +515,7 @@ export default function SubscribersQuoraCommunityPage() {
                   : 'border-[#22307A] bg-[#0B1440] text-[#A9B1E0] hover:text-[#EEF0FF]'
               }`}
             >
-              جميع المواضيع
+              {isEn ? 'All Topics' : 'جميع المواضيع'}
             </button>
             {topics.map((topic) => (
               <button
@@ -395,7 +528,7 @@ export default function SubscribersQuoraCommunityPage() {
                     : 'border-[#22307A] bg-[#0B1440] text-[#A9B1E0] hover:text-[#EEF0FF]'
                 }`}
               >
-                {topic}
+                {getTopicLabel(topic)}
               </button>
             ))}
           </div>
@@ -404,12 +537,16 @@ export default function SubscribersQuoraCommunityPage() {
         {/* Questions Feed */}
         {loading ? (
           <Card className="p-10 text-center text-sm text-[#A9B1E0]">
-            جاري تحميل الأسئلة والإجابات...
+            {isEn ? 'Loading questions and answers...' : 'جاري تحميل الأسئلة والإجابات...'}
           </Card>
         ) : questions.length === 0 ? (
           <EmptyState
-            title="لا توجد أسئلة مطابقة حالياً"
-            description="كن أول من يطرح سؤالاً في هذا المجال ليشاركك المدربون والزملاء بالإجابات العملية."
+            title={isEn ? 'No matching questions found' : 'لا توجد أسئلة مطابقة حالياً'}
+            description={
+              isEn
+                ? 'Be the first to ask a question in this topic and receive practical guidance from instructors and peers.'
+                : 'كن أول من يطرح سؤالاً في هذا المجال ليشاركك المدربون والزملاء بالإجابات العملية.'
+            }
           />
         ) : (
           <div className="space-y-6">
@@ -418,20 +555,22 @@ export default function SubscribersQuoraCommunityPage() {
                 {/* Question Header */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge tone="info">{q.topicAr}</Badge>
+                    <Badge tone="info">{getTopicLabel(q.topicAr)}</Badge>
                     {q.isResolved ? (
                       <Badge tone="success">
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        تمت الإجابة
+                        {isEn ? 'Answered' : 'تمت الإجابة'}
                       </Badge>
                     ) : (
-                      <Badge tone="warning">مفتوح للإجابة</Badge>
+                      <Badge tone="warning">
+                        {isEn ? 'Open for Answers' : 'مفتوح للإجابة'}
+                      </Badge>
                     )}
                     {q.course && q.courseTitleAr && (
                       <Link href={`/courses/${q.course.slug}`}>
                         <Badge tone="neutral">
                           <BookOpen className="h-3 w-3" />
-                          {q.courseTitleAr}
+                          {pick(q, 'courseTitle').text || q.courseTitleAr}
                         </Badge>
                       </Link>
                     )}
@@ -446,17 +585,19 @@ export default function SubscribersQuoraCommunityPage() {
                   <span className="font-extrabold text-[#EEF0FF]">{q.author.fullName}</span>
                   {renderRoleBadge(q.author.role)}
                   {q.author.headlineAr && (
-                    <span className="text-[#A9B1E0]">— {q.author.headlineAr}</span>
+                    <span className="text-[#A9B1E0]">
+                      — {pick(q.author, 'headline').text || q.author.headlineAr}
+                    </span>
                   )}
                 </div>
 
-                {/* Question Title & Body */}
+                {/* Question Title & Body (User-Generated Content preserved as posted) */}
                 <div className="space-y-2">
                   <h2 className="text-xl font-extrabold text-[#EEF0FF] leading-snug">
-                    {q.titleAr}
+                    <bdi>{q.titleAr}</bdi>
                   </h2>
                   <p className="text-sm sm:text-base leading-relaxed text-[#A9B1E0] whitespace-pre-line">
-                    {q.bodyAr}
+                    <bdi>{q.bodyAr}</bdi>
                   </p>
                 </div>
 
@@ -469,11 +610,14 @@ export default function SubscribersQuoraCommunityPage() {
                     onClick={() => void handleToggleQuestionUpvote(q.id)}
                   >
                     <ThumbsUp className="h-4 w-4" />
-                    تأييد السؤال (<span className="tabular-nums">{formatNumber(q.upvoteCount)}</span>)
+                    {isEn ? 'Upvote' : 'تأييد السؤال'} (
+                    <span className="tabular-nums">{formatNumber(q.upvoteCount)}</span>)
                   </Button>
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold tabular-nums text-[#A9B1E0]">
                     <MessageSquare className="h-4 w-4 text-[#8CA2FF]" />
-                    {formatNumber(q.answers.length)} إجابة
+                    {isEn
+                      ? `${formatNumber(q.answers.length)} answers`
+                      : `${formatNumber(q.answers.length)} إجابة`}
                   </span>
                 </div>
 
@@ -486,6 +630,7 @@ export default function SubscribersQuoraCommunityPage() {
                         user &&
                         (user.id === q.authorId ||
                           user.role === 'ADMIN' ||
+                          user.role === 'SUPER_ADMIN' ||
                           user.role === 'INSTRUCTOR');
                       return (
                         <div
@@ -504,7 +649,7 @@ export default function SubscribersQuoraCommunityPage() {
                               {isAccepted && (
                                 <Badge tone="success">
                                   <Award className="h-3.5 w-3.5" />
-                                  أفضل إجابة معتمدة
+                                  {isEn ? 'Best Accepted Answer' : 'أفضل إجابة معتمدة'}
                                 </Badge>
                               )}
                             </div>
@@ -514,7 +659,7 @@ export default function SubscribersQuoraCommunityPage() {
                           </div>
 
                           <p className="text-sm sm:text-base leading-relaxed text-[#EEF0FF] whitespace-pre-line">
-                            {ans.bodyAr}
+                            <bdi>{ans.bodyAr}</bdi>
                           </p>
 
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -525,7 +670,9 @@ export default function SubscribersQuoraCommunityPage() {
                               onClick={() => void handleToggleAnswerUpvote(ans.id)}
                             >
                               <ThumbsUp className="h-3.5 w-3.5" />
-                              مفيد ({ans.upvoteCount})
+                              {isEn
+                                ? `Helpful (${formatNumber(ans.upvoteCount)})`
+                                : `مفيد (${formatNumber(ans.upvoteCount)})`}
                             </Button>
 
                             {canMarkBest && (
@@ -538,7 +685,13 @@ export default function SubscribersQuoraCommunityPage() {
                                 }
                               >
                                 <CheckCircle2 className="h-4 w-4 text-[#77E2B5]" />
-                                {isAccepted ? 'إلغاء الاعتماد' : 'اعتماد كأفضل إجابة'}
+                                {isAccepted
+                                  ? isEn
+                                    ? 'Unmark Solution'
+                                    : 'إلغاء الاعتماد'
+                                  : isEn
+                                    ? 'Mark as Best Answer'
+                                    : 'اعتماد كأفضل إجابة'}
                               </Button>
                             )}
                           </div>
@@ -558,9 +711,13 @@ export default function SubscribersQuoraCommunityPage() {
                       onChange={(e) =>
                         setAnswerDrafts((prev) => ({ ...prev, [q.id]: e.target.value }))
                       }
-                      placeholder="أضف إجابتك أو خبرتك العملية على هذا السؤال..."
+                      placeholder={
+                        isEn
+                          ? 'Add your answer or practical experience...'
+                          : 'أضف إجابتك أو خبرتك العملية على هذا السؤال...'
+                      }
                       className={`${inputClassName} flex-1`}
-                      aria-label="أضف إجابتك"
+                      aria-label={isEn ? 'Add your answer' : 'أضف إجابتك'}
                     />
                     <Button
                       type="button"
@@ -570,7 +727,13 @@ export default function SubscribersQuoraCommunityPage() {
                       onClick={() => void handleCreateAnswer(q.id)}
                     >
                       <Send className="h-4 w-4" />
-                      {busyAnswerId === q.id ? 'جاري النشر...' : 'نشر الإجابة'}
+                      {busyAnswerId === q.id
+                        ? isEn
+                          ? 'Posting...'
+                          : 'جاري النشر...'
+                        : isEn
+                          ? 'Post Answer'
+                          : 'نشر الإجابة'}
                     </Button>
                   </div>
                 )}

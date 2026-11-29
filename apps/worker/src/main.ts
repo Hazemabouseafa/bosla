@@ -26,7 +26,9 @@ interface CommunityNotificationJobPayload {
     | 'COMMUNITY_ACCEPTED_ANSWER'
     | 'COMMUNITY_POST_MODERATED';
   titleAr: string;
+  titleEn?: string | null;
   bodyAr: string;
+  bodyEn?: string | null;
   actionUrl: string;
   dedupKey: string;
   courseId?: string | null;
@@ -104,7 +106,9 @@ async function bootstrap() {
           userId: item.userId,
           type: item.type,
           titleAr: item.titleAr,
+          titleEn: item.titleEn ?? null,
           bodyAr: item.bodyAr,
+          bodyEn: item.bodyEn ?? null,
           actionUrl: item.actionUrl,
           dedupKey: item.dedupKey,
           courseId: item.courseId ?? null,

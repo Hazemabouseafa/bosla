@@ -2,12 +2,14 @@ import type { EditorialStatus, SubscriptionStatus, UserRole, VideoQualityProfile
 
 export interface CourseAccessInput {
   isCoursePublished: boolean;
+  hasPublishedVersion?: boolean;
   isCourseFree: boolean;
   isLessonFreePreview: boolean;
   isAdmin: boolean;
   isCourseOwnerInstructor: boolean;
   isCoInstructor?: boolean;
   directPurchasedCourseIds?: string[];
+  organizationEntitledCourseIds?: string[];
   activeSubscriptions: Array<{
     status: SubscriptionStatus;
     currentPeriodEnd: Date;
@@ -25,6 +27,7 @@ export interface CourseAccessDecision {
     | 'FREE_COURSE'
     | 'FREE_PREVIEW'
     | 'DIRECT_PURCHASE'
+    | 'ORGANIZATION_CONTRACT'
     | 'ACTIVE_MEMBERSHIP'
     | 'UNPUBLISHED'
     | 'SUBSCRIPTION_REQUIRED';
@@ -32,7 +35,8 @@ export interface CourseAccessDecision {
 
 /**
  * Pure reusable entitlement decision engine.
- * Separates publication visibility, free access, instructor ownership, direct purchase, and active membership entitlement.
+ * Separates publication visibility from existing paid direct/institutional entitlements,
+ * while gating free/preview/membership browsing strictly on published courses.
  */
 export function evaluateCourseAccess(input: CourseAccessInput): CourseAccessDecision {
   if (input.isAdmin) {
@@ -41,6 +45,15 @@ export function evaluateCourseAccess(input: CourseAccessInput): CourseAccessDeci
   if (input.isCourseOwnerInstructor || input.isCoInstructor) {
     return { allowed: true, reason: 'OWNER_INSTRUCTOR' };
   }
+
+  const hasPublishedSnapshot = input.hasPublishedVersion ?? input.isCoursePublished;
+  if (hasPublishedSnapshot && input.directPurchasedCourseIds?.includes(input.courseId)) {
+    return { allowed: true, reason: 'DIRECT_PURCHASE' };
+  }
+  if (hasPublishedSnapshot && input.organizationEntitledCourseIds?.includes(input.courseId)) {
+    return { allowed: true, reason: 'ORGANIZATION_CONTRACT' };
+  }
+
   if (!input.isCoursePublished) {
     return { allowed: false, reason: 'UNPUBLISHED' };
   }
@@ -49,9 +62,6 @@ export function evaluateCourseAccess(input: CourseAccessInput): CourseAccessDeci
   }
   if (input.isLessonFreePreview) {
     return { allowed: true, reason: 'FREE_PREVIEW' };
-  }
-  if (input.directPurchasedCourseIds?.includes(input.courseId)) {
-    return { allowed: true, reason: 'DIRECT_PURCHASE' };
   }
 
   const now = input.now ?? new Date();

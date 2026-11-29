@@ -3,8 +3,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Bookmark, Clock, PlayCircle, Search, SlidersHorizontal } from 'lucide-react';
-import { apiFetch, difficultyLabelAr, formatEgp, formatNumber } from '@/lib/api';
+import { apiFetch, difficultyLabelAr } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import { getGuestWishlistItems, toggleGuestWishlistItem } from '@/lib/guest-commerce';
 import { CoverImageFrame } from '@/components/ui/CoverImageFrame';
 import { Badge, Button, Card, EmptyState, inputClassName } from '@/components/ui/primitives';
@@ -17,17 +18,21 @@ export interface CatalogCourseCard {
   includedInMembership?: boolean;
   allowIndividualPurchase?: boolean;
   difficulty: string;
-  category: { id: string; slug: string; nameAr: string };
+  category: { id: string; slug: string; nameAr: string; nameEn?: string | null };
   instructor: {
     id: string;
     fullName: string;
     headlineAr: string | null;
+    headlineEn?: string | null;
     avatarUrl: string | null;
   };
   publishedVersion: {
     titleAr: string;
+    titleEn?: string | null;
     subtitleAr: string | null;
+    subtitleEn?: string | null;
     descriptionAr: string;
+    descriptionEn?: string | null;
     thumbnailUrl: string | null;
     coverFocalX?: number | null;
     coverFocalY?: number | null;
@@ -55,12 +60,13 @@ export function CourseCatalogClient({
   initialFree = false,
 }: {
   courses: CatalogCourseCard[];
-  categories: Array<{ id: string; slug: string; nameAr: string }>;
+  categories: Array<{ id: string; slug: string; nameAr: string; nameEn?: string | null }>;
   initialCategory?: string;
   initialDifficulty?: string;
   initialFree?: boolean;
 }) {
   const { user, pushToast } = useAuth();
+  const { locale, isEn, t, formatEgp, formatNumber, formatApiError } = useI18n();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState(initialCategory);
   const [difficulty, setDifficulty] = useState(initialDifficulty);
@@ -108,7 +114,16 @@ export function CourseCatalogClient({
         else next.delete(course.id);
         return next;
       });
-      pushToast(added ? 'تم الحفظ في قائمة الرغبات' : 'تمت الإزالة من الرغبات', 'info');
+      pushToast(
+        added
+          ? isEn
+            ? 'Saved to wishlist'
+            : 'تم الحفظ في قائمة الرغبات'
+          : isEn
+            ? 'Removed from wishlist'
+            : 'تمت الإزالة من الرغبات',
+        'info',
+      );
       return;
     }
     try {
@@ -123,9 +138,18 @@ export function CourseCatalogClient({
         else next.delete(course.id);
         return next;
       });
-      pushToast(added ? 'تم الحفظ في المفضلة' : 'تمت الإزالة من المفضلة', 'success');
+      pushToast(
+        added
+          ? isEn
+            ? 'Saved to favorites'
+            : 'تم الحفظ في المفضلة'
+          : isEn
+            ? 'Removed from favorites'
+            : 'تمت الإزالة من المفضلة',
+        'success',
+      );
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر التحديث', 'error');
+      pushToast(formatApiError(err?.code, err?.message), 'error');
     }
   };
 
@@ -138,7 +162,9 @@ export function CourseCatalogClient({
       if (!q) return true;
       return (
         (c.publishedVersion?.titleAr || '').toLowerCase().includes(q) ||
+        (c.publishedVersion?.titleEn || '').toLowerCase().includes(q) ||
         (c.publishedVersion?.descriptionAr || '').toLowerCase().includes(q) ||
+        (c.publishedVersion?.descriptionEn || '').toLowerCase().includes(q) ||
         c.instructor.fullName.toLowerCase().includes(q)
       );
     });
@@ -150,7 +176,7 @@ export function CourseCatalogClient({
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
           <div className="flex-1">
             <label htmlFor="catalog-search" className="mb-1.5 block text-xs font-extrabold text-bosla-ink">
-              ابحث في الكورسات أو المدربين
+              {isEn ? 'Search Courses or Instructors' : 'ابحث في الكورسات أو المدربين'}
             </label>
             <div className="relative">
               <Search className="pointer-events-none absolute start-3.5 top-3.5 h-4 w-4 text-bosla-tealText" />
@@ -159,7 +185,7 @@ export function CourseCatalogClient({
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="مثال: دواجن، أمان حيوي، تغذية، تسويق..."
+                placeholder={t('courses.searchPlaceholder')}
                 className={`${inputClassName} ps-10`}
               />
             </div>
@@ -168,7 +194,7 @@ export function CourseCatalogClient({
           <div className="grid gap-3 sm:grid-cols-3 lg:w-[540px]">
             <div>
               <label htmlFor="cat-filter" className="mb-1.5 block text-xs font-extrabold text-bosla-ink">
-                التخصص
+                {isEn ? 'Specialization' : 'التخصص'}
               </label>
               <select
                 id="cat-filter"
@@ -176,10 +202,10 @@ export function CourseCatalogClient({
                 onChange={(e) => setCategory(e.target.value)}
                 className={inputClassName}
               >
-                <option value="all">كل التخصصات</option>
+                <option value="all">{t('courses.allCategories')}</option>
                 {categories.map((cat) => (
                   <option key={cat.id} value={cat.slug}>
-                    {cat.nameAr}
+                    {isEn ? cat.nameEn || cat.nameAr : cat.nameAr}
                   </option>
                 ))}
               </select>
@@ -187,7 +213,7 @@ export function CourseCatalogClient({
 
             <div>
               <label htmlFor="diff-filter" className="mb-1.5 block text-xs font-extrabold text-bosla-ink">
-                المستوى
+                {isEn ? 'Level' : 'المستوى'}
               </label>
               <select
                 id="diff-filter"
@@ -195,10 +221,10 @@ export function CourseCatalogClient({
                 onChange={(e) => setDifficulty(e.target.value)}
                 className={inputClassName}
               >
-                <option value="all">كل المستويات</option>
-                <option value="BEGINNER">مبتدئ — مناسب للطلاب</option>
-                <option value="INTERMEDIATE">متوسط — تطبيقي عملي</option>
-                <option value="ADVANCED">متقدم — إداري وتشغيلي</option>
+                <option value="all">{isEn ? 'All Levels' : 'كل المستويات'}</option>
+                <option value="BEGINNER">{difficultyLabelAr('BEGINNER', locale)}</option>
+                <option value="INTERMEDIATE">{difficultyLabelAr('INTERMEDIATE', locale)}</option>
+                <option value="ADVANCED">{difficultyLabelAr('ADVANCED', locale)}</option>
               </select>
             </div>
 
@@ -214,7 +240,13 @@ export function CourseCatalogClient({
                 }`}
               >
                 <SlidersHorizontal className="inline h-3.5 w-3.5 me-1.5" />
-                {freeOnly ? 'المجانية فقط' : 'عرض المجانية فقط'}
+                {isEn
+                  ? freeOnly
+                    ? 'Free Courses Only'
+                    : 'Show Free Only'
+                  : freeOnly
+                    ? 'المجانية فقط'
+                    : 'عرض المجانية فقط'}
               </button>
             </div>
           </div>
@@ -231,7 +263,7 @@ export function CourseCatalogClient({
                 : 'border border-[#22307A] bg-[#0B1440] text-[#EEF0FF] hover:border-[#C084FC]/50'
             }`}
           >
-            الكل ({formatNumber(courses.length)})
+            {t('common.all')} ({formatNumber(courses.length)})
           </button>
           {categories.map((cat) => (
             <button
@@ -244,7 +276,7 @@ export function CourseCatalogClient({
                   : 'border border-[#22307A] bg-[#0B1440] text-[#EEF0FF] hover:border-[#C084FC]/50'
               }`}
             >
-              {cat.nameAr}
+              {isEn ? cat.nameEn || cat.nameAr : cat.nameAr}
             </button>
           ))}
         </div>
@@ -252,8 +284,12 @@ export function CourseCatalogClient({
 
       {filtered.length === 0 ? (
         <EmptyState
-          title="لا توجد كورسات مطابقة لبحثك"
-          description="جرب إزالة بعض المرشحات أو البحث بكلمات أخرى في مكتبة بوصلة."
+          title={t('courses.noCourses')}
+          description={
+            isEn
+              ? 'Try clearing filters or searching with different keywords.'
+              : 'جرب إزالة بعض المرشحات أو البحث بكلمات أخرى في مكتبة بوصلة.'
+          }
           action={
             <Button
               variant="outline"
@@ -264,7 +300,7 @@ export function CourseCatalogClient({
                 setFreeOnly(false);
               }}
             >
-              إعادة ضبط الفلاتر
+              {isEn ? 'Reset Filters' : 'إعادة ضبط الفلاتر'}
             </Button>
           }
         />
@@ -276,6 +312,16 @@ export function CourseCatalogClient({
                 (acc, s) => acc + (s._count?.lessons ?? s.lessons?.length ?? 0),
                 0,
               ) ?? 0;
+            const courseTitle =
+              (isEn
+                ? course.publishedVersion?.titleEn || course.publishedVersion?.titleAr
+                : course.publishedVersion?.titleAr) || course.slug;
+            const courseSub = isEn
+              ? course.publishedVersion?.subtitleEn ||
+                course.publishedVersion?.descriptionEn ||
+                course.publishedVersion?.subtitleAr ||
+                course.publishedVersion?.descriptionAr
+              : course.publishedVersion?.subtitleAr || course.publishedVersion?.descriptionAr;
             return (
               <Card
                 key={course.id}
@@ -290,7 +336,7 @@ export function CourseCatalogClient({
                       course.publishedVersion?.thumbnailUrl ||
                       '/images/brand/course-biosecurity.webp'
                     }
-                    alt={course.publishedVersion?.titleAr || course.slug}
+                    alt={courseTitle}
                     focalX={course.publishedVersion?.coverFocalX ?? 50}
                     focalY={course.publishedVersion?.coverFocalY ?? 50}
                     fitMode={course.publishedVersion?.coverFitMode ?? 'COVER'}
@@ -311,18 +357,26 @@ export function CourseCatalogClient({
                       }
                     >
                       {course.isFree
-                        ? 'كورس مجاني'
+                        ? t('courses.freeBadge')
                         : course.includedInMembership === false
-                          ? `خارج العضوية • ${formatEgp(course.priceCents ?? 45000)}`
+                          ? `${isEn ? 'Standalone' : 'خارج العضوية'} • ${formatEgp(course.priceCents ?? 45000)}`
                           : course.allowIndividualPurchase !== false && Number(course.priceCents) > 0
-                            ? `ضمن العضوية أو ${formatEgp(course.priceCents!)}`
-                            : 'ضمن العضوية'}
+                            ? `${isEn ? 'Membership or' : 'ضمن العضوية أو'} ${formatEgp(course.priceCents!)}`
+                            : t('courses.membershipBadge')}
                     </Badge>
                   </span>
                   <button
                     type="button"
                     onClick={(e) => void handleToggleCardWish(e, course)}
-                    aria-label={wishCourseIds.has(course.id) ? 'إزالة من المفضلة' : 'حفظ في المفضلة'}
+                    aria-label={
+                      wishCourseIds.has(course.id)
+                        ? isEn
+                          ? 'Remove from wishlist'
+                          : 'إزالة من المفضلة'
+                        : isEn
+                          ? 'Save to wishlist'
+                          : 'حفظ في المفضلة'
+                    }
                     aria-pressed={wishCourseIds.has(course.id)}
                     className={`absolute top-3 end-3 inline-flex h-8 w-8 items-center justify-center rounded-lg border transition cursor-pointer ${
                       wishCourseIds.has(course.id)
@@ -336,29 +390,28 @@ export function CourseCatalogClient({
 
                 <div className="flex flex-1 flex-col p-5">
                   <span className="text-xs font-bold text-[#C084FC]">
-                    {course.category?.nameAr}
+                    {isEn ? course.category?.nameEn || course.category?.nameAr : course.category?.nameAr}
                   </span>
                   <Link href={`/courses/${course.slug}`}>
                     <h2 className="mt-1.5 text-lg font-bold text-[#EEF0FF] transition-colors group-hover:text-[#E9D5FF] line-clamp-2">
-                      <bdi>{course.publishedVersion?.titleAr || course.slug}</bdi>
+                      <bdi>{courseTitle}</bdi>
                     </h2>
                   </Link>
                   <p className="mt-2 text-xs leading-relaxed text-[#A9B1E0] line-clamp-2">
-                    {course.publishedVersion?.subtitleAr ||
-                      course.publishedVersion?.descriptionAr}
+                    {courseSub}
                   </p>
 
                   <div className="mt-auto pt-4 space-y-3">
                     <div className="flex items-center justify-between text-xs font-semibold text-[#A9B1E0] border-t border-[#8CA2FF]/16 pt-3 tabular-nums">
                       <span className="inline-flex items-center gap-1">
                         <PlayCircle className="h-3.5 w-3.5 text-[#C084FC]" />
-                        {formatNumber(lessonCount)} درس
+                        {t('courses.lessonsCount', { count: formatNumber(lessonCount) })}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Clock className="h-3.5 w-3.5 text-[#C084FC]" />
-                        {formatNumber(course.publishedVersion?.durationMinutes ?? 0)} د
+                        {formatNumber(course.publishedVersion?.durationMinutes ?? 0)} {isEn ? 'min' : 'د'}
                       </span>
-                      <span>{difficultyLabelAr(course.difficulty).split('—')[0]}</span>
+                      <span>{difficultyLabelAr(course.difficulty, locale).split('—')[0]}</span>
                     </div>
 
                     <div className="flex items-center justify-between gap-2 pt-1">
@@ -377,7 +430,7 @@ export function CourseCatalogClient({
                       </div>
                       <Link href={`/courses/${course.slug}`}>
                         <Button variant="primary" size="sm">
-                          التفاصيل
+                          {t('common.details')}
                         </Button>
                       </Link>
                     </div>

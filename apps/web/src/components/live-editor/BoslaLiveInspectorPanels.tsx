@@ -2,13 +2,12 @@
 
 import React, { useState } from 'react';
 import {
-  ArrowDown,
-  ArrowUp,
+  AlertTriangle,
+  Copy,
   ExternalLink,
-  Eye,
-  EyeOff,
   Image as ImageIcon,
   Loader2,
+  Lock,
   Palette,
   Plus,
   RotateCcw,
@@ -23,16 +22,30 @@ import {
   BOSLA_FONT_OPTIONS,
   BOSLA_THEME_PRESET_IDS,
   BOSLA_THEME_PRESETS,
+  LIVE_EDITOR_TEXT_LIMITS,
+  LIVE_SECTION_TEMPLATE_REGISTRY,
   type BoslaFontKey,
   type BoslaHeadingScale,
+  type BoslaLocale,
+  type I18nOverrideScope,
+  type LiveSectionType,
 } from '@bosla/shared';
-import { apiFetch, API_BASE_URL, ensureCsrfToken, formatEgp, formatNumber } from '@/lib/api';
+import { apiFetch, API_BASE_URL, ensureCsrfToken } from '@/lib/api';
 import { getFontFamilyStackCss } from '@/lib/bosla-fonts';
+import { useI18n } from '@/i18n/I18nProvider';
+import {
+  BilingualTextField,
+  CustomSectionInspector,
+  ModularSectionsManager,
+} from './LiveEditorBilingualControls';
+import { LivePageTextsInspector } from './LivePageTextsInspector';
 
 export type InspectorAreaKey =
+  | 'texts'
   | 'hero'
   | 'header'
   | 'sections'
+  | 'section_item'
   | 'appearance'
   | 'courses'
   | 'trainers'
@@ -44,18 +57,6 @@ export type InspectorAreaKey =
   | 'footer'
   | 'page'
   | 'history';
-
-const SECTION_LABELS_AR: Record<string, string> = {
-  hero: 'المشهد الافتتاحي (Hero)',
-  courses: 'البرامج والكورسات التطبيقية',
-  pricing: 'الباقات والأسعار',
-  trainers: 'نخبة المدربين وخبراء الميدان',
-  testimonials: 'تجارب وآراء المتدربين',
-  partners: 'شركاؤنا وزر الشراكة',
-  faq: 'الأسئلة الشائعة',
-  careers: 'الوظائف وفرص الانضمام',
-  contact: 'التواصل المباشر والحسابات',
-};
 
 const fieldCls =
   'w-full min-h-[40px] rounded-xl border border-white/15 bg-[#080F3A] px-3 py-2 text-xs text-[#EDEDFD] placeholder:text-[#9CA7D6] focus:border-[#D8CEFF] focus:outline-none';
@@ -100,6 +101,11 @@ export async function uploadLiveEditorImage(file: File): Promise<string> {
 export function BoslaLiveInspectorPanels({
   activeArea,
   pageKey,
+  contentLocale = 'ar',
+  selectedSectionId = null,
+  showHiddenInEditor = false,
+  onToggleShowHiddenInEditor,
+  onSelectSection,
   draftConfig,
   updateDraft,
   stateData,
@@ -110,10 +116,20 @@ export function BoslaLiveInspectorPanels({
   onReloadAdminSources,
   onRollbackRevision,
   rollingBackId,
+  onSetI18nOverride,
+  onClearI18nOverride,
+  onRequestCopyFromOtherLocale,
+  copyingLocale,
   pushToast,
 }: {
   activeArea: InspectorAreaKey;
   pageKey: string;
+  contentLocale?: BoslaLocale;
+  selectedSectionId?: string | null;
+  showHiddenInEditor?: boolean;
+  onToggleShowHiddenInEditor?: (next: boolean) => void;
+  onSelectSection?: (secId: string, targetTab?: InspectorAreaKey) => void;
+  onScrollPreviewToSection?: (secId: string) => void;
   draftConfig: any;
   updateDraft: (updater: (prev: any) => any) => void;
   stateData: any;
@@ -124,8 +140,15 @@ export function BoslaLiveInspectorPanels({
   onReloadAdminSources: () => Promise<void>;
   onRollbackRevision: (revisionId: string) => Promise<void>;
   rollingBackId: string | null;
+  onSetI18nOverride?: (key: string, value: string, scope: I18nOverrideScope) => void;
+  onClearI18nOverride?: (key: string, scope: I18nOverrideScope | 'both') => void;
+  onRequestCopyFromOtherLocale?: () => void;
+  copyingLocale?: boolean;
   pushToast: (msg: string, tone?: 'success' | 'error' | 'info') => void;
 }) {
+  const { locale: uiLocale, tUi, formatEgp, formatNumber } = useI18n();
+  const isEn = uiLocale === 'en';
+  const t = tUi;
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [savingSource, setSavingSource] = useState<string | null>(null);
 
@@ -210,61 +233,117 @@ export function BoslaLiveInspectorPanels({
   const availablePlans: any[] = stateData?.availablePlans ?? [];
   const historyList: any[] = stateData?.history ?? [];
 
+  if (activeArea === 'texts') {
+    return (
+      <LivePageTextsInspector
+        pageKey={pageKey}
+        contentLocale={contentLocale}
+        draftConfig={draftConfig}
+        onSetOverride={(key, val, scope) => onSetI18nOverride?.(key, val, scope)}
+        onClearOverride={(key, scope) => onClearI18nOverride?.(key, scope)}
+      />
+    );
+  }
+
   if (activeArea === 'hero') {
     const hero = draftConfig?.hero ?? {};
     return (
       <div className="space-y-4">
-        <label className="flex items-center justify-between rounded-xl border border-white/15 bg-[#142660] px-3 py-2.5 text-xs font-bold text-white cursor-pointer">
-          <span>إظهار قسم الـ Hero على الرئيسية</span>
-          <input
-            type="checkbox"
-            checked={hero.visible !== false}
-            onChange={(e) =>
-              updateDraft((prev) => ({ ...prev, hero: { ...prev.hero, visible: e.target.checked } }))
-            }
-          />
-        </label>
-
-        <div className="space-y-1.5">
-          <label className="text-[11px] font-bold text-[#C2C9EC]">العنوان الرئيسي (H1)</label>
-          <input
-            data-testid="onsite-hero-title-input"
-            className={fieldCls}
-            value={hero.titleAr ?? ''}
-            onChange={(e) =>
-              updateDraft((prev) => ({ ...prev, hero: { ...prev.hero, titleAr: e.target.value } }))
-            }
-          />
+        <div className="rounded-xl border border-[#F5B94A]/30 bg-[#F5B94A]/10 px-3 py-2 text-[11px] font-bold text-[#F5B94A]">
+          {t('editor.singletonLocked')}
         </div>
 
-        <div className="space-y-1.5">
-          <label className="text-[11px] font-bold text-[#C2C9EC]">الوصف التوضيحي</label>
-          <textarea
-            rows={3}
-            className={fieldCls}
-            value={hero.subtitleAr ?? ''}
-            onChange={(e) =>
-              updateDraft((prev) => ({ ...prev, hero: { ...prev.hero, subtitleAr: e.target.value } }))
-            }
-          />
+        <div
+          data-testid="onsite-hero-locked-banner"
+          className="flex items-start gap-2 rounded-xl border border-[#D8CEFF]/25 bg-[#142660] px-3 py-2.5 text-[11px] font-bold text-[#D8CEFF]"
+        >
+          <Lock className="h-4 w-4 text-[#F5B94A] shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <p className="text-white">
+              {isEn ? 'Hero Visibility Locked (Always Visible)' : 'ظهور الـ Hero مُثبّت (إلزامي)'}
+            </p>
+            <p className="text-[10px] font-normal text-[#C2C9EC]">
+              {isEn
+                ? LIVE_SECTION_TEMPLATE_REGISTRY.hero.lockedReasonEn
+                : LIVE_SECTION_TEMPLATE_REGISTRY.hero.lockedReasonAr}
+            </p>
+          </div>
         </div>
+
+        <BilingualTextField
+          labelAr="الشارة العلوية (Badge)"
+          labelEn="Hero Badge"
+          valueAr={hero.badgeAr}
+          valueEn={hero.badgeEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.badge}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              hero: { ...prev.hero, ...(loc === 'en' ? { badgeEn: val } : { badgeAr: val }) },
+            }))
+          }
+        />
+
+        <BilingualTextField
+          labelAr="العنوان الرئيسي (H1)"
+          labelEn="Main Headline (H1)"
+          valueAr={hero.titleAr}
+          valueEn={hero.titleEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.title}
+          dataTestId="onsite-hero-title-input"
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              hero: { ...prev.hero, ...(loc === 'en' ? { titleEn: val } : { titleAr: val }) },
+            }))
+          }
+        />
+
+        <BilingualTextField
+          labelAr="الوصف التوضيحي"
+          labelEn="Hero Subtitle"
+          valueAr={hero.subtitleAr}
+          valueEn={hero.subtitleEn}
+          contentLocale={contentLocale}
+          multiline
+          rows={3}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.subtitle}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              hero: { ...prev.hero, ...(loc === 'en' ? { subtitleEn: val } : { subtitleAr: val }) },
+            }))
+          }
+        />
 
         <div className="grid gap-2.5 sm:grid-cols-2">
+          <BilingualTextField
+            labelAr="نص الزر الأساسي"
+            labelEn="Primary CTA Label"
+            valueAr={hero.primaryCtaLabelAr}
+            valueEn={hero.primaryCtaLabelEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.ctaLabel}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                hero: {
+                  ...prev.hero,
+                  ...(loc === 'en' ? { primaryCtaLabelEn: val } : { primaryCtaLabelAr: val }),
+                },
+              }))
+            }
+          />
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#C2C9EC]">نص الزر الأساسي</label>
-            <input
-              className={fieldCls}
-              value={hero.primaryCtaLabelAr ?? ''}
-              onChange={(e) =>
-                updateDraft((prev) => ({
-                  ...prev,
-                  hero: { ...prev.hero, primaryCtaLabelAr: e.target.value },
-                }))
-              }
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#C2C9EC]">رابط الزر الأساسي</label>
+            <label className="text-[11px] font-bold text-[#C2C9EC]">
+              {isEn ? 'Primary CTA URL' : 'رابط الزر الأساسي'}
+            </label>
             <input
               dir="ltr"
               className={fieldCls}
@@ -277,21 +356,28 @@ export function BoslaLiveInspectorPanels({
               }
             />
           </div>
+          <BilingualTextField
+            labelAr="نص الزر الثانوي"
+            labelEn="Secondary CTA Label"
+            valueAr={hero.secondaryCtaLabelAr}
+            valueEn={hero.secondaryCtaLabelEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.ctaLabel}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                hero: {
+                  ...prev.hero,
+                  ...(loc === 'en' ? { secondaryCtaLabelEn: val } : { secondaryCtaLabelAr: val }),
+                },
+              }))
+            }
+          />
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#C2C9EC]">نص الزر الثانوي</label>
-            <input
-              className={fieldCls}
-              value={hero.secondaryCtaLabelAr ?? ''}
-              onChange={(e) =>
-                updateDraft((prev) => ({
-                  ...prev,
-                  hero: { ...prev.hero, secondaryCtaLabelAr: e.target.value },
-                }))
-              }
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#C2C9EC]">رابط الزر الثانوي</label>
+            <label className="text-[11px] font-bold text-[#C2C9EC]">
+              {isEn ? 'Secondary CTA URL' : 'رابط الزر الثانوي'}
+            </label>
             <input
               dir="ltr"
               className={fieldCls}
@@ -305,6 +391,25 @@ export function BoslaLiveInspectorPanels({
             />
           </div>
         </div>
+
+        <BilingualTextField
+          labelAr="نص تلميح التمرير (أسفل الفيديو)"
+          labelEn="Scroll Hint Copy"
+          valueAr={hero.scrollHintAr}
+          valueEn={hero.scrollHintEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.shortLabel}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              hero: {
+                ...prev.hero,
+                ...(loc === 'en' ? { scrollHintEn: val } : { scrollHintAr: val }),
+              },
+            }))
+          }
+        />
 
         <div className="rounded-xl border border-white/15 bg-[#142660]/75 p-3 space-y-3">
           <p className="text-xs font-extrabold text-[#D8CEFF] flex items-center gap-1.5">
@@ -686,82 +791,60 @@ export function BoslaLiveInspectorPanels({
   }
 
   if (activeArea === 'sections') {
-    const order: string[] = Array.isArray(draftConfig?.sectionOrder)
-      ? draftConfig.sectionOrder
-      : ['hero', 'courses', 'pricing', 'trainers', 'testimonials', 'partners', 'faq', 'careers', 'contact'];
-
-    const move = (idx: number, dir: -1 | 1) => {
-      const target = idx + dir;
-      if (target < 0 || target >= order.length) return;
-      const copy = [...order];
-      const [item] = copy.splice(idx, 1);
-      copy.splice(target, 0, item);
-      updateDraft((prev) => ({ ...prev, sectionOrder: copy }));
+    const tabMap: Partial<Record<LiveSectionType, InspectorAreaKey>> = {
+      hero: 'hero',
+      courses: 'courses',
+      trainers: 'trainers',
+      pricing: 'pricing',
+      partners: 'partners',
+      testimonials: 'testimonials',
+      faq: 'faqs',
+      contact: 'contact',
     };
-
-    const toggleSec = (secKey: string) => {
-      const targetKey = secKey === 'faq' && !draftConfig?.faq && draftConfig?.faqs ? 'faqs' : secKey;
-      updateDraft((prev) => ({
-        ...prev,
-        [targetKey]: {
-          ...(prev[targetKey] || {}),
-          visible: prev[targetKey]?.visible === false,
-        },
-      }));
-    };
-
     return (
-      <div className="space-y-2.5">
-        <p className="text-[11px] text-[#C2C9EC]">
-          أعد ترتيب أقسام الصفحة الرئيسية أو أظهر/أخفِ أي قسم بضغطة واحدة:
-        </p>
-        {order.map((secKey, idx) => {
-          const isVis =
-            secKey === 'faq'
-              ? draftConfig?.faq?.visible !== false && draftConfig?.faqs?.visible !== false
-              : draftConfig?.[secKey]?.visible !== false;
-          return (
-            <div
-              key={secKey}
-              className="flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-[#142660] px-3 py-2 text-xs"
-            >
-              <span className={`font-bold ${isVis ? 'text-white' : 'text-white/45 line-through'}`}>
-                {SECTION_LABELS_AR[secKey] || secKey}
-              </span>
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  aria-label="لأعلى"
-                  disabled={idx === 0}
-                  onClick={() => move(idx, -1)}
-                  className="rounded-lg p-1.5 text-[#C2C9EC] hover:bg-white/10 disabled:opacity-30 cursor-pointer"
-                >
-                  <ArrowUp className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="لأسفل"
-                  disabled={idx === order.length - 1}
-                  onClick={() => move(idx, 1)}
-                  className="rounded-lg p-1.5 text-[#C2C9EC] hover:bg-white/10 disabled:opacity-30 cursor-pointer"
-                >
-                  <ArrowDown className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label={isVis ? 'إخفاء' : 'إظهار'}
-                  onClick={() => toggleSec(secKey)}
-                  className={`rounded-lg p-1.5 cursor-pointer ${
-                    isVis ? 'text-[#77E2B5] hover:bg-white/10' : 'text-[#FF9CAA] hover:bg-white/10'
-                  }`}
-                >
-                  {isVis ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <ModularSectionsManager
+        draftConfig={draftConfig}
+        publishedConfig={stateData?.publishedConfig}
+        sectionDataCounts={stateData?.sectionDataCounts}
+        updateDraft={updateDraft}
+        selectedSectionId={selectedSectionId}
+        showHiddenInEditor={showHiddenInEditor}
+        onToggleShowHiddenInEditor={onToggleShowHiddenInEditor}
+        uiIsEn={isEn}
+        testIdPrefix="onsite"
+        onSelectSection={(secId, secType) => {
+          const mapped = secId === secType ? tabMap[secType] : undefined;
+          onSelectSection?.(secId, mapped ?? 'section_item');
+        }}
+      />
+    );
+  }
+
+  if (activeArea === 'section_item') {
+    const builtinMap: Record<string, InspectorAreaKey> = {
+      hero: 'hero',
+      courses: 'courses',
+      trainers: 'trainers',
+      pricing: 'pricing',
+      partners: 'partners',
+      testimonials: 'testimonials',
+      faq: 'faqs',
+      contact: 'contact',
+    };
+    return (
+      <CustomSectionInspector
+        draftConfig={draftConfig}
+        sectionId={selectedSectionId}
+        contentLocale={contentLocale}
+        updateDraft={updateDraft}
+        onUploadImage={handleImageUpload}
+        uploadingKey={uploadingKey}
+        uiIsEn={isEn}
+        onJumpToBuiltinTab={(tp) => {
+          const target = builtinMap[tp];
+          if (target) onSelectSection?.(tp, target);
+        }}
+      />
     );
   }
 
@@ -769,32 +852,52 @@ export function BoslaLiveInspectorPanels({
     const h = draftConfig?.header ?? {};
     return (
       <div className="space-y-3">
-        <div className="space-y-1">
-          <label className="text-[11px] font-bold text-[#C2C9EC]">اسم العلامة التجارية في الهيدر</label>
-          <input
-            className={fieldCls}
-            value={h.brandNameAr ?? ''}
-            onChange={(e) =>
-              updateDraft((prev) => ({ ...prev, header: { ...prev.header, brandNameAr: e.target.value } }))
+        <div className="flex items-start gap-2 rounded-xl border border-[#F5B94A]/35 bg-[#F5B94A]/12 p-2.5 text-[11px] text-[#EDEDFD]">
+          <AlertTriangle className="h-4 w-4 text-[#F5B94A] shrink-0 mt-0.5" />
+          <span>{t('editor.sharedNotice')}</span>
+        </div>
+
+        <BilingualTextField
+          labelAr="اسم العلامة التجارية في الهيدر"
+          labelEn="Header Brand Title"
+          valueAr={h.brandNameAr}
+          valueEn={h.brandNameEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.shortLabel}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              header: { ...prev.header, ...(loc === 'en' ? { brandNameEn: val } : { brandNameAr: val }) },
+            }))
+          }
+        />
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <BilingualTextField
+            labelAr="نص زر التسجيل الرئيسي"
+            labelEn="Primary Header CTA"
+            valueAr={h.ctaLabelAr ?? h.primaryCtaLabelAr}
+            valueEn={h.ctaLabelEn ?? h.primaryCtaLabelEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.ctaLabel}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                header: {
+                  ...prev.header,
+                  ...(loc === 'en'
+                    ? { ctaLabelEn: val, primaryCtaLabelEn: val }
+                    : { ctaLabelAr: val, primaryCtaLabelAr: val }),
+                },
+              }))
             }
           />
-        </div>
-        <div className="grid gap-2 sm:grid-cols-2">
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#C2C9EC]">نص زر التسجيل الرئيسي</label>
-            <input
-              className={fieldCls}
-              value={h.ctaLabelAr ?? h.primaryCtaLabelAr ?? ''}
-              onChange={(e) =>
-                updateDraft((prev) => ({
-                  ...prev,
-                  header: { ...prev.header, ctaLabelAr: e.target.value, primaryCtaLabelAr: e.target.value },
-                }))
-              }
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#C2C9EC]">رابط الزر</label>
+            <label className="text-[11px] font-bold text-[#C2C9EC]">
+              {isEn ? 'CTA URL' : 'رابط الزر'}
+            </label>
             <input
               dir="ltr"
               className={fieldCls}
@@ -808,43 +911,102 @@ export function BoslaLiveInspectorPanels({
             />
           </div>
         </div>
-        <div className="space-y-1">
-          <label className="text-[11px] font-bold text-[#C2C9EC]">نص زر تسجيل الدخول</label>
-          <input
-            className={fieldCls}
-            value={h.loginLabelAr ?? ''}
-            onChange={(e) =>
-              updateDraft((prev) => ({ ...prev, header: { ...prev.header, loginLabelAr: e.target.value } }))
-            }
-          />
+
+        <BilingualTextField
+          labelAr="نص زر تسجيل الدخول"
+          labelEn="Login Button Label"
+          valueAr={h.loginLabelAr}
+          valueEn={h.loginLabelEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.ctaLabel}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              header: {
+                ...prev.header,
+                ...(loc === 'en' ? { loginLabelEn: val } : { loginLabelAr: val }),
+              },
+            }))
+          }
+        />
+
+        <div className="border-t border-white/12 pt-2.5 space-y-2">
+          <p className="text-[11px] font-extrabold text-[#D8CEFF]">
+            {isEn ? 'Header Navigation Links' : 'روابط القائمة العلوية (الهيدر)'}
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(
+              [
+                ['navCoursesLabel', 'رابط الكورسات', 'Courses Link'],
+                ['navPricingLabel', 'رابط الباقات', 'Pricing Link'],
+                ['navTrainersLabel', 'رابط المدربين', 'Instructors Link'],
+                ['navPartnersLabel', 'رابط الشركاء', 'Partners Link'],
+                ['navContactLabel', 'رابط التواصل', 'Contact Link'],
+                ['navCareersLabel', 'رابط التوظيف', 'Careers Link'],
+              ] as const
+            ).map(([prop, labelAr, labelEn]) => (
+              <BilingualTextField
+                key={prop}
+                labelAr={labelAr}
+                labelEn={labelEn}
+                valueAr={h[`${prop}Ar`]}
+                valueEn={h[`${prop}En`]}
+                contentLocale={contentLocale}
+                maxLength={LIVE_EDITOR_TEXT_LIMITS.shortLabel}
+                uiIsEn={isEn}
+                onChange={(val, loc) =>
+                  updateDraft((prev) => ({
+                    ...prev,
+                    header: {
+                      ...prev.header,
+                      ...(loc === 'en' ? { [`${prop}En`]: val } : { [`${prop}Ar`]: val }),
+                    },
+                  }))
+                }
+              />
+            ))}
+          </div>
         </div>
+
         <label className="flex items-center justify-between rounded-xl border border-white/15 bg-[#142660] px-3 py-2 text-xs font-bold text-white cursor-pointer">
-          <span>إظهار شريط الإعلانات العلوي</span>
+          <span>{isEn ? 'Show Top Announcement Bar' : 'إظهار شريط الإعلانات العلوي'}</span>
           <input
             type="checkbox"
-            checked={Boolean(h.showAnnouncement)}
+            checked={Boolean(h.announcementEnabled ?? h.showAnnouncement)}
             onChange={(e) =>
               updateDraft((prev) => ({
                 ...prev,
-                header: { ...prev.header, showAnnouncement: e.target.checked },
+                header: {
+                  ...prev.header,
+                  showAnnouncement: e.target.checked,
+                  announcementEnabled: e.target.checked,
+                },
               }))
             }
           />
         </label>
-        {h.showAnnouncement && (
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#C2C9EC]">نص شريط الإعلانات</label>
-            <input
-              className={fieldCls}
-              value={h.announcementTextAr ?? ''}
-              onChange={(e) =>
-                updateDraft((prev) => ({
-                  ...prev,
-                  header: { ...prev.header, announcementTextAr: e.target.value },
-                }))
-              }
-            />
-          </div>
+        {(h.announcementEnabled ?? h.showAnnouncement) && (
+          <BilingualTextField
+            labelAr="نص شريط الإعلانات"
+            labelEn="Announcement Text"
+            valueAr={h.announcementAr ?? h.announcementTextAr}
+            valueEn={h.announcementEn ?? h.announcementTextEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.tagline}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                header: {
+                  ...prev.header,
+                  ...(loc === 'en'
+                    ? { announcementTextEn: val, announcementEn: val }
+                    : { announcementTextAr: val, announcementAr: val }),
+                },
+              }))
+            }
+          />
         )}
       </div>
     );
@@ -866,37 +1028,144 @@ export function BoslaLiveInspectorPanels({
     };
     return (
       <div className="space-y-3">
-        <div className="space-y-1">
-          <label className="text-[11px] font-bold text-[#C2C9EC]">عنوان قسم الكورسات</label>
-          <input
-            className={fieldCls}
-            value={c.titleAr ?? ''}
-            onChange={(e) =>
-              updateDraft((prev) => ({ ...prev, courses: { ...prev.courses, titleAr: e.target.value } }))
-            }
-          />
-        </div>
-        <div className="space-y-1">
-          <label className="text-[11px] font-bold text-[#C2C9EC]">الوصف</label>
-          <textarea
-            rows={2}
-            className={fieldCls}
-            value={c.subtitleAr ?? ''}
-            onChange={(e) =>
-              updateDraft((prev) => ({ ...prev, courses: { ...prev.courses, subtitleAr: e.target.value } }))
-            }
-          />
-        </div>
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-[#D8CEFF]">الكورسات البارزة في الشريط</span>
+        <div className="flex items-start gap-2 rounded-xl border border-[#F5B94A]/35 bg-[#F5B94A]/12 p-2.5 text-[11px] text-[#EDEDFD]">
+          <AlertTriangle className="h-4 w-4 text-[#F5B94A] shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p>{t('editor.dbProtectedNotice')}</p>
             <a
-              href="/admin/courses"
+              href="/admin?section=courses"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-[10px] font-bold text-[#D8CEFF] hover:underline"
             >
-              إدارة المناهج والأسعار
+              <span>{t('editor.openDbEditorLink')}</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+        </div>
+
+        <BilingualTextField
+          labelAr="شارة القسم"
+          labelEn="Courses Section Badge"
+          valueAr={c.badgeAr}
+          valueEn={c.badgeEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.badge}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              courses: { ...prev.courses, ...(loc === 'en' ? { badgeEn: val } : { badgeAr: val }) },
+            }))
+          }
+        />
+
+        <BilingualTextField
+          labelAr="عنوان قسم الكورسات"
+          labelEn="Courses Section Heading"
+          valueAr={c.titleAr}
+          valueEn={c.titleEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.title}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              courses: { ...prev.courses, ...(loc === 'en' ? { titleEn: val } : { titleAr: val }) },
+            }))
+          }
+        />
+
+        <BilingualTextField
+          labelAr="الوصف"
+          labelEn="Section Subtitle"
+          valueAr={c.subtitleAr}
+          valueEn={c.subtitleEn}
+          contentLocale={contentLocale}
+          multiline
+          rows={2}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.subtitle}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              courses: {
+                ...prev.courses,
+                ...(loc === 'en' ? { subtitleEn: val } : { subtitleAr: val }),
+              },
+            }))
+          }
+        />
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <BilingualTextField
+            labelAr="زر استعراض الكل"
+            labelEn="Explore All CTA"
+            valueAr={c.ctaLabelAr}
+            valueEn={c.ctaLabelEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.ctaLabel}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                courses: {
+                  ...prev.courses,
+                  ...(loc === 'en' ? { ctaLabelEn: val } : { ctaLabelAr: val }),
+                },
+              }))
+            }
+          />
+          <BilingualTextField
+            labelAr="تبويب المسارات"
+            labelEn="Paths Tab Label"
+            valueAr={c.pathsTabAr}
+            valueEn={c.pathsTabEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.shortLabel}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                courses: {
+                  ...prev.courses,
+                  ...(loc === 'en' ? { pathsTabEn: val } : { pathsTabAr: val }),
+                },
+              }))
+            }
+          />
+        </div>
+        <BilingualTextField
+          labelAr="تبويب الدبلومات"
+          labelEn="Diplomas Tab Label"
+          valueAr={c.diplomasTabAr}
+          valueEn={c.diplomasTabEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.shortLabel}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              courses: {
+                ...prev.courses,
+                ...(loc === 'en' ? { diplomasTabEn: val } : { diplomasTabAr: val }),
+              },
+            }))
+          }
+        />
+
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-[#D8CEFF]">
+              {isEn ? 'Featured Courses in Showcase' : 'الكورسات البارزة في الشريط'}
+            </span>
+            <a
+              href="/admin?section=courses"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[10px] font-bold text-[#D8CEFF] hover:underline"
+            >
+              {isEn ? 'Manage Curricula & Prices' : 'إدارة المناهج والأسعار'}
               <ExternalLink className="h-3 w-3" />
             </a>
           </div>
@@ -918,7 +1187,9 @@ export function BoslaLiveInspectorPanels({
                       checked={checked}
                       onChange={() => toggleCourse(course.id)}
                     />
-                    <span className="truncate font-semibold">{course.titleAr}</span>
+                    <span className="truncate font-semibold">
+                      {isEn ? course.titleEn || course.titleAr : course.titleAr}
+                    </span>
                   </span>
                 </label>
               );
@@ -934,22 +1205,67 @@ export function BoslaLiveInspectorPanels({
     return (
       <div className="space-y-4">
         <div className="space-y-2">
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#C2C9EC]">عنوان قسم المدربين</label>
-            <input
-              className={fieldCls}
-              value={tr.titleAr ?? ''}
-              onChange={(e) =>
-                updateDraft((prev) => ({
-                  ...prev,
-                  trainers: { ...prev.trainers, titleAr: e.target.value },
-                }))
-              }
-            />
-          </div>
+          <BilingualTextField
+            labelAr="شارة قسم المدربين"
+            labelEn="Instructors Badge"
+            valueAr={tr.badgeAr}
+            valueEn={tr.badgeEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.badge}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                trainers: {
+                  ...prev.trainers,
+                  ...(loc === 'en' ? { badgeEn: val } : { badgeAr: val }),
+                },
+              }))
+            }
+          />
+          <BilingualTextField
+            labelAr="عنوان قسم المدربين"
+            labelEn="Instructors Heading"
+            valueAr={tr.titleAr}
+            valueEn={tr.titleEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.title}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                trainers: {
+                  ...prev.trainers,
+                  ...(loc === 'en' ? { titleEn: val } : { titleAr: val }),
+                },
+              }))
+            }
+          />
+          <BilingualTextField
+            labelAr="الوصف الفرعي للمدربين"
+            labelEn="Instructors Subtitle"
+            valueAr={tr.subtitleAr}
+            valueEn={tr.subtitleEn}
+            contentLocale={contentLocale}
+            multiline
+            rows={2}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.subtitle}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                trainers: {
+                  ...prev.trainers,
+                  ...(loc === 'en' ? { subtitleEn: val } : { subtitleAr: val }),
+                },
+              }))
+            }
+          />
           <div className="space-y-1">
             <label className="text-[11px] font-bold text-[#C2C9EC]">
-              سرعة حركة الشريط ({tr.autoSpeedSeconds ?? 32} ثانية)
+              {isEn
+                ? `Marquee Speed (${tr.autoSpeedSeconds ?? 32} sec)`
+                : `سرعة حركة الشريط (${tr.autoSpeedSeconds ?? 32} ثانية)`}
             </label>
             <input
               type="range"
@@ -1111,42 +1427,119 @@ export function BoslaLiveInspectorPanels({
     const p = draftConfig?.pricing ?? {};
     return (
       <div className="space-y-3">
-        <div className="space-y-1">
-          <label className="text-[11px] font-bold text-[#C2C9EC]">عنوان قسم الباقات</label>
-          <input
-            className={fieldCls}
-            value={p.titleAr ?? ''}
-            onChange={(e) =>
-              updateDraft((prev) => ({ ...prev, pricing: { ...prev.pricing, titleAr: e.target.value } }))
-            }
-          />
+        <div className="flex items-start gap-2 rounded-xl border border-[#F5B94A]/35 bg-[#F5B94A]/12 p-2.5 text-[11px] text-[#EDEDFD]">
+          <AlertTriangle className="h-4 w-4 text-[#F5B94A] shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p>{t('editor.dbProtectedNotice')}</p>
+            <a
+              href="/admin?section=memberships"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[10px] font-bold text-[#D8CEFF] hover:underline"
+            >
+              <span>{isEn ? 'Manage Real Plan Prices' : 'إدارة أسعار الباقات الفعلية'}</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
         </div>
-        <div className="space-y-1">
-          <label className="text-[11px] font-bold text-[#C2C9EC]">الوصف</label>
-          <textarea
-            rows={2}
-            className={fieldCls}
-            value={p.subtitleAr ?? ''}
-            onChange={(e) =>
+
+        <BilingualTextField
+          labelAr="شارة القسم"
+          labelEn="Pricing Badge"
+          valueAr={p.badgeAr}
+          valueEn={p.badgeEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.badge}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              pricing: { ...prev.pricing, ...(loc === 'en' ? { badgeEn: val } : { badgeAr: val }) },
+            }))
+          }
+        />
+
+        <BilingualTextField
+          labelAr="عنوان قسم الباقات"
+          labelEn="Pricing Section Heading"
+          valueAr={p.titleAr}
+          valueEn={p.titleEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.title}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              pricing: { ...prev.pricing, ...(loc === 'en' ? { titleEn: val } : { titleAr: val }) },
+            }))
+          }
+        />
+
+        <BilingualTextField
+          labelAr="الوصف"
+          labelEn="Pricing Subtitle"
+          valueAr={p.subtitleAr}
+          valueEn={p.subtitleEn}
+          contentLocale={contentLocale}
+          multiline
+          rows={2}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.subtitle}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              pricing: {
+                ...prev.pricing,
+                ...(loc === 'en' ? { subtitleEn: val } : { subtitleAr: val }),
+              },
+            }))
+          }
+        />
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <BilingualTextField
+            labelAr="شارة الباقة المميزة"
+            labelEn="Featured Plan Badge"
+            valueAr={p.featuredBadgeAr ?? 'الأكثر اختياراً'}
+            valueEn={p.featuredBadgeEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.badge}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
               updateDraft((prev) => ({
                 ...prev,
-                pricing: { ...prev.pricing, subtitleAr: e.target.value },
+                pricing: {
+                  ...prev.pricing,
+                  ...(loc === 'en' ? { featuredBadgeEn: val } : { featuredBadgeAr: val }),
+                },
+              }))
+            }
+          />
+          <BilingualTextField
+            labelAr="زر الاشتراك في الباقة"
+            labelEn="Plan Subscribe CTA"
+            valueAr={p.ctaLabelAr}
+            valueEn={p.ctaLabelEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.ctaLabel}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                pricing: {
+                  ...prev.pricing,
+                  ...(loc === 'en' ? { ctaLabelEn: val } : { ctaLabelAr: val }),
+                },
               }))
             }
           />
         </div>
+
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-[#D8CEFF]">الباقة المميزة «الأفضل قيمة»</span>
-            <a
-              href="/admin/memberships"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[10px] font-bold text-[#D8CEFF] hover:underline inline-flex items-center gap-1"
-            >
-              إدارة الأسعار الفعلية
-              <ExternalLink className="h-3 w-3" />
-            </a>
+            <span className="text-[11px] font-bold text-[#D8CEFF]">
+              {isEn ? 'Featured Plan Highlight' : 'الباقة المميزة «الأفضل قيمة»'}
+            </span>
           </div>
           {availablePlans.map((pl) => {
             const isFeat = p.featuredPlanId === pl.id;
@@ -1171,7 +1564,7 @@ export function BoslaLiveInspectorPanels({
                       }))
                     }
                   />
-                  <span>{pl.nameAr}</span>
+                  <span>{isEn ? pl.nameEn || pl.nameAr : pl.nameAr}</span>
                 </span>
                 <span className="tabular-nums text-[11px] font-bold text-[#D8CEFF]">
                   {formatEgp(pl.priceCents)}
@@ -1189,58 +1582,85 @@ export function BoslaLiveInspectorPanels({
     return (
       <div className="space-y-4">
         <div className="space-y-2.5">
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#C2C9EC]">عنوان قسم الشركاء</label>
-            <input
-              className={fieldCls}
-              value={partnersCfg.titleAr ?? 'شركاؤنا في التدريب وقطاع الأعمال'}
-              onChange={(e) =>
-                updateDraft((prev) => ({
-                  ...prev,
-                  partners: {
-                    ...(!Array.isArray(prev.partners) ? prev.partners : {}),
-                    titleAr: e.target.value,
-                  },
-                }))
-              }
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#C2C9EC]">وصف القسم</label>
-            <textarea
-              rows={2}
-              className={fieldCls}
-              value={partnersCfg.subtitleAr ?? ''}
-              onChange={(e) =>
-                updateDraft((prev) => ({
-                  ...prev,
-                  partners: {
-                    ...(!Array.isArray(prev.partners) ? prev.partners : {}),
-                    subtitleAr: e.target.value,
-                  },
-                }))
-              }
-            />
-          </div>
+          <BilingualTextField
+            labelAr="شارة قسم الشركاء"
+            labelEn="Partners Badge"
+            valueAr={partnersCfg.badgeAr}
+            valueEn={partnersCfg.badgeEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.badge}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                partners: {
+                  ...(!Array.isArray(prev.partners) ? prev.partners : {}),
+                  ...(loc === 'en' ? { badgeEn: val } : { badgeAr: val }),
+                },
+              }))
+            }
+          />
+          <BilingualTextField
+            labelAr="عنوان قسم الشركاء"
+            labelEn="Partners Heading"
+            valueAr={partnersCfg.titleAr ?? 'شركاؤنا في التدريب وقطاع الأعمال'}
+            valueEn={partnersCfg.titleEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.title}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                partners: {
+                  ...(!Array.isArray(prev.partners) ? prev.partners : {}),
+                  ...(loc === 'en' ? { titleEn: val } : { titleAr: val }),
+                },
+              }))
+            }
+          />
+          <BilingualTextField
+            labelAr="وصف القسم"
+            labelEn="Partners Subtitle"
+            valueAr={partnersCfg.subtitleAr ?? ''}
+            valueEn={partnersCfg.subtitleEn}
+            contentLocale={contentLocale}
+            multiline
+            rows={2}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.subtitle}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                partners: {
+                  ...(!Array.isArray(prev.partners) ? prev.partners : {}),
+                  ...(loc === 'en' ? { subtitleEn: val } : { subtitleAr: val }),
+                },
+              }))
+            }
+          />
           <div className="grid gap-2 sm:grid-cols-2">
+            <BilingualTextField
+              labelAr="نص زر الشراكة"
+              labelEn="Partner CTA Label"
+              valueAr={partnersCfg.ctaLabelAr ?? 'انضم كشريك نجاح'}
+              valueEn={partnersCfg.ctaLabelEn}
+              contentLocale={contentLocale}
+              maxLength={LIVE_EDITOR_TEXT_LIMITS.ctaLabel}
+              uiIsEn={isEn}
+              onChange={(val, loc) =>
+                updateDraft((prev) => ({
+                  ...prev,
+                  partners: {
+                    ...(!Array.isArray(prev.partners) ? prev.partners : {}),
+                    ...(loc === 'en' ? { ctaLabelEn: val } : { ctaLabelAr: val }),
+                  },
+                }))
+              }
+            />
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-[#C2C9EC]">نص زر الشراكة</label>
-              <input
-                className={fieldCls}
-                value={partnersCfg.ctaLabelAr ?? 'انضم كشريك نجاح'}
-                onChange={(e) =>
-                  updateDraft((prev) => ({
-                    ...prev,
-                    partners: {
-                      ...(!Array.isArray(prev.partners) ? prev.partners : {}),
-                      ctaLabelAr: e.target.value,
-                    },
-                  }))
-                }
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-[#C2C9EC]">وجهة الزر</label>
+              <label className="text-[11px] font-bold text-[#C2C9EC]">
+                {isEn ? 'Button Target URL' : 'وجهة الزر'}
+              </label>
               <input
                 dir="ltr"
                 className={fieldCls}
@@ -1344,22 +1764,65 @@ export function BoslaLiveInspectorPanels({
   }
 
   if (activeArea === 'testimonials') {
-    const t = draftConfig?.testimonials ?? {};
+    const trm = draftConfig?.testimonials ?? {};
     return (
       <div className="space-y-3">
-        <div className="space-y-1">
-          <label className="text-[11px] font-bold text-[#C2C9EC]">عنوان قسم تجارب المتدربين</label>
-          <input
-            className={fieldCls}
-            value={t.titleAr ?? ''}
-            onChange={(e) =>
-              updateDraft((prev) => ({
-                ...prev,
-                testimonials: { ...prev.testimonials, titleAr: e.target.value },
-              }))
-            }
-          />
-        </div>
+        <BilingualTextField
+          labelAr="شارة تجارب المتدربين"
+          labelEn="Testimonials Badge"
+          valueAr={trm.badgeAr}
+          valueEn={trm.badgeEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.badge}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              testimonials: {
+                ...prev.testimonials,
+                ...(loc === 'en' ? { badgeEn: val } : { badgeAr: val }),
+              },
+            }))
+          }
+        />
+        <BilingualTextField
+          labelAr="عنوان قسم تجارب المتدربين"
+          labelEn="Testimonials Heading"
+          valueAr={trm.titleAr}
+          valueEn={trm.titleEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.title}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              testimonials: {
+                ...prev.testimonials,
+                ...(loc === 'en' ? { titleEn: val } : { titleAr: val }),
+              },
+            }))
+          }
+        />
+        <BilingualTextField
+          labelAr="الوصف الفرعي للتجارب"
+          labelEn="Testimonials Subtitle"
+          valueAr={trm.subtitleAr}
+          valueEn={trm.subtitleEn}
+          contentLocale={contentLocale}
+          multiline
+          rows={2}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.subtitle}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              testimonials: {
+                ...prev.testimonials,
+                ...(loc === 'en' ? { subtitleEn: val } : { subtitleAr: val }),
+              },
+            }))
+          }
+        />
         <div className="space-y-1.5 max-h-40 overflow-y-auto">
           {cmsTestimonials.map((item) => (
             <div
@@ -1429,16 +1892,53 @@ export function BoslaLiveInspectorPanels({
     const fq = draftConfig?.faq ?? {};
     return (
       <div className="space-y-3">
-        <div className="space-y-1">
-          <label className="text-[11px] font-bold text-[#C2C9EC]">عنوان قسم الأسئلة الشائعة</label>
-          <input
-            className={fieldCls}
-            value={fq.titleAr ?? ''}
-            onChange={(e) =>
-              updateDraft((prev) => ({ ...prev, faq: { ...prev.faq, titleAr: e.target.value } }))
-            }
-          />
-        </div>
+        <BilingualTextField
+          labelAr="شارة الأسئلة الشائعة"
+          labelEn="FAQ Badge"
+          valueAr={fq.badgeAr}
+          valueEn={fq.badgeEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.badge}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              faq: { ...prev.faq, ...(loc === 'en' ? { badgeEn: val } : { badgeAr: val }) },
+            }))
+          }
+        />
+        <BilingualTextField
+          labelAr="عنوان قسم الأسئلة الشائعة"
+          labelEn="FAQ Heading"
+          valueAr={fq.titleAr}
+          valueEn={fq.titleEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.title}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              faq: { ...prev.faq, ...(loc === 'en' ? { titleEn: val } : { titleAr: val }) },
+            }))
+          }
+        />
+        <BilingualTextField
+          labelAr="الوصف الفرعي للأسئلة"
+          labelEn="FAQ Subtitle"
+          valueAr={fq.subtitleAr}
+          valueEn={fq.subtitleEn}
+          contentLocale={contentLocale}
+          multiline
+          rows={2}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.subtitle}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              faq: { ...prev.faq, ...(loc === 'en' ? { subtitleEn: val } : { subtitleAr: val }) },
+            }))
+          }
+        />
         <div className="space-y-1.5 max-h-44 overflow-y-auto">
           {cmsFaqs.map((f) => (
             <div
@@ -1502,19 +2002,99 @@ export function BoslaLiveInspectorPanels({
     const sc = draftConfig?.social ?? {};
     return (
       <div className="space-y-3">
-        <div className="space-y-1">
-          <label className="text-[11px] font-bold text-[#C2C9EC]">عنوان قسم التواصل</label>
-          <input
-            className={fieldCls}
-            value={ct.titleAr ?? ''}
-            onChange={(e) =>
-              updateDraft((prev) => ({ ...prev, contact: { ...prev.contact, titleAr: e.target.value } }))
+        <BilingualTextField
+          labelAr="شارة قسم التواصل"
+          labelEn="Contact Badge"
+          valueAr={ct.badgeAr}
+          valueEn={ct.badgeEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.badge}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              contact: { ...prev.contact, ...(loc === 'en' ? { badgeEn: val } : { badgeAr: val }) },
+            }))
+          }
+        />
+        <BilingualTextField
+          labelAr="عنوان قسم التواصل"
+          labelEn="Contact Section Heading"
+          valueAr={ct.titleAr}
+          valueEn={ct.titleEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.title}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              contact: { ...prev.contact, ...(loc === 'en' ? { titleEn: val } : { titleAr: val }) },
+            }))
+          }
+        />
+        <BilingualTextField
+          labelAr="الوصف التعريفي للتواصل"
+          labelEn="Contact Subtitle"
+          valueAr={ct.subtitleAr}
+          valueEn={ct.subtitleEn}
+          contentLocale={contentLocale}
+          multiline
+          rows={2}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.subtitle}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              contact: {
+                ...prev.contact,
+                ...(loc === 'en' ? { subtitleEn: val } : { subtitleAr: val }),
+              },
+            }))
+          }
+        />
+        <div className="grid gap-2 sm:grid-cols-2">
+          <BilingualTextField
+            labelAr="تسمية بطاقة واتساب"
+            labelEn="WhatsApp Card Label"
+            valueAr={ct.whatsappLabelAr}
+            valueEn={ct.whatsappLabelEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.shortLabel}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                contact: {
+                  ...prev.contact,
+                  ...(loc === 'en' ? { whatsappLabelEn: val } : { whatsappLabelAr: val }),
+                },
+              }))
+            }
+          />
+          <BilingualTextField
+            labelAr="تسمية بطاقة البريد"
+            labelEn="Email Card Label"
+            valueAr={ct.emailLabelAr}
+            valueEn={ct.emailLabelEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.shortLabel}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                contact: {
+                  ...prev.contact,
+                  ...(loc === 'en' ? { emailLabelEn: val } : { emailLabelAr: val }),
+                },
+              }))
             }
           />
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#C2C9EC]">واتساب الرسمي</label>
+            <label className="text-[11px] font-bold text-[#C2C9EC]">
+              {isEn ? 'Official WhatsApp' : 'واتساب الرسمي'}
+            </label>
             <input
               dir="ltr"
               className={fieldCls}
@@ -1525,7 +2105,9 @@ export function BoslaLiveInspectorPanels({
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#C2C9EC]">البريد الرسمي</label>
+            <label className="text-[11px] font-bold text-[#C2C9EC]">
+              {isEn ? 'Official Email' : 'البريد الرسمي'}
+            </label>
             <input
               dir="ltr"
               className={fieldCls}
@@ -1536,18 +2118,84 @@ export function BoslaLiveInspectorPanels({
             />
           </div>
         </div>
-        <div className="space-y-1">
-          <label className="text-[11px] font-bold text-[#C2C9EC]">العنوان / المقر</label>
-          <input
-            className={fieldCls}
-            value={ct.addressAr ?? ''}
-            onChange={(e) =>
-              updateDraft((prev) => ({ ...prev, contact: { ...prev.contact, addressAr: e.target.value } }))
-            }
-          />
-        </div>
+        <BilingualTextField
+          labelAr="العنوان / المقر"
+          labelEn="Physical Address"
+          valueAr={ct.addressAr}
+          valueEn={ct.addressEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.subtitle}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              contact: {
+                ...prev.contact,
+                ...(loc === 'en' ? { addressEn: val } : { addressAr: val }),
+              },
+            }))
+          }
+        />
+        <BilingualTextField
+          labelAr="عنوان بطاقة دعوة التسجيل (البوابة)"
+          labelEn="Portal CTA Card Title"
+          valueAr={ct.portalCtaTitleAr}
+          valueEn={ct.portalCtaTitleEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.title}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              contact: {
+                ...prev.contact,
+                ...(loc === 'en' ? { portalCtaTitleEn: val } : { portalCtaTitleAr: val }),
+              },
+            }))
+          }
+        />
+        <BilingualTextField
+          labelAr="وصف بطاقة دعوة التسجيل"
+          labelEn="Portal CTA Card Subtitle"
+          valueAr={ct.portalCtaSubtitleAr}
+          valueEn={ct.portalCtaSubtitleEn}
+          contentLocale={contentLocale}
+          multiline
+          rows={2}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.subtitle}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              contact: {
+                ...prev.contact,
+                ...(loc === 'en' ? { portalCtaSubtitleEn: val } : { portalCtaSubtitleAr: val }),
+              },
+            }))
+          }
+        />
+        <BilingualTextField
+          labelAr="نص زر بطاقة الدعوة"
+          labelEn="Portal CTA Button"
+          valueAr={ct.portalCtaButtonAr}
+          valueEn={ct.portalCtaButtonEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.ctaLabel}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              contact: {
+                ...prev.contact,
+                ...(loc === 'en' ? { portalCtaButtonEn: val } : { portalCtaButtonAr: val }),
+              },
+            }))
+          }
+        />
         <div className="border-t border-white/12 pt-2.5 space-y-2">
-          <p className="text-[11px] font-extrabold text-[#D8CEFF]">حسابات التواصل الاجتماعي</p>
+          <p className="text-[11px] font-extrabold text-[#D8CEFF]">
+            {isEn ? 'Social Media Links' : 'حسابات التواصل الاجتماعي'}
+          </p>
           {[
             ['facebookUrl', 'Facebook'],
             ['youtubeUrl', 'YouTube'],
@@ -1575,99 +2223,271 @@ export function BoslaLiveInspectorPanels({
     const f = draftConfig?.footer ?? {};
     return (
       <div className="space-y-3">
-        <div className="space-y-1">
-          <label className="text-[11px] font-bold text-[#C2C9EC]">الوصف التعريفي في الفوتر</label>
-          <textarea
-            rows={2}
-            className={fieldCls}
-            value={f.taglineAr ?? ''}
-            onChange={(e) =>
-              updateDraft((prev) => ({ ...prev, footer: { ...prev.footer, taglineAr: e.target.value } }))
-            }
-          />
+        <div className="flex items-start gap-2 rounded-xl border border-[#F5B94A]/35 bg-[#F5B94A]/12 p-2.5 text-[11px] text-[#EDEDFD]">
+          <AlertTriangle className="h-4 w-4 text-[#F5B94A] shrink-0 mt-0.5" />
+          <span>{t('editor.sharedNotice')}</span>
         </div>
-        <div className="space-y-1">
-          <label className="text-[11px] font-bold text-[#C2C9EC]">نص حقوق النشر</label>
-          <input
-            className={fieldCls}
-            value={f.copyrightAr ?? ''}
-            onChange={(e) =>
+
+        <BilingualTextField
+          labelAr="الوصف التعريفي في الفوتر"
+          labelEn="Footer Tagline"
+          valueAr={f.taglineAr}
+          valueEn={f.taglineEn}
+          contentLocale={contentLocale}
+          multiline
+          rows={2}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.subtitle}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              footer: { ...prev.footer, ...(loc === 'en' ? { taglineEn: val } : { taglineAr: val }) },
+            }))
+          }
+        />
+        <BilingualTextField
+          labelAr="نص حقوق النشر"
+          labelEn="Copyright Text"
+          valueAr={f.copyrightAr ?? f.copyrightTextAr}
+          valueEn={f.copyrightEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.shortLabel}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              footer: {
+                ...prev.footer,
+                ...(loc === 'en' ? { copyrightEn: val } : { copyrightAr: val, copyrightTextAr: val }),
+              },
+            }))
+          }
+        />
+        <div className="grid gap-2 sm:grid-cols-2">
+          <BilingualTextField
+            labelAr="نص رابط التحقق من الشهادات"
+            labelEn="Certificate Verification Link"
+            valueAr={f.verifyLabelAr}
+            valueEn={f.verifyLabelEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.shortLabel}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
               updateDraft((prev) => ({
                 ...prev,
-                footer: { ...prev.footer, copyrightAr: e.target.value },
+                footer: {
+                  ...prev.footer,
+                  ...(loc === 'en' ? { verifyLabelEn: val } : { verifyLabelAr: val }),
+                },
+              }))
+            }
+          />
+          <BilingualTextField
+            labelAr="نص رابط الوظائف"
+            labelEn="Careers Link Label"
+            valueAr={f.careersLabelAr}
+            valueEn={f.careersLabelEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.shortLabel}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                footer: {
+                  ...prev.footer,
+                  ...(loc === 'en' ? { careersLabelEn: val } : { careersLabelAr: val }),
+                },
+              }))
+            }
+          />
+          <BilingualTextField
+            labelAr="عنوان عمود الاستكشاف"
+            labelEn="Explore Column Heading"
+            valueAr={f.exploreLabelAr}
+            valueEn={f.exploreLabelEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.shortLabel}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                footer: {
+                  ...prev.footer,
+                  ...(loc === 'en' ? { exploreLabelEn: val } : { exploreLabelAr: val }),
+                },
+              }))
+            }
+          />
+          <BilingualTextField
+            labelAr="عنوان عمود البوابة"
+            labelEn="Portal Column Heading"
+            valueAr={f.portalLabelAr}
+            valueEn={f.portalLabelEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.shortLabel}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                footer: {
+                  ...prev.footer,
+                  ...(loc === 'en' ? { portalLabelEn: val } : { portalLabelAr: val }),
+                },
+              }))
+            }
+          />
+          <BilingualTextField
+            labelAr="نص رابط الشروط والأحكام"
+            labelEn="Terms Link Label"
+            valueAr={f.termsLabelAr}
+            valueEn={f.termsLabelEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.shortLabel}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                footer: {
+                  ...prev.footer,
+                  ...(loc === 'en' ? { termsLabelEn: val } : { termsLabelAr: val }),
+                },
+              }))
+            }
+          />
+          <BilingualTextField
+            labelAr="نص رابط الخصوصية"
+            labelEn="Privacy Link Label"
+            valueAr={f.privacyLabelAr}
+            valueEn={f.privacyLabelEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.shortLabel}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                footer: {
+                  ...prev.footer,
+                  ...(loc === 'en' ? { privacyLabelEn: val } : { privacyLabelAr: val }),
+                },
               }))
             }
           />
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#C2C9EC]">نص رابط التحقق من الشهادات</label>
-            <input
-              className={fieldCls}
-              value={f.verifyLabelAr ?? ''}
-              onChange={(e) =>
-                updateDraft((prev) => ({
-                  ...prev,
-                  footer: { ...prev.footer, verifyLabelAr: e.target.value },
-                }))
-              }
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#C2C9EC]">نص رابط الوظائف</label>
-            <input
-              className={fieldCls}
-              value={f.careersLabelAr ?? ''}
-              onChange={(e) =>
-                updateDraft((prev) => ({
-                  ...prev,
-                  footer: { ...prev.footer, careersLabelAr: e.target.value },
-                }))
-              }
-            />
-          </div>
-        </div>
+        <BilingualTextField
+          labelAr="ملاحظة التذييل السفلية"
+          labelEn="Footer Bottom Note"
+          valueAr={f.bottomNoteAr}
+          valueEn={f.bottomNoteEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.subtitle}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              footer: {
+                ...prev.footer,
+                ...(loc === 'en' ? { bottomNoteEn: val } : { bottomNoteAr: val }),
+              },
+            }))
+          }
+        />
       </div>
     );
   }
 
   if (activeArea === 'page') {
     const override = draftConfig?.pageOverrides?.[pageKey] ?? {};
+    const seo = draftConfig?.seo ?? {};
     return (
       <div className="space-y-3">
         <p className="text-[11px] text-[#C2C9EC]">
-          تخصيص الصفحة الفرعية الحالية (<bdi dir="ltr">/{pageKey === 'home' ? '' : pageKey}</bdi>):
+          {isEn ? 'Customize current route' : 'تخصيص الصفحة الفرعية الحالية'} (
+          <bdi dir="ltr">/{pageKey === 'home' ? '' : pageKey}</bdi>):
         </p>
-        <div className="space-y-1">
-          <label className="text-[11px] font-bold text-[#C2C9EC]">عنوان مقدمة الصفحة</label>
-          <input
-            className={fieldCls}
-            value={override.titleAr ?? ''}
-            placeholder="عنوان مخصص لهذه الصفحة"
-            onChange={(e) =>
+        <BilingualTextField
+          labelAr="عنوان مقدمة الصفحة"
+          labelEn="Page Intro Title"
+          valueAr={override.titleAr}
+          valueEn={override.titleEn}
+          contentLocale={contentLocale}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.title}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              pageOverrides: {
+                ...(prev.pageOverrides || {}),
+                [pageKey]: {
+                  ...(prev.pageOverrides?.[pageKey] || {}),
+                  ...(loc === 'en' ? { titleEn: val } : { titleAr: val }),
+                },
+              },
+            }))
+          }
+        />
+        <BilingualTextField
+          labelAr="وصف الصفحة"
+          labelEn="Page Intro Subtitle"
+          valueAr={override.subtitleAr}
+          valueEn={override.subtitleEn}
+          contentLocale={contentLocale}
+          multiline
+          rows={3}
+          maxLength={LIVE_EDITOR_TEXT_LIMITS.subtitle}
+          uiIsEn={isEn}
+          onChange={(val, loc) =>
+            updateDraft((prev) => ({
+              ...prev,
+              pageOverrides: {
+                ...(prev.pageOverrides || {}),
+                [pageKey]: {
+                  ...(prev.pageOverrides?.[pageKey] || {}),
+                  ...(loc === 'en' ? { subtitleEn: val } : { subtitleAr: val }),
+                },
+              },
+            }))
+          }
+        />
+        <div className="border-t border-white/12 pt-3 space-y-2.5">
+          <p className="text-[11px] font-extrabold text-[#D8CEFF]">
+            {isEn
+              ? `SEO Metadata (${contentLocale.toUpperCase()})`
+              : `إعدادات الـ SEO للغة (${contentLocale.toUpperCase()})`}
+          </p>
+          <BilingualTextField
+            labelAr="عنوان محركات البحث (Meta Title)"
+            labelEn="SEO Meta Title"
+            valueAr={seo.metaTitleAr}
+            valueEn={seo.metaTitleEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.title}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
               updateDraft((prev) => ({
                 ...prev,
-                pageOverrides: {
-                  ...(prev.pageOverrides || {}),
-                  [pageKey]: { ...(prev.pageOverrides?.[pageKey] || {}), titleAr: e.target.value },
+                seo: {
+                  ...(prev.seo || {}),
+                  ...(loc === 'en' ? { metaTitleEn: val } : { metaTitleAr: val }),
                 },
               }))
             }
           />
-        </div>
-        <div className="space-y-1">
-          <label className="text-[11px] font-bold text-[#C2C9EC]">وصف الصفحة</label>
-          <textarea
-            rows={3}
-            className={fieldCls}
-            placeholder="وصف مختصر يظهر أعلى الصفحة"
-            value={override.subtitleAr ?? ''}
-            onChange={(e) =>
+          <BilingualTextField
+            labelAr="وصف محركات البحث (Meta Description)"
+            labelEn="SEO Meta Description"
+            valueAr={seo.metaDescriptionAr}
+            valueEn={seo.metaDescriptionEn}
+            contentLocale={contentLocale}
+            multiline
+            rows={2}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.subtitle}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
               updateDraft((prev) => ({
                 ...prev,
-                pageOverrides: {
-                  ...(prev.pageOverrides || {}),
-                  [pageKey]: { ...(prev.pageOverrides?.[pageKey] || {}), subtitleAr: e.target.value },
+                seo: {
+                  ...(prev.seo || {}),
+                  ...(loc === 'en' ? { metaDescriptionEn: val } : { metaDescriptionAr: val }),
                 },
               }))
             }
@@ -1677,50 +2497,94 @@ export function BoslaLiveInspectorPanels({
     );
   }
 
-  // History & Rollback
+  // History, Cross-Locale Copy & Rollback
   return (
-    <div className="space-y-2.5 max-h-[420px] overflow-y-auto pe-1">
-      {historyList.map((rev) => (
-        <div
-          key={rev.id}
-          className="rounded-xl border border-white/12 bg-[#142660] p-3 text-xs space-y-1.5"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-extrabold text-white">v{formatNumber(rev.versionNumber)}</span>
-            <span
-              className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold ${
-                rev.status === 'PUBLISHED'
-                  ? 'bg-[#77E2B5]/18 text-[#77E2B5]'
-                  : rev.status === 'DRAFT'
-                    ? 'bg-[#F5B94A]/18 text-[#F5B94A]'
-                    : 'bg-white/10 text-[#C2C9EC]'
-              }`}
-            >
-              {rev.status === 'PUBLISHED'
-                ? 'منشور حالياً'
-                : rev.status === 'DRAFT'
-                  ? 'مسودة'
-                  : 'أرشيف'}
-            </span>
-          </div>
-          {rev.summaryAr && <p className="text-[11px] text-[#C2C9EC]">{rev.summaryAr}</p>}
-          <p className="text-[10px] text-[#9CA7D6]">
-            {rev.publishedByName
-              ? `نشره: ${rev.publishedByName}`
-              : `عدّله: ${rev.editedByName || 'النظام'}`}
+    <div className="space-y-3">
+      {onRequestCopyFromOtherLocale && (
+        <div className="rounded-xl border border-[#D8CEFF]/25 bg-[#142660] p-3 space-y-2">
+          <p className="text-[11px] font-bold text-[#EDEDFD]">
+            {isEn
+              ? `Currently managing isolated ${contentLocale.toUpperCase()} revisions.`
+              : `أنت تستعرض الآن سجل إصدارات اللغة (${contentLocale.toUpperCase()}) المنفصل تماماً.`}
           </p>
-          {rev.status !== 'PUBLISHED' && rev.status !== 'DRAFT' && (
-            <button
-              type="button"
-              disabled={rollingBackId === rev.id}
-              onClick={() => void onRollbackRevision(rev.id)}
-              className="w-full min-h-[32px] rounded-lg border border-[#D8CEFF]/35 bg-[#5E22DC]/20 text-[11px] font-bold text-[#EDEDFD] hover:bg-[#5E22DC] cursor-pointer"
-            >
-              {rollingBackId === rev.id ? 'جاري الاستعادة...' : 'استرجاع ونشر هذا الإصدار'}
-            </button>
-          )}
+          <button
+            type="button"
+            data-testid="onsite-history-copy-locale-btn"
+            disabled={copyingLocale}
+            onClick={onRequestCopyFromOtherLocale}
+            className="w-full min-h-[34px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#D8CEFF]/35 bg-[#5E22DC]/25 px-3 text-[11px] font-extrabold text-white hover:bg-[#5E22DC] disabled:opacity-45 cursor-pointer"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            <span>
+              {isEn
+                ? `Copy layout from ${contentLocale === 'en' ? 'Arabic (AR)' : 'English (EN)'}`
+                : `نسخ التخطيط من ${contentLocale === 'en' ? 'العربية (AR)' : 'الإنجليزية (EN)'}`}
+            </span>
+          </button>
         </div>
-      ))}
+      )}
+
+      <div className="space-y-2.5 max-h-[380px] overflow-y-auto pe-1">
+        {historyList.map((rev) => (
+          <div
+            key={rev.id}
+            className="rounded-xl border border-white/12 bg-[#142660] p-3 text-xs space-y-1.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="font-extrabold text-white">v{formatNumber(rev.versionNumber)}</span>
+                <span className="rounded bg-[#080F3A] px-1.5 py-0.5 text-[9px] font-extrabold text-[#D8CEFF]">
+                  {(rev.locale || contentLocale).toUpperCase()}
+                </span>
+              </div>
+              <span
+                className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold ${
+                  rev.status === 'PUBLISHED'
+                    ? 'bg-[#77E2B5]/18 text-[#77E2B5]'
+                    : rev.status === 'DRAFT'
+                      ? 'bg-[#F5B94A]/18 text-[#F5B94A]'
+                      : 'bg-white/10 text-[#C2C9EC]'
+                }`}
+              >
+                {rev.status === 'PUBLISHED'
+                  ? isEn
+                    ? 'Published'
+                    : 'منشور حالياً'
+                  : rev.status === 'DRAFT'
+                    ? isEn
+                      ? 'Draft'
+                      : 'مسودة'
+                    : isEn
+                      ? 'Archived'
+                      : 'أرشيف'}
+              </span>
+            </div>
+            {rev.summaryAr && <p className="text-[11px] text-[#C2C9EC]">{rev.summaryAr}</p>}
+            <p className="text-[10px] text-[#9CA7D6]">
+              {rev.publishedByName
+                ? `${isEn ? 'Published by:' : 'نشره:'} ${rev.publishedByName}`
+                : `${isEn ? 'Edited by:' : 'عدّله:'} ${rev.editedByName || (isEn ? 'System' : 'النظام')}`}
+            </p>
+            {rev.status !== 'PUBLISHED' && rev.status !== 'DRAFT' && (
+              <button
+                type="button"
+                data-testid={`onsite-rollback-btn-${rev.id}`}
+                disabled={rollingBackId === rev.id}
+                onClick={() => void onRollbackRevision(rev.id)}
+                className="w-full min-h-[32px] rounded-lg border border-[#D8CEFF]/35 bg-[#5E22DC]/20 text-[11px] font-bold text-[#EDEDFD] hover:bg-[#5E22DC] cursor-pointer"
+              >
+                {rollingBackId === rev.id
+                  ? isEn
+                    ? 'Restoring...'
+                    : 'جاري الاستعادة...'
+                  : isEn
+                    ? 'Restore & Publish Revision'
+                    : 'استرجاع ونشر هذا الإصدار'}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

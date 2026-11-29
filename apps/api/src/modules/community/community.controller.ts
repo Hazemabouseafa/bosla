@@ -183,15 +183,15 @@ export class CommunityController {
   // ============================================================
 
   @Get('subscribers/questions')
-  @UseGuards(OptionalSessionAuthGuard)
-  @ApiOperation({ summary: 'List Quora-style Subscriber Q&A questions with filters and subscriber participation flag' })
+  @UseGuards(SessionAuthGuard)
+  @ApiOperation({ summary: 'List Quora-style Subscriber Q&A questions (restricted to entitled active subscribers & staff)' })
   listSubscriberQuestions(
-    @CurrentUser() user?: AuthenticatedContextUser,
+    @CurrentUser() user: AuthenticatedContextUser,
     @Query('topic') topic?: string,
     @Query('filter') filter?: string,
     @Query('search') search?: string,
   ) {
-    return this.community.listSubscriberQuestions(user ?? null, {
+    return this.community.listSubscriberQuestions(user, {
       topic: topic || undefined,
       filter: filter || 'all',
       search: search || undefined,
@@ -199,13 +199,13 @@ export class CommunityController {
   }
 
   @Get('subscribers/questions/:questionId')
-  @UseGuards(OptionalSessionAuthGuard)
-  @ApiOperation({ summary: 'Get Subscriber Q&A question detail with all answers' })
+  @UseGuards(SessionAuthGuard)
+  @ApiOperation({ summary: 'Get Subscriber Q&A question detail with all answers (subscribers & staff only)' })
   getSubscriberQuestion(
     @Param('questionId') questionId: string,
-    @CurrentUser() user?: AuthenticatedContextUser,
+    @CurrentUser() user: AuthenticatedContextUser,
   ) {
-    return this.community.getSubscriberQuestionDetail(questionId, user ?? null);
+    return this.community.getSubscriberQuestionDetail(questionId, user);
   }
 
   @Post('subscribers/questions')

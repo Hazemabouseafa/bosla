@@ -12,6 +12,12 @@ export interface PlaybackTokenPayload {
   exp: number;
 }
 
+export interface CvDownloadTokenPayload {
+  applicationId: string;
+  actorId: string;
+  exp: number;
+}
+
 @Injectable()
 export class MediaStorageService {
   readonly mediaRoot: string;
@@ -21,6 +27,7 @@ export class MediaStorageService {
   readonly captionsDir: string;
   readonly attachmentsDir: string;
   readonly thumbnailsDir: string;
+  readonly privateCvsDir: string;
 
   constructor() {
     this.mediaRoot = path.resolve(
@@ -44,6 +51,9 @@ export class MediaStorageService {
     this.thumbnailsDir = path.resolve(
       process.env.MEDIA_THUMBNAILS_DIR || path.join(this.mediaRoot, 'thumbnails'),
     );
+    this.privateCvsDir = path.resolve(
+      process.env.MEDIA_PRIVATE_CVS_DIR || path.join(this.mediaRoot, 'private-cvs'),
+    );
   }
 
   async ensureDirectories(): Promise<void> {
@@ -54,6 +64,7 @@ export class MediaStorageService {
       fs.mkdir(this.captionsDir, { recursive: true }),
       fs.mkdir(this.attachmentsDir, { recursive: true }),
       fs.mkdir(this.thumbnailsDir, { recursive: true }),
+      fs.mkdir(this.privateCvsDir, { recursive: true }),
     ]);
   }
 
@@ -70,10 +81,19 @@ export class MediaStorageService {
     return resolved;
   }
 
+  private getPlaybackSecret(): string {
+    const configured = process.env.PLAYBACK_TOKEN_SECRET?.trim();
+    if (configured && configured.length >= 16) {
+      return configured;
+    }
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('PLAYBACK_TOKEN_SECRET must be set in production');
+    }
+    return configured || 'dev_only_replace_with_64_char_random_secret_for_hls_playback';
+  }
+
   signPlaybackToken(payload: PlaybackTokenPayload): string {
-    const secret =
-      process.env.PLAYBACK_TOKEN_SECRET ||
-      'dev_only_replace_with_64_char_random_secret_for_hls_playback';
+    const secret = this.getPlaybackSecret();
     const data = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
     const sig = createHmac('sha256', secret).update(data).digest('base64url');
     return `${data}.${sig}`;
@@ -85,9 +105,7 @@ export class MediaStorageService {
     const [data, sig] = parts;
     if (!data || !sig) return null;
 
-    const secret =
-      process.env.PLAYBACK_TOKEN_SECRET ||
-      'dev_only_replace_with_64_char_random_secret_for_hls_playback';
+    const secret = this.getPlaybackSecret();
     const expectedSig = createHmac('sha256', secret).update(data).digest('base64url');
 
     const a = Buffer.from(sig, 'utf8');
@@ -102,6 +120,50 @@ export class MediaStorageService {
         return null;
       }
       return payload;
+    } catch {
+      return null;
+    }
+  }
+
+  signCvDownloadToken(payload: CvDownloadTokenPayload): string {
+    const secret = this.getPlaybackSecret();
+    const data = Buffer.from(JSON.stringify({ ...payload, scope: 'cv-download' }), 'utf8').toString('base64url');
+    const sig = createHmac('sha256', secret).update(data).digest('base64url');
+    return `${data}.${sig}`;
+  }
+
+  verifyCvDownloadToken(token: string): CvDownloadTokenPayload | null {
+    const parts = token.split('.');
+    if (parts.length !== 2) return null;
+    const [data, sig] = parts;
+    if (!data || !sig) return null;
+
+    const secret = this.getPlaybackSecret();
+    const expectedSig = createHmac('sha256', secret).update(data).digest('base64url');
+    const a = Buffer.from(sig, 'utf8');
+    const b = Buffer.from(expectedSig, 'utf8');
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
+      return null;
+    }
+
+    try {
+      const payload = JSON.parse(Buffer.from(data, 'base64url').toString('utf8')) as CvDownloadTokenPayload & {
+        scope?: string;
+      };
+      if (
+        payload.scope !== 'cv-download' ||
+        !payload.applicationId ||
+        !payload.actorId ||
+        !payload.exp ||
+        payload.exp < Math.floor(Date.now() / 1000)
+      ) {
+        return null;
+      }
+      return {
+        applicationId: payload.applicationId,
+        actorId: payload.actorId,
+        exp: payload.exp,
+      };
     } catch {
       return null;
     }

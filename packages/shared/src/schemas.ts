@@ -25,10 +25,10 @@ export const phoneRegisterSchema = z
     password: passwordSchema,
     confirmPassword: z.string(),
     acceptTerms: z.literal(true, {
-      errorMap: () => ({ message: 'يجب الموافقة على الشروط والأحكام وسياسة الخصوصية' }),
+      message: 'يجب الموافقة على الشروط والأحكام وسياسة الخصوصية',
     }),
     acceptPrivacy: z.literal(true, {
-      errorMap: () => ({ message: 'يجب الموافقة على سياسة الخصوصية' }),
+      message: 'يجب الموافقة على سياسة الخصوصية',
     }),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -102,15 +102,20 @@ export const createCourseSchema = z.object({
   requireQuizPassForCertificate: z.boolean().optional(),
   difficulty: z.enum(DIFFICULTY_LEVELS).default('BEGINNER'),
   titleAr: z.string().trim().min(3, 'عنوان الكورس مطلوب').max(200),
+  titleEn: z.string().trim().max(200).optional().nullable(),
   subtitleAr: z.string().trim().max(260).optional().nullable(),
+  subtitleEn: z.string().trim().max(260).optional().nullable(),
   descriptionAr: z.string().trim().min(10, 'وصف الكورس مطلوب').max(5000),
+  descriptionEn: z.string().trim().max(5000).optional().nullable(),
   thumbnailUrl: z.string().trim().max(500).optional().nullable(),
   posterUrl: z.string().trim().max(500).optional().nullable(),
   coverFocalX: z.coerce.number().int().min(0).max(100).optional(),
   coverFocalY: z.coerce.number().int().min(0).max(100).optional(),
   coverFitMode: z.enum(['COVER', 'CONTAIN']).optional(),
   learningObjectives: z.array(z.string().trim().min(2)).default([]),
+  learningObjectivesEn: z.array(z.string().trim().min(1)).optional().default([]),
   requirements: z.array(z.string().trim().min(2)).default([]),
+  requirementsEn: z.array(z.string().trim().min(1)).optional().default([]),
 });
 
 export const updateCourseVersionSchema = createCourseSchema.partial().extend({
@@ -120,7 +125,9 @@ export const updateCourseVersionSchema = createCourseSchema.partial().extend({
       z.object({
         id: z.string().optional(),
         titleAr: z.string().trim().min(2),
+        titleEn: z.string().trim().max(200).optional().nullable(),
         descriptionAr: z.string().trim().optional().nullable(),
+        descriptionEn: z.string().trim().max(1500).optional().nullable(),
         sortOrder: z.number().int().min(0),
         lessons: z
           .array(
@@ -128,13 +135,16 @@ export const updateCourseVersionSchema = createCourseSchema.partial().extend({
               id: z.string().optional(),
               stableKey: z.string().trim().min(2).optional(),
               titleAr: z.string().trim().min(2),
+              titleEn: z.string().trim().max(200).optional().nullable(),
               descriptionAr: z.string().trim().optional().nullable(),
+              descriptionEn: z.string().trim().max(1500).optional().nullable(),
               type: z.enum(LESSON_TYPES),
               isFreePreview: z.boolean().default(false),
               durationSeconds: z.number().int().min(0).default(0),
               sortOrder: z.number().int().min(0),
               videoAssetId: z.string().optional().nullable(),
               articleContentAr: z.string().optional().nullable(),
+              articleContentEn: z.string().optional().nullable(),
               quizId: z.string().optional().nullable(),
             }),
           )
@@ -156,8 +166,11 @@ export const schedulePublishSchema = z.object({
 export const learningPathSchema = z.object({
   slug: z.string().trim().min(3).max(120).regex(/^[a-z0-9-]+$/),
   titleAr: z.string().trim().min(3).max(200),
+  titleEn: z.string().trim().max(200).optional().nullable(),
   subtitleAr: z.string().trim().max(260).optional().nullable(),
+  subtitleEn: z.string().trim().max(260).optional().nullable(),
   descriptionAr: z.string().trim().min(10).max(5000),
+  descriptionEn: z.string().trim().max(5000).optional().nullable(),
   thumbnailUrl: z.string().trim().max(500).optional().nullable(),
   coverFocalX: z.coerce.number().int().min(0).max(100).optional(),
   coverFocalY: z.coerce.number().int().min(0).max(100).optional(),
@@ -167,6 +180,7 @@ export const learningPathSchema = z.object({
   includedInMembership: z.boolean().optional(),
   allowIndividualPurchase: z.boolean().optional(),
   learningObjectives: z.array(z.string().trim().min(2)).default([]),
+  learningObjectivesEn: z.array(z.string().trim().min(1)).optional().default([]),
   completionCriteria: z
     .object({
       requireAllCourses: z.boolean().default(true),
@@ -187,8 +201,11 @@ export const learningPathSchema = z.object({
 export const diplomaSchema = z.object({
   slug: z.string().trim().min(3).max(120).regex(/^[a-z0-9-]+$/),
   titleAr: z.string().trim().min(3).max(200),
+  titleEn: z.string().trim().max(200).optional().nullable(),
   subtitleAr: z.string().trim().max(260).optional().nullable(),
+  subtitleEn: z.string().trim().max(260).optional().nullable(),
   descriptionAr: z.string().trim().min(10).max(5000),
+  descriptionEn: z.string().trim().max(5000).optional().nullable(),
   thumbnailUrl: z.string().trim().max(500).optional().nullable(),
   coverFocalX: z.coerce.number().int().min(0).max(100).optional(),
   coverFocalY: z.coerce.number().int().min(0).max(100).optional(),
@@ -235,10 +252,13 @@ export const membershipPlanSchema = z.object({
   slug: z.string().trim().min(2).max(80).regex(/^[a-z0-9-]+$/),
   interval: z.enum(MEMBERSHIP_INTERVALS),
   nameAr: z.string().trim().min(2).max(150),
+  nameEn: z.string().trim().max(150).optional().nullable(),
   descriptionAr: z.string().trim().min(5).max(1000),
+  descriptionEn: z.string().trim().max(1000).optional().nullable(),
   priceCents: z.number().int().min(0),
   compareAtPriceCents: z.number().int().min(0).optional().nullable(),
   discountLabelAr: z.string().trim().max(100).optional().nullable(),
+  discountLabelEn: z.string().trim().max(100).optional().nullable(),
   isActive: z.boolean().default(true),
   isVisible: z.boolean().default(true),
   sortOrder: z.number().int().min(0).default(0),
@@ -437,7 +457,9 @@ export const adminCreateUserSchema = z.object({
   extraRoles: z.array(z.enum(USER_ROLES)).optional(),
   status: z.enum(['ENROLLMENT_PENDING', 'ACTIVE', 'LOCKED', 'SUSPENDED']).default('ACTIVE'),
   headlineAr: z.string().trim().max(180).optional().nullable(),
+  headlineEn: z.string().trim().max(180).optional().nullable(),
   bioAr: z.string().trim().max(2000).optional().nullable(),
+  bioEn: z.string().trim().max(2000).optional().nullable(),
 });
 
 export const adminUpdateUserProfileSchema = z.object({
@@ -452,7 +474,9 @@ export const adminUpdateUserProfileSchema = z.object({
   extraRoles: z.array(z.enum(USER_ROLES)).optional(),
   status: z.enum(['ENROLLMENT_PENDING', 'ACTIVE', 'LOCKED', 'SUSPENDED']).optional(),
   headlineAr: z.string().trim().max(180).optional().nullable(),
+  headlineEn: z.string().trim().max(180).optional().nullable(),
   bioAr: z.string().trim().max(2000).optional().nullable(),
+  bioEn: z.string().trim().max(2000).optional().nullable(),
   avatarUrl: z.string().trim().max(500).optional().nullable(),
   newPassword: z
     .union([z.string().min(8, 'كلمة المرور الجديدة 8 أحرف على الأقل').max(128), z.literal('')])
@@ -498,7 +522,9 @@ export const adminBroadcastNotificationSchema = z.object({
   audience: z.enum(['ALL_ACTIVE', 'STUDENTS', 'INSTRUCTORS', 'COURSE_ENROLLED']),
   courseId: z.string().trim().optional().nullable(),
   titleAr: z.string().trim().min(3, 'عنوان الإشعار مطلوب').max(120),
+  titleEn: z.string().trim().max(120).optional().nullable(),
   bodyAr: z.string().trim().min(5, 'نص الإشعار مطلوب').max(500),
+  bodyEn: z.string().trim().max(500).optional().nullable(),
   actionUrl: z.string().trim().min(1).max(300).default('/courses'),
 });
 
@@ -522,8 +548,21 @@ export const updateProfileSchema = z.object({
     .optional()
     .nullable(),
   headlineAr: z.string().trim().max(180).optional().nullable(),
+  headlineEn: z.string().trim().max(180).optional().nullable(),
   bioAr: z.string().trim().max(2000).optional().nullable(),
+  bioEn: z.string().trim().max(2000).optional().nullable(),
+  preferredLocale: z.enum(['ar', 'en']).optional(),
+  preferredTheme: z.enum(['light', 'dark']).optional(),
 });
+
+export const userPreferencesUpdateSchema = z
+  .object({
+    preferredLocale: z.enum(['ar', 'en']).optional(),
+    preferredTheme: z.enum(['light', 'dark']).optional(),
+  })
+  .refine((v) => v.preferredLocale !== undefined || v.preferredTheme !== undefined, {
+    message: 'يجب تحديد اللغة أو المظهر للتحديث',
+  });
 
 export const editorialStatusSchema = z.enum(EDITORIAL_STATUSES);
 
@@ -535,13 +574,20 @@ export const offlineEventSchema = z.object({
     .max(120)
     .regex(/^[a-z0-9-]+$/, 'الرابط المختصر يجب أن يحتوي على حروف إنجليزية صغيرة وأرقام وشرطة فقط'),
   titleAr: z.string().trim().min(3, 'عنوان الفعالية مطلوب').max(200),
+  titleEn: z.string().trim().max(200).optional().nullable(),
   subtitleAr: z.string().trim().max(260).optional().nullable(),
+  subtitleEn: z.string().trim().max(260).optional().nullable(),
   descriptionAr: z.string().trim().min(10, 'وصف الفعالية مطلوب (10 أحرف على الأقل)').max(5000),
+  descriptionEn: z.string().trim().max(5000).optional().nullable(),
   thumbnailUrl: z.string().trim().max(500).optional().nullable(),
   categoryLabelAr: z.string().trim().min(2).max(80).default('ورشة تطبيقية'),
+  categoryLabelEn: z.string().trim().max(80).optional().nullable(),
   cityAr: z.string().trim().min(2, 'المدينة مطلوبة').max(100),
+  cityEn: z.string().trim().max(100).optional().nullable(),
   venueNameAr: z.string().trim().min(2, 'اسم المكان أو القاعة مطلوب').max(200),
+  venueNameEn: z.string().trim().max(200).optional().nullable(),
   venueAddressAr: z.string().trim().min(3, 'العنوان التفصيلي مطلوب').max(300),
+  venueAddressEn: z.string().trim().max(300).optional().nullable(),
   mapUrl: z.string().trim().max(500).optional().nullable(),
   startsAt: z.string().min(4, 'تاريخ ووقت البدء مطلوب'),
   endsAt: z.string().optional().nullable(),
@@ -551,6 +597,7 @@ export const offlineEventSchema = z.object({
   status: z.enum(OFFLINE_EVENT_STATUSES).default('DRAFT'),
   highlights: z.array(z.string().trim().min(2)).default([]),
   speakerNameAr: z.string().trim().max(150).optional().nullable(),
+  speakerNameEn: z.string().trim().max(150).optional().nullable(),
   instructorId: z.string().trim().optional().nullable(),
   featuredOrder: z.coerce.number().int().min(0).max(9999).optional().nullable(),
 });
@@ -640,17 +687,34 @@ export const bulkLessonPreviewUpdateSchema = z.object({
 });
 
 export const liveEditorDraftSaveSchema = z.object({
-  pageKey: z.string().trim().min(2).max(60).default('home'),
+  pageKey: z.string().trim().min(2).max(80).default('home'),
+  locale: z.enum(['ar', 'en']).default('ar'),
   baseVersion: z.number().int().min(0).optional().nullable(),
   summaryAr: z.string().trim().max(260).optional().nullable(),
-  config: z.record(z.unknown()),
+  config: z.record(z.string(), z.unknown()),
+  textOverrides: z.record(z.string(), z.string().max(4000)).optional(),
+  sharedTextOverrides: z.record(z.string(), z.string().max(4000)).optional(),
+  syncSharedChrome: z.boolean().optional(),
 });
 
 export const liveEditorPublishSchema = z.object({
-  pageKey: z.string().trim().min(2).max(60).default('home'),
+  pageKey: z.string().trim().min(2).max(80).default('home'),
+  locale: z.enum(['ar', 'en']).default('ar'),
   baseVersion: z.number().int().min(0).optional().nullable(),
   summaryAr: z.string().trim().max(260).optional().nullable(),
+  publishShared: z.boolean().optional().default(true),
 });
+
+export const liveEditorCopyLocaleSchema = z
+  .object({
+    pageKey: z.string().trim().min(2).max(80).default('home'),
+    sourceLocale: z.enum(['ar', 'en']),
+    targetLocale: z.enum(['ar', 'en']),
+    includeSharedChrome: z.boolean().optional().default(false),
+  })
+  .refine((v) => v.sourceLocale !== v.targetLocale, {
+    message: 'لا يمكن النسخ إلى نفس اللغة',
+  });
 
 export const paymobSettingsUpdateSchema = z.object({
   isEnabled: z.boolean().default(false),
@@ -696,6 +760,7 @@ export const smtpMailConfigUpdateSchema = z.object({
 
 export const smtpTestEmailSchema = z.object({
   recipientEmail: z.string().trim().email('أدخل بريداً إلكترونياً صالحاً لاستلام رسالة الاختبار'),
+  locale: z.enum(['ar', 'en']).optional(),
 });
 
 export const emailVerifyRequestSchema = z.object({
@@ -835,23 +900,164 @@ export const wishlistToggleSchema = z.object({
   targetId: z.string().trim().min(1, 'معرف العنصر مطلوب'),
 });
 
-export const careerOpportunityUpsertSchema = z.object({
-  titleAr: z.string().trim().min(3, 'عنوان الفرصة الوظيفية مطلوب').max(200),
-  departmentAr: z.string().trim().max(120).optional().nullable(),
-  locationAr: z.string().trim().max(120).optional().nullable(),
-  employmentTypeAr: z.string().trim().max(80).optional().nullable(),
-  summaryAr: z.string().trim().min(10, 'الوصف المختصر لا يقل عن 10 أحرف').max(3000),
-  applyUrl: z.string().trim().max(500).optional().nullable(),
-  applyEmail: z.string().trim().email('بريد التقديم غير صالح').optional().nullable().or(z.literal('')),
-  isPublished: z.boolean().default(false),
-  sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
+export const CAREER_WORK_MODES = ['ONSITE', 'REMOTE', 'HYBRID'] as const;
+export type CareerWorkModeValue = (typeof CAREER_WORK_MODES)[number];
+
+export const CAREER_EMPLOYMENT_TYPES = [
+  'FULL_TIME',
+  'PART_TIME',
+  'CONTRACT',
+  'FREELANCE',
+  'INTERNSHIP',
+] as const;
+export type CareerEmploymentTypeValue = (typeof CAREER_EMPLOYMENT_TYPES)[number];
+
+export const JOB_APPLICATION_STATUSES = [
+  'NEW',
+  'IN_REVIEW',
+  'SHORTLISTED',
+  'INTERVIEW',
+  'ACCEPTED',
+  'REJECTED',
+] as const;
+export type JobApplicationStatusValue = (typeof JOB_APPLICATION_STATUSES)[number];
+
+export const careerOpportunityUpsertSchema = z
+  .object({
+    slug: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'الرابط الثابت يجب أن يحتوي على حروف إنجليزية صغيرة وأرقام وشرطات فقط')
+      .max(120)
+      .optional()
+      .nullable(),
+    titleAr: z.string().trim().min(3, 'عنوان الفرصة الوظيفية بالعربية مطلوب').max(200),
+    titleEn: z.string().trim().max(200).optional().nullable(),
+    departmentAr: z.string().trim().max(120).optional().nullable(),
+    departmentEn: z.string().trim().max(120).optional().nullable(),
+    locationAr: z.string().trim().max(120).optional().nullable(),
+    locationEn: z.string().trim().max(120).optional().nullable(),
+    workMode: z.enum(CAREER_WORK_MODES).default('ONSITE'),
+    employmentTypeCode: z.enum(CAREER_EMPLOYMENT_TYPES).default('FULL_TIME'),
+    employmentTypeAr: z.string().trim().max(80).optional().nullable(),
+    employmentTypeEn: z.string().trim().max(80).optional().nullable(),
+    summaryAr: z.string().trim().min(10, 'الوصف الوظيفي بالعربية لا يقل عن 10 أحرف').max(8000),
+    summaryEn: z.string().trim().max(8000).optional().nullable(),
+    responsibilitiesAr: z.string().trim().max(8000).optional().nullable(),
+    responsibilitiesEn: z.string().trim().max(8000).optional().nullable(),
+    requirementsAr: z.string().trim().max(8000).optional().nullable(),
+    requirementsEn: z.string().trim().max(8000).optional().nullable(),
+    experienceRequiredAr: z.string().trim().max(240).optional().nullable(),
+    experienceRequiredEn: z.string().trim().max(240).optional().nullable(),
+    salaryMin: z.coerce.number().int().min(0).max(10_000_000).optional().nullable(),
+    salaryMax: z.coerce.number().int().min(0).max(10_000_000).optional().nullable(),
+    salaryCurrency: z.string().trim().min(2).max(10).default('EGP'),
+    salaryVisible: z.boolean().default(false),
+    applicationDeadline: z.string().trim().max(40).optional().nullable(),
+    headcount: z.coerce.number().int().min(1).max(500).default(1),
+    applyUrl: z.string().trim().max(500).optional().nullable(),
+    applyEmail: z.string().trim().email('بريد التقديم غير صالح').optional().nullable().or(z.literal('')),
+    arPublished: z.boolean().optional(),
+    enPublished: z.boolean().optional(),
+    isPublished: z.boolean().optional(),
+    isClosed: z.boolean().optional(),
+    isArchived: z.boolean().optional(),
+    sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
+  })
+  .superRefine((val, ctx) => {
+    if (
+      val.salaryMin !== null &&
+      val.salaryMin !== undefined &&
+      val.salaryMax !== null &&
+      val.salaryMax !== undefined &&
+      val.salaryMax < val.salaryMin
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['salaryMax'],
+        message: 'الحد الأقصى للراتب يجب أن يكون أكبر من أو يساوي الحد الأدنى',
+      });
+    }
+  });
+
+export const careerPublishLocaleSchema = z.object({
+  locale: z.enum(['ar', 'en']),
+  published: z.boolean(),
+});
+
+export const careerOperationalStateSchema = z.object({
+  isClosed: z.boolean().optional(),
+  isArchived: z.boolean().optional(),
+});
+
+export const jobApplicationPublicSchema = z.object({
+  applicantName: z
+    .string()
+    .trim()
+    .min(2, 'الاسم الكامل مطلوب (حرفان على الأقل)')
+    .max(140, 'الاسم طويل جدًا'),
+  applicantEmail: z.string().trim().email('البريد الإلكتروني غير صالح').max(200),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^[+0-9()\s-]{7,25}$/, 'رقم الهاتف غير صالح')
+    .max(25),
+  portfolioUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .nullable()
+    .refine(
+      (v) => !v || /^https?:\/\//i.test(v),
+      'رابط LinkedIn أو Portfolio يجب أن يبدأ بـ http:// أو https://',
+    ),
+  coverMessage: z.string().trim().max(3000, 'الرسالة التعريفية طويلة جدًا').optional().nullable(),
+  privacyConsentAccepted: z.boolean().refine((v) => v === true, {
+    message: 'يلزم الموافقة على معالجة بيانات طلب التوظيف قبل الإرسال',
+  }),
+  submissionLocale: z.enum(['ar', 'en']).default('ar'),
+  idempotencyKey: z
+    .string()
+    .trim()
+    .min(8)
+    .max(100)
+    .regex(/^[a-zA-Z0-9_-]+$/)
+    .optional(),
+});
+
+export const jobApplicationStatusUpdateSchema = z.object({
+  status: z.enum(JOB_APPLICATION_STATUSES),
+  internalNote: z.string().trim().max(2000).optional().nullable(),
+});
+
+export const jobApplicationNoteCreateSchema = z.object({
+  noteText: z.string().trim().min(2, 'نص الملاحظة الداخلية مطلوب').max(2000),
+});
+
+export const careersPolicyUpdateSchema = z.object({
+  adminNotificationEmail: z
+    .string()
+    .trim()
+    .email('البريد الإداري لاستقبال إشعارات التوظيف غير صالح')
+    .max(200)
+    .optional()
+    .nullable()
+    .or(z.literal('')),
+  retentionDays: z.coerce.number().int().min(30).max(3650).default(180),
+  maxCvSizeMb: z.coerce.number().int().min(1).max(10).default(5),
 });
 
 export const cmsTestimonialUpsertSchema = z.object({
   studentNameAr: z.string().trim().min(2, 'اسم المتدرب أو العميل مطلوب').max(140),
+  studentNameEn: z.string().trim().max(140).optional().nullable(),
   roleTitleAr: z.string().trim().max(140).default('متدرب بالأكاديمية'),
+  roleTitleEn: z.string().trim().max(140).optional().nullable(),
   companyAr: z.string().trim().max(140).optional().nullable(),
+  companyEn: z.string().trim().max(140).optional().nullable(),
   quoteAr: z.string().trim().min(10, 'نص الرأي لا يقل عن 10 أحرف').max(1500),
+  quoteEn: z.string().trim().max(1500).optional().nullable(),
   rating: z.coerce.number().int().min(1).max(5).default(5),
   avatarUrl: z.string().trim().max(500).optional().nullable(),
   isPublished: z.boolean().default(true),

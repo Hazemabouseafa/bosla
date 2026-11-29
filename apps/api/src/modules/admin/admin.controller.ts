@@ -24,6 +24,7 @@ import type {
 import {
   AuthenticatedContextUser,
   CurrentUser,
+  RequirePermissions,
   Roles,
 } from '../../core/decorators';
 import { CsrfGuard, RolesGuard, SessionAuthGuard } from '../../core/guards';
@@ -52,6 +53,8 @@ export class AdminController {
   ) {}
 
   @Get('overview')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.manage')
   @ApiOperation({ summary: 'Get admin KPIs, queues, revenue, and VPS media health' })
   getOverview() {
     return this.admin.getOverview();
@@ -121,26 +124,36 @@ export class AdminController {
 
   // CATEGORIES & COURSES
   @Get('categories')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('courses.manage')
   listCategories() {
     return this.admin.listCategories();
   }
 
   @Post('categories')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.manage')
   saveCategory(@Body() body: any) {
     return this.admin.upsertCategory(body);
   }
 
   @Delete('categories/:id')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.manage')
   deleteCategory(@Param('id') id: string) {
     return this.admin.deleteCategory(id);
   }
 
   @Get('courses')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('courses.manage')
   listAllCourses() {
     return this.admin.listAllCourses();
   }
 
   @Post('courses')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.manage')
   createCourse(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Body() body: unknown,
@@ -149,6 +162,8 @@ export class AdminController {
   }
 
   @Post('courses/bulk-action')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.publish')
   bulkCourseAction(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Body() body: unknown,
@@ -158,6 +173,8 @@ export class AdminController {
   }
 
   @Post('courses/:courseId/duplicate')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.manage')
   duplicateCourse(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('courseId') courseId: string,
@@ -167,6 +184,8 @@ export class AdminController {
   }
 
   @Patch('courses/:courseId')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.manage')
   updateCourse(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('courseId') courseId: string,
@@ -176,6 +195,8 @@ export class AdminController {
   }
 
   @Post('courses/:courseId/publish')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.publish')
   publishCourseNow(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('courseId') courseId: string,
@@ -184,11 +205,25 @@ export class AdminController {
   }
 
   @Post('courses/:courseId/unpublish')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.publish')
   unpublishCourseNow(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('courseId') courseId: string,
+    @Req() req: Request,
   ) {
-    return this.admin.unpublishCourseNow(admin.id, courseId);
+    return this.admin.unpublishCourseNow(admin.id, courseId, req.ip);
+  }
+
+  @Post('courses/:courseId/archive')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.publish')
+  archiveCourseNow(
+    @CurrentUser() admin: AuthenticatedContextUser,
+    @Param('courseId') courseId: string,
+    @Req() req: Request,
+  ) {
+    return this.admin.archiveCourseNow(admin.id, courseId, req.ip);
   }
 
   @Delete('courses/:courseId')
@@ -201,11 +236,15 @@ export class AdminController {
 
   // LEARNING PATHS (REUSING COURSES)
   @Get('learning-paths')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('courses.manage')
   listLearningPaths() {
     return this.admin.listLearningPaths();
   }
 
   @Post('learning-paths')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.manage')
   createLearningPath(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Body() body: unknown,
@@ -215,6 +254,8 @@ export class AdminController {
   }
 
   @Patch('learning-paths/:id')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.manage')
   updateLearningPath(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('id') id: string,
@@ -225,6 +266,8 @@ export class AdminController {
   }
 
   @Post('learning-paths/:id/status')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.publish')
   setLearningPathStatus(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('id') id: string,
@@ -249,11 +292,15 @@ export class AdminController {
 
   // DIPLOMAS (REUSING COURSES) & PROJECT GRADING
   @Get('diplomas')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('courses.manage')
   listDiplomas() {
     return this.admin.listDiplomas();
   }
 
   @Post('diplomas')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.manage')
   createDiploma(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Body() body: unknown,
@@ -263,6 +310,8 @@ export class AdminController {
   }
 
   @Patch('diplomas/:id')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.manage')
   updateDiploma(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('id') id: string,
@@ -273,6 +322,8 @@ export class AdminController {
   }
 
   @Post('diplomas/:id/status')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.publish')
   setDiplomaStatus(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('id') id: string,
@@ -291,11 +342,15 @@ export class AdminController {
   }
 
   @Get('diplomas/submissions')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('lms.grade')
   listDiplomaSubmissions() {
     return this.admin.listDiplomaSubmissions();
   }
 
   @Post('diplomas/submissions/:submissionId/grade')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('lms.grade')
   gradeSubmission(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('submissionId') submissionId: string,
@@ -336,11 +391,15 @@ export class AdminController {
   }
 
   @Get('certificates')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('certificates.issue')
   listCertificates() {
     return this.admin.listCertificatesAdmin();
   }
 
   @Post('certificates/:id/revoke')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('certificates.revoke')
   revokeCertificate(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('id') id: string,
@@ -349,11 +408,15 @@ export class AdminController {
   }
 
   @Get('support-recovery')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'SUPPORT')
+  @RequirePermissions('support.manage')
   listSupportRecovery() {
     return this.admin.listSupportRecoveryRequests();
   }
 
   @Post('support-recovery/:requestId/resolve')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'SUPPORT')
+  @RequirePermissions('support.manage')
   resolveSupportRecovery(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('requestId') requestId: string,
@@ -413,36 +476,17 @@ export class AdminController {
     return this.admin.deleteCmsPartner(id);
   }
 
-  // CAREERS & HOMEPAGE TRAINERS ORDER
-  @Get('careers')
-  listCareersForAdmin() {
-    return this.admin.listCareerOpportunitiesForAdmin();
-  }
-
-  @Post('careers')
-  saveCareerOpportunity(
-    @CurrentUser() admin: AuthenticatedContextUser,
-    @Body() body: unknown,
-    @Req() req: Request,
-  ) {
-    return this.admin.saveCareerOpportunity(admin.id, body, req.ip);
-  }
-
-  @Delete('careers/:id')
-  deleteCareerOpportunity(
-    @CurrentUser() admin: AuthenticatedContextUser,
-    @Param('id') id: string,
-    @Req() req: Request,
-  ) {
-    return this.admin.deleteCareerOpportunity(admin.id, id, req.ip);
-  }
-
+  // HOMEPAGE TRAINERS ORDER (Careers moved to dedicated CareersController with independent RBAC)
   @Get('trainers/homepage')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.manage')
   listHomepageTrainersForAdmin() {
     return this.admin.listHomepageTrainersForAdmin();
   }
 
   @Put('trainers/homepage')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.manage')
   updateHomepageTrainersConfig(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Body() body: unknown,
@@ -491,6 +535,8 @@ export class AdminController {
   }
 
   @Post('certificates/issue')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('certificates.issue')
   issueCertificate(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Body() body: unknown,
@@ -500,6 +546,8 @@ export class AdminController {
   }
 
   @Post('certificates/:certificateId/restore')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('certificates.revoke')
   restoreCertificate(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('certificateId') certificateId: string,
@@ -509,11 +557,15 @@ export class AdminController {
 
   // REVIEWS, NOTIFICATIONS BROADCAST & MEDIA ASSET MANAGER
   @Get('reviews')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'SUPPORT')
+  @RequirePermissions('community.moderate')
   listReviews() {
     return this.ops.listCourseReviews();
   }
 
   @Patch('reviews/:reviewId')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'SUPPORT')
+  @RequirePermissions('community.moderate')
   toggleReview(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('reviewId') reviewId: string,
@@ -524,6 +576,8 @@ export class AdminController {
   }
 
   @Delete('reviews/:reviewId')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'SUPPORT')
+  @RequirePermissions('community.moderate')
   deleteReview(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('reviewId') reviewId: string,
@@ -533,6 +587,8 @@ export class AdminController {
   }
 
   @Post('notifications/broadcast')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.manage')
   broadcastNotification(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Body() body: unknown,
@@ -585,11 +641,15 @@ export class AdminController {
   }
 
   @Get('leads')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'SUPPORT')
+  @RequirePermissions('crm.manage')
   listLeads() {
     return this.admin.listLeads();
   }
 
   @Patch('leads/:leadId')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'SUPPORT')
+  @RequirePermissions('crm.manage')
   updateLead(
     @Param('leadId') leadId: string,
     @Body() body: { status: LeadStatus; notes?: string },
@@ -598,17 +658,23 @@ export class AdminController {
   }
 
   @Get('audit-logs')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'FINANCE_OFFICER')
+  @RequirePermissions('audit.read')
   listAuditLogs(@Query('limit') limit?: string) {
     return this.admin.listAuditLogs(limit ? Number(limit) : 100);
   }
 
   // MULTI-INSTRUCTOR REVENUE SHARES, PROGRAM FINANCIAL ACCOUNTS, INSTRUCTOR STATEMENTS & COMPETENCY REQUESTS
   @Get('finance/overview')
+  @Roles('ADMIN', 'FINANCE_OFFICER', 'ACADEMY_MANAGER')
+  @RequirePermissions('instructor.finance.manage')
   getFinanceOverview() {
     return this.admin.getFinanceOverview();
   }
 
   @Put('programs/:targetType/:targetId/instructors')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('instructor.finance.manage')
   setProgramInstructors(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('targetType') targetType: 'COURSE' | 'LEARNING_PATH' | 'DIPLOMA',
@@ -620,6 +686,8 @@ export class AdminController {
   }
 
   @Post('finance/instructors/:instructorId/payout')
+  @Roles('ADMIN', 'FINANCE_OFFICER')
+  @RequirePermissions('settlements.payout')
   recordInstructorPayout(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('instructorId') instructorId: string,
@@ -630,11 +698,15 @@ export class AdminController {
   }
 
   @Get('competency-requests')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('certificates.issue')
   listCompetencyRequests() {
     return this.admin.listCompetencyRequests();
   }
 
   @Post('competency-requests/:requestId/review')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('certificates.issue')
   reviewCompetencyRequest(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('requestId') requestId: string,
@@ -645,15 +717,23 @@ export class AdminController {
 
   // ==========================================================================
   // SECTION 6: IN-PRODUCT LIVE EDITOR (DRAFT, PUBLISH, VERSION ROLLBACK)
+  // Requires explicit settings.manage (NEVER grants careers.applications.manage)
   // ==========================================================================
   @Get('live-editor/state')
-  @ApiOperation({ summary: 'Get Live Editor draft, published state, version history, and available courses/plans' })
-  getLiveEditorState(@Query('pageKey') pageKey?: string) {
-    return this.livePaymob.getEditorState(pageKey || 'home');
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('settings.manage')
+  @ApiOperation({ summary: 'Get per-locale Live Editor draft, published state, version history, and available courses/plans' })
+  getLiveEditorState(
+    @Query('pageKey') pageKey?: string,
+    @Query('locale') locale?: string,
+  ) {
+    return this.livePaymob.getEditorState(pageKey || 'home', locale || 'ar');
   }
 
   @Put('live-editor/draft')
-  @ApiOperation({ summary: 'Save Live Editor draft with XSS sanitization and baseVersion optimistic conflict check' })
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('settings.manage')
+  @ApiOperation({ summary: 'Save Live Editor draft per (pageKey, locale) with XSS sanitization, placeholder checks & 409 conflict guard' })
   saveLiveEditorDraft(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Body() body: unknown,
@@ -663,7 +743,9 @@ export class AdminController {
   }
 
   @Post('live-editor/publish')
-  @ApiOperation({ summary: 'Publish current Live Editor draft and archive previous published version' })
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('settings.manage')
+  @ApiOperation({ summary: 'Publish current Live Editor draft for (pageKey, locale) and archive previous published version' })
   publishLiveEditorDraft(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Body() body: unknown,
@@ -672,7 +754,21 @@ export class AdminController {
     return this.livePaymob.publishDraft(admin, body, req.ip);
   }
 
+  @Post('live-editor/copy-locale')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('settings.manage')
+  @ApiOperation({ summary: 'Explicit opt-in copy of Live Editor config/draft from sourceLocale to targetLocale draft' })
+  copyLiveEditorLocale(
+    @CurrentUser() admin: AuthenticatedContextUser,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
+    return this.livePaymob.copyFromOtherLocale(admin, body, req.ip);
+  }
+
   @Post('live-editor/rollback/:revisionId')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('settings.manage')
   @ApiOperation({ summary: 'Rollback public site layout to a previous revision from version history' })
   rollbackLiveEditorRevision(
     @CurrentUser() admin: AuthenticatedContextUser,
@@ -772,12 +868,16 @@ export class AdminController {
   // SECTION 10: ADMIN RECOMMENDATION LETTER OVERSIGHT & REVOCATION
   // ==========================================================================
   @Get('recommendations')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('recommendations.manage')
   @ApiOperation({ summary: 'List recommendation letter requests across academy' })
   listAllRecommendations() {
     return this.recommendations.listForAdmin();
   }
 
   @Post('recommendations/:id/revoke')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('recommendations.manage')
   @ApiOperation({ summary: 'Revoke an issued recommendation letter with mandatory reason' })
   revokeRecommendation(
     @CurrentUser() admin: AuthenticatedContextUser,

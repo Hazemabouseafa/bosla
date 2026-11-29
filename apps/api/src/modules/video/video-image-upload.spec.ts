@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { MediaStorageService } from './media-storage.service';
-import { VideoService } from './video.service';
+import { VideoService, detectVideoContainer } from './video.service';
 
 describe('VideoService cover image upload & resolution', () => {
   const tempRoot = path.join(os.tmpdir(), `bosla-img-test-${Date.now()}`);
@@ -76,5 +76,19 @@ describe('VideoService cover image upload & resolution', () => {
 
     expect(() => service.resolvePublicImage('../secret.jpg')).toThrow(NotFoundException);
     expect(() => service.resolvePublicImage('asset-thumb.jpg')).toThrow(NotFoundException);
+  });
+
+  it('validates real MP4/MOV/WebM container magic bytes and rejects disguised non-video payloads (AUD-SEC-14)', () => {
+    const validMp4 = Buffer.from([
+      0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d,
+    ]);
+    const validWebm = Buffer.from([
+      0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 0x42, 0xf7, 0x81,
+    ]);
+    expect(detectVideoContainer(validMp4)).toBe('mp4');
+    expect(detectVideoContainer(validWebm)).toBe('webm');
+    expect(detectVideoContainer(Buffer.from('<html><script>alert(1)</script></html>'))).toBeNull();
+    expect(detectVideoContainer(Buffer.from('MZ\x90\x00\x03\x00\x00\x00\x04\x00\x00\x00'))).toBeNull();
+    expect(detectVideoContainer(Buffer.from('short'))).toBeNull();
   });
 });

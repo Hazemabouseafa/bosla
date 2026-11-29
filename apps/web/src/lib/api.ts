@@ -111,16 +111,22 @@ export async function apiFetch<T = any>(
 
   if (!res.ok) {
     let payload: any = {};
+    const isEnCookie =
+      typeof document !== 'undefined' && document.cookie.includes('bosla_locale=en');
     try {
       payload = await res.json();
     } catch {
-      payload = { message: res.statusText || 'حدث خطأ في الاتصال بالخادم' };
+      payload = {
+        message:
+          res.statusText ||
+          (isEnCookie ? 'Server connection error' : 'حدث خطأ في الاتصال بالخادم'),
+      };
     }
     throw new ApiError(
       res.status,
       Array.isArray(payload?.message)
         ? payload.message[0]
-        : payload?.message || 'حدث خطأ في الطلب',
+        : payload?.message || (isEnCookie ? 'Request failed' : 'حدث خطأ في الطلب'),
       payload?.code,
       payload?.errors,
     );
@@ -164,7 +170,12 @@ export async function uploadBinaryChunk(params: {
   );
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, err?.message || 'فشل رفع جزء الفيديو');
+    const isEnCookie =
+      typeof document !== 'undefined' && document.cookie.includes('bosla_locale=en');
+    throw new ApiError(
+      res.status,
+      err?.message || (isEnCookie ? 'Failed to upload video chunk' : 'فشل رفع جزء الفيديو'),
+    );
   }
   return res.json();
 }
@@ -208,40 +219,66 @@ export async function uploadCourseImage(file: File): Promise<{
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, err?.message || 'تعذر رفع الصورة');
+    const isEnCookie =
+      typeof document !== 'undefined' && document.cookie.includes('bosla_locale=en');
+    throw new ApiError(
+      res.status,
+      err?.message || (isEnCookie ? 'Unable to upload image' : 'تعذر رفع الصورة'),
+    );
   }
   return res.json();
 }
 
-const latnNumberFmt = new Intl.NumberFormat('ar-EG', {
+import {
+  type BoslaLocale,
+  CAIRO_TIMEZONE,
+  formatLocaleDateTime,
+  formatLocaleNumber,
+  formatLocaleTimeOnly,
+} from '@bosla/shared';
+
+const latnArFmt = new Intl.NumberFormat('ar-EG', {
   numberingSystem: 'latn',
 });
+const latnEnFmt = new Intl.NumberFormat('en-US');
 
-export function formatNumber(value: number | string | null | undefined): string {
+export function formatNumber(
+  value: number | string | null | undefined,
+  locale: BoslaLocale = 'ar',
+): string {
   const num = Number(value ?? 0);
+  if (locale === 'en') return formatLocaleNumber(Number.isFinite(num) ? num : 0, 'en');
   if (!Number.isFinite(num)) return '0';
-  return latnNumberFmt.format(num);
+  return latnArFmt.format(num);
 }
 
-export function formatEgp(cents: number): string {
+export function formatEgp(cents: number, locale: BoslaLocale = 'ar'): string {
   const egp = Math.round((cents || 0) / 100);
-  return `${formatNumber(egp)} ج.م`;
+  return locale === 'en' ? `${latnEnFmt.format(egp)} EGP` : `${formatNumber(egp, 'ar')} ج.م`;
 }
 
-export function formatEgpAmount(amountEgp: number | string | null | undefined): string {
+export function formatEgpAmount(
+  amountEgp: number | string | null | undefined,
+  locale: BoslaLocale = 'ar',
+): string {
   const num = Number(amountEgp ?? 0);
-  if (!Number.isFinite(num)) return '0 ج.م';
-  return `${formatNumber(Math.round(num * 100) / 100)} ج.م`;
+  if (!Number.isFinite(num)) return locale === 'en' ? '0 EGP' : '0 ج.م';
+  const rounded = Math.round(num * 100) / 100;
+  return locale === 'en'
+    ? `${latnEnFmt.format(rounded)} EGP`
+    : `${formatNumber(rounded, 'ar')} ج.م`;
 }
 
 export function formatDate(
   input: string | Date,
   options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' },
+  locale: BoslaLocale = 'ar',
 ): string {
   const d = input instanceof Date ? input : new Date(input);
   if (Number.isNaN(d.getTime())) return '—';
-  return new Intl.DateTimeFormat('ar-EG', {
+  return new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'ar-EG', {
     numberingSystem: 'latn',
+    timeZone: CAIRO_TIMEZONE,
     ...options,
   }).format(d);
 }
@@ -255,11 +292,16 @@ export function formatDateTime(
     hour: '2-digit',
     minute: '2-digit',
   },
+  locale: BoslaLocale = 'ar',
 ): string {
+  if (locale === 'en') {
+    return formatLocaleDateTime(input, 'en');
+  }
   const d = input instanceof Date ? input : new Date(input);
   if (Number.isNaN(d.getTime())) return '—';
   return new Intl.DateTimeFormat('ar-EG', {
     numberingSystem: 'latn',
+    timeZone: CAIRO_TIMEZONE,
     ...options,
   }).format(d);
 }
@@ -267,26 +309,48 @@ export function formatDateTime(
 export function formatTimeOnly(
   input: string | Date,
   options: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' },
+  locale: BoslaLocale = 'ar',
 ): string {
+  if (locale === 'en') {
+    return formatLocaleTimeOnly(input, 'en');
+  }
   const d = input instanceof Date ? input : new Date(input);
   if (Number.isNaN(d.getTime())) return '—';
   return new Intl.DateTimeFormat('ar-EG', {
     numberingSystem: 'latn',
+    timeZone: CAIRO_TIMEZONE,
     ...options,
   }).format(d);
 }
 
-export function formatDurationSeconds(totalSeconds: number): string {
+export function formatDurationSeconds(totalSeconds: number, locale: BoslaLocale = 'ar'): string {
   if (!totalSeconds || totalSeconds <= 0) return '—';
   const hrs = Math.floor(totalSeconds / 3600);
   const mins = Math.floor((totalSeconds % 3600) / 60);
   const secs = totalSeconds % 60;
+  if (locale === 'en') {
+    if (hrs > 0) return `${hrs}h ${mins}m`;
+    if (mins > 0) return `${mins}m ${secs > 0 ? `${secs}s` : ''}`.trim();
+    return `${secs}s`;
+  }
   if (hrs > 0) return `${hrs} س ${mins} د`;
   if (mins > 0) return `${mins} د ${secs > 0 ? `${secs} ث` : ''}`.trim();
   return `${secs} ث`;
 }
 
-export function difficultyLabelAr(level?: string | null): string {
+export function difficultyLabelAr(level?: string | null, locale: BoslaLocale = 'ar'): string {
+  if (locale === 'en') {
+    switch (level) {
+      case 'BEGINNER':
+        return 'Beginner — Foundations';
+      case 'INTERMEDIATE':
+        return 'Intermediate — Field Practice';
+      case 'ADVANCED':
+        return 'Advanced — Operations & Management';
+      default:
+        return 'All Levels';
+    }
+  }
   switch (level) {
     case 'BEGINNER':
       return 'مبتدئ — مناسب للطلاب';
@@ -299,14 +363,37 @@ export function difficultyLabelAr(level?: string | null): string {
   }
 }
 
-export function courseStatusLabelAr(status?: string | null): string {
-  return editorialStatusLabelAr(status).label;
+export function courseStatusLabelAr(status?: string | null, locale: BoslaLocale = 'ar'): string {
+  return editorialStatusLabelAr(status, locale).label;
 }
 
-export function editorialStatusLabelAr(status?: string | null): {
+export function editorialStatusLabelAr(
+  status?: string | null,
+  locale: BoslaLocale = 'ar',
+): {
   label: string;
   tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger';
 } {
+  if (locale === 'en') {
+    switch (status) {
+      case 'DRAFT':
+        return { label: 'Draft', tone: 'neutral' };
+      case 'SUBMITTED_FOR_REVIEW':
+        return { label: 'Under Admin Review', tone: 'info' };
+      case 'CHANGES_REQUESTED':
+        return { label: 'Changes Requested', tone: 'warning' };
+      case 'APPROVED':
+        return { label: 'Approved for Publish', tone: 'success' };
+      case 'PUBLISHED':
+        return { label: 'Published', tone: 'success' };
+      case 'UNPUBLISHED':
+        return { label: 'Unpublished', tone: 'warning' };
+      case 'ARCHIVED':
+        return { label: 'Archived', tone: 'danger' };
+      default:
+        return { label: status || 'Unspecified', tone: 'neutral' };
+    }
+  }
   switch (status) {
     case 'DRAFT':
       return { label: 'مسودة', tone: 'neutral' };

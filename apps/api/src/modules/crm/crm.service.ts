@@ -13,6 +13,7 @@ import {
   marketingCampaignUpdateSchema,
   normalizePhoneToE164,
   piastersToDecimalString,
+  publicCrmLeadCreateSchema,
   toPiasters,
 } from '@bosla/shared';
 import { AuditService } from '../../core/audit.service';
@@ -233,6 +234,92 @@ export class CrmService {
         upcomingFollowUpsCount: upcomingFollowUps.length,
         byStage,
       },
+    };
+  }
+
+  async createPublicLead(body: unknown, ipAddress?: string) {
+    const parsed = publicCrmLeadCreateSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.issues[0]?.message || 'بيانات الطلب غير صالحة');
+    }
+
+    const d = parsed.data;
+    const phoneE164 = normalizePhoneToE164(d.phoneNumber, '+20');
+    if (!phoneE164) {
+      throw new BadRequestException('رقم الهاتف غير صالح — يرجى إدخال رقم هاتف صحيح');
+    }
+    const normalizedEmail = d.email?.trim().toLowerCase() || null;
+
+    const duplicate = await this.prisma.leadSubmission.findFirst({
+      where: {
+        OR: [
+          { phoneE164 },
+          ...(normalizedEmail ? [{ email: { equals: normalizedEmail, mode: 'insensitive' as const } }] : []),
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    });
+
+    const stageKey = 'NEW';
+    const mappedStatus = this.mapStageToLeadStatus(stageKey);
+
+    const lead = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.leadSubmission.create({
+        data: {
+          type: d.type,
+          fullName: d.fullName,
+          companyName: d.companyName ?? null,
+          phoneE164,
+          email: normalizedEmail,
+          roleLabel: d.roleLabel ?? null,
+          sector: d.sector ?? null,
+          teamSize: d.teamSize ?? null,
+          timeline: d.timeline ?? null,
+          interest: d.interest ?? null,
+          interestedCourseId: d.interestedCourseId ?? null,
+          leadScore: 50,
+          priority: 'MEDIUM',
+          pipelineStageKey: stageKey,
+          assignedToId: null,
+          campaignId: d.campaignId ?? null,
+          consentMarketing: d.consentMarketing,
+          notes: d.notes ?? null,
+          status: mappedStatus,
+        },
+        select: { id: true, createdAt: true },
+      });
+
+      await tx.leadActivity.create({
+        data: {
+          leadId: created.id,
+          actorId: null,
+          activityType: 'NOTE',
+          summaryAr: duplicate
+            ? `طلب عام من الموقع (تنبيه داخلي: مطابق لبيانات سجل سابق #${duplicate.id.slice(-6)})`
+            : 'تم تسجيل الطلب العام من الموقع في مسار المبيعات (CRM)',
+        },
+      });
+
+      return created;
+    });
+
+    await this.audit
+      .log({
+        actorId: null,
+        action: 'CRM_PUBLIC_LEAD_CAPTURED',
+        entityType: 'LeadSubmission',
+        entityId: lead.id,
+        metadata: { duplicateDetected: Boolean(duplicate), stageKey },
+        ipAddress,
+      })
+      .catch(() => {});
+
+    // Strictly anti-enumeration: never return duplicate flag, existingLeadId, or existingLeadName
+    return {
+      ok: true,
+      id: lead.id,
+      submittedAt: lead.createdAt,
     };
   }
 

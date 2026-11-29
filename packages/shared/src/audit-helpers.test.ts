@@ -90,6 +90,36 @@ describe('Audit Domain Helpers (TDD)', () => {
       expect(restarted.isCompleted).toBe(true);
       expect(restarted.progressPercent).toBe(92);
     });
+
+    it('rejects client isCompleted bypass at 0% on VIDEO and unverified QUIZ lessons', () => {
+      const spoofedVideo = resolveMonotonicLessonProgress(null, {
+        watchedSeconds: 0,
+        durationSeconds: 600,
+        isCompleted: true,
+        lessonType: 'VIDEO',
+      });
+      expect(spoofedVideo.isCompleted).toBe(false);
+      expect(spoofedVideo.progressPercent).toBe(0);
+
+      const spoofedQuiz = resolveMonotonicLessonProgress(null, {
+        watchedSeconds: 60,
+        durationSeconds: 60,
+        isCompleted: true,
+        lessonType: 'QUIZ',
+        quizPassed: false,
+      });
+      expect(spoofedQuiz.isCompleted).toBe(false);
+
+      const verifiedQuiz = resolveMonotonicLessonProgress(null, {
+        watchedSeconds: 60,
+        durationSeconds: 60,
+        isCompleted: true,
+        lessonType: 'QUIZ',
+        quizPassed: true,
+      });
+      expect(verifiedQuiz.isCompleted).toBe(true);
+      expect(verifiedQuiz.progressPercent).toBe(100);
+    });
   });
 
   describe('buildLearnerWatermarkText (3.C Personalized Watermark)', () => {

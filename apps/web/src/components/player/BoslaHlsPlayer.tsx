@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   Captions,
   CheckCircle2,
+  Download,
   Gauge,
   Loader2,
   Maximize,
@@ -18,30 +19,46 @@ import {
   VolumeX,
   Wrench,
 } from 'lucide-react';
-import { apiFetch, API_BASE_URL, formatNumber } from '@/lib/api';
+import { apiFetch, API_BASE_URL } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { Button } from '@/components/ui/primitives';
 
 interface PlaybackSessionResponse {
-  sessionToken: string;
+  token?: string;
+  sessionToken?: string;
+  playbackSessionId?: string;
+  refreshAfterSeconds?: number;
+  expiresInSeconds?: number;
   lessonId: string;
-  masterPlaylistUrl: string;
-  expiresInSeconds: number;
-  watermark: {
-    fullName: string;
-    identifier: string;
-    sessionShortId: string;
+  manifestUrl?: string;
+  masterPlaylistUrl?: string;
+  isDownloadable?: boolean;
+  downloadUrl?: string | null;
+  preferredPlaybackRate?: number;
+  watermark?: {
+    enabled?: boolean;
+    text?: string;
+    opacity?: number;
+    moveIntervalSeconds?: number;
+    fullName?: string;
+    identifier?: string;
+    sessionShortId?: string;
   };
+  captions?: CaptionTrackItem[];
 }
 
 interface CaptionTrackItem {
   id: string;
-  languageCode: string;
+  language?: string;
+  languageCode?: string;
   labelAr: string;
-  format: string;
-  isDefault: boolean;
-  status: string;
-  vttEndpointUrl: string;
+  labelEn?: string | null;
+  format?: string;
+  isDefault?: boolean;
+  status?: string;
+  url?: string;
+  vttEndpointUrl?: string;
 }
 
 interface ReadinessResponse {
@@ -55,6 +72,7 @@ interface ReadinessResponse {
   availableQualities?: string[];
   failureReason?: string | null;
   stageLabelAr: string;
+  stageLabelEn?: string | null;
 }
 
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2] as const;
@@ -84,12 +102,17 @@ export function BoslaHlsPlayer({
   onTimeChange?: (currentSeconds: number, totalDurationSeconds: number) => void;
 }) {
   const { user } = useAuth();
+  const { isEn, t, pick, formatNumber, formatApiError } = useI18n();
+  useI18nScopes(['learning']);
+  const i18nRef = useRef({ isEn, formatNumber, formatApiError });
+  i18nRef.current = { isEn, formatNumber, formatApiError };
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hlsRef = useRef<Hls | null>(null);
 
   const [session, setSession] = useState<PlaybackSessionResponse | null>(null);
   const sessionTokenRef = useRef<string | null>(null);
+  const playbackSessionIdRef = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [recoveringMessage, setRecoveringMessage] = useState<string | null>(null);
@@ -114,7 +137,6 @@ export function BoslaHlsPlayer({
   );
   const [selectedLevel, setSelectedLevel] = useState<number>(-1);
   const [activeAutoHeight, setActiveAutoHeight] = useState<number | null>(null);
-  const [openMenu, setOpenMenu] = useState<'none' | 'quality' | 'speed' | 'captions'>('none');
 
   // Playback speed state
   const [playbackRate, setPlaybackRate] = useState<number>(1);
@@ -165,9 +187,15 @@ export function BoslaHlsPlayer({
           method: 'POST',
           body: JSON.stringify({
             watchedSeconds: watchedRef.current,
-            lastPositionSeconds: currentPos,
+            durationSeconds: Math.max(
+              Math.floor(vid?.duration || 0),
+              totalDuration || 0,
+              watchedRef.current,
+              1,
+            ),
             isCompleted: completed,
-            sequenceNumber: progressSeqRef.current,
+            clientSequence: progressSeqRef.current,
+            clientEventAt: new Date().toISOString(),
           }),
         });
         onProgressSaved?.(res);
@@ -179,63 +207,66 @@ export function BoslaHlsPlayer({
   );
 
   const syncAnalyticsHeartbeat = useCallback(
-    async (completed = false) => {
+    async (_completed = false) => {
       if (!user) return;
       const vid = videoRef.current;
-      const currentPos = Math.floor(vid?.currentTime ?? 0);
-      const activeLevelObj = levels.find((l) => l.index === selectedLevel);
-      const qualityLabel =
-        selectedLevel === -1
-          ? activeAutoHeight
-            ? `auto (${activeAutoHeight}p)`
-            : 'auto'
-          : activeLevelObj
-          ? `${activeLevelObj.height}p`
-          : 'auto';
+      const currentPos = Math.max(0, Math.floor(vid?.currentTime ?? 0));
+      const rawDur = vid?.duration && !Number.isNaN(vid.duration) ? Math.floor(vid.duration) : totalDuration;
+      const delta = Math.min(60, Math.max(0, Math.floor(watchAccumulatedRef.current)));
+      watchAccumulatedRef.current = 0;
 
       try {
-        await apiFetch(`/learning/lessons/${lessonId}/analytics/heartbeat`, {
-          method: 'POST',
-          body: JSON.stringify({
-            sessionId: clientSessionIdRef.current,
-            watchDurationSeconds: Math.max(1, Math.floor(watchAccumulatedRef.current)),
-            maxPositionSeconds: Math.max(watchedRef.current, currentPos),
-            lastPositionSeconds: currentPos,
-            selectedQuality: qualityLabel,
-            playbackRate,
-            rebufferCount: rebufferCountRef.current,
-            completed,
-            deviceType:
-              typeof window !== 'undefined' && window.innerWidth < 768 ? 'MOBILE' : 'DESKTOP',
-          }),
-        });
+        const res = await apiFetch<{ playbackSessionId?: string }>(
+          `/lessons/${lessonId}/playback-heartbeat`,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              playbackSessionId: playbackSessionIdRef.current || null,
+              activeDeltaSeconds: delta,
+              positionSeconds: currentPos,
+              durationSeconds: Math.max(0, rawDur || 0),
+              isPaused: Boolean(vid?.paused),
+              playbackRate,
+            }),
+          },
+        );
+        if (res?.playbackSessionId) {
+          playbackSessionIdRef.current = res.playbackSessionId;
+        }
       } catch {
         // Silent background analytics
       }
     },
-    [lessonId, levels, selectedLevel, activeAutoHeight, playbackRate, user],
+    [lessonId, totalDuration, playbackRate, user],
   );
 
   const refreshPlaybackToken = useCallback(async (): Promise<string | null> => {
     try {
-      const refreshed = await apiFetch<{
-        sessionToken: string;
-        masterPlaylistUrl: string;
-      }>(`/lessons/${lessonId}/playback-session/refresh`, {
-        method: 'POST',
-      });
-      if (refreshed?.sessionToken) {
-        sessionTokenRef.current = refreshed.sessionToken;
+      const refreshed = await apiFetch<PlaybackSessionResponse>(
+        `/lessons/${lessonId}/playback-session/refresh`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            playbackSessionId: playbackSessionIdRef.current || undefined,
+          }),
+        },
+      );
+      const nextToken = refreshed?.token || refreshed?.sessionToken || null;
+      if (nextToken) {
+        sessionTokenRef.current = nextToken;
+        if (refreshed?.playbackSessionId) {
+          playbackSessionIdRef.current = refreshed.playbackSessionId;
+        }
         setSession((prev) =>
           prev
             ? {
                 ...prev,
-                sessionToken: refreshed.sessionToken,
-                masterPlaylistUrl: refreshed.masterPlaylistUrl,
+                ...refreshed,
+                token: nextToken,
               }
-            : prev,
+            : refreshed,
         );
-        return refreshed.sessionToken;
+        return nextToken;
       }
     } catch {
       // Fall back to existing token or full session re-creation
@@ -282,27 +313,45 @@ export function BoslaHlsPlayer({
         if (readyState.status === 'FAILED') {
           setError(
             readyState.failureReason ||
-              'تعذر تجهيز ملف الفيديو للتشغيل التكيفي. يمكنك إعادة تجهيز الفيديو أو رفع نسخة بديلة.',
+              (i18nRef.current.isEn
+                ? 'Unable to prepare video for adaptive playback. You can re-process the video or upload an alternative file.'
+                : 'تعذر تجهيز ملف الفيديو للتشغيل التكيفي. يمكنك إعادة تجهيز الفيديو أو رفع نسخة بديلة.'),
           );
         }
         return;
       }
 
-      // Step 2: Issue signed playback session & load captions
+      // Step 2: Issue signed playback session (includes signed captions & watermark)
       try {
-        const [playbackRes, captionsRes] = await Promise.all([
-          apiFetch<PlaybackSessionResponse>(`/lessons/${lessonId}/playback-session`, {
-            method: 'POST',
-          }),
-          apiFetch<{ items: CaptionTrackItem[] }>(`/learning/lessons/${lessonId}/captions`).catch(
-            () => ({ items: [] }),
-          ),
-        ]);
+        const playbackRes = await apiFetch<PlaybackSessionResponse>(
+          `/lessons/${lessonId}/playback-session`,
+          { method: 'POST' },
+        );
 
+        const resolvedToken = playbackRes.token || playbackRes.sessionToken || '';
         setSession(playbackRes);
-        sessionTokenRef.current = playbackRes.sessionToken;
+        sessionTokenRef.current = resolvedToken;
+        playbackSessionIdRef.current = playbackRes.playbackSessionId || '';
 
-        const readyCaptions = (captionsRes.items ?? []).filter((c) => c.status === 'READY');
+        const rawCaptions = Array.isArray(playbackRes.captions) ? playbackRes.captions : [];
+        const readyCaptions: CaptionTrackItem[] = rawCaptions
+          .map((c) => {
+            const langCode = c.languageCode || c.language || 'ar';
+            const srcUrl = c.url || c.vttEndpointUrl || '';
+            return {
+              id: c.id || langCode,
+              language: c.language,
+              languageCode: langCode,
+              labelAr: c.labelAr,
+              labelEn: c.labelEn ?? null,
+              format: c.format || 'vtt',
+              isDefault: Boolean(c.isDefault),
+              status: c.status || 'READY',
+              url: srcUrl,
+              vttEndpointUrl: srcUrl,
+            };
+          })
+          .filter((c) => c.status !== 'FAILED' && Boolean(c.vttEndpointUrl));
         setCaptions(readyCaptions);
         const savedCaptionLang =
           typeof window !== 'undefined'
@@ -316,6 +365,14 @@ export function BoslaHlsPlayer({
           if (defTrack) setActiveCaptionId(defTrack.id);
         }
 
+        const serverPrefRate = playbackRes.preferredPlaybackRate;
+        if (typeof serverPrefRate === 'number' && SPEED_OPTIONS.includes(serverPrefRate as any)) {
+          setPlaybackRate(serverPrefRate);
+          if (typeof window !== 'undefined') {
+            window.localStorage.setItem('bosla_player_speed', String(serverPrefRate));
+          }
+        }
+
         const videoEl = videoRef.current;
         if (!videoEl) return;
 
@@ -326,7 +383,11 @@ export function BoslaHlsPlayer({
             ? savedPositionRef.current
             : initialWatchedSeconds;
 
-        const fullMasterUrl = `${API_BASE_URL}${playbackRes.masterPlaylistUrl}`;
+        const rawMasterUrl = playbackRes.manifestUrl || playbackRes.masterPlaylistUrl || '';
+        const fullMasterUrl =
+          rawMasterUrl.startsWith('/api/') || /^https?:\/\//i.test(rawMasterUrl)
+            ? rawMasterUrl
+            : `${API_BASE_URL}${rawMasterUrl}`;
 
         if (hlsRef.current) {
           hlsRef.current.destroy();
@@ -344,8 +405,11 @@ export function BoslaHlsPlayer({
             levelLoadingMaxRetry: 3,
             fragLoadingMaxRetry: 4,
             xhrSetup: (xhr) => {
-              const tok = sessionTokenRef.current || playbackRes.sessionToken;
-              xhr.setRequestHeader('X-Playback-Session', tok);
+              xhr.withCredentials = true;
+              const tok = sessionTokenRef.current || resolvedToken;
+              if (tok) {
+                xhr.setRequestHeader('X-Playback-Session', tok);
+              }
             },
           });
           hlsRef.current = hls;
@@ -364,12 +428,15 @@ export function BoslaHlsPlayer({
             if (targetStartPos > 0) {
               videoEl.currentTime = targetStartPos;
             }
-            const savedSpeed =
-              typeof window !== 'undefined'
+            const preferredRate =
+              typeof serverPrefRate === 'number' && SPEED_OPTIONS.includes(serverPrefRate as any)
+                ? serverPrefRate
+                : typeof window !== 'undefined'
                 ? Number(window.localStorage.getItem('bosla_player_speed') || '1')
                 : 1;
-            if (SPEED_OPTIONS.includes(savedSpeed as any)) {
-              videoEl.playbackRate = savedSpeed;
+            if (SPEED_OPTIONS.includes(preferredRate as any)) {
+              setPlaybackRate(preferredRate);
+              videoEl.playbackRate = preferredRate;
             }
             setRecoveringMessage(null);
             setLoading(false);
@@ -396,9 +463,13 @@ export function BoslaHlsPlayer({
 
               if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
                 setRecoveringMessage(
-                  `جارٍ استعادة اتصال البث التلقائي (محاولة ${formatNumber(attempt)} من ${formatNumber(
-                    MAX_AUTO_RECOVERY_ATTEMPTS,
-                  )})...`,
+                  i18nRef.current.isEn
+                    ? `Recovering adaptive stream connection (attempt ${i18nRef.current.formatNumber(attempt)} of ${i18nRef.current.formatNumber(
+                        MAX_AUTO_RECOVERY_ATTEMPTS,
+                      )})...`
+                    : `جارٍ استعادة اتصال البث التلقائي (محاولة ${i18nRef.current.formatNumber(attempt)} من ${i18nRef.current.formatNumber(
+                        MAX_AUTO_RECOVERY_ATTEMPTS,
+                      )})...`,
                 );
                 void refreshPlaybackToken().finally(() => {
                   if (hlsRef.current) {
@@ -410,9 +481,13 @@ export function BoslaHlsPlayer({
 
               if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
                 setRecoveringMessage(
-                  `جارٍ معالجة تدفق الوسائط تلقائياً (محاولة ${formatNumber(attempt)} من ${formatNumber(
-                    MAX_AUTO_RECOVERY_ATTEMPTS,
-                  )})...`,
+                  i18nRef.current.isEn
+                    ? `Recovering media stream automatically (attempt ${i18nRef.current.formatNumber(attempt)} of ${i18nRef.current.formatNumber(
+                        MAX_AUTO_RECOVERY_ATTEMPTS,
+                      )})...`
+                    : `جارٍ معالجة تدفق الوسائط تلقائياً (محاولة ${i18nRef.current.formatNumber(attempt)} من ${i18nRef.current.formatNumber(
+                        MAX_AUTO_RECOVERY_ATTEMPTS,
+                      )})...`,
                 );
                 hls.recoverMediaError();
                 return;
@@ -423,7 +498,9 @@ export function BoslaHlsPlayer({
             setRecoveringMessage(null);
             setLoading(false);
             setError(
-              'تعذر استمرار البث التكيفي بعد عدة محاولات تلقائية. يمكنك إعادة محاولة التشغيل من نفس الموضع فوراً.',
+              i18nRef.current.isEn
+                ? 'Adaptive playback could not continue after automatic recovery attempts. You can retry immediately from the same timestamp.'
+                : 'تعذر استمرار البث التكيفي بعد عدة محاولات تلقائية. يمكنك إعادة محاولة التشغيل من نفس الموضع فوراً.',
             );
           });
         } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
@@ -439,11 +516,22 @@ export function BoslaHlsPlayer({
             { once: true },
           );
         } else {
-          setError('متصفحك الحالي لا يدعم تشغيل البث التكيفي HLS.');
+          setError(
+            i18nRef.current.isEn
+              ? 'Your current browser does not support HLS adaptive streaming.'
+              : 'متصفحك الحالي لا يدعم تشغيل البث التكيفي HLS.',
+          );
           setLoading(false);
         }
       } catch (err: any) {
-        setError(err?.message || 'تعذر بدء جلسة تشغيل الفيديو المحمية.');
+        setError(
+          i18nRef.current.formatApiError(
+            err,
+            i18nRef.current.isEn
+              ? 'Unable to start protected video playback session.'
+              : 'تعذر بدء جلسة تشغيل الفيديو المحمية.',
+          ),
+        );
         setLoading(false);
       }
     },
@@ -487,7 +575,10 @@ export function BoslaHlsPlayer({
       } else if (updated?.status === 'FAILED') {
         window.clearInterval(timer);
         setError(
-          updated.failureReason || 'تعذر تجهيز الفيديو للتشغيل. يمكنك الضغط على إعادة تجهيز الفيديو.',
+          updated.failureReason ||
+            (i18nRef.current.isEn
+              ? 'Unable to prepare video for playback. You can click Re-process Video.'
+              : 'تعذر تجهيز الفيديو للتشغيل. يمكنك الضغط على إعادة تجهيز الفيديو.'),
         );
       }
     }, 2500);
@@ -510,7 +601,12 @@ export function BoslaHlsPlayer({
       });
       await checkReadiness();
     } catch (err: any) {
-      setError(err?.message || 'تعذر بدء إعادة تجهيز الفيديو.');
+      setError(
+        formatApiError(
+          err,
+          isEn ? 'Unable to start video re-processing.' : 'تعذر بدء إعادة تجهيز الفيديو.',
+        ),
+      );
     } finally {
       setRetranscoding(false);
     }
@@ -615,10 +711,9 @@ export function BoslaHlsPlayer({
     if (hlsRef.current) {
       hlsRef.current.currentLevel = levelIndex;
     }
-    setOpenMenu('none');
   };
 
-  const handleSpeedChange = (rate: number) => {
+  const handleSpeedChange = async (rate: number) => {
     setPlaybackRate(rate);
     if (videoRef.current) {
       videoRef.current.playbackRate = rate;
@@ -626,7 +721,16 @@ export function BoslaHlsPlayer({
     if (typeof window !== 'undefined') {
       window.localStorage.setItem('bosla_player_speed', String(rate));
     }
-    setOpenMenu('none');
+    if (user) {
+      try {
+        await apiFetch('/learning/preferences/playback', {
+          method: 'PATCH',
+          body: JSON.stringify({ preferredPlaybackRate: rate }),
+        });
+      } catch {
+        // Keep speed applied locally if offline
+      }
+    }
   };
 
   const handleCaptionChange = (captionId: string | 'off', langCode?: string) => {
@@ -634,7 +738,6 @@ export function BoslaHlsPlayer({
     if (typeof window !== 'undefined') {
       window.localStorage.setItem('bosla_player_caption_lang', langCode || 'off');
     }
-    setOpenMenu('none');
   };
 
   const handleRestartFromBeginning = () => {
@@ -665,12 +768,11 @@ export function BoslaHlsPlayer({
     return `${formatNumber(m)}:${r < 10 ? formatNumber(0) : ''}${formatNumber(r)}`;
   };
 
-  const currentQualityLabel =
-    selectedLevel === -1
-      ? activeAutoHeight
-        ? `تلقائي (${formatNumber(activeAutoHeight)}p)`
-        : 'تلقائي'
-      : `${formatNumber(levels.find((l) => l.index === selectedLevel)?.height ?? 720)}p`;
+  const autoQualityLabel = activeAutoHeight
+    ? `${t('player.qualityAuto')} (${formatNumber(activeAutoHeight)}p)`
+    : isEn
+      ? 'Auto'
+      : 'تلقائي (Auto)';
 
   const isProcessingStage =
     readiness &&
@@ -728,16 +830,23 @@ export function BoslaHlsPlayer({
             void syncAnalyticsHeartbeat(true);
           }}
         >
-          {captions.map((track) => (
-            <track
-              key={track.id}
-              kind="subtitles"
-              src={`${API_BASE_URL}${track.vttEndpointUrl}`}
-              srcLang={track.languageCode}
-              label={track.labelAr}
-              default={track.id === activeCaptionId}
-            />
-          ))}
+          {captions.map((track) => {
+            const rawVtt = track.url || track.vttEndpointUrl || '';
+            const trackSrc =
+              rawVtt.startsWith('/api/') || /^https?:\/\//i.test(rawVtt)
+                ? rawVtt
+                : `${API_BASE_URL}${rawVtt}`;
+            return (
+              <track
+                key={track.id}
+                kind="subtitles"
+                src={trackSrc}
+                srcLang={track.languageCode || track.language || 'ar'}
+                label={pick(track, 'label').text || track.labelAr}
+                default={track.id === activeCaptionId}
+              />
+            );
+          })}
         </video>
 
         {/* Stage 1: Video Uploaded / Transcoding in progress (Prevent premature playback) */}
@@ -749,13 +858,20 @@ export function BoslaHlsPlayer({
             <Loader2 className="h-9 w-9 animate-spin text-[#8CA2FF]" />
             <div className="space-y-1 max-w-md">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/15 px-3 py-1 text-xs font-extrabold text-amber-300">
-                اكتمل الرفع — جارٍ التجهيز للتشغيل
+                {isEn
+                  ? 'Upload complete — preparing playback'
+                  : 'اكتمل الرفع — جارٍ التجهيز للتشغيل'}
               </span>
               <h3 className="text-base font-extrabold text-white pt-1">
-                {readiness?.stageLabelAr || 'اكتمل الرفع وجارٍ تجهيز الجودات التكيفية...'}
+                {pick(readiness, 'stageLabel').text ||
+                  (isEn
+                    ? 'Upload complete — encoding adaptive bitrates...'
+                    : 'اكتمل الرفع وجارٍ تجهيز الجودات التكيفية...')}
               </h3>
               <p className="text-xs text-slate-300 leading-relaxed">
-                يتم الآن تحويل الفيديو إلى بث تكيفي متعدد الجودات (HLS) واستخراج مدة الدرس تلقائياً. سيبدأ التشغيل فور جاهزية المصدر.
+                {isEn
+                  ? 'The video is being transcoded into adaptive multi-bitrate HLS and duration is being extracted automatically. Playback begins as soon as processing finishes.'
+                  : 'يتم الآن تحويل الفيديو إلى بث تكيفي متعدد الجودات (HLS) واستخراج مدة الدرس تلقائياً. سيبدأ التشغيل فور جاهزية المصدر.'}
               </p>
             </div>
           </div>
@@ -766,7 +882,8 @@ export function BoslaHlsPlayer({
           <div className="absolute inset-0 z-25 flex flex-col items-center justify-center gap-2 bg-slate-950/80 px-4 text-center">
             <Loader2 className="h-7 w-7 animate-spin text-[#8CA2FF]" />
             <span className="text-sm font-semibold text-slate-200">
-              {recoveringMessage || 'جاري تهيئة البث الآمن...'}
+              {recoveringMessage ||
+                (isEn ? 'Initializing secure stream...' : 'جاري تهيئة البث الآمن...')}
             </span>
           </div>
         )}
@@ -782,12 +899,16 @@ export function BoslaHlsPlayer({
             </div>
             <div className="max-w-md space-y-1.5">
               <h3 className="text-base font-extrabold text-white">
-                تعذر تشغيل البث التكيفي حالياً
+                {isEn
+                  ? 'Adaptive playback is currently unavailable'
+                  : 'تعذر تشغيل البث التكيفي حالياً'}
               </h3>
               <p className="text-xs text-slate-300 leading-relaxed">{error}</p>
               {savedPositionRef.current > 0 && (
                 <p className="text-[11px] font-semibold text-[#8CA2FF] tabular-nums">
-                  تم حفظ موضع المشاهدة عند الدقيقة {formatTime(savedPositionRef.current)}
+                  {isEn
+                    ? `Playback position saved at ${formatTime(savedPositionRef.current)}`
+                    : `تم حفظ موضع المشاهدة عند الدقيقة ${formatTime(savedPositionRef.current)}`}
                 </p>
               )}
             </div>
@@ -800,7 +921,7 @@ export function BoslaHlsPlayer({
                 onClick={() => void handleManualRetry()}
               >
                 <RefreshCw className="h-4 w-4" />
-                إعادة محاولة التشغيل
+                {isEn ? 'Retry Playback' : 'إعادة محاولة التشغيل'}
               </Button>
               {canRetranscode && resolvedVideoAssetId && (
                 <Button
@@ -812,7 +933,13 @@ export function BoslaHlsPlayer({
                   onClick={() => void handleRetranscode()}
                 >
                   <Wrench className="h-4 w-4" />
-                  {retranscoding ? 'جارٍ إعادة التجهيز...' : 'إعادة تجهيز الفيديو'}
+                  {retranscoding
+                    ? isEn
+                      ? 'Re-processing...'
+                      : 'جارٍ إعادة التجهيز...'
+                    : isEn
+                      ? 'Re-process Video'
+                      : 'إعادة تجهيز الفيديو'}
                 </Button>
               )}
             </div>
@@ -826,7 +953,9 @@ export function BoslaHlsPlayer({
             className="absolute top-3 right-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#8CA2FF]/35 bg-[#070D2B]/90 px-3.5 py-2 text-xs backdrop-blur-md"
           >
             <span className="font-semibold text-[#EEF0FF] tabular-nums">
-              تم استئناف الدرس من الدقيقة {formatTime(initialWatchedSeconds)}
+              {isEn
+                ? `Resuming lesson from ${formatTime(initialWatchedSeconds)}`
+                : `تم استئناف الدرس من الدقيقة ${formatTime(initialWatchedSeconds)}`}
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -838,7 +967,7 @@ export function BoslaHlsPlayer({
                 }}
                 className="rounded-lg bg-[#27389A] px-2.5 py-1 font-extrabold text-white hover:bg-[#3145B8]"
               >
-                متابعة من حيث توقفت
+                {isEn ? 'Resume from where you stopped' : 'متابعة من حيث توقفت'}
               </button>
               <button
                 type="button"
@@ -847,29 +976,43 @@ export function BoslaHlsPlayer({
                 className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1 font-bold text-slate-200 hover:bg-white/20"
               >
                 <RotateCcw className="h-3 w-3" />
-                البدء من البداية
+                {isEn ? 'Start from beginning' : 'البدء من البداية'}
               </button>
             </div>
           </div>
         )}
 
         {/* Dynamic Anti-Screen-Recording Watermark Overlay */}
-        {session?.watermark && !error && !isProcessingStage && (
-          <div
-            aria-hidden="true"
-            style={{ top: wmPos.top, right: wmPos.right }}
-            className="pointer-events-none absolute z-10 rounded-lg bg-slate-950/35 px-2.5 py-1 text-[11px] font-semibold text-white/45 backdrop-blur-[1px] transition-all duration-700"
-          >
-            <span>{session.watermark.fullName}</span>
-            <span className="mx-1.5">•</span>
-            <span dir="ltr">{session.watermark.identifier}</span>
-            <span className="mx-1.5">•</span>
-            <span dir="ltr">#{session.watermark.sessionShortId}</span>
-          </div>
-        )}
+        {session?.watermark?.enabled !== false &&
+          (session?.watermark?.text || session?.watermark?.fullName) &&
+          !error &&
+          !isProcessingStage && (
+            <div
+              data-testid="bosla-video-watermark"
+              aria-hidden="true"
+              style={{
+                top: wmPos.top,
+                right: wmPos.right,
+                opacity: session.watermark.opacity ?? 0.28,
+              }}
+              className="pointer-events-none absolute z-10 rounded-lg bg-slate-950/45 px-2.5 py-1 font-mono text-[11px] font-semibold text-white/85 backdrop-blur-[1px] transition-all duration-700"
+            >
+              {session.watermark.text ? (
+                <span>{session.watermark.text}</span>
+              ) : (
+                <>
+                  <span>{session.watermark.fullName}</span>
+                  <span className="mx-1.5">•</span>
+                  <span dir="ltr">{session.watermark.identifier}</span>
+                  <span className="mx-1.5">•</span>
+                  <span dir="ltr">#{session.watermark.sessionShortId}</span>
+                </>
+              )}
+            </div>
+          )}
       </div>
 
-      {/* Custom Accessible Arabic RTL Control Bar */}
+      {/* Custom Accessible Control Bar */}
       <div className="relative flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 bg-slate-900 px-4 py-2.5 text-xs">
         <div className="flex items-center gap-2">
           <button
@@ -877,7 +1020,15 @@ export function BoslaHlsPlayer({
             onClick={togglePlay}
             disabled={Boolean(isProcessingStage)}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-900 text-white hover:bg-indigo-800 disabled:opacity-40"
-            aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل'}
+            aria-label={
+              isPlaying
+                ? isEn
+                  ? 'Pause'
+                  : 'إيقاف مؤقت'
+                : isEn
+                  ? 'Play'
+                  : 'تشغيل'
+            }
           >
             {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
           </button>
@@ -886,12 +1037,20 @@ export function BoslaHlsPlayer({
             type="button"
             onClick={toggleMute}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700"
-            aria-label={isMuted ? 'إلغاء كتم الصوت' : 'كتم الصوت'}
+            aria-label={
+              isMuted
+                ? isEn
+                  ? 'Unmute'
+                  : 'إلغاء كتم الصوت'
+                : isEn
+                  ? 'Mute'
+                  : 'كتم الصوت'
+            }
           >
             {isMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </button>
 
-          <span className="text-slate-300 font-semibold tabular-nums">
+          <span dir="ltr" className="text-slate-300 font-semibold tabular-nums">
             {formatTime(currentTime)} / {formatTime(totalDuration)}
           </span>
         </div>
@@ -910,152 +1069,92 @@ export function BoslaHlsPlayer({
                 videoRef.current.currentTime = next;
               }
             }}
-            aria-label="شريط تقدم الفيديو"
+            aria-label={isEn ? 'Video progress' : 'شريط تقدم الفيديو'}
             className="h-1.5 w-full cursor-pointer accent-amber-500"
           />
         </div>
 
-        <div className="relative flex items-center gap-1.5">
+        <div className="relative flex flex-wrap items-center gap-2">
           {/* Subtitles / Captions Selector */}
           {captions.length > 0 && (
-            <div className="relative">
-              <button
-                type="button"
-                data-testid="player-captions-btn"
-                onClick={() => setOpenMenu((m) => (m === 'captions' ? 'none' : 'captions'))}
-                className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 font-bold transition-colors ${
-                  activeCaptionId !== 'off'
-                    ? 'bg-indigo-900/90 text-white'
-                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                }`}
-                aria-label="الترجمة والنصوص"
+            <label className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-2 py-1 text-slate-200">
+              <Captions className="h-3.5 w-3.5 text-[#8CA2FF]" aria-hidden="true" />
+              <select
+                aria-label={isEn ? 'Subtitles & Captions' : 'الترجمة والنصوص'}
+                data-testid="player-subtitle-select"
+                value={activeCaptionId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const chosen = captions.find((c) => c.id === val);
+                  handleCaptionChange(val, chosen?.languageCode || chosen?.language || 'off');
+                }}
+                className="bg-transparent text-xs font-bold text-slate-100 focus:outline-none cursor-pointer"
               >
-                <Captions className="h-4 w-4" />
-                <span className="hidden sm:inline">
-                  {activeCaptionId === 'off'
-                    ? 'الترجمة: إيقاف'
-                    : captions.find((c) => c.id === activeCaptionId)?.labelAr || 'الترجمة'}
-                </span>
-              </button>
-              {openMenu === 'captions' && (
-                <div
-                  data-testid="player-captions-menu"
-                  className="absolute bottom-10 left-0 z-30 min-w-[160px] rounded-xl border border-slate-700 bg-slate-900 p-1.5 shadow-2xl"
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleCaptionChange('off', 'off')}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-right text-xs font-semibold ${
-                      activeCaptionId === 'off'
-                        ? 'bg-indigo-900 text-white'
-                        : 'text-slate-300 hover:bg-slate-800'
-                    }`}
-                  >
-                    <span>إيقاف الترجمة</span>
-                  </button>
-                  {captions.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => handleCaptionChange(c.id, c.languageCode)}
-                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-right text-xs font-semibold ${
-                        activeCaptionId === c.id
-                          ? 'bg-indigo-900 text-white'
-                          : 'text-slate-300 hover:bg-slate-800'
-                      }`}
-                    >
-                      <span>{c.labelAr}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+                <option value="off" className="bg-slate-900 text-slate-200">
+                  {t('player.captionsOff')}
+                </option>
+                {captions.map((c) => (
+                  <option key={c.id} value={c.id} className="bg-slate-900 text-slate-100">
+                    {pick(c, 'label').text || c.labelAr}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
 
-          {/* Playback Speed Selector */}
-          <div className="relative">
-            <button
-              type="button"
-              data-testid="player-speed-btn"
-              onClick={() => setOpenMenu((m) => (m === 'speed' ? 'none' : 'speed'))}
-              className="inline-flex h-8 items-center gap-1 rounded-lg bg-slate-800 px-2.5 font-bold text-slate-200 hover:bg-slate-700 tabular-nums"
-              aria-label="سرعة التشغيل"
+          {/* Persistent Playback Speed Selector */}
+          <label className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-2 py-1 text-slate-200">
+            <Gauge className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+            <select
+              aria-label={t('player.playbackSpeed')}
+              data-testid="player-speed-select"
+              dir="ltr"
+              value={String(playbackRate)}
+              onChange={(e) => void handleSpeedChange(Number(e.target.value))}
+              className="bg-transparent text-xs font-bold text-slate-100 focus:outline-none cursor-pointer tabular-nums"
             >
-              <Gauge className="h-3.5 w-3.5 text-amber-400" />
-              <span dir="ltr">{playbackRate}x</span>
-            </button>
-            {openMenu === 'speed' && (
-              <div
-                data-testid="player-speed-menu"
-                className="absolute bottom-10 left-0 z-30 min-w-[110px] rounded-xl border border-slate-700 bg-slate-900 p-1.5 shadow-2xl"
-              >
-                {SPEED_OPTIONS.map((rate) => (
-                  <button
-                    key={rate}
-                    type="button"
-                    onClick={() => handleSpeedChange(rate)}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-bold tabular-nums ${
-                      playbackRate === rate
-                        ? 'bg-indigo-900 text-white'
-                        : 'text-slate-300 hover:bg-slate-800'
-                    }`}
-                  >
-                    <span dir="ltr">{rate}x</span>
-                    {rate === 1 && <span className="text-[10px] text-slate-400">عادي</span>}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+              {SPEED_OPTIONS.map((rate) => (
+                <option key={rate} value={String(rate)} className="bg-slate-900 text-slate-100">
+                  {rate}x
+                </option>
+              ))}
+            </select>
+          </label>
 
           {/* Quality Selector */}
-          <div className="relative">
-            <button
-              type="button"
-              data-testid="player-quality-btn"
-              onClick={() => setOpenMenu((m) => (m === 'quality' ? 'none' : 'quality'))}
-              className="inline-flex h-8 items-center gap-1 rounded-lg bg-slate-800 px-2.5 font-bold text-slate-200 hover:bg-slate-700 tabular-nums"
-              aria-label="جودة الفيديو"
+          <label className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-2 py-1 text-slate-200">
+            <Settings className="h-3.5 w-3.5 text-[#8CA2FF]" aria-hidden="true" />
+            <select
+              aria-label={isEn ? 'Video quality' : 'جودة الفيديو'}
+              data-testid="player-quality-select"
+              dir="ltr"
+              value={String(selectedLevel)}
+              onChange={(e) => handleQualityChange(Number(e.target.value))}
+              className="bg-transparent text-xs font-bold text-slate-100 focus:outline-none cursor-pointer tabular-nums"
             >
-              <Settings className="h-3.5 w-3.5 text-[#8CA2FF]" />
-              <span>{currentQualityLabel}</span>
-            </button>
-            {openMenu === 'quality' && (
-              <div
-                data-testid="player-quality-menu"
-                className="absolute bottom-10 left-0 z-30 min-w-[150px] rounded-xl border border-slate-700 bg-slate-900 p-1.5 shadow-2xl"
-              >
-                <button
-                  type="button"
-                  onClick={() => handleQualityChange(-1)}
-                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-right text-xs font-bold ${
-                    selectedLevel === -1
-                      ? 'bg-indigo-900 text-white'
-                      : 'text-slate-300 hover:bg-slate-800'
-                  }`}
-                >
-                  <span>تلقائي (Auto)</span>
-                </button>
-                {levels.map((lvl) => (
-                  <button
-                    key={lvl.index}
-                    type="button"
-                    onClick={() => handleQualityChange(lvl.index)}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-right text-xs font-bold tabular-nums ${
-                      selectedLevel === lvl.index
-                        ? 'bg-indigo-900 text-white'
-                        : 'text-slate-300 hover:bg-slate-800'
-                    }`}
-                  >
-                    <span dir="ltr">{lvl.height}p</span>
-                    <span className="text-[10px] text-slate-400" dir="ltr">
-                      {Math.round(lvl.bitrate / 1000)} kbps
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+              <option value="-1" className="bg-slate-900 text-slate-100">
+                {autoQualityLabel}
+              </option>
+              {levels.map((lvl) => (
+                <option key={lvl.index} value={String(lvl.index)} className="bg-slate-900 text-slate-100">
+                  {lvl.height}p
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {/* Authorized Video Download (when instructor enabled download policy) */}
+          {session?.isDownloadable && session?.downloadUrl && (
+            <a
+              href={session.downloadUrl}
+              download
+              data-testid="player-download-video-btn"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-950/50 px-2.5 text-xs font-bold text-emerald-300 hover:bg-emerald-900/60 transition-colors"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{isEn ? 'Download Video' : 'تحميل الفيديو'}</span>
+            </a>
+          )}
 
           <Button
             type="button"
@@ -1067,19 +1166,29 @@ export function BoslaHlsPlayer({
             }}
           >
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-            تحديد كمكتمل
+            {t('player.markComplete')}
           </Button>
 
           <button
             type="button"
             onClick={toggleFullscreen}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700"
-            aria-label="ملء الشاشة"
+            aria-label={isEn ? 'Fullscreen' : 'ملء الشاشة'}
           >
             <Maximize className="h-4 w-4" />
           </button>
         </div>
       </div>
+
+      {captions.length === 0 && !isProcessingStage && !error && (
+        <div
+          data-testid="player-captions-notice"
+          className="flex items-center gap-2 border-t border-slate-800/80 bg-slate-950/90 px-4 py-1.5 text-[11px] text-slate-300"
+        >
+          <Captions className="h-3.5 w-3.5 text-[#8CA2FF] shrink-0" aria-hidden="true" />
+          <span>{t('player.subtitlesNotice')}</span>
+        </div>
+      )}
     </div>
   );
 }

@@ -1357,7 +1357,8 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
       .send({ answerId: quoraAns.body.id })
       .expect(201);
 
-    const quoraFeed = await http.get('/api/v1/community/subscribers/questions?filter=resolved').expect(200);
+    await http.get('/api/v1/community/subscribers/questions?filter=resolved').expect(401);
+    const quoraFeed = await studentAgent.get('/api/v1/community/subscribers/questions?filter=resolved').expect(200);
     expect(quoraFeed.body.items.some((q: any) => q.id === quoraQ.body.id && q.isResolved)).toBe(true);
 
     const finAuditCount = await prisma.auditLog.count({

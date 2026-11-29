@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
+  ArrowRight,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -15,18 +16,11 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { getDefaultDashboardForUser } from '@/lib/labels';
+import { useI18n } from '@/i18n/I18nProvider';
+import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
+import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 import { BoslaSiteEditTrigger } from '@/components/live-editor/BoslaSiteEditTrigger';
 import { useHomeLenis } from './BoslaLenisProvider';
-
-const HOME_ANCHORS = [
-  { href: '#courses-showcase', label: 'المحتوى التعليمي' },
-  { href: '#pricing', label: 'الباقات والأسعار' },
-  { href: '#trainers', label: 'المدربون' },
-  { href: '#partners', label: 'شركاؤنا' },
-  { href: '#contact', label: 'التواصل' },
-];
-
-const DRAWER_ANCHORS = HOME_ANCHORS;
 
 export function HomepageShell({
   motionPaused,
@@ -49,6 +43,56 @@ export function HomepageShell({
 }) {
   const router = useRouter();
   const { user, requiresPasskeyEnrollment, logout } = useAuth();
+  const { locale: uiLocale, t } = useI18n();
+  const { editorContentLocale } = useBoslaLiveTheme();
+  const activeLocale = editorContentLocale ?? uiLocale;
+  const isEn = activeLocale === 'en';
+  const ArrowIcon = isEn ? ArrowRight : ArrowLeft;
+  const hCfg = liveConfig?.header ?? {};
+  const fCfg = liveConfig?.footer ?? {};
+  const HOME_ANCHORS = [
+    {
+      href: '#courses-showcase',
+      field: 'header.navCoursesLabel',
+      label:
+        (isEn
+          ? hCfg.navCoursesLabelEn || hCfg.navCoursesLabelAr
+          : hCfg.navCoursesLabelAr) || t('nav.courses'),
+    },
+    {
+      href: '#pricing',
+      field: 'header.navPricingLabel',
+      label:
+        (isEn
+          ? hCfg.navPricingLabelEn || hCfg.navPricingLabelAr
+          : hCfg.navPricingLabelAr) || t('nav.pricing'),
+    },
+    {
+      href: '#trainers',
+      field: 'header.navTrainersLabel',
+      label:
+        (isEn
+          ? hCfg.navTrainersLabelEn || hCfg.navTrainersLabelAr
+          : hCfg.navTrainersLabelAr) || t('trainers.badge'),
+    },
+    {
+      href: '#partners',
+      field: 'header.navPartnersLabel',
+      label:
+        (isEn
+          ? hCfg.navPartnersLabelEn || hCfg.navPartnersLabelAr
+          : hCfg.navPartnersLabelAr) || (isEn ? 'Partners' : 'شركاؤنا'),
+    },
+    {
+      href: '#contact',
+      field: 'header.navContactLabel',
+      label:
+        (isEn
+          ? hCfg.navContactLabelEn || hCfg.navContactLabelAr
+          : hCfg.navContactLabelAr) || t('nav.contact'),
+    },
+  ];
+  const DRAWER_ANCHORS = HOME_ANCHORS;
   const lenisControl = useHomeLenis();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -56,7 +100,7 @@ export function HomepageShell({
   const closeBtnRef = useRef<HTMLButtonElement>(null);
 
   const isUnlocked = Boolean(user && !requiresPasskeyEnrollment);
-  const primaryDash = getDefaultDashboardForUser(user);
+  const primaryDash = getDefaultDashboardForUser(user, activeLocale);
 
   const handleAnchorNav = (
     e: React.MouseEvent<HTMLAnchorElement>,
@@ -129,19 +173,29 @@ export function HomepageShell({
     router.refresh();
   };
 
+  const announcementText = isEn
+    ? hCfg.announcementEn || hCfg.announcementTextEn || hCfg.announcementAr || hCfg.announcementTextAr
+    : hCfg.announcementAr || hCfg.announcementTextAr;
   const showAnnouncement = Boolean(
-    liveConfig?.header?.showAnnouncement && liveConfig?.header?.announcementTextAr,
+    (hCfg.announcementEnabled || hCfg.showAnnouncement) && announcementText,
   );
-  const headerCtaLabel =
-    liveConfig?.header?.ctaLabelAr ||
-    liveConfig?.header?.primaryCtaLabelAr ||
-    'ابدأ التأهيل';
+  const brandNameText = isEn
+    ? hCfg.brandNameEn || hCfg.brandNameAr || t('brand.name')
+    : hCfg.brandNameAr || t('brand.name');
+  const headerLoginLabel = isEn
+    ? hCfg.loginLabelEn || hCfg.loginLabelAr || t('nav.login')
+    : hCfg.loginLabelAr || t('nav.login');
+  const headerCtaLabel = isEn
+    ? hCfg.ctaLabelEn || hCfg.primaryCtaLabelEn || hCfg.ctaLabelAr || hCfg.primaryCtaLabelAr || t('nav.register')
+    : hCfg.ctaLabelAr || hCfg.primaryCtaLabelAr || t('nav.register');
   const headerCtaHref =
-    liveConfig?.header?.ctaHref ||
-    liveConfig?.header?.primaryCtaHref ||
+    hCfg.ctaHref ||
+    hCfg.primaryCtaHref ||
     '/register';
   const careersVisible = liveConfig?.careers?.visible !== false && (careersCount ?? 0) >= 0;
-  const careersLabel = liveConfig?.careers?.navLabelAr || 'الوظائف';
+  const careersLabel = isEn
+    ? hCfg.navCareersLabelEn || liveConfig?.careers?.navLabelEn || hCfg.navCareersLabelAr || liveConfig?.careers?.navLabelAr || t('nav.careers')
+    : hCfg.navCareersLabelAr || liveConfig?.careers?.navLabelAr || t('nav.careers');
 
   const whatsappRaw = liveConfig?.contact?.whatsapp || '+201001226683';
   const whatsappClean = whatsappRaw.replace(/[^0-9]/g, '') || '201001226683';
@@ -149,6 +203,7 @@ export function HomepageShell({
 
   return (
     <div
+      dir={isEn ? 'ltr' : 'rtl'}
       style={{ backgroundColor: 'var(--bosla-navy-deep)' }}
       className="bosla-public-scope bosla-home-scope flex min-h-screen flex-col text-[var(--bosla-color-ink)]"
     >
@@ -156,13 +211,13 @@ export function HomepageShell({
         href="#main-content"
         className="visually-hidden focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[90] focus:rounded-lg focus:bg-[var(--bosla-color-purple-royal)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-[var(--bosla-color-white)]"
       >
-        تخطي إلى المحتوى الرئيسي
+        {t('a11y.skipToContent')}
       </a>
 
       {/* Fixed BOSLA Navy Header Bar with Royal Purple Accents */}
       <header
         data-bosla-section="header"
-        data-bosla-section-label="الشريط العلوي والقائمة"
+        data-bosla-section-label={isEn ? 'Top Header & Navigation' : 'الشريط العلوي والقائمة'}
         className={`fixed inset-x-0 top-0 z-50 transition-[background-color,border-color,box-shadow] duration-300 ${
           scrolled
             ? 'border-b border-[var(--bosla-home-border-strong)] bg-[rgba(8,15,58,0.94)] backdrop-blur-xl shadow-[0_14px_34px_-16px_rgba(4,8,28,0.78)]'
@@ -170,8 +225,11 @@ export function HomepageShell({
         }`}
       >
         {showAnnouncement && (
-          <div className="bg-[image:var(--bosla-gradient-purple)] px-4 py-1.5 text-center text-xs font-bold text-[var(--bosla-color-white)]">
-            {liveConfig.header.announcementTextAr}
+          <div
+            data-bosla-live-field="header.announcement"
+            className="bg-[image:var(--bosla-gradient-purple)] px-4 py-1.5 text-center text-xs font-bold text-[var(--bosla-color-white)]"
+          >
+            {announcementText}
           </div>
         )}
 
@@ -180,31 +238,38 @@ export function HomepageShell({
             <span className="inline-flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-1.5 shadow-sm transition-transform group-hover:scale-[1.03]">
               <img
                 src="/images/brand/bosla-logo.webp"
-                alt="شعار أكاديمية بوصلة الرسمي"
+                alt={t('brand.logoAlt')}
                 width={28}
                 height={28}
                 className="h-full w-full object-contain"
               />
             </span>
             <div className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-[0.95rem] sm:text-lg font-extrabold text-[var(--bosla-color-white)] transition-colors group-hover:text-[var(--bosla-color-purple-ink)] bosla-display-font whitespace-nowrap">
-                {liveConfig?.header?.brandNameAr || 'بوصلة'}
+              <span
+                data-bosla-live-field="header.brandName"
+                className="truncate text-[0.95rem] sm:text-lg font-extrabold text-[var(--bosla-color-white)] transition-colors group-hover:text-[var(--bosla-color-purple-ink)] bosla-display-font whitespace-nowrap"
+              >
+                {brandNameText}
               </span>
-              <small className="hidden 2xl:inline-block border-s border-[var(--bosla-home-divider)] ps-2.5 text-xs font-bold text-[var(--bosla-color-ink-muted)] whitespace-nowrap">
-                أكاديمية الطب البيطري والإنتاج
+              <small
+                data-bosla-i18n-key="home.brand.shortSub"
+                className="hidden 2xl:inline-block border-s border-[var(--bosla-home-divider)] ps-2.5 text-xs font-bold text-[var(--bosla-color-ink-muted)] whitespace-nowrap"
+              >
+                {t('home.brand.shortSub')}
               </small>
             </div>
           </Link>
 
           {/* Desktop Center Navigation Rail */}
           <nav
-            aria-label="التنقل الرئيسي"
+            aria-label={t('a11y.mainNav')}
             className="hidden lg:flex items-center gap-0.5 rounded-full border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)]/92 px-1.5 py-1 min-w-0 shadow-sm"
           >
             {HOME_ANCHORS.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
+                data-bosla-live-field={item.field}
                 onClick={(e) => handleAnchorNav(e, item.href)}
                 className="rounded-full px-2.5 xl:px-3 py-1.5 text-[0.8rem] xl:text-[0.84rem] font-bold text-[var(--bosla-color-ink)] transition-colors hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white whitespace-nowrap"
               >
@@ -214,13 +279,15 @@ export function HomepageShell({
             <span className="mx-0.5 h-4 w-px bg-[var(--bosla-home-border)] shrink-0" aria-hidden="true" />
             <Link
               href="/courses"
+              data-bosla-i18n-key="home.nav.allCourses"
               className="rounded-full px-2.5 xl:px-3 py-1.5 text-[0.8rem] xl:text-[0.84rem] font-extrabold text-[var(--bosla-color-purple-ink)] transition-colors hover:bg-[var(--bosla-color-purple-soft)] whitespace-nowrap"
             >
-              جميع الكورسات
+              {t('home.nav.allCourses')}
             </Link>
             {careersVisible && (
               <Link
                 href="/careers"
+                data-bosla-live-field="header.navCareersLabel"
                 className="hidden xl:inline-block rounded-full px-2.5 py-1.5 text-[0.8rem] font-bold text-[var(--bosla-color-ink-muted)] transition-colors hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white whitespace-nowrap"
               >
                 {careersLabel}
@@ -228,13 +295,31 @@ export function HomepageShell({
             )}
           </nav>
 
-          {/* Right Auth & Accessibility Controls */}
+          {/* Right Auth, Language & Accessibility Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <LanguageSwitcher variant="compact" className="hidden sm:inline-flex" />
+
             <button
               type="button"
               onClick={onToggleMotion}
-              aria-label={motionPaused ? 'تشغيل المؤثرات الحركية' : 'تقليل المؤثرات الحركية'}
-              title={motionPaused ? 'تشغيل الحركة' : 'تقليل الحركة'}
+              aria-label={
+                motionPaused
+                  ? isEn
+                    ? 'Resume Animations'
+                    : 'تشغيل المؤثرات الحركية'
+                  : isEn
+                    ? 'Reduce Motion'
+                    : 'تقليل المؤثرات الحركية'
+              }
+              title={
+                motionPaused
+                  ? isEn
+                    ? 'Play Motion'
+                    : 'تشغيل الحركة'
+                  : isEn
+                    ? 'Reduce Motion'
+                    : 'تقليل الحركة'
+              }
               className="hidden sm:inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white cursor-pointer"
             >
               {motionPaused ? (
@@ -248,12 +333,14 @@ export function HomepageShell({
               <>
                 <Link
                   href="/login"
+                  data-bosla-live-field="header.loginLabel"
                   className="hidden sm:inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-surface)] px-3.5 md:px-4 text-xs md:text-[0.875rem] font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-color-purple-ink)] hover:bg-[var(--bosla-color-surface-elevated)] whitespace-nowrap"
                 >
-                  {liveConfig?.header?.loginLabelAr || 'دخول المتدربين'}
+                  {headerLoginLabel}
                 </Link>
                 <Link
                   href={headerCtaHref}
+                  data-bosla-live-field="header.primaryCtaLabel"
                   className="inline-flex min-h-[42px] sm:min-h-[44px] items-center justify-center rounded-xl bg-[var(--bosla-color-purple-royal)] px-3 sm:px-3.5 md:px-4 text-xs md:text-[0.875rem] font-extrabold text-[var(--bosla-color-white)] transition-colors hover:bg-[var(--bosla-color-purple-support)] shadow-sm whitespace-nowrap"
                 >
                   {headerCtaLabel}
@@ -267,7 +354,7 @@ export function HomepageShell({
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-surface)] px-3.5 md:px-4 text-xs md:text-sm font-bold text-[var(--bosla-color-purple-ink)] transition-colors hover:bg-[var(--bosla-color-purple-royal)] hover:text-[var(--bosla-color-white)] whitespace-nowrap"
               >
                 <ShieldCheck className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-                <span>استكمال التفعيل</span>
+                <span>{t('nav.completeVerification')}</span>
               </Link>
             )}
 
@@ -278,12 +365,12 @@ export function HomepageShell({
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--bosla-color-purple-royal)] px-3.5 md:px-4 text-xs md:text-sm font-bold text-[var(--bosla-color-white)] transition-colors hover:bg-[var(--bosla-color-purple-support)] shadow-sm whitespace-nowrap"
                 >
                   <LayoutDashboard className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-                  <span>دخول البوابة</span>
+                  <span>{isEn ? 'Dashboard' : 'دخول البوابة'}</span>
                 </Link>
                 <button
                   type="button"
                   onClick={() => void handleLogout()}
-                  aria-label="تسجيل الخروج"
+                  aria-label={t('nav.logout')}
                   className="hidden sm:inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[rgba(255,156,170,0.35)] bg-[var(--bosla-color-surface)] text-[var(--bosla-color-danger-ink)] transition-colors hover:bg-[var(--bosla-color-danger-tint)] cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
@@ -297,7 +384,7 @@ export function HomepageShell({
               onClick={() => setMobileOpen(true)}
               aria-expanded={mobileOpen}
               aria-controls="home-mobile-drawer"
-              aria-label="فتح قائمة التنقل"
+              aria-label={t('nav.openMenu')}
               className="inline-flex lg:hidden h-11 w-11 items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] text-[var(--bosla-color-ink)] cursor-pointer"
             >
               <Menu className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
@@ -318,7 +405,7 @@ export function HomepageShell({
             id="home-mobile-drawer"
             role="dialog"
             aria-modal="true"
-            aria-label="قائمة التنقل السريع"
+            aria-label={t('a11y.mobileNav')}
             data-lenis-prevent
             className="relative flex h-full w-[min(86vw,340px)] flex-col justify-between overflow-y-auto overscroll-contain border-e border-[var(--bosla-home-border)] bg-[var(--bosla-navy-primary)] p-5 text-[var(--bosla-color-ink)]"
           >
@@ -328,29 +415,36 @@ export function HomepageShell({
                   <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-1.5">
                     <img
                       src="/images/brand/bosla-logo.webp"
-                      alt="شعار أكاديمية بوصلة"
+                      alt={t('brand.logoAlt')}
                       width={24}
                       height={24}
                       className="h-full w-full object-contain"
                     />
                   </span>
                   <span className="font-bold text-sm bosla-display-font text-[var(--bosla-color-white)]">
-                    أكاديمية بوصلة
+                    {brandNameText}
                   </span>
                 </div>
                 <button
                   ref={closeBtnRef}
                   type="button"
                   onClick={closeMenu}
-                  aria-label="إغلاق القائمة"
+                  aria-label={t('nav.closeMenu')}
                   className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] text-[var(--bosla-color-ink)]"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>
               </div>
 
+              <div className="flex items-center justify-between rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-3 py-2">
+                <span className="text-xs font-bold text-[var(--bosla-color-ink-muted)]">
+                  {t('common.language', undefined, isEn ? 'Language' : 'اللغة')}
+                </span>
+                <LanguageSwitcher variant="compact" />
+              </div>
+
               <nav
-                aria-label="قائمة الجوال"
+                aria-label={t('a11y.mobileNav')}
                 className="flex flex-col divide-y divide-[var(--bosla-home-divider)] border-y border-[var(--bosla-home-divider)]"
               >
                 {DRAWER_ANCHORS.map((item) => (
@@ -361,7 +455,7 @@ export function HomepageShell({
                     className="flex min-h-[48px] items-center justify-between px-2 text-sm font-bold text-[var(--bosla-color-ink)] hover:bg-[var(--bosla-color-surface)] hover:text-white"
                   >
                     <span>{item.label}</span>
-                    <ArrowLeft className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" strokeWidth={1.8} aria-hidden="true" />
+                    <ArrowIcon className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" strokeWidth={1.8} aria-hidden="true" />
                   </a>
                 ))}
                 <Link
@@ -369,16 +463,16 @@ export function HomepageShell({
                   onClick={() => setMobileOpen(false)}
                   className="flex min-h-[48px] items-center justify-between px-2 text-sm font-extrabold text-[var(--bosla-color-purple-ink)] hover:bg-[var(--bosla-color-surface)]"
                 >
-                  <span>كتالوج الكورسات الكامل</span>
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <span>{t('home.nav.fullCatalog')}</span>
+                  <ArrowIcon className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
                   href="/partner-apply"
                   onClick={() => setMobileOpen(false)}
                   className="flex min-h-[48px] items-center justify-between px-2 text-sm font-bold text-[var(--bosla-color-ink)] hover:bg-[var(--bosla-color-surface)] hover:text-white"
                 >
-                  <span>انضم كشريك نجاح</span>
-                  <ArrowLeft className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
+                  <span>{t('nav.partnerApply')}</span>
+                  <ArrowIcon className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
                 </Link>
                 <Link
                   href="/careers"
@@ -386,7 +480,7 @@ export function HomepageShell({
                   className="flex min-h-[48px] items-center justify-between px-2 text-sm font-bold text-[var(--bosla-color-ink-muted)] hover:bg-[var(--bosla-color-surface)] hover:text-white"
                 >
                   <span>{careersLabel}</span>
-                  <ArrowLeft className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
+                  <ArrowIcon className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
                 </Link>
               </nav>
 
@@ -398,7 +492,15 @@ export function HomepageShell({
                 }}
                 className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-3.5 text-xs font-extrabold text-[var(--bosla-color-ink)]"
               >
-                <span>{motionPaused ? 'تشغيل المؤثرات الحركية' : 'وضع تقليل الحركة'}</span>
+                <span>
+                  {motionPaused
+                    ? isEn
+                      ? 'Resume Motion Effects'
+                      : 'تشغيل المؤثرات الحركية'
+                    : isEn
+                      ? 'Reduced Motion Mode'
+                      : 'وضع تقليل الحركة'}
+                </span>
                 {motionPaused ? (
                   <Play className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
                 ) : (
@@ -411,18 +513,18 @@ export function HomepageShell({
               {!user ? (
                 <>
                   <Link
-                    href="/register"
+                    href={headerCtaHref}
                     onClick={() => setMobileOpen(false)}
                     className="flex min-h-[46px] w-full items-center justify-center rounded-xl bg-[var(--bosla-color-purple-royal)] px-4 text-sm font-extrabold text-[var(--bosla-color-white)]"
                   >
-                    إنشاء حساب جديد
+                    {headerCtaLabel}
                   </Link>
                   <Link
                     href="/login"
                     onClick={() => setMobileOpen(false)}
                     className="flex min-h-[46px] w-full items-center justify-center rounded-xl border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-surface)] px-4 text-sm font-bold text-[var(--bosla-color-ink)]"
                   >
-                    تسجيل الدخول
+                    {headerLoginLabel}
                   </Link>
                 </>
               ) : requiresPasskeyEnrollment ? (
@@ -431,7 +533,7 @@ export function HomepageShell({
                   onClick={() => setMobileOpen(false)}
                   className="flex min-h-[46px] w-full items-center justify-center rounded-xl bg-[var(--bosla-color-purple-royal)] px-4 text-sm font-extrabold text-[var(--bosla-color-white)]"
                 >
-                  استكمال تفعيل الحساب
+                  {t('nav.completeVerification')}
                 </Link>
               ) : (
                 <>
@@ -440,14 +542,14 @@ export function HomepageShell({
                     onClick={() => setMobileOpen(false)}
                     className="flex min-h-[46px] w-full items-center justify-center rounded-xl bg-[var(--bosla-color-purple-royal)] px-4 text-sm font-extrabold text-[var(--bosla-color-white)]"
                   >
-                    دخول البوابة
+                    {t('home.nav.enterPortal')}
                   </Link>
                   <button
                     type="button"
                     onClick={() => void handleLogout()}
                     className="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[rgba(255,156,170,0.35)] bg-[var(--bosla-color-surface)] text-sm font-bold text-[var(--bosla-color-danger-ink)]"
                   >
-                    تسجيل الخروج
+                    {t('nav.logout')}
                   </button>
                 </>
               )}
@@ -463,7 +565,7 @@ export function HomepageShell({
       {/* BOSLA Deep Navy Architectural Footer */}
       <footer
         data-bosla-section="footer"
-        data-bosla-section-label="تذييل الموقع (Footer)"
+        data-bosla-section-label={isEn ? 'Site Footer' : 'تذييل الموقع (Footer)'}
         style={{
           backgroundColor: 'var(--bosla-navy-deep)',
           backgroundImage: 'var(--bosla-band-footer)',
@@ -477,7 +579,7 @@ export function HomepageShell({
                 <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-2 shadow-sm">
                   <img
                     src="/images/brand/bosla-logo.webp"
-                    alt="شعار أكاديمية بوصلة الرسمي"
+                    alt={t('brand.logoAlt')}
                     width={32}
                     height={32}
                     className="h-full w-full object-contain"
@@ -485,21 +587,31 @@ export function HomepageShell({
                 </span>
                 <div>
                   <p className="text-base font-extrabold text-[var(--bosla-color-white)] bosla-display-font">
-                    أكاديمية بوصلة
+                    {brandNameText}
                   </p>
                   <p className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
-                    <bdi>BOSLA Academy</bdi> — التعليم التطبيقي والقيادة الميدانية
+                    <bdi>BOSLA Academy</bdi> — {t('brand.footerTagline')}
                   </p>
                 </div>
               </div>
-              <p className="max-w-md text-sm leading-[1.8] font-medium text-[var(--bosla-color-ink-muted)]">
-                {liveConfig?.footer?.taglineAr ||
-                  'منظومة إعداد وتأهيل تطبيقي متخصصة في الطب البيطري وإنتاج الدواجن والثروة الحيوانية وتغذية الحيوان والإدارة التجارية للأجريبيزنس.'}
+              <p
+                data-bosla-live-field="footer.tagline"
+                className="max-w-md text-sm leading-[1.8] font-medium text-[var(--bosla-color-ink-muted)]"
+              >
+                {(isEn
+                  ? fCfg.taglineEn || fCfg.taglineAr
+                  : fCfg.taglineAr) || t('footer.intro')}
               </p>
             </div>
 
             <div className="md:col-span-3 space-y-3">
-              <p className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">أقسام الأكاديمية</p>
+              <p
+                data-bosla-live-field="footer.exploreLabel"
+                className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]"
+              >
+                {(isEn ? fCfg.exploreLabelEn || fCfg.exploreLabelAr : fCfg.exploreLabelAr) ||
+                  t('footer.programsHeading')}
+              </p>
               <ul className="space-y-1.5 text-sm">
                 {DRAWER_ANCHORS.map((item) => (
                   <li key={item.href}>
@@ -517,30 +629,42 @@ export function HomepageShell({
                     href="/partner-apply"
                     className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-ink)]"
                   >
-                    {liveConfig?.partners?.ctaLabelAr || 'انضم كشريك نجاح'}
+                    {(isEn
+                      ? liveConfig?.partners?.ctaLabelEn || liveConfig?.partners?.ctaLabelAr
+                      : liveConfig?.partners?.ctaLabelAr) || t('nav.partnerApply')}
                   </Link>
                 </li>
                 <li>
                   <Link
                     href="/courses"
+                    data-bosla-i18n-key="home.footer.allAccredited"
                     className="inline-block py-1 font-extrabold text-[var(--bosla-color-purple-ink)] hover:underline"
                   >
-                    جميع الكورسات المعتمدة
+                    {t('home.footer.allAccredited')}
                   </Link>
                 </li>
                 <li>
                   <Link
-                    href="/careers"
+                    href={fCfg.careersHref || '/careers'}
+                    data-bosla-live-field="footer.careersLabel"
                     className="inline-block py-1 font-bold text-[var(--bosla-color-ink-muted)] hover:text-white"
                   >
-                    {liveConfig?.footer?.careersLabelAr || 'الوظائف والانضمام إلينا'}
+                    {(isEn
+                      ? fCfg.careersLabelEn || fCfg.careersLabelAr
+                      : fCfg.careersLabelAr) || t('nav.careers')}
                   </Link>
                 </li>
               </ul>
             </div>
 
             <div className="md:col-span-4 space-y-3">
-              <p className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">البوابة والاتصال</p>
+              <p
+                data-bosla-live-field="footer.portalLabel"
+                className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]"
+              >
+                {(isEn ? fCfg.portalLabelEn || fCfg.portalLabelAr : fCfg.portalLabelAr) ||
+                  t('home.footer.portalsHeading')}
+              </p>
               <ul className="space-y-1.5 text-sm">
                 {!user ? (
                   <>
@@ -549,7 +673,7 @@ export function HomepageShell({
                         href="/login"
                         className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-ink)]"
                       >
-                        تسجيل الدخول للأعضاء
+                        {headerLoginLabel}
                       </Link>
                     </li>
                     <li>
@@ -557,7 +681,7 @@ export function HomepageShell({
                         href="/register"
                         className="inline-block py-1 font-extrabold text-[var(--bosla-color-purple-ink)] hover:underline"
                       >
-                        إنشاء حساب جديد
+                        {t('nav.register')}
                       </Link>
                     </li>
                   </>
@@ -567,16 +691,19 @@ export function HomepageShell({
                       href={primaryDash.href}
                       className="inline-block py-1 font-extrabold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-ink)]"
                     >
-                      دخول البوابة التعليمية
+                      {t('home.nav.learningPortal')}
                     </Link>
                   </li>
                 )}
                 <li>
                   <Link
-                    href={liveConfig?.footer?.verifyHref || '/certificates/verify'}
+                    href={fCfg.verifyHref || '/certificates/verify'}
+                    data-bosla-live-field="footer.verifyLabel"
                     className="inline-block py-1 font-bold text-[var(--bosla-color-ink-muted)] hover:text-white"
                   >
-                    {liveConfig?.footer?.verifyLabelAr || 'التحقق من الشهادات والتوصيات'}
+                    {(isEn
+                      ? fCfg.verifyLabelEn || fCfg.verifyLabelAr
+                      : fCfg.verifyLabelAr) || t('nav.verifyCert')}
                   </Link>
                 </li>
                 <li>
@@ -586,7 +713,7 @@ export function HomepageShell({
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 py-1 font-extrabold text-[var(--bosla-color-success-bg)] hover:underline"
                   >
-                    <span>واتساب:</span>
+                    <span data-bosla-i18n-key="home.footer.whatsappLabel">{t('home.footer.whatsappLabel')}</span>
                     <span dir="ltr" className="tabular-nums">
                       +{whatsappClean}
                     </span>
@@ -602,11 +729,21 @@ export function HomepageShell({
                   </a>
                 </li>
                 <li className="flex flex-wrap items-center gap-4 pt-2 text-xs font-bold text-[var(--bosla-color-ink-muted)]">
-                  <Link href="/terms" className="hover:text-white underline-offset-4 hover:underline">
-                    الشروط والأحكام
+                  <Link
+                    href="/terms"
+                    data-bosla-live-field="footer.termsLabel"
+                    className="hover:text-white underline-offset-4 hover:underline"
+                  >
+                    {(isEn ? fCfg.termsLabelEn || fCfg.termsLabelAr : fCfg.termsLabelAr) ||
+                      t('nav.terms')}
                   </Link>
-                  <Link href="/privacy" className="hover:text-white underline-offset-4 hover:underline">
-                    سياسة الخصوصية
+                  <Link
+                    href="/privacy"
+                    data-bosla-live-field="footer.privacyLabel"
+                    className="hover:text-white underline-offset-4 hover:underline"
+                  >
+                    {(isEn ? fCfg.privacyLabelEn || fCfg.privacyLabelAr : fCfg.privacyLabelAr) ||
+                      t('nav.privacy')}
                   </Link>
                 </li>
               </ul>
@@ -614,12 +751,19 @@ export function HomepageShell({
           </div>
 
           <div className="flex flex-col items-start justify-between gap-3 pt-6 text-xs font-bold text-[var(--bosla-color-ink-muted)] sm:flex-row sm:items-center">
-            <p>
-              {liveConfig?.footer?.copyrightTextAr ||
-                liveConfig?.footer?.copyrightAr ||
-                `© ${new Date().getFullYear()} أكاديمية بوصلة (BOSLA Academy). جميع الحقوق محفوظة`}
+            <p data-bosla-live-field="footer.copyright">
+              {(isEn
+                ? fCfg.copyrightEn || fCfg.copyrightTextAr || fCfg.copyrightAr
+                : fCfg.copyrightTextAr || fCfg.copyrightAr) ||
+                t('brand.footerCopyright', { year: new Date().getFullYear() })}
             </p>
-            <p>{liveConfig?.contact?.addressAr || 'القاهرة، جمهورية مصر العربية'}</p>
+            <p data-bosla-live-field="footer.bottomNote">
+              {(isEn ? fCfg.bottomNoteEn || fCfg.bottomNoteAr : fCfg.bottomNoteAr) ||
+                (isEn
+                  ? liveConfig?.contact?.addressEn || liveConfig?.contact?.addressAr
+                  : liveConfig?.contact?.addressAr) ||
+                (isEn ? 'Cairo, Egypt' : 'القاهرة، جمهورية مصر العربية')}
+            </p>
           </div>
         </div>
       </footer>

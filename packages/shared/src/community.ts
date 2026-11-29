@@ -89,7 +89,7 @@ export const createCommunityPostSchema = z
           .max(5000, 'النص طويل جدًا (الحد الأقصى 5000 حرف)'),
       ),
     videoTimestampSeconds: z
-      .number({ invalid_type_error: 'الوقت المحدد من الفيديو غير صالح' })
+      .number({ message: 'الوقت المحدد من الفيديو غير صالح' })
       .int('الوقت المحدد يجب أن يكون رقمًا صحيحًا بالثواني')
       .min(0, 'الوقت المحدد من الفيديو لا يمكن أن يكون بالسالب')
       .max(86400, 'الوقت المحدد يتجاوز الحد المسموح')
@@ -103,7 +103,7 @@ export const createCommunityPostSchema = z
       !data.lessonId
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['videoTimestampSeconds'],
         message: 'لا يمكن ربط وقت من الفيديو دون تحديد الدرس المرتبط',
       });
@@ -114,7 +114,7 @@ export const createCommunityPostSchema = z
       data.type !== 'QUESTION'
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['type'],
         message: 'الأسئلة فقط يمكن ربطها بوقت محدد داخل فيديو الدرس',
       });

@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  ArrowLeft,
+  ArrowRight,
   Download,
   Lock,
   RefreshCw,
@@ -12,8 +14,9 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { apiFetch, formatDurationSeconds } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { buildInstructorAccordionNavItems } from '@/components/instructor/InstructorNavMap';
 import { VideoChunkUploader } from '@/components/instructor/VideoChunkUploader';
@@ -31,6 +34,10 @@ import {
 export default function InstructorVideosPage() {
   const router = useRouter();
   const { user, isLoading: authLoading, pushToast } = useAuth();
+  const { locale, isEn, isRtl, t, pick, formatNumber, formatDuration, formatApiError } =
+    useI18n();
+  useI18nScopes(['dashboard']);
+
   const [videos, setVideos] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -59,10 +66,15 @@ export default function InstructorVideosPage() {
   const loadCaptionsForVideo = async (videoId: string) => {
     setCaptionsLoading(true);
     try {
-      const list = await apiFetch<any[]>(`/instructor/videos/${encodeURIComponent(videoId)}/captions`);
+      const list = await apiFetch<any[]>(
+        `/instructor/videos/${encodeURIComponent(videoId)}/captions`,
+      );
       setCaptionTracks(Array.isArray(list) ? list : []);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحميل مسارات الترجمة', 'error');
+      pushToast(
+        formatApiError(err, isEn ? 'Unable to load subtitle tracks' : 'تعذر تحميل مسارات الترجمة'),
+        'error',
+      );
     } finally {
       setCaptionsLoading(false);
     }
@@ -74,7 +86,7 @@ export default function InstructorVideosPage() {
       router.replace('/login?next=/instructor/videos');
       return;
     }
-    if (user.role !== 'INSTRUCTOR' && user.role !== 'ADMIN') {
+    if (user.role !== 'INSTRUCTOR' && user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
       router.replace('/student');
       return;
     }
@@ -90,13 +102,20 @@ export default function InstructorVideosPage() {
       });
       pushToast(
         nextVal
-          ? 'تم السماح بتنزيل ملف الفيديو للمتدربين المسجلين'
-          : 'تم قفل تنزيل ملف الفيديو والاكتفاء بالبث المشفّر',
+          ? isEn
+            ? 'Video downloads enabled for enrolled learners'
+            : 'تم السماح بتنزيل ملف الفيديو للمتدربين المسجلين'
+          : isEn
+            ? 'Video downloads disabled — encrypted streaming only'
+            : 'تم قفل تنزيل ملف الفيديو والاكتفاء بالبث المشفّر',
         'info',
       );
       await loadVideos();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث صلاحية التحميل', 'error');
+      pushToast(
+        formatApiError(err, isEn ? 'Unable to update download policy' : 'تعذر تحديث صلاحية التحميل'),
+        'error',
+      );
     }
   };
 
@@ -120,10 +139,18 @@ export default function InstructorVideosPage() {
           isPublished: true,
         }),
       });
-      pushToast('تم حفظ ونشر مسار الترجمة WebVTT بنجاح', 'success');
+      pushToast(
+        isEn
+          ? 'WebVTT subtitle track saved and published'
+          : 'تم حفظ ونشر مسار الترجمة WebVTT بنجاح',
+        'success',
+      );
       await loadCaptionsForVideo(captionVideo.id);
     } catch (err: any) {
-      pushToast(err?.message || 'تحقق من صيغة ملف WebVTT', 'error');
+      pushToast(
+        formatApiError(err, isEn ? 'Check WebVTT format syntax' : 'تحقق من صيغة ملف WebVTT'),
+        'error',
+      );
     } finally {
       setSavingCaption(false);
     }
@@ -139,18 +166,31 @@ export default function InstructorVideosPage() {
           method: 'POST',
           body: JSON.stringify({
             language: langCode.trim() || 'ar',
-            labelAr: labelAr.trim() || 'العربية (تلقائي)',
+            labelAr: labelAr.trim() || (isEn ? 'Arabic (Auto)' : 'العربية (تلقائي)'),
           }),
         },
       );
       if (created?.status === 'BLOCKED') {
-        pushToast('التوليد التلقائي متوقف لعدم تفعيل محرك Whisper المحلي — يمكنك رفع ملف WebVTT يدوياً', 'info');
+        pushToast(
+          isEn
+            ? 'Auto-generation is paused because local Whisper engine is unavailable — you can upload a .vtt file manually'
+            : 'التوليد التلقائي متوقف لعدم تفعيل محرك Whisper المحلي — يمكنك رفع ملف WebVTT يدوياً',
+          'info',
+        );
       } else {
-        pushToast('تم إدراج مهمة توليد الترجمة التلقائية في طابور المعالجة المحلي', 'success');
+        pushToast(
+          isEn
+            ? 'Auto-caption job queued for local processing'
+            : 'تم إدراج مهمة توليد الترجمة التلقائية في طابور المعالجة المحلي',
+          'success',
+        );
       }
       await loadCaptionsForVideo(captionVideo.id);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر بدء التوليد التلقائي', 'error');
+      pushToast(
+        formatApiError(err, isEn ? 'Unable to trigger auto-captioning' : 'تعذر بدء التوليد التلقائي'),
+        'error',
+      );
     } finally {
       setSavingCaption(false);
     }
@@ -163,10 +203,13 @@ export default function InstructorVideosPage() {
         `/instructor/videos/${encodeURIComponent(captionVideo.id)}/captions/${encodeURIComponent(lang)}`,
         { method: 'DELETE' },
       );
-      pushToast('تم حذف مسار الترجمة', 'info');
+      pushToast(isEn ? 'Subtitle track deleted' : 'تم حذف مسار الترجمة', 'info');
       await loadCaptionsForVideo(captionVideo.id);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حذف الترجمة', 'error');
+      pushToast(
+        formatApiError(err, isEn ? 'Unable to delete subtitle track' : 'تعذر حذف الترجمة'),
+        'error',
+      );
     }
   };
 
@@ -177,26 +220,32 @@ export default function InstructorVideosPage() {
 
   const navItems = buildInstructorAccordionNavItems({
     activeSection: 'videos',
+    locale,
   });
 
   return (
     <DashboardShell
       variant="default"
-      portalBadge="بوابة المدرب"
-      breadcrumbLabel="بوابة المدرب / التدريس والمحتوى / مكتبة الفيديوهات"
-      portalTitle="مكتبة الفيديوهات والرفع والترجمات"
-      portalSubtitle="رفع الفيديوهات وتجهيزها للبث التكيفي متعدد الجودات وإدارة الترجمات المصاحبة وصلاحيات التنزيل"
+      portalBadge={t('instructor.portalBadge')}
+      breadcrumbLabel={`${t('instructor.portalBadge')} / ${t('instructor.videosTab')}`}
+      portalTitle={isEn ? 'Video Library, HLS Upload & Subtitles' : 'مكتبة الفيديوهات والرفع والترجمات'}
+      portalSubtitle={
+        isEn
+          ? 'Upload videos, prepare adaptive HLS bitrates, manage WebVTT subtitles, and configure download access'
+          : 'رفع الفيديوهات وتجهيزها للبث التكيفي متعدد الجودات وإدارة الترجمات المصاحبة وصلاحيات التنزيل'
+      }
       navItems={navItems}
       headerActions={
         <div className="flex flex-wrap gap-2">
           <Link href="/instructor">
             <Button variant="outline" size="sm">
-              ← العودة إلى بوابة المدرب
+              {isRtl ? <ArrowRight className="h-3.5 w-3.5" /> : <ArrowLeft className="h-3.5 w-3.5" />}
+              {isEn ? 'Back to Instructor Portal' : 'العودة إلى بوابة المدرب'}
             </Button>
           </Link>
           <Button variant="outline" size="sm" onClick={() => void loadVideos()}>
             <RefreshCw className="h-4 w-4" />
-            تحديث حالة المعالجة
+            {isEn ? 'Refresh Processing Status' : 'تحديث حالة المعالجة'}
           </Button>
         </div>
       }
@@ -205,28 +254,38 @@ export default function InstructorVideosPage() {
         <VideoChunkUploader onUploaded={() => void loadVideos()} />
 
         <Card className="p-6 space-y-4">
-          <h2 className="text-lg font-extrabold text-[#EEF0FF]">
-            الفيديوهات المرفوعة ({videos.length})
+          <h2 className="text-lg font-extrabold text-bosla-ink">
+            {isEn
+              ? `Uploaded Videos (${formatNumber(videos.length)})`
+              : `الفيديوهات المرفوعة (${formatNumber(videos.length)})`}
           </h2>
           {loading ? (
-            <p className="text-xs text-bosla-muted">جاري التحميل...</p>
+            <p className="text-xs text-bosla-muted">{isEn ? 'Loading...' : 'جاري التحميل...'}</p>
           ) : videos.length === 0 ? (
-            <p className="text-xs text-bosla-muted">لم ترفع أي فيديو بعد.</p>
+            <p className="text-xs text-bosla-muted">
+              {isEn ? 'No videos uploaded yet.' : 'لم ترفع أي فيديو بعد.'}
+            </p>
           ) : (
             <div className="space-y-3">
               {videos.map((v) => (
                 <div
                   key={v.id}
+                  data-testid="instructor-video-asset-row"
                   className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-bosla-line p-4"
                 >
                   <div>
-                    <p className="text-sm font-extrabold text-bosla-ink">{v.titleAr}</p>
-                    <p className="text-xs text-bosla-muted mt-0.5">
-                      الملف: {v.originalFilename} • المدة:{' '}
-                      {formatDurationSeconds(v.durationSeconds || 0)} • الجودات:{' '}
+                    <p className="text-sm font-extrabold text-bosla-ink">
+                      <bdi>{pick(v, 'title').text || v.titleAr}</bdi>
+                    </p>
+                    <p className="text-xs text-bosla-muted mt-0.5 tabular-nums">
+                      {isEn ? 'File: ' : 'الملف: '}
+                      <bdi>{v.originalFilename}</bdi> • {isEn ? 'Duration: ' : 'المدة: '}
+                      {formatDuration(v.durationSeconds || 0)} • {isEn ? 'Qualities: ' : 'الجودات: '}
                       {Array.isArray(v.qualities) && v.qualities.length > 0
                         ? v.qualities.map((q: any) => q.name || q.label).join(' / ')
-                        : 'قيد التحليل'}
+                        : isEn
+                          ? 'Analyzing'
+                          : 'قيد التحليل'}
                     </p>
                     <p dir="ltr" className="font-mono text-[11px] text-bosla-muted mt-0.5">
                       ID: {v.id}
@@ -241,13 +300,13 @@ export default function InstructorVideosPage() {
                     >
                       {v.isDownloadable ? (
                         <>
-                          <Download className="h-3.5 w-3.5 text-[#77E2B5]" />
-                          التحميل مسموح
+                          <Download className="h-3.5 w-3.5 text-[var(--bosla-status-success)]" />
+                          {isEn ? 'Downloads Allowed' : 'التحميل مسموح'}
                         </>
                       ) : (
                         <>
-                          <Lock className="h-3.5 w-3.5 text-[#8CA2FF]" />
-                          محمي من التحميل
+                          <Lock className="h-3.5 w-3.5 text-[var(--bosla-accent)]" />
+                          {isEn ? 'Protected from Download' : 'محمي من التحميل'}
                         </>
                       )}
                     </Button>
@@ -257,8 +316,8 @@ export default function InstructorVideosPage() {
                       size="sm"
                       onClick={() => handleOpenCaptionsModal(v)}
                     >
-                      <Subtitles className="h-3.5 w-3.5 text-[#C084FC]" />
-                      الترجمات (WebVTT)
+                      <Subtitles className="h-3.5 w-3.5 text-[var(--bosla-accent)]" />
+                      {isEn ? 'Subtitles (WebVTT)' : 'الترجمات (WebVTT)'}
                     </Button>
 
                     <Badge
@@ -271,10 +330,16 @@ export default function InstructorVideosPage() {
                       }
                     >
                       {v.status === 'READY'
-                        ? 'جاهز للعرض'
+                        ? isEn
+                          ? 'Ready for Playback'
+                          : 'جاهز للعرض'
                         : v.status === 'FAILED'
-                          ? 'فشل التجهيز'
-                          : `قيد التجهيز ${v.processingProgress ?? 0}%`}
+                          ? isEn
+                            ? 'Processing Failed'
+                            : 'فشل التجهيز'
+                          : isEn
+                            ? `Processing ${formatNumber(v.processingProgress ?? 0)}%`
+                            : `قيد التجهيز ${formatNumber(v.processingProgress ?? 0)}%`}
                     </Badge>
                   </div>
                 </div>
@@ -286,67 +351,89 @@ export default function InstructorVideosPage() {
         <NativeModal
           open={Boolean(captionVideo)}
           onClose={() => setCaptionVideo(null)}
-          title={`إدارة الترجمة المصاحبة (WebVTT) — ${captionVideo?.titleAr || ''}`}
+          title={
+            isEn
+              ? `Subtitles Management (WebVTT) — ${captionVideo?.titleAr || ''}`
+              : `إدارة الترجمة المصاحبة (WebVTT) — ${captionVideo?.titleAr || ''}`
+          }
         >
           <div className="space-y-4">
             <AlertBanner tone="info">
-              تُعرض ملفات WebVTT داخل مشغّل الفيديو كترجمة متزامنة فقط (Subtitles) مع حماية الروابط بتوقيع مؤقت، ولا يتم فهرستها كنصوص قابلة للبحث العام.
+              {isEn
+                ? 'WebVTT files are rendered strictly as synchronized subtitles in the signed player and are not indexed as searchable transcripts.'
+                : 'تُعرض ملفات WebVTT داخل مشغّل الفيديو كترجمة متزامنة فقط (Subtitles) مع حماية الروابط بتوقيع مؤقت، ولا يتم فهرستها كنصوص قابلة للبحث العام.'}
             </AlertBanner>
 
             <div className="space-y-2">
-              <p className="text-xs font-extrabold text-[#EEF0FF]">
-                المسارات المسجّلة ({captionTracks.length})
+              <p className="text-xs font-extrabold text-bosla-ink tabular-nums">
+                {isEn
+                  ? `Registered Tracks (${formatNumber(captionTracks.length)})`
+                  : `المسارات المسجّلة (${formatNumber(captionTracks.length)})`}
               </p>
               {captionsLoading ? (
-                <p className="text-xs text-[#A9B1E0]">جاري التحميل...</p>
+                <p className="text-xs text-bosla-muted">{isEn ? 'Loading...' : 'جاري التحميل...'}</p>
               ) : captionTracks.length === 0 ? (
-                <p className="text-xs text-[#A9B1E0]">لا توجد ملفات ترجمة مضافة لهذا الفيديو بعد.</p>
+                <p className="text-xs text-bosla-muted">
+                  {isEn
+                    ? 'No subtitle tracks have been added for this video yet.'
+                    : 'لا توجد ملفات ترجمة مضافة لهذا الفيديو بعد.'}
+                </p>
               ) : (
                 <div className="space-y-2">
-                  {captionTracks.map((t) => (
+                  {captionTracks.map((tr) => (
                     <div
-                      key={t.id}
-                      className="rounded-xl border border-[#22307A] bg-[#0B1440] p-3 space-y-1.5 text-xs"
+                      key={tr.id}
+                      className="rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-3 space-y-1.5 text-xs"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-extrabold text-[#EEF0FF]">{t.labelAr}</span>
-                          <code dir="ltr" className="text-[#8CA2FF]">
-                            ({t.language})
+                          <span className="font-extrabold text-bosla-ink">
+                            <bdi>{tr.labelAr}</bdi>
+                          </span>
+                          <code dir="ltr" className="text-[var(--bosla-accent)]">
+                            ({tr.language})
                           </code>
-                          {t.isDefault && <Badge tone="purple">افتراضي</Badge>}
+                          {tr.isDefault && <Badge tone="purple">{isEn ? 'Default' : 'افتراضي'}</Badge>}
                           <Badge
                             tone={
-                              t.status === 'READY'
+                              tr.status === 'READY'
                                 ? 'success'
-                                : t.status === 'BLOCKED'
+                                : tr.status === 'BLOCKED'
                                   ? 'warning'
-                                  : t.status === 'FAILED'
+                                  : tr.status === 'FAILED'
                                     ? 'danger'
                                     : 'info'
                             }
                           >
-                            {t.status === 'READY'
-                              ? `جاهز (${t.cueCount} مقطع)`
-                              : t.status === 'BLOCKED'
-                                ? 'متوقف (يتطلب محرك محلي)'
-                                : t.status === 'FAILED'
-                                  ? 'فشل التوليد'
-                                  : 'قيد المعالجة'}
+                            {tr.status === 'READY'
+                              ? isEn
+                                ? `Ready (${formatNumber(tr.cueCount)} cues)`
+                                : `جاهز (${formatNumber(tr.cueCount)} مقطع)`
+                              : tr.status === 'BLOCKED'
+                                ? isEn
+                                  ? 'Paused (requires local engine)'
+                                  : 'متوقف (يتطلب محرك محلي)'
+                                : tr.status === 'FAILED'
+                                  ? isEn
+                                    ? 'Generation Failed'
+                                    : 'فشل التوليد'
+                                  : isEn
+                                    ? 'Processing'
+                                    : 'قيد المعالجة'}
                           </Badge>
                         </div>
                         <button
                           type="button"
-                          onClick={() => void handleDeleteCaption(t.language)}
-                          className="inline-flex items-center gap-1 text-[#FF9CAA] hover:underline font-bold"
+                          onClick={() => void handleDeleteCaption(tr.language)}
+                          className="inline-flex items-center gap-1 text-[var(--bosla-status-danger)] hover:underline font-bold"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                          حذف
+                          {isEn ? 'Delete' : 'حذف'}
                         </button>
                       </div>
-                      {t.errorMessageAr && (
-                        <p className="text-[11px] text-[#F5B94A] leading-relaxed">
-                          {t.errorMessageAr}
+                      {tr.errorMessageAr && (
+                        <p className="text-[11px] text-[var(--bosla-status-warning)] leading-relaxed">
+                          <bdi>{tr.errorMessageAr}</bdi>
                         </p>
                       )}
                     </div>
@@ -355,9 +442,9 @@ export default function InstructorVideosPage() {
               )}
             </div>
 
-            <form onSubmit={handleSaveManualVtt} className="space-y-3 border-t border-[#22307A] pt-4">
+            <form onSubmit={handleSaveManualVtt} className="space-y-3 border-t border-bosla-line pt-4">
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="رمز اللغة (مثل ar أو en)" required>
+                <Field label={isEn ? 'Language Code (e.g. ar or en)' : 'رمز اللغة (مثل ar أو en)'} required>
                   <input
                     dir="ltr"
                     className={inputClassName}
@@ -371,7 +458,7 @@ export default function InstructorVideosPage() {
                     required
                   />
                 </Field>
-                <Field label="اسم اللغة الظاهر للمتدرب" required>
+                <Field label={isEn ? 'Display Label for Learners' : 'اسم اللغة الظاهر للمتدرب'} required>
                   <input
                     className={inputClassName}
                     value={labelAr}
@@ -382,18 +469,22 @@ export default function InstructorVideosPage() {
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <label className="inline-flex items-center gap-2 text-[#EEF0FF] cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-bosla-ink cursor-pointer">
                   <input
                     type="checkbox"
                     checked={isDefaultTrack}
                     onChange={(e) => setIsDefaultTrack(e.target.checked)}
                   />
-                  <span>تعيين كلغة ترجمة افتراضية عند بدء الدرس</span>
+                  <span>
+                    {isEn
+                      ? 'Set as default subtitle language when lesson starts'
+                      : 'تعيين كلغة ترجمة افتراضية عند بدء الدرس'}
+                  </span>
                 </label>
 
-                <label className="inline-flex items-center gap-1.5 cursor-pointer rounded-lg border border-[#22307A] bg-[#0F1A4A] px-3 py-1.5 font-bold text-[#8CA2FF] hover:border-[#8CA2FF]">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer rounded-lg border border-bosla-line bg-[var(--bosla-surface-raised)] px-3 py-1.5 font-bold text-[var(--bosla-accent)] hover:border-[var(--bosla-accent)]">
                   <Upload className="h-3.5 w-3.5" />
-                  استيراد ملف .vtt من جهازك
+                  {isEn ? 'Import .vtt file' : 'استيراد ملف .vtt من جهازك'}
                   <input
                     type="file"
                     accept=".vtt,text/vtt"
@@ -406,7 +497,7 @@ export default function InstructorVideosPage() {
                 </label>
               </div>
 
-              <Field label="محتوى ملف WebVTT القياسي" required>
+              <Field label={isEn ? 'Standard WebVTT Content' : 'محتوى ملف WebVTT القياسي'} required>
                 <textarea
                   dir="ltr"
                   rows={6}
@@ -424,12 +515,18 @@ export default function InstructorVideosPage() {
                   disabled={savingCaption}
                   onClick={() => void handleTriggerAutoCaption()}
                 >
-                  <Sparkles className="h-4 w-4 text-[#C084FC]" />
-                  توليد تلقائي محلي (Whisper CLI)
+                  <Sparkles className="h-4 w-4 text-[var(--bosla-accent)]" />
+                  {isEn ? 'Local Auto-Generate (Whisper CLI)' : 'توليد تلقائي محلي (Whisper CLI)'}
                 </Button>
 
                 <Button type="submit" variant="primary" disabled={savingCaption}>
-                  {savingCaption ? 'جاري الحفظ...' : 'حفظ ونشر ملف WebVTT'}
+                  {savingCaption
+                    ? isEn
+                      ? 'Saving...'
+                      : 'جاري الحفظ...'
+                    : isEn
+                      ? 'Save & Publish WebVTT'
+                      : 'حفظ ونشر ملف WebVTT'}
                 </Button>
               </div>
             </form>

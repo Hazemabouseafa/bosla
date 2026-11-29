@@ -415,7 +415,11 @@ export class CommunityService {
           titleAr: resolvedLesson
             ? `سؤال جديد على درس "${resolvedLesson.titleAr}"`
             : `سؤال جديد في كورس "${ctx.course.titleAr}"`,
+          titleEn: resolvedLesson
+            ? `New question on lesson "${(resolvedLesson as any).titleEn || resolvedLesson.titleAr}"`
+            : `New question in course "${(ctx.course as any).titleEn || ctx.course.titleAr}"`,
           bodyAr: `${user.fullName}: ${created.title}`,
+          bodyEn: `${user.fullName}: ${created.title}`,
           actionUrl: deepLink,
           dedupKey: `new_q_${created.id}_${ctx.course.instructorId}`,
           courseId: ctx.course.id,
@@ -642,7 +646,9 @@ export class CommunityService {
         userId: post.authorId,
         type: 'COMMUNITY_INSTRUCTOR_REPLY',
         titleAr: 'أجاب المدرب على سؤالك',
+        titleEn: 'Instructor Replied to Your Question',
         bodyAr: `${user.fullName}: ${parsed.body.slice(0, 120)}`,
+        bodyEn: `${user.fullName}: ${parsed.body.slice(0, 120)}`,
         actionUrl: deepLink,
         dedupKey: `inst_reply_${created.id}_${post.authorId}`,
         courseId: ctx.course.id,
@@ -658,7 +664,9 @@ export class CommunityService {
         userId: parentAuthorId,
         type: 'COMMUNITY_COMMENT_REPLY',
         titleAr: 'رد جديد على تعليقك',
+        titleEn: 'New Reply on Your Comment',
         bodyAr: `${user.fullName}: ${parsed.body.slice(0, 120)}`,
+        bodyEn: `${user.fullName}: ${parsed.body.slice(0, 120)}`,
         actionUrl: deepLink,
         dedupKey: `reply_${created.id}_${parentAuthorId}`,
         courseId: ctx.course.id,
@@ -674,7 +682,9 @@ export class CommunityService {
         userId: post.authorId,
         type: 'COMMUNITY_COMMENT_REPLY',
         titleAr: 'رد جديد على مشاركتك في الكورس',
+        titleEn: 'New Reply on Your Course Post',
         bodyAr: `${user.fullName}: ${parsed.body.slice(0, 120)}`,
+        bodyEn: `${user.fullName}: ${parsed.body.slice(0, 120)}`,
         actionUrl: deepLink,
         dedupKey: `post_reply_${created.id}_${post.authorId}`,
         courseId: ctx.course.id,
@@ -853,7 +863,9 @@ export class CommunityService {
           userId: post.authorId,
           type: 'COMMUNITY_ACCEPTED_ANSWER',
           titleAr: 'تم اعتماد إجابة لسؤالك',
+          titleEn: 'An Answer Was Accepted on Your Question',
           bodyAr: `تم اعتماد إجابة في سؤال: ${post.title}`,
+          bodyEn: `An answer was marked accepted for: ${post.title}`,
           actionUrl: deepLink,
           dedupKey: `accepted_${post.id}_${comment.id}_${post.authorId}`,
           courseId: ctx.course.id,
@@ -919,9 +931,13 @@ export class CommunityService {
           userId: post.authorId,
           type: 'COMMUNITY_POST_MODERATED',
           titleAr: 'إشعار إشرافي على مشاركة',
+          titleEn: 'Moderation Notice on Your Post',
           bodyAr: parsed.reason
             ? `تم تعديل حالة مشاركتك في "${ctx.course.titleAr}": ${parsed.reason}`
             : `تم إخفاء أو إزالة مشاركتك "${post.title}" لمراجعة الإشراف.`,
+          bodyEn: parsed.reason
+            ? `Moderation updated your post in "${(ctx.course as any).titleEn || ctx.course.titleAr}": ${parsed.reason}`
+            : `Your post "${post.title}" was hidden or removed following moderation review.`,
           actionUrl: `/learn/${ctx.course.slug}?tab=community`,
           dedupKey: `mod_${parsed.action}_${post.id}_${updated.updatedAt.getTime()}`,
           courseId: ctx.course.id,
@@ -1790,12 +1806,14 @@ export class CommunityService {
       };
     }
 
-    const [activeSubs, directPurchases] = await Promise.all([
+    const [activeSubs, directPurchases, b2bCourseIds] = await Promise.all([
       this.membership.getUserActiveSubscriptionsWithEntitlements(user.id),
       this.membership.getUserDirectPurchasedEntitlements(user.id),
+      this.membership.getUserB2bContractedCourseIds(user.id),
     ]);
 
-    const hasAccess = activeSubs.length > 0 || directPurchases.purchases.length > 0;
+    const hasAccess =
+      activeSubs.length > 0 || directPurchases.purchases.length > 0 || b2bCourseIds.length > 0;
     return {
       canParticipate: hasAccess,
       reasonAr: hasAccess
@@ -1805,7 +1823,10 @@ export class CommunityService {
   }
 
   private async requireSubscriberParticipation(
-    user: Pick<AuthenticatedContextUser, 'id' | 'role'>,
+    user:
+      | (Pick<AuthenticatedContextUser, 'id' | 'role'> &
+          Partial<Pick<AuthenticatedContextUser, 'roles'>>)
+      | null,
   ) {
     const access = await this.resolveSubscriberCommunityAccess(user);
     if (!access.canParticipate) {
@@ -1815,10 +1836,13 @@ export class CommunityService {
   }
 
   async listSubscriberQuestions(
-    user: Pick<AuthenticatedContextUser, 'id' | 'role'> | null,
+    user:
+      | (Pick<AuthenticatedContextUser, 'id' | 'role'> &
+          Partial<Pick<AuthenticatedContextUser, 'roles'>>)
+      | null,
     params: { topic?: string; filter?: string; search?: string } = {},
   ) {
-    const access = await this.resolveSubscriberCommunityAccess(user);
+    const access = await this.requireSubscriberParticipation(user);
     const where: any = { deletedAt: null };
 
     if (params.topic && params.topic !== 'all') {
@@ -1907,10 +1931,13 @@ export class CommunityService {
 
   async getSubscriberQuestionDetail(
     questionId: string,
-    user: Pick<AuthenticatedContextUser, 'id' | 'role'> | null,
+    user:
+      | (Pick<AuthenticatedContextUser, 'id' | 'role'> &
+          Partial<Pick<AuthenticatedContextUser, 'roles'>>)
+      | null,
   ) {
-    const [access, q, myVotes] = await Promise.all([
-      this.resolveSubscriberCommunityAccess(user),
+    const access = await this.requireSubscriberParticipation(user);
+    const [q, myVotes] = await Promise.all([
       this.prisma.subscriberQuestion.findUnique({
         where: { id: questionId },
         include: {
@@ -2043,7 +2070,9 @@ export class CommunityService {
             userId: q.authorId,
             type: 'SUBSCRIBER_QUESTION_ANSWERED',
             titleAr: 'إجابة جديدة على سؤالك في مجتمع المشتركين',
+            titleEn: 'New Answer on Your Community Question',
             bodyAr: `أضاف ${answer.author.fullName} إجابة على سؤالك: "${q.titleAr}"`,
+            bodyEn: `${answer.author.fullName} posted an answer to your question: "${q.titleAr}"`,
             actionUrl: `/community?question=${q.id}`,
             dedupKey: `sub_ans_${answer.id}`,
           },

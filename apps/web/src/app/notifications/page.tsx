@@ -4,8 +4,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bell, CheckCheck, Settings } from 'lucide-react';
-import { apiFetch, formatDateTime } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import type { NotificationItem } from '@/components/community/types';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { Badge, Button, Card, EmptyState } from '@/components/ui/primitives';
@@ -13,6 +14,8 @@ import { Badge, Button, Card, EmptyState } from '@/components/ui/primitives';
 export default function NotificationsPage() {
   const router = useRouter();
   const { user, isLoading: authLoading, pushToast } = useAuth();
+  useI18nScopes(['learning']);
+  const { isEn, t, pick, formatDateTime, formatNumber, formatApiError } = useI18n();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -35,13 +38,19 @@ export default function NotificationsPage() {
         setUnreadCount(res.unreadCount);
         setNextCursor(res.nextCursor);
       } catch (err: any) {
-        pushToast(err?.message || 'تعذر تحميل الإشعارات', 'error');
+        pushToast(
+          formatApiError(
+            err?.code,
+            err?.message || (isEn ? 'Unable to load notifications' : 'تعذر تحميل الإشعارات'),
+          ),
+          'error',
+        );
       } finally {
         setLoading(false);
         setLoadingMore(false);
       }
     },
-    [user, pushToast],
+    [user, pushToast, formatApiError, isEn],
   );
 
   useEffect(() => {
@@ -73,34 +82,49 @@ export default function NotificationsPage() {
       await apiFetch('/notifications/read-all', { method: 'POST' });
       setUnreadCount(0);
       setItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
-      pushToast('تم تحديد جميع الإشعارات كمقروءة', 'success');
+      pushToast(
+        isEn ? 'All notifications marked as read' : 'تم تحديد جميع الإشعارات كمقروءة',
+        'success',
+      );
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث الإشعارات', 'error');
+      pushToast(
+        formatApiError(
+          err?.code,
+          err?.message || (isEn ? 'Unable to update notifications' : 'تعذر تحديث الإشعارات'),
+        ),
+        'error',
+      );
     }
   };
 
   return (
-    <PublicPageLayout>
+    <PublicPageLayout isRolePortal>
       <section className="mx-auto max-w-4xl px-4 py-10 sm:px-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <Badge tone="info">التنبيهات والتفاعل</Badge>
-            <h1 className="mt-2 text-2xl font-extrabold text-[#EEF0FF] flex items-center gap-2">
-              <Bell className="h-6 w-6 text-[#8CA2FF]" />
-              مركز الإشعارات ({unreadCount} غير مقروء)
+            <Badge tone="info">
+              {isEn ? 'Alerts & Activity' : 'التنبيهات والتفاعل'}
+            </Badge>
+            <h1 className="mt-2 text-2xl font-extrabold text-bosla-ink flex items-center gap-2">
+              <Bell className="h-6 w-6 text-[var(--bosla-accent)]" />
+              {t('notifications.title')} (
+              {isEn
+                ? `${formatNumber(unreadCount)} unread`
+                : `${formatNumber(unreadCount)} غير مقروء`}
+              )
             </h1>
           </div>
           <div className="flex flex-wrap gap-2">
             {unreadCount > 0 && (
               <Button variant="outline" size="sm" onClick={() => void handleMarkAllRead()}>
                 <CheckCheck className="h-4 w-4" />
-                تحديد الكل كمقروء
+                {t('notifications.markAllRead')}
               </Button>
             )}
             <Link href="/student/settings">
               <Button variant="ghost" size="sm">
                 <Settings className="h-4 w-4" />
-                إعدادات الإشعارات
+                {isEn ? 'Notification Settings' : 'إعدادات الإشعارات'}
               </Button>
             </Link>
           </div>
@@ -108,41 +132,51 @@ export default function NotificationsPage() {
 
         {loading ? (
           <div className="py-12 text-center text-sm font-bold text-bosla-muted">
-            جاري تحميل الإشعارات...
+            {isEn ? 'Loading notifications...' : 'جاري تحميل الإشعارات...'}
           </div>
         ) : items.length === 0 ? (
           <EmptyState
-            title="لا توجد إشعارات حتى الآن"
-            description="ستصلك هنا إشعارات فورية عند إجابة المدرب أو اعتماد إجابة لسؤالك في الدرس أو مجتمع الكورس."
+            title={t('notifications.empty')}
+            description={
+              isEn
+                ? 'You will receive instant notifications here when an instructor answers your lesson or community question.'
+                : 'ستصلك هنا إشعارات فورية عند إجابة المدرب أو اعتماد إجابة لسؤالك في الدرس أو مجتمع الكورس.'
+            }
             action={
               <Link href="/courses">
-                <Button variant="primary">استعراض الكورسات</Button>
+                <Button variant="primary">
+                  {isEn ? 'Explore Courses' : 'استعراض الكورسات'}
+                </Button>
               </Link>
             }
           />
         ) : (
-          <Card className="divide-y divide-[#22307A] overflow-hidden">
+          <Card className="divide-y divide-[var(--bosla-border-subtle)] overflow-hidden">
             {items.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => void handleOpen(item)}
-                className={`w-full text-start p-5 hover:bg-[#18266E] transition-colors cursor-pointer ${
-                  !item.isRead ? 'bg-[#18266E]/65' : 'bg-[#0F1A4A]'
+                className={`w-full text-start p-5 transition-colors cursor-pointer hover:bg-[var(--bosla-surface-raised)] ${
+                  !item.isRead
+                    ? 'bg-[var(--bosla-brand-soft)]'
+                    : 'bg-[var(--bosla-surface-card)]'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-extrabold text-bosla-ink flex items-center gap-2">
                     {!item.isRead && (
-                      <span className="h-2.5 w-2.5 rounded-full bg-bosla-primary" />
+                      <span className="h-2.5 w-2.5 rounded-full bg-[var(--bosla-accent)]" />
                     )}
-                    {item.titleAr}
+                    <bdi>{pick(item, 'title').text || item.titleAr}</bdi>
                   </p>
                   <span className="text-xs tabular-nums text-bosla-muted">
                     {formatDateTime(item.createdAt)}
                   </span>
                 </div>
-                <p className="mt-1.5 text-xs text-bosla-muted">{item.bodyAr}</p>
+                <p className="mt-1.5 text-xs text-bosla-muted">
+                  <bdi>{pick(item, 'body').text || item.bodyAr}</bdi>
+                </p>
               </button>
             ))}
           </Card>
@@ -160,7 +194,13 @@ export default function NotificationsPage() {
                 void loadNotifications(nextCursor);
               }}
             >
-              {loadingMore ? 'جاري التحميل...' : 'عرض إشعارات أقدم'}
+              {loadingMore
+                ? isEn
+                  ? 'Loading...'
+                  : 'جاري التحميل...'
+                : isEn
+                  ? 'Show Older Notifications'
+                  : 'عرض إشعارات أقدم'}
             </Button>
           </div>
         )}

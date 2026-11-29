@@ -1,0 +1,128 @@
+
+> bosla-academy@1.0.0 build
+> npm run build --workspace=@bosla/shared && npm run build --workspace=@bosla/config && npm run build --workspace=@bosla/db && npm run build --workspace=@bosla/ui && npm run build --workspace=@bosla/api && npm run build --workspace=@bosla/worker && npm run build --workspace=@bosla/web
+
+
+> @bosla/shared@1.0.0 build
+> tsc -p tsconfig.json
+
+
+> @bosla/config@1.0.0 build
+> tsc -p tsconfig.json
+
+
+> @bosla/db@1.0.0 build
+> prisma generate --schema=prisma/schema.prisma && tsc -p tsconfig.json && tsc -p tsconfig.seed.json
+
+Prisma schema loaded from prisma\schema.prisma
+
+✔ Generated Prisma Client (v6.19.3) to .\..\..\node_modules\@prisma\client in 1.66s
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Need your database queries to be 1000x faster? Accelerate offers you that and more: https://pris.ly/tip-2-accelerate
+
+
+> @bosla/ui@1.0.0 build
+> tsc -p tsconfig.json
+
+
+> @bosla/api@1.0.0 build
+> tsc -p tsconfig.json
+
+
+> @bosla/worker@1.0.0 build
+> tsc -p tsconfig.json
+
+
+> @bosla/web@1.0.0 build
+> next build
+
+   ▲ Next.js 15.5.29
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 11.6s
+   Linting and checking validity of types ...
+
+ ⚠ The Next.js plugin was not detected in your ESLint configuration. See https://nextjs.org/docs/app/api-reference/config/eslint#migrating-existing-config
+   Collecting page data ...
+   Generating static pages (0/3) ...
+ ✓ Generating static pages (3/3)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ƒ /                                    82.3 kB         337 kB
+├ ƒ /_not-found                            995 B         105 kB
+├ ƒ /about                               2.04 kB         138 kB
+├ ƒ /admin                                 515 B         411 kB
+├ ƒ /admin/analytics                       263 B         411 kB
+├ ƒ /admin/audit                           263 B         411 kB
+├ ƒ /admin/b2b                             263 B         411 kB
+├ ƒ /admin/certificates                    263 B         411 kB
+├ ƒ /admin/cms                             263 B         411 kB
+├ ƒ /admin/communities                     263 B         411 kB
+├ ƒ /admin/coupons                         263 B         411 kB
+├ ƒ /admin/courses                         263 B         411 kB
+├ ƒ /admin/crm                             263 B         411 kB
+├ ƒ /admin/events                          263 B         411 kB
+├ ƒ /admin/finance                         263 B         411 kB
+├ ƒ /admin/instructors/tasks               263 B         411 kB
+├ ƒ /admin/live-editor                     263 B         411 kB
+├ ƒ /admin/lms                             263 B         411 kB
+├ ƒ /admin/media                           263 B         411 kB
+├ ƒ /admin/memberships                     263 B         411 kB
+├ ƒ /admin/programs                        263 B         411 kB
+├ ƒ /admin/sellers                         263 B         411 kB
+├ ƒ /admin/settings                        263 B         411 kB
+├ ƒ /admin/support                         263 B         411 kB
+├ ƒ /admin/users                           263 B         411 kB
+├ ƒ /api/[...path]                         133 B         104 kB
+├ ƒ /api/revalidate                        133 B         104 kB
+├ ƒ /careers                             2.03 kB         138 kB
+├ ƒ /cart                                6.68 kB         145 kB
+├ ƒ /certificates/[code]                 2.03 kB         138 kB
+├ ƒ /certificates/verify                  5.4 kB         141 kB
+├ ƒ /community                           7.07 kB         143 kB
+├ ƒ /contact                             2.04 kB         138 kB
+├ ƒ /courses                             6.68 kB         142 kB
+├ ƒ /courses/[slug]                        212 B         142 kB
+├ ƒ /courses/[slug]/community            1.13 kB         148 kB
+├ ƒ /diplomas                            2.03 kB         138 kB
+├ ƒ /diplomas/[slug]                      2.4 kB         144 kB
+├ ƒ /events                              4.81 kB         140 kB
+├ ƒ /events/[slug]                       6.57 kB         142 kB
+├ ƒ /instructor                          16.2 kB         314 kB
+├ ƒ /instructor/courses/[courseId]       2.77 kB         292 kB
+├ ƒ /instructor/videos                   7.65 kB         139 kB
+├ ƒ /instructors                         2.04 kB         138 kB
+├ ƒ /learn/[slug]                         199 kB         478 kB
+├ ƒ /learning-paths                      2.03 kB         138 kB
+├ ƒ /learning-paths/[slug]                 212 B         142 kB
+├ ƒ /login                               7.15 kB         148 kB
+├ ƒ /membership/checkout-result          4.16 kB         140 kB
+├ ƒ /membership/sandbox-checkout         3.89 kB         139 kB
+├ ƒ /notifications                       3.81 kB         139 kB
+├ ƒ /org                                 7.31 kB         153 kB
+├ ƒ /partner-apply                       5.79 kB         273 kB
+├ ƒ /pricing                             5.34 kB         141 kB
+├ ƒ /privacy                             2.02 kB         138 kB
+├ ƒ /r/[code]                            3.58 kB         139 kB
+├ ƒ /recovery                            6.47 kB         147 kB
+├ ƒ /register                            8.04 kB         144 kB
+├ ƒ /security/passkey-setup              5.26 kB         146 kB
+├ ƒ /seller                              9.85 kB         155 kB
+├ ƒ /student                             19.1 kB         165 kB
+├ ƒ /student/settings                    7.22 kB         153 kB
+├ ƒ /support                             6.39 kB         145 kB
+└ ƒ /terms                               2.02 kB         138 kB
++ First Load JS shared by all             104 kB
+  ├ chunks/18-c3fda279b65b5438.js        46.9 kB
+  ├ chunks/87c73c54-09e1ba5c70e60a51.js  54.2 kB
+  └ other shared chunks (total)          2.58 kB
+
+
+ƒ Middleware                             34.5 kB
+
+ƒ  (Dynamic)  server-rendered on demand
+

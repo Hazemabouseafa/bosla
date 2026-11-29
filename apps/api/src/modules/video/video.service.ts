@@ -34,6 +34,26 @@ const ALLOWED_HLS_PATH_RE =
 const MAX_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 const PUBLIC_COVER_IMAGE_RE = /^cover-[a-z0-9-]+\.(jpg|png|webp|gif)$/i;
 
+export function detectVideoContainer(
+  header: Buffer,
+): 'mp4' | 'webm' | null {
+  if (header.byteLength < 12) return null;
+  // ISO Base Media File Format (MP4 / QuickTime MOV): 'ftyp' at byte offset 4..7
+  if (header.subarray(4, 8).toString('ascii') === 'ftyp') {
+    return 'mp4';
+  }
+  // WebM / Matroska EBML header: 0x1A 0x45 0xDF 0xA3
+  if (
+    header[0] === 0x1a &&
+    header[1] === 0x45 &&
+    header[2] === 0xdf &&
+    header[3] === 0xa3
+  ) {
+    return 'webm';
+  }
+  return null;
+}
+
 function detectImageFormat(buffer: Buffer): { ext: '.jpg' | '.png' | '.webp' | '.gif'; mimeType: string } | null {
   if (buffer.byteLength < 12) return null;
   if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
@@ -276,6 +296,34 @@ export class VideoService {
       this.storage.uploadTmpDir,
       session.tempFilePath,
     );
+
+    // AUD-SEC-14: Verify actual video container magic bytes before accepting upload
+    const headerBuf = Buffer.alloc(32);
+    const fd = await fs.open(tempAbsPath, 'r');
+    let bytesRead = 0;
+    try {
+      const readRes = await fd.read(headerBuf, 0, headerBuf.length, 0);
+      bytesRead = readRes.bytesRead;
+    } finally {
+      await fd.close();
+    }
+    const detectedVideoContainer = detectVideoContainer(headerBuf.subarray(0, bytesRead));
+    const expectsWebmOrMkv =
+      session.mimeType === 'video/webm' || session.mimeType === 'video/x-matroska';
+    if (
+      !detectedVideoContainer ||
+      (expectsWebmOrMkv && detectedVideoContainer !== 'webm') ||
+      (!expectsWebmOrMkv && detectedVideoContainer !== 'mp4')
+    ) {
+      await fs.rm(tempAbsPath, { force: true }).catch(() => {});
+      await this.prisma.videoUploadSession
+        .update({ where: { id: session.id }, data: { status: 'CANCELLED' } })
+        .catch(() => {});
+      throw new BadRequestException(
+        'محتوى ملف الفيديو لا يطابق صيغة فيديو صالحة (MP4 / MOV / WebM / MKV)',
+      );
+    }
+
     const destRelPath = session.safeFilename;
     const destAbsPath = this.storage.resolveSafeSubpath(this.storage.sourcesDir, destRelPath);
 
@@ -413,22 +461,23 @@ export class VideoService {
     }
 
     const course = lesson.section.courseVersion.course;
-    const isVersionPublished =
-      course.status === 'PUBLISHED' &&
+    const isCourseActivelyPublished =
+      course.status === 'PUBLISHED' && Boolean(course.publishedVersionId);
+    const isLessonInPublishedVersion =
       Boolean(course.publishedVersionId) &&
       course.publishedVersionId === lesson.section.courseVersion.id;
     const isOwnerOrAdmin =
       isAdminRole(params.userRole ?? undefined, params.userRoles) ||
       (Boolean(params.userId) && course.instructorId === params.userId);
 
-    if (!isVersionPublished && !isOwnerOrAdmin) {
+    if (!isLessonInPublishedVersion && !isOwnerOrAdmin) {
       const isCoInst = params.userId
         ? await this.membership.isUserAssignedInstructorForCourse(params.userId, course.id)
         : false;
       if (!isCoInst) {
         throw new ForbiddenException({
           code: 'COURSE_NOT_PUBLISHED',
-          message: 'هذا الكورس غير منشور بعد ولا يمكن عرض محتواه قبل الاعتماد والنشر',
+          message: 'هذا الدرس ما زال مسودة غير منشورة ولا يمكن عرضه قبل الاعتماد والنشر',
         });
       }
     }
@@ -438,7 +487,8 @@ export class VideoService {
       userRole: params.userRole ?? null,
       userRoles: params.userRoles,
       courseId: course.id,
-      isLessonFreePreview: isVersionPublished ? lesson.isFreePreview : false,
+      isLessonFreePreview:
+        isCourseActivelyPublished && isLessonInPublishedVersion ? lesson.isFreePreview : false,
     });
 
     if (!access.allowed && !isOwnerOrAdmin) {
@@ -596,13 +646,18 @@ export class VideoService {
     }
 
     const course = lesson.section.courseVersion.course;
-    const isVersionPublished =
-      course.status === 'PUBLISHED' &&
+    const isCourseActivelyPublished =
+      course.status === 'PUBLISHED' && Boolean(course.publishedVersionId);
+    const isLessonInPublishedVersion =
       Boolean(course.publishedVersionId) &&
       course.publishedVersionId === lesson.section.courseVersion.id;
 
     if (payload.userId === 'visitor') {
-      if (!isVersionPublished || (!lesson.isFreePreview && !course.isFree)) {
+      if (
+        !isCourseActivelyPublished ||
+        !isLessonInPublishedVersion ||
+        (!lesson.isFreePreview && !course.isFree)
+      ) {
         throw new ForbiddenException('تم إلغاء صلاحية تشغيل هذا المحتوى للزوار');
       }
     } else {
@@ -613,13 +668,13 @@ export class VideoService {
       const isOwnerOrAdmin =
         isAdminRole(user.role, resolvedAccess.roles) || course.instructorId === user.id;
 
-      if (!isVersionPublished && !isOwnerOrAdmin) {
+      if (!isLessonInPublishedVersion && !isOwnerOrAdmin) {
         const isCoInst = await this.membership.isUserAssignedInstructorForCourse(
           user.id,
           course.id,
         );
         if (!isCoInst) {
-          throw new ForbiddenException('هذا الكورس غير منشور بعد');
+          throw new ForbiddenException('هذا الدرس مسودة غير منشورة بعد');
         }
       }
 
@@ -628,7 +683,8 @@ export class VideoService {
         userRole: user.role,
         userRoles: resolvedAccess.roles,
         courseId: course.id,
-        isLessonFreePreview: isVersionPublished ? lesson.isFreePreview : false,
+        isLessonFreePreview:
+          isCourseActivelyPublished && isLessonInPublishedVersion ? lesson.isFreePreview : false,
       });
       if (!access.allowed && !isOwnerOrAdmin) {
         throw new ForbiddenException('انتهت صلاحية العضوية أو الوصول لهذا المحتوى');
@@ -1036,11 +1092,42 @@ export class VideoService {
       throw new ForbiddenException('لا تملك صلاحية إعادة تجهيز هذا الفيديو');
     }
 
-    const result = await runLocalHlsTranscode({
-      prisma: this.prisma,
-      storage: this.storage,
-      videoAssetId: asset.id,
+    await this.prisma.videoAsset.update({
+      where: { id: asset.id },
+      data: {
+        status: 'QUEUED',
+        processingProgress: 0,
+        processingError: null,
+      },
     });
+
+    const jobId = await this.redis.enqueueVideoTranscode({
+      videoAssetId: asset.id,
+      sourcePath: asset.sourcePath,
+      instructorId: asset.instructorId,
+    });
+
+    await this.prisma.videoAsset.update({
+      where: { id: asset.id },
+      data: { processingJobId: jobId },
+    });
+
+    let result: Record<string, unknown>;
+    if (jobId && jobId.startsWith('local-queued-')) {
+      result = await runLocalHlsTranscode({
+        prisma: this.prisma,
+        storage: this.storage,
+        videoAssetId: asset.id,
+      });
+    } else {
+      result = {
+        queued: true,
+        videoAssetId: asset.id,
+        status: 'QUEUED',
+        jobId,
+        durationSeconds: asset.durationSeconds,
+      };
+    }
 
     await this.audit.log({
       actorId: params.actorId,
@@ -1049,8 +1136,9 @@ export class VideoService {
       entityType: 'VideoAsset',
       entityId: asset.id,
       metadata: {
-        status: result.status,
-        durationSeconds: result.durationSeconds,
+        status: String(result.status || 'QUEUED'),
+        jobId,
+        durationSeconds: Number(result.durationSeconds ?? asset.durationSeconds ?? 0),
       },
     });
 

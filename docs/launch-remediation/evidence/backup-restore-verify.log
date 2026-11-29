@@ -1,0 +1,31 @@
+(node:19820) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `Antigravity --trace-deprecation ...` to show where the warning was created)
+{
+  "verifiedAt": "2026-11-28T18:37:21.127Z",
+  "status": "PASSED",
+  "database": {
+    "source": {
+      "users": 16,
+      "courses": 4,
+      "membershipPlans": 2,
+      "categories": 9
+    },
+    "restored": {
+      "users": 16,
+      "courses": 4,
+      "membershipPlans": 2,
+      "categories": 9
+    },
+    "artifactBytes": 5945,
+    "sha256": "69b2cd3d8e2923faa44f775e296e7055ec7dfc1ed4989f9805d2aa8ffc7caf15",
+    "durationMs": 7636
+  },
+  "mediaHls": {
+    "archiveBytes": 4642,
+    "sha256": "f7627b339eaf4694c6debf4fe5a75422a67ac739b097e91083ae96bfae47a48a",
+    "restoredFileCount": 4,
+    "uploadsTmpExcluded": true,
+    "hlsMasterAndSegmentHashVerified": true,
+    "attachmentHashVerified": true
+  }
+}

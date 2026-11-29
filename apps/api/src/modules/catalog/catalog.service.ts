@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { normalizePhoneToE164, rankSpecializationDomains } from '@bosla/shared';
+import { type BoslaLocale, normalizeBoslaLocale, normalizePhoneToE164, rankSpecializationDomains } from '@bosla/shared';
 import { PrismaService } from '../../core/prisma.service';
 
 const PARTNERSHIP_INTEREST_LABELS: Record<string, string> = {
@@ -20,7 +20,9 @@ export class CatalogService {
     });
   }
 
-  async getHomeBundle() {
+  async getHomeBundle(rawLocale: string = 'ar') {
+    const locale: BoslaLocale = normalizeBoslaLocale(rawLocale);
+    const visibilityKey = locale === 'en' ? 'section_visibility_en' : 'section_visibility';
     const [
       homePage,
       categories,
@@ -33,6 +35,7 @@ export class CatalogService {
       faqs,
       platformSetting,
       sectionVisibilitySetting,
+      fallbackVisibilitySetting,
       plans,
       domains,
       questions,
@@ -45,7 +48,7 @@ export class CatalogService {
         include: {
           category: true,
           instructor: {
-            select: { id: true, fullName: true, headlineAr: true, avatarUrl: true },
+            select: { id: true, fullName: true, headlineAr: true, headlineEn: true, avatarUrl: true },
           },
           publishedVersion: {
             include: {
@@ -67,7 +70,7 @@ export class CatalogService {
               course: {
                 include: {
                   publishedVersion: {
-                    select: { titleAr: true, thumbnailUrl: true, durationMinutes: true },
+                    select: { titleAr: true, titleEn: true, thumbnailUrl: true, durationMinutes: true },
                   },
                 },
               },
@@ -85,7 +88,7 @@ export class CatalogService {
               course: {
                 include: {
                   publishedVersion: {
-                    select: { titleAr: true, thumbnailUrl: true, durationMinutes: true },
+                    select: { titleAr: true, titleEn: true, thumbnailUrl: true, durationMinutes: true },
                   },
                 },
               },
@@ -100,7 +103,9 @@ export class CatalogService {
           id: true,
           fullName: true,
           headlineAr: true,
+          headlineEn: true,
           bioAr: true,
+          bioEn: true,
           avatarUrl: true,
           createdAt: true,
           instructorProfile: {
@@ -120,6 +125,7 @@ export class CatalogService {
               publishedVersion: {
                 select: {
                   titleAr: true,
+                  titleEn: true,
                   thumbnailUrl: true,
                   durationMinutes: true,
                 },
@@ -145,6 +151,7 @@ export class CatalogService {
         orderBy: { sortOrder: 'asc' },
       }),
       this.prisma.siteSetting.findUnique({ where: { key: 'platform' } }),
+      this.prisma.siteSetting.findUnique({ where: { key: visibilityKey } }),
       this.prisma.siteSetting.findUnique({ where: { key: 'section_visibility' } }),
       this.prisma.membershipPlan.findMany({
         where: { isActive: true, isVisible: true },
@@ -165,7 +172,7 @@ export class CatalogService {
                       slug: true,
                       status: true,
                       isFree: true,
-                      publishedVersion: { select: { titleAr: true } },
+                      publishedVersion: { select: { titleAr: true, titleEn: true } },
                     },
                   },
                 },
@@ -179,7 +186,7 @@ export class CatalogService {
         where: { status: 'PUBLISHED' },
         include: {
           instructor: {
-            select: { id: true, fullName: true, headlineAr: true, avatarUrl: true },
+            select: { id: true, fullName: true, headlineAr: true, headlineEn: true, avatarUrl: true },
           },
         },
         orderBy: [{ featuredOrder: 'asc' }, { startsAt: 'asc' }],
@@ -224,7 +231,9 @@ export class CatalogService {
       partners,
       faqs,
       settings: platformSetting?.value ?? null,
-      sectionVisibility: (sectionVisibilitySetting?.value as Record<string, boolean> | null) ?? null,
+      sectionVisibility:
+        ((sectionVisibilitySetting?.value ??
+          fallbackVisibilitySetting?.value) as Record<string, boolean> | null) ?? null,
       plans,
       specialization: {
         questions,
@@ -233,11 +242,38 @@ export class CatalogService {
     };
   }
 
-  async getPublicSectionVisibility(): Promise<Record<string, boolean>> {
-    const row = await this.prisma.siteSetting.findUnique({
-      where: { key: 'section_visibility' },
-    });
-    return (row?.value as Record<string, boolean> | null) ?? {};
+  async getPublicSectionVisibility(rawLocale: string = 'ar'): Promise<Record<string, boolean>> {
+    const locale = normalizeBoslaLocale(rawLocale);
+    const visibilityKey = locale === 'en' ? 'section_visibility_en' : 'section_visibility';
+    const [rows, publishedHome] = await Promise.all([
+      this.prisma.siteSetting
+        .findMany({ where: { key: { in: [visibilityKey, 'section_visibility'] } } })
+        .catch(() => []),
+      this.prisma.siteLayoutRevision
+        .findFirst({
+          where: { pageKey: 'home', locale, status: 'PUBLISHED' },
+          orderBy: { versionNumber: 'desc' },
+        })
+        .catch(() => null),
+    ]);
+    const exact = rows.find((r) => r.key === visibilityKey);
+    const fallback = rows.find((r) => r.key === 'section_visibility');
+    const base = { ...((exact?.value ?? fallback?.value ?? {}) as Record<string, boolean>) };
+    const cfg = publishedHome?.config as Record<string, any> | undefined;
+    if (cfg && Array.isArray(cfg.sections)) {
+      const byId = new Map<string, boolean>(
+        cfg.sections.map((s: any) => [String(s.id), Boolean(s.visible)]),
+      );
+      if (byId.has('courses')) base.courses = Boolean(byId.get('courses'));
+      if (byId.has('pricing')) base.memberships = Boolean(byId.get('pricing'));
+      if (byId.has('trainers')) base.instructors = Boolean(byId.get('trainers'));
+      if (byId.has('testimonials')) base.testimonials = Boolean(byId.get('testimonials'));
+      if (byId.has('partners')) base.partners = Boolean(byId.get('partners'));
+      if (byId.has('faq')) base.faqs = Boolean(byId.get('faq'));
+      if (byId.has('contact')) base.footerCta = Boolean(byId.get('contact'));
+    }
+    base.hero = true;
+    return base;
   }
 
   async getHomepageCourses() {
@@ -270,6 +306,7 @@ export class CatalogService {
               id: true,
               slug: true,
               nameAr: true,
+              nameEn: true,
               sortOrder: true,
             },
           },
@@ -278,13 +315,18 @@ export class CatalogService {
               id: true,
               fullName: true,
               headlineAr: true,
+              headlineEn: true,
               avatarUrl: true,
             },
           },
           publishedVersion: {
             select: {
               titleAr: true,
+              titleEn: true,
               subtitleAr: true,
+              subtitleEn: true,
+              descriptionAr: true,
+              descriptionEn: true,
               thumbnailUrl: true,
               coverFocalX: true,
               coverFocalY: true,
@@ -307,9 +349,11 @@ export class CatalogService {
         select: {
           id: true,
           nameAr: true,
+          nameEn: true,
           logoUrl: true,
           websiteUrl: true,
           descriptionAr: true,
+          descriptionEn: true,
         },
         orderBy: { sortOrder: 'asc' },
       }),
@@ -342,16 +386,26 @@ export class CatalogService {
         featuredOrder: c.featuredOrder,
         publishedAt: c.publishedAt,
         category: c.category
-          ? { id: c.category.id, slug: c.category.slug, nameAr: c.category.nameAr }
+          ? {
+              id: c.category.id,
+              slug: c.category.slug,
+              nameAr: c.category.nameAr,
+              nameEn: c.category.nameEn,
+            }
           : null,
         instructor: {
           id: c.instructor.id,
           fullName: c.instructor.fullName,
           headlineAr: c.instructor.headlineAr,
+          headlineEn: c.instructor.headlineEn,
           avatarUrl: c.instructor.avatarUrl,
         },
         titleAr: c.publishedVersion!.titleAr,
+        titleEn: c.publishedVersion!.titleEn,
         subtitleAr: c.publishedVersion!.subtitleAr,
+        subtitleEn: c.publishedVersion!.subtitleEn,
+        descriptionAr: c.publishedVersion!.descriptionAr,
+        descriptionEn: c.publishedVersion!.descriptionEn,
         thumbnailUrl: c.publishedVersion!.thumbnailUrl,
         coverFocalX: c.publishedVersion!.coverFocalX,
         coverFocalY: c.publishedVersion!.coverFocalY,
@@ -365,7 +419,7 @@ export class CatalogService {
 
     const categoryMap = new Map<
       string,
-      { id: string; slug: string; nameAr: string; sortOrder: number }
+      { id: string; slug: string; nameAr: string; nameEn: string | null; sortOrder: number }
     >();
     for (const row of sorted) {
       if (row.category && !categoryMap.has(row.category.id)) {
@@ -375,7 +429,7 @@ export class CatalogService {
 
     const categories = Array.from(categoryMap.values())
       .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map(({ id, slug, nameAr }) => ({ id, slug, nameAr }));
+      .map(({ id, slug, nameAr, nameEn }) => ({ id, slug, nameAr, nameEn }));
 
     const uniqueInstructorIds = new Set(courses.map((c) => c.instructor.id));
 
@@ -407,7 +461,13 @@ export class CatalogService {
       include: {
         category: true,
         instructor: {
-          select: { id: true, fullName: true, headlineAr: true, avatarUrl: true },
+          select: {
+            id: true,
+            fullName: true,
+            headlineAr: true,
+            headlineEn: true,
+            avatarUrl: true,
+          },
         },
         publishedVersion: {
           include: {
@@ -416,7 +476,14 @@ export class CatalogService {
               include: {
                 lessons: {
                   orderBy: { sortOrder: 'asc' },
-                  select: { id: true, titleAr: true, durationSeconds: true, type: true, isFreePreview: true },
+                  select: {
+                    id: true,
+                    titleAr: true,
+                    titleEn: true,
+                    durationSeconds: true,
+                    type: true,
+                    isFreePreview: true,
+                  },
                 },
               },
             },
@@ -435,7 +502,9 @@ export class CatalogService {
           const term = query.search!.trim().toLowerCase();
           return (
             c.publishedVersion?.titleAr.toLowerCase().includes(term) ||
+            Boolean(c.publishedVersion?.titleEn?.toLowerCase().includes(term)) ||
             c.publishedVersion?.descriptionAr.toLowerCase().includes(term) ||
+            Boolean(c.publishedVersion?.descriptionEn?.toLowerCase().includes(term)) ||
             c.instructor.fullName.toLowerCase().includes(term)
           );
         })
@@ -454,12 +523,26 @@ export class CatalogService {
       include: {
         category: true,
         instructor: {
-          select: { id: true, fullName: true, headlineAr: true, bioAr: true, avatarUrl: true },
+          select: {
+            id: true,
+            fullName: true,
+            headlineAr: true,
+            headlineEn: true,
+            bioAr: true,
+            bioEn: true,
+            avatarUrl: true,
+          },
         },
         instructorAssignments: {
           include: {
             instructor: {
-              select: { id: true, fullName: true, headlineAr: true, avatarUrl: true },
+              select: {
+                id: true,
+                fullName: true,
+                headlineAr: true,
+                headlineEn: true,
+                avatarUrl: true,
+              },
             },
           },
           orderBy: { isPrimary: 'desc' },
@@ -478,7 +561,9 @@ export class CatalogService {
                     id: true,
                     stableKey: true,
                     titleAr: true,
+                    titleEn: true,
                     descriptionAr: true,
+                    descriptionEn: true,
                     type: true,
                     isFreePreview: true,
                     durationSeconds: true,
@@ -504,11 +589,11 @@ export class CatalogService {
         },
         learningPathLinks: {
           where: { learningPath: { status: 'PUBLISHED' } },
-          include: { learningPath: { select: { id: true, slug: true, titleAr: true } } },
+          include: { learningPath: { select: { id: true, slug: true, titleAr: true, titleEn: true } } },
         },
         diplomaLinks: {
           where: { diploma: { status: 'PUBLISHED' } },
-          include: { diploma: { select: { id: true, slug: true, titleAr: true } } },
+          include: { diploma: { select: { id: true, slug: true, titleAr: true, titleEn: true } } },
         },
       },
     });
@@ -551,7 +636,7 @@ export class CatalogService {
                 isFree: true,
                 difficulty: true,
                 publishedVersion: {
-                  select: { titleAr: true, subtitleAr: true, thumbnailUrl: true, durationMinutes: true },
+                  select: { titleAr: true, titleEn: true, subtitleAr: true, subtitleEn: true, thumbnailUrl: true, durationMinutes: true },
                 },
               },
             },
@@ -568,7 +653,7 @@ export class CatalogService {
       include: {
         instructorAssignments: {
           include: {
-            instructor: { select: { id: true, fullName: true, headlineAr: true, avatarUrl: true } },
+            instructor: { select: { id: true, fullName: true, headlineAr: true, headlineEn: true, avatarUrl: true } },
           },
           orderBy: { isPrimary: 'desc' },
         },
@@ -581,8 +666,11 @@ export class CatalogService {
                 publishedVersion: {
                   select: {
                     titleAr: true,
+                    titleEn: true,
                     subtitleAr: true,
+                    subtitleEn: true,
                     descriptionAr: true,
+                    descriptionEn: true,
                     thumbnailUrl: true,
                     durationMinutes: true,
                   },
@@ -611,7 +699,7 @@ export class CatalogService {
                 status: true,
                 isFree: true,
                 publishedVersion: {
-                  select: { titleAr: true, thumbnailUrl: true, durationMinutes: true },
+                  select: { titleAr: true, titleEn: true, thumbnailUrl: true, durationMinutes: true },
                 },
               },
             },
@@ -629,7 +717,7 @@ export class CatalogService {
       include: {
         instructorAssignments: {
           include: {
-            instructor: { select: { id: true, fullName: true, headlineAr: true, avatarUrl: true } },
+            instructor: { select: { id: true, fullName: true, headlineAr: true, headlineEn: true, avatarUrl: true } },
           },
           orderBy: { isPrimary: 'desc' },
         },
@@ -642,8 +730,11 @@ export class CatalogService {
                 publishedVersion: {
                   select: {
                     titleAr: true,
+                    titleEn: true,
                     subtitleAr: true,
+                    subtitleEn: true,
                     descriptionAr: true,
+                    descriptionEn: true,
                     thumbnailUrl: true,
                     durationMinutes: true,
                   },
@@ -684,7 +775,7 @@ export class CatalogService {
                   select: {
                     slug: true,
                     status: true,
-                    publishedVersion: { select: { titleAr: true } },
+                    publishedVersion: { select: { titleAr: true, titleEn: true } },
                   },
                 },
               },
@@ -819,13 +910,6 @@ export class CatalogService {
     };
   }
 
-  async listPublishedCareers() {
-    return this.prisma.careerOpportunity.findMany({
-      where: { isPublished: true },
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
-    });
-  }
-
   async getInstructorPublicProfile(id: string) {
     const instructor = await this.prisma.user.findUnique({
       where: { id },
@@ -833,7 +917,9 @@ export class CatalogService {
         id: true,
         fullName: true,
         headlineAr: true,
+        headlineEn: true,
         bioAr: true,
+        bioEn: true,
         avatarUrl: true,
         role: true,
         status: true,
@@ -851,11 +937,13 @@ export class CatalogService {
             isFree: true,
             priceCents: true,
             currency: true,
-            category: { select: { nameAr: true } },
+            category: { select: { nameAr: true, nameEn: true } },
             publishedVersion: {
               select: {
                 titleAr: true,
+                titleEn: true,
                 subtitleAr: true,
+                subtitleEn: true,
                 thumbnailUrl: true,
                 coverFocalX: true,
                 coverFocalY: true,

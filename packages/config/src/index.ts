@@ -12,8 +12,8 @@ const envSchema = z.object({
   COOKIE_DOMAIN: z.string().optional(),
   COOKIE_SECURE: z
     .string()
-    .transform((v) => v === 'true')
-    .default('false'),
+    .default('false')
+    .transform((v) => v === 'true'),
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
   WEBAUTHN_RP_NAME: z.string().default('BOSLA Academy'),
   WEBAUTHN_RP_ID: z.string().default('localhost'),
@@ -22,8 +22,8 @@ const envSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
   ALLOW_TEST_GOOGLE_TOKENS: z
     .string()
-    .transform((v) => v === 'true')
-    .default('false'),
+    .default('false')
+    .transform((v) => v === 'true'),
   PAYMOB_MODE: z.enum(['sandbox', 'live']).default('sandbox'),
   PAYMOB_API_KEY: z.string().optional().default(''),
   PAYMOB_SECRET_KEY: z.string().optional().default(''),
@@ -52,4 +52,74 @@ export type AppEnv = z.infer<typeof envSchema>;
 
 export function parseEnv(raw: Record<string, string | undefined> = process.env): AppEnv {
   return envSchema.parse(raw);
+}
+
+const KNOWN_DEV_PLACEHOLDERS = new Set([
+  'dev_only_replace_with_64_char_random_secret_for_production_use',
+  'dev_only_replace_with_64_char_random_pepper_for_recovery_codes',
+  'dev_only_replace_with_64_char_random_secret_for_hls_playback',
+  'dev_only_replace_with_64_char_random_secret_for_sessions',
+  'bosla_test_google_secret',
+  'bosla-paymob-master-encryption-key-2026',
+  'bosla_default_gateway_encryption_key_32_chars_min',
+  'bosla-oauth-state-secret-2026',
+  'bosla-integrations-encryption-key-2026',
+  'bosla_sandbox_hmac_secret',
+]);
+
+function isUnsafeProductionSecret(val: string | undefined, minLen = 32): boolean {
+  const trimmed = (val || '').trim();
+  if (trimmed.length < minLen) return true;
+  if (KNOWN_DEV_PLACEHOLDERS.has(trimmed)) return true;
+  if (trimmed.startsWith('dev_only_replace_with_')) return true;
+  return false;
+}
+
+/**
+ * Validates critical runtime security configuration when `NODE_ENV === 'production'`.
+ * Never includes secret values in thrown messages.
+ */
+export function assertProductionSecurityEnv(
+  raw: Record<string, string | undefined> = process.env,
+): void {
+  if (raw.NODE_ENV !== 'production') {
+    return;
+  }
+
+  const failures: string[] = [];
+
+  if (raw.COOKIE_SECURE !== 'true') {
+    failures.push('COOKIE_SECURE must be explicitly set to "true" in production');
+  }
+  if (raw.ALLOW_TEST_GOOGLE_TOKENS === 'true') {
+    failures.push('ALLOW_TEST_GOOGLE_TOKENS must not be enabled in production');
+  }
+  if (raw.ALLOW_INMEMORY_REDIS === 'true') {
+    failures.push('ALLOW_INMEMORY_REDIS must not be enabled in production');
+  }
+
+  for (const keyName of ['SESSION_SECRET', 'RECOVERY_CODE_PEPPER', 'PLAYBACK_TOKEN_SECRET'] as const) {
+    if (isUnsafeProductionSecret(raw[keyName], 32)) {
+      failures.push(`${keyName} must be set to a unique random secret (>= 32 chars) in production`);
+    }
+  }
+
+  for (const encKey of [
+    'PAYMOB_CONFIG_ENCRYPTION_KEY',
+    'PAYMENT_GATEWAY_ENCRYPTION_KEY',
+    'INTEGRATION_CONFIG_ENCRYPTION_KEY',
+  ] as const) {
+    const value = raw[encKey];
+    if (value !== undefined && value.trim().length > 0 && isUnsafeProductionSecret(value, 16)) {
+      failures.push(`${encKey} must not use a development/example secret or < 16 chars`);
+    }
+  }
+
+  if (raw.PAYMOB_HMAC_SECRET && isUnsafeProductionSecret(raw.PAYMOB_HMAC_SECRET, 16)) {
+    failures.push('PAYMOB_HMAC_SECRET must not use a sandbox placeholder in production');
+  }
+
+  if (failures.length > 0) {
+    throw new Error(`Production security configuration error:\n- ${failures.join('\n- ')}`);
+  }
 }

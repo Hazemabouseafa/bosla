@@ -62,6 +62,7 @@ export const PERMISSION_CODES = [
   'membership.grant',
   'recommendations.manage',
   'careers.manage',
+  'careers.applications.manage',
 
   // Student Learning
   'learning.access',
@@ -134,6 +135,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<SystemRoleCode, PermissionCode[]> 
     'certificates.revoke',
     'recommendations.manage',
     'careers.manage',
+    'careers.applications.manage',
     'events.manage',
     'community.moderate',
     'orders.read',

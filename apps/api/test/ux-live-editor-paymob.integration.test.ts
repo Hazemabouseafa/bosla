@@ -578,4 +578,126 @@ describe('BOSLA UX Overhaul — Video Recovery, 4-Step Course APIs, Live Editor 
     expect(auditDump).not.toContain(rawApiKey);
     expect(auditDump).not.toContain(rawHmac);
   });
+
+  it('Slice 4 (Modular Live Editor & Bilingual Preferences): persists sections add/reorder/hide/delete/singleton lock, bilingual translationReport, and PATCH /auth/preferences', async () => {
+    // 1. Fetch latest live-editor state (after Slice 2 rollback)
+    const stateRes = await admin.agent
+      .get('/api/v1/admin/live-editor/state?pageKey=home')
+      .expect(200);
+    const baseState = stateRes.body;
+    expect(Array.isArray(baseState.draftConfig.sections)).toBe(true);
+    expect(baseState.draftConfig.sections.length).toBeGreaterThanOrEqual(8);
+    expect(baseState.translationReport).toBeTruthy();
+
+    // 2. Add a second hero (should be deduplicated by singleton lock), add a custom text_block, hide pricing without clearing titleAr, reorder sections, and add deletedSectionIds
+    const customSectionId = 'sec-text-custom-field-guide';
+    const nextSections = [
+      ...baseState.draftConfig.sections,
+      {
+        id: 'hero-duplicate-attempt',
+        type: 'hero',
+        visible: true,
+        order: 99,
+        lockedOrder: true,
+        singleton: true,
+        data: { titleAr: 'بطل مكرر ممنوع' },
+      },
+      {
+        id: customSectionId,
+        type: 'text_block',
+        visible: true,
+        order: 2,
+        data: {
+          badgeAr: 'دليل عملي',
+          badgeEn: 'Field Guide',
+          titleAr: 'قسم مخصص <script>xss()</script>',
+          titleEn: 'Custom Field Section',
+          bodyAr: 'محتوى عربي مخصص',
+          bodyEn: 'Custom English Content',
+        },
+      },
+    ].map((sec: any) =>
+      sec.id === 'pricing'
+        ? { ...sec, visible: false, order: 50 }
+        : sec,
+    );
+
+    const saveModularRes = await admin.agent
+      .put('/api/v1/admin/live-editor/draft')
+      .set('X-CSRF-Token', admin.csrf)
+      .send({
+        pageKey: 'home',
+        baseVersion: baseState.currentDraftVersion,
+        summaryAr: 'اختبار الأقسام المعيارية والترجمة الإنجليزية',
+        config: {
+          ...baseState.draftConfig,
+          hero: {
+            ...baseState.draftConfig.hero,
+            titleEn: 'BOSLA Field Leadership Academy',
+            subtitleEn: 'Practical veterinary and agricultural mastery.',
+          },
+          pricing: {
+            ...baseState.draftConfig.pricing,
+            visible: false,
+            titleAr: 'عنوان الأسعار المحفوظ أثناء الإخفاء',
+          },
+          sections: nextSections,
+          deletedSectionIds: ['legacy-removed-sec'],
+        },
+      })
+      .expect(200);
+
+    const savedModular = saveModularRes.body.draft.config;
+    const heroSections = savedModular.sections.filter((s: any) => s.type === 'hero');
+    expect(heroSections.length).toBe(1); // singleton lock enforced on server
+    const savedCustom = savedModular.sections.find((s: any) => s.id === customSectionId);
+    expect(savedCustom).toBeTruthy();
+    expect(savedCustom.data.titleAr).toBe('قسم مخصص'); // XSS stripped
+    expect(savedCustom.data.titleEn).toBe('Custom Field Section');
+    expect(savedModular.pricing.visible).toBe(false);
+    expect(savedModular.pricing.titleAr).toBe('عنوان الأسعار المحفوظ أثناء الإخفاء');
+    expect(savedModular.deletedSectionIds).toContain('legacy-removed-sec');
+
+    // Publish modular draft & verify public payload
+    await admin.agent
+      .post('/api/v1/admin/live-editor/publish')
+      .set('X-CSRF-Token', admin.csrf)
+      .send({
+        pageKey: 'home',
+        baseVersion: saveModularRes.body.draft.versionNumber,
+        summaryAr: 'نشر الأقسام المخصصة',
+      })
+      .expect(201);
+
+    const publicRes = await request(app.getHttpServer())
+      .get('/api/v1/catalog/live-layout?pageKey=home')
+      .expect(200);
+    expect(publicRes.body.layout.hero.titleEn).toBe('BOSLA Field Leadership Academy');
+    expect(publicRes.body.layout.sections.some((s: any) => s.id === customSectionId)).toBe(true);
+
+    // 3. Student updates preferredLocale via PATCH /auth/preferences & unauthenticated fails cleanly
+    await request(app.getHttpServer())
+      .patch('/api/v1/auth/preferences')
+      .send({ preferredLocale: 'en' })
+      .expect(401);
+
+    const prefEnRes = await student.agent
+      .patch('/api/v1/auth/preferences')
+      .set('X-CSRF-Token', student.csrf)
+      .send({ preferredLocale: 'en' })
+      .expect(200);
+    expect(prefEnRes.body.preferredLocale).toBe('en');
+
+    const meRes = await student.agent
+      .get('/api/v1/auth/me')
+      .expect(200);
+    expect(meRes.body.user.preferredLocale).toBe('en');
+
+    const prefArRes = await student.agent
+      .patch('/api/v1/auth/preferences')
+      .set('X-CSRF-Token', student.csrf)
+      .send({ preferredLocale: 'ar' })
+      .expect(200);
+    expect(prefArRes.body.preferredLocale).toBe('ar');
+  });
 });

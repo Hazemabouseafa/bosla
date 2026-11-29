@@ -4,7 +4,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowDown, ArrowLeft } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
+import { useI18n } from '@/i18n/I18nProvider';
+import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
 
 export type HeroCollectionTarget = 'ALL' | 'COURSES' | 'PATHS' | 'DIPLOMAS';
 
@@ -30,6 +32,7 @@ export interface BoslaHeroEditorialProps {
   primaryCtaHref: string;
   secondaryCtaLabelAr: string;
   secondaryCtaHref: string;
+  scrollHintAr?: string | null;
   motionPaused: boolean;
   storyItems?: HomeStoryCardItem[];
   heroVideoDesktopUrl?: string | null;
@@ -59,13 +62,14 @@ function easeInOutCubic(t: number): number {
 }
 
 export function BoslaHeroEditorial({
-  badgeAr: _badgeAr,
+  badgeAr,
   titleAr,
   subtitleAr,
   primaryCtaLabelAr,
   primaryCtaHref,
   secondaryCtaLabelAr,
   secondaryCtaHref,
+  scrollHintAr,
   motionPaused,
   heroVideoDesktopUrl,
   heroVideoMobileUrl,
@@ -78,6 +82,10 @@ export function BoslaHeroEditorial({
   onJumpToCatalog,
   onSelectSectionInEditor,
 }: BoslaHeroEditorialProps) {
+  const { locale: uiLocale, t } = useI18n();
+  const { editorContentLocale } = useBoslaLiveTheme();
+  const isEn = (editorContentLocale ?? uiLocale) === 'en';
+  const DirectionArrow = isEn ? ArrowRight : ArrowLeft;
   const rootSectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const heroCopyRef = useRef<HTMLDivElement>(null);
@@ -102,7 +110,8 @@ export function BoslaHeroEditorial({
   const shouldReduceMotion = motionPaused || osReducedMotion;
 
   const isSecondaryAnchor = secondaryCtaHref.startsWith('#');
-  const resolvedPrimaryLabel = primaryCtaLabelAr?.trim() || 'استكشف الكورسات';
+  const resolvedPrimaryLabel =
+    primaryCtaLabelAr?.trim() || (isEn ? 'Explore Courses' : 'استكشف الكورسات');
   const primaryHrefTrimmed = (primaryCtaHref || '#courses-showcase').trim();
 
   useEffect(() => {
@@ -137,7 +146,7 @@ export function BoslaHeroEditorial({
         ? 'min-h-[44px] sm:min-h-[46px] px-5 sm:px-6 text-xs sm:text-sm'
         : 'min-h-[46px] px-6 text-sm'
     } items-center justify-center gap-2 rounded-xl bg-[var(--bosla-color-purple-royal)] font-extrabold text-[var(--bosla-color-white)] transition-colors hover:bg-[var(--bosla-color-purple-support)] cursor-pointer shadow-sm`;
-    const IconComp = compact ? ArrowDown : ArrowLeft;
+    const IconComp = compact ? ArrowDown : DirectionArrow;
     const isCatalogAnchor =
       !primaryHrefTrimmed || primaryHrefTrimmed === '#courses-showcase' || primaryHrefTrimmed === '/';
     if (isCatalogAnchor) {
@@ -145,6 +154,7 @@ export function BoslaHeroEditorial({
         <button
           id="hero-primary-cta"
           type="button"
+          data-bosla-live-field="hero.primaryCtaLabel"
           tabIndex={inactive ? -1 : undefined}
           onClick={(e) => {
             e.stopPropagation();
@@ -162,6 +172,7 @@ export function BoslaHeroEditorial({
         <a
           id="hero-primary-cta"
           href={primaryHrefTrimmed}
+          data-bosla-live-field="hero.primaryCtaLabel"
           tabIndex={inactive ? -1 : undefined}
           onClick={(e) => e.stopPropagation()}
           className={cls}
@@ -175,6 +186,7 @@ export function BoslaHeroEditorial({
       <Link
         id="hero-primary-cta"
         href={primaryHrefTrimmed}
+        data-bosla-live-field="hero.primaryCtaLabel"
         tabIndex={inactive ? -1 : undefined}
         onClick={(e) => e.stopPropagation()}
         className={cls}
@@ -193,6 +205,7 @@ export function BoslaHeroEditorial({
       return (
         <a
           href={secondaryCtaHref}
+          data-bosla-live-field="hero.secondaryCtaLabel"
           tabIndex={inactive ? -1 : undefined}
           onClick={(e) => e.stopPropagation()}
           className={cls}
@@ -204,6 +217,7 @@ export function BoslaHeroEditorial({
     return (
       <Link
         href={secondaryCtaHref}
+        data-bosla-live-field="hero.secondaryCtaLabel"
         tabIndex={inactive ? -1 : undefined}
         onClick={(e) => e.stopPropagation()}
         className={cls}
@@ -402,7 +416,11 @@ export function BoslaHeroEditorial({
     };
   }, [activeVideoSrc, shouldReduceMotion]);
 
-  const resolvedAlt = posterAltAr?.trim() || 'بوابة أكاديمية بوصلة للتأهيل التطبيقي';
+  const resolvedAlt =
+    posterAltAr?.trim() ||
+    (isEn
+      ? 'BOSLA Academy Applied Training Threshold'
+      : 'بوابة أكاديمية بوصلة للتأهيل التطبيقي');
   const safeFocalX = clamp(Number.isFinite(Number(focalX)) ? Number(focalX) : 50, 0, 100);
   const safeFocalY = clamp(Number.isFinite(Number(focalY)) ? Number(focalY) : 20, 0, 100);
   const mediaInlineStyle: React.CSSProperties = !isMobileViewport
@@ -422,16 +440,30 @@ export function BoslaHeroEditorial({
         id="hero-stage"
         ref={rootSectionRef}
         onClick={() => onSelectSectionInEditor?.()}
-        aria-label="الواجهة الرئيسية واستعراض بوابة الأكاديمية"
+        aria-label={isEn ? 'BOSLA Academy Main Threshold' : 'الواجهة الرئيسية واستعراض بوابة الأكاديمية'}
         style={{ backgroundColor: 'var(--bosla-navy-deep)' }}
         className="relative w-full bg-gradient-to-b from-[var(--bosla-navy-primary)] via-[var(--bosla-navy-deep)] to-[var(--bosla-navy-deep)] pt-[88px] pb-10 sm:pt-[100px] sm:pb-12 text-[var(--bosla-color-ink)]"
       >
         <div className="mx-auto max-w-[1200px] px-4 sm:px-8 space-y-6 sm:space-y-8">
           <div className="mx-auto max-w-3xl text-center space-y-3.5">
-            <h1 className="bosla-display-font text-[clamp(1.9rem,4.2vw,3.35rem)] font-black leading-[1.18] text-[var(--bosla-color-white)]">
-              {titleAr || 'معرفة تتحوّل إلى خبرة'}
+            {badgeAr && (
+              <p
+                data-bosla-live-field="hero.badge"
+                className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]"
+              >
+                {badgeAr}
+              </p>
+            )}
+            <h1
+              data-bosla-live-field="hero.title"
+              className="bosla-display-font text-[clamp(1.9rem,4.2vw,3.35rem)] font-black leading-[1.18] text-[var(--bosla-color-white)]"
+            >
+              {titleAr || t('hero.titleFallback')}
             </h1>
-            <p className="mx-auto max-w-[60ch] text-sm sm:text-base leading-[1.75] font-medium text-[var(--bosla-color-ink-muted)]">
+            <p
+              data-bosla-live-field="hero.subtitle"
+              className="mx-auto max-w-[60ch] text-sm sm:text-base leading-[1.75] font-medium text-[var(--bosla-color-ink-muted)]"
+            >
               {subtitleAr}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
@@ -468,7 +500,7 @@ export function BoslaHeroEditorial({
       id="hero-stage"
       ref={rootSectionRef}
       onClick={() => onSelectSectionInEditor?.()}
-      aria-label="الواجهة الرئيسية واستعراض بوابة الأكاديمية"
+      aria-label={isEn ? 'BOSLA Academy Main Threshold' : 'الواجهة الرئيسية واستعراض بوابة الأكاديمية'}
       style={{ backgroundColor: 'var(--bosla-navy-deep)' }}
       className="relative w-full text-[var(--bosla-color-ink)]"
     >
@@ -551,11 +583,25 @@ export function BoslaHeroEditorial({
           }`}
         >
           <div className="mx-auto rounded-2xl border border-[var(--bosla-home-border-strong)] bg-[rgba(8,15,58,0.88)] px-4 py-4 sm:px-6 sm:py-5 backdrop-blur-md shadow-[0_24px_56px_-22px_rgba(4,8,28,0.82)] space-y-2.5 sm:space-y-3">
-            <h1 className="bosla-display-font text-[clamp(1.7rem,3.6vw,3.1rem)] font-black leading-[1.18] text-[var(--bosla-color-white)]">
-              {titleAr || 'معرفة تتحوّل إلى خبرة'}
+            {badgeAr && (
+              <p
+                data-bosla-live-field="hero.badge"
+                className="text-[11px] font-extrabold text-[var(--bosla-color-purple-ink)]"
+              >
+                {badgeAr}
+              </p>
+            )}
+            <h1
+              data-bosla-live-field="hero.title"
+              className="bosla-display-font text-[clamp(1.7rem,3.6vw,3.1rem)] font-black leading-[1.18] text-[var(--bosla-color-white)]"
+            >
+              {titleAr || t('hero.titleFallback')}
             </h1>
 
-            <p className="mx-auto max-w-[58ch] text-xs sm:text-[0.94rem] leading-[1.68] font-medium text-[var(--bosla-color-ink-muted)] line-clamp-2 sm:line-clamp-none">
+            <p
+              data-bosla-live-field="hero.subtitle"
+              className="mx-auto max-w-[58ch] text-xs sm:text-[0.94rem] leading-[1.68] font-medium text-[var(--bosla-color-ink-muted)] line-clamp-2 sm:line-clamp-none"
+            >
               {subtitleAr}
             </p>
 
@@ -567,8 +613,11 @@ export function BoslaHeroEditorial({
         </div>
 
         {/* Mobile quiet scroll prompt directly beneath uncropped architectural portal */}
-        <p className="relative z-10 order-3 text-center text-xs font-extrabold text-[var(--bosla-color-purple-ink)] lg:hidden">
-          مرّر لأسفل لفتح البوابة واستعراض الكورسات
+        <p
+          data-bosla-live-field="hero.scrollHint"
+          className="relative z-10 order-3 text-center text-xs font-extrabold text-[var(--bosla-color-purple-ink)] lg:hidden"
+        >
+          {scrollHintAr?.trim() || t('hero.scrollPrompt')}
         </p>
       </div>
     </section>

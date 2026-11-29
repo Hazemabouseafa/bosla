@@ -25,6 +25,7 @@ import {
 } from '@bosla/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
 import { getFontFamilyStackCss } from '@/lib/bosla-fonts';
 import {
@@ -38,6 +39,7 @@ import {
 
 export function AdminAppearanceSettingsCard() {
   const { pushToast } = useAuth();
+  const { locale, isEn, formatNumber, formatApiError } = useI18n();
   const { setPreviewAppearance, resetPreviewAppearance } = useBoslaLiveTheme();
 
   const [loading, setLoading] = useState(true);
@@ -63,7 +65,7 @@ export function AdminAppearanceSettingsCard() {
   const loadState = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiFetch<any>('/admin/live-editor/state?pageKey=home');
+      const res = await apiFetch<any>(`/admin/live-editor/state?pageKey=home&locale=${locale}`);
       const cfg = res?.draftConfig ?? res?.publishedConfig ?? {};
       setRawDraftConfig(cfg);
       setBaseVersion(res?.currentDraftVersion ?? res?.publishedVersion ?? 1);
@@ -77,14 +79,18 @@ export function AdminAppearanceSettingsCard() {
       setPresetId(theme.presetId);
 
       const partnersObj = !Array.isArray(cfg?.partners) ? cfg?.partners : null;
-      setPartnerCtaLabel(partnersObj?.ctaLabelAr || 'انضم كشريك نجاح');
+      setPartnerCtaLabel(
+        locale === 'en'
+          ? partnersObj?.ctaLabelEn || partnersObj?.ctaLabelAr || 'Join as Partner'
+          : partnersObj?.ctaLabelAr || 'انضم كشريك نجاح',
+      );
       setPartnerCtaHref(partnersObj?.ctaHref ?? '/partner-apply');
     } catch {
       // Keep safe defaults
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [locale]);
 
   useEffect(() => {
     void loadState();
@@ -107,10 +113,9 @@ export function AdminAppearanceSettingsCard() {
     const s = overrides?.s ?? headingScale;
     const p = overrides?.p ?? presetId;
     const preset = BOSLA_THEME_PRESETS[p];
-    const currentPartners = !Array.isArray(rawDraftConfig?.partners)
+    const partnersObj = !Array.isArray(rawDraftConfig?.partners)
       ? rawDraftConfig?.partners || {}
       : {};
-
     return {
       ...rawDraftConfig,
       typography: {
@@ -128,13 +133,19 @@ export function AdminAppearanceSettingsCard() {
         softWhite: preset.softWhite,
       },
       partners: {
-        ...currentPartners,
-        visible: currentPartners.visible ?? true,
-        titleAr: currentPartners.titleAr || 'شركاؤنا في التدريب وقطاع الأعمال',
-        subtitleAr:
-          currentPartners.subtitleAr ||
-          'مؤسسات وشركات رائدة تثق في مخرجات بوصلة التطبيقية.',
-        ctaLabelAr: (overrides?.label ?? partnerCtaLabel).trim() || 'انضم كشريك نجاح',
+        ...partnersObj,
+        visible: partnersObj.visible ?? true,
+        ...(locale === 'en'
+          ? {
+              ctaLabelEn: (overrides?.label ?? partnerCtaLabel).trim() || 'Join as Partner',
+            }
+          : {
+              titleAr: partnersObj.titleAr || 'شركاؤنا في التدريب وقطاع الأعمال',
+              subtitleAr:
+                partnersObj.subtitleAr ||
+                'مؤسسات وشركات رائدة تثق في مخرجات بوصلة التطبيقية.',
+              ctaLabelAr: (overrides?.label ?? partnerCtaLabel).trim() || 'انضم كشريك نجاح',
+            }),
         ctaHref: (overrides?.href ?? partnerCtaHref).trim(),
       },
     };
@@ -148,6 +159,7 @@ export function AdminAppearanceSettingsCard() {
         method: 'PUT',
         body: JSON.stringify({
           pageKey: 'home',
+          locale,
           baseVersion,
           summaryAr: 'تحديث خطوط الهوية ومظهر الموقع وزر الشراكة (مسودة)',
           config: nextCfg,
@@ -157,9 +169,17 @@ export function AdminAppearanceSettingsCard() {
       setBaseVersion(res?.currentDraftVersion ?? res?.draft?.versionNumber ?? baseVersion);
       setHasDraftChanges(true);
       setPreviewAppearance(nextCfg.typography, nextCfg.theme);
-      pushToast('تم حفظ المسودة ويمكن معاينتها قبل النشر للزوار', 'success');
+      pushToast(
+        isEn
+          ? 'Draft saved and ready to preview before publishing'
+          : 'تم حفظ المسودة ويمكن معاينتها قبل النشر للزوار',
+        'success',
+      );
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ مسودة المظهر والخطوط', 'error');
+      pushToast(
+        formatApiError(err, isEn ? 'Unable to save appearance draft' : 'تعذر حفظ مسودة المظهر والخطوط'),
+        'error',
+      );
     } finally {
       setBusy(null);
     }
@@ -173,6 +193,7 @@ export function AdminAppearanceSettingsCard() {
         method: 'PUT',
         body: JSON.stringify({
           pageKey: 'home',
+          locale,
           baseVersion,
           summaryAr: 'تحديث المظهر والخطوط وزر الشراكة',
           config: nextCfg,
@@ -184,6 +205,7 @@ export function AdminAppearanceSettingsCard() {
         method: 'POST',
         body: JSON.stringify({
           pageKey: 'home',
+          locale,
           baseVersion: currentVer,
           summaryAr: 'اعتماد ونشر خطوط الموقع وهوية BOSLA الكحلية',
         }),
@@ -195,9 +217,17 @@ export function AdminAppearanceSettingsCard() {
       setBaseVersion(pubRes?.nextDraftVersion ?? currentVer + 1);
       setHasDraftChanges(false);
       resetPreviewAppearance();
-      pushToast('تم نشر إعدادات الخطوط والهوية للزوار بنجاح', 'success');
+      pushToast(
+        isEn
+          ? 'Typography & brand settings published to visitors'
+          : 'تم نشر إعدادات الخطوط والهوية للزوار بنجاح',
+        'success',
+      );
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر نشر إعدادات المظهر', 'error');
+      pushToast(
+        formatApiError(err, isEn ? 'Unable to publish appearance settings' : 'تعذر نشر إعدادات المظهر'),
+        'error',
+      );
     } finally {
       setBusy(null);
     }
@@ -245,9 +275,17 @@ export function AdminAppearanceSettingsCard() {
       setBaseVersion(pubRes?.nextDraftVersion ?? ver + 1);
       setHasDraftChanges(false);
       resetPreviewAppearance();
-      pushToast('تمت استعادة الخط الافتراضي (IBM Plex Sans Arabic) والألوان الرسمية', 'success');
+      pushToast(
+        isEn
+          ? 'Restored default typography (IBM Plex Sans Arabic) & brand palette'
+          : 'تمت استعادة الخط الافتراضي (IBM Plex Sans Arabic) والألوان الرسمية',
+        'success',
+      );
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر استعادة الإعدادات الافتراضية', 'error');
+      pushToast(
+        formatApiError(err, isEn ? 'Unable to restore defaults' : 'تعذر استعادة الإعدادات الافتراضية'),
+        'error',
+      );
     } finally {
       setBusy(null);
     }
@@ -256,23 +294,27 @@ export function AdminAppearanceSettingsCard() {
   return (
     <Card
       data-testid="admin-appearance-typography-card"
-      className="p-6 space-y-6 border-[#8CA2FF]/22"
+      className="p-6 space-y-6 border-bosla-line"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[#8CA2FF]/15 pb-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-bosla-line pb-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base sm:text-lg font-extrabold text-[#EEF0FF] flex items-center gap-2">
-              <Type className="h-5 w-5 text-[#C084FC]" />
-              المظهر، الخطوط المعتمدة، ووجهة الشراكة
+            <h2 className="text-base sm:text-lg font-extrabold text-bosla-ink flex items-center gap-2">
+              <Type className="h-5 w-5 text-[var(--bosla-accent)]" />
+              {isEn
+                ? 'Appearance, Typography & Partner CTA Destination'
+                : 'المظهر، الخطوط المعتمدة، ووجهة الشراكة'}
             </h2>
             {hasDraftChanges ? (
-              <Badge tone="warning">مسودة غير منشورة</Badge>
+              <Badge tone="warning">{isEn ? 'Unpublished Draft' : 'مسودة غير منشورة'}</Badge>
             ) : (
-              <Badge tone="success">متزامن ومنشور</Badge>
+              <Badge tone="success">{isEn ? 'Synced & Live' : 'متزامن ومنشور'}</Badge>
             )}
           </div>
-          <p className="text-xs text-[#A9B1E0]">
-            يتم تحميل أوزان الخط المختار فقط لزوار الموقع العام، بينما تحافظ لوحة الإدارة على خطها التشغيلي المستقل.
+          <p className="text-xs text-bosla-muted">
+            {isEn
+              ? 'Only the selected font weights load for public visitors, while the admin dashboard preserves its dedicated operational typography.'
+              : 'يتم تحميل أوزان الخط المختار فقط لزوار الموقع العام، بينما تحافظ لوحة الإدارة على خطها التشغيلي المستقل.'}
           </p>
         </div>
 
@@ -280,10 +322,10 @@ export function AdminAppearanceSettingsCard() {
           href="/?liveEdit=1"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[#C084FC]/45 bg-[#5E22DC]/20 px-4 text-xs font-extrabold text-[#E9D5FF] hover:bg-[#5E22DC] hover:text-white transition-colors"
+          className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--bosla-accent)]/40 bg-[var(--bosla-brand-soft)] px-4 text-xs font-extrabold text-[var(--bosla-accent)] hover:bg-[#5E22DC] hover:text-white transition-colors"
         >
           <Sparkles className="h-4 w-4" />
-          <span>فتح المحرر البصري فوق الموقع</span>
+          <span>{isEn ? 'Open Live Visual Site Editor' : 'فتح المحرر البصري فوق الموقع'}</span>
           <ExternalLink className="h-3.5 w-3.5" />
         </a>
       </div>
@@ -292,7 +334,10 @@ export function AdminAppearanceSettingsCard() {
         {/* Controls Column */}
         <div className="lg:col-span-7 space-y-4">
           <div className="grid gap-3.5 sm:grid-cols-2">
-            <Field id="app-heading-font" label="خط العناوين الرئيسية (Headings)">
+            <Field
+              id="app-heading-font"
+              label={isEn ? 'Headings Font Family' : 'خط العناوين الرئيسية (Headings)'}
+            >
               <select
                 id="app-heading-font"
                 data-testid="appearance-heading-font-select"
@@ -303,13 +348,13 @@ export function AdminAppearanceSettingsCard() {
               >
                 {BOSLA_FONT_OPTIONS.map((f) => (
                   <option key={f.key} value={f.key}>
-                    {f.labelAr}
+                    {isEn ? f.familyName : f.labelAr}
                   </option>
                 ))}
               </select>
             </Field>
 
-            <Field id="app-body-font" label="خط النصوص والفقرات (Body)">
+            <Field id="app-body-font" label={isEn ? 'Body Text Font Family' : 'خط النصوص والفقرات (Body)'}>
               <select
                 id="app-body-font"
                 data-testid="appearance-body-font-select"
@@ -320,7 +365,7 @@ export function AdminAppearanceSettingsCard() {
               >
                 {BOSLA_FONT_OPTIONS.map((f) => (
                   <option key={f.key} value={f.key}>
-                    {f.labelAr}
+                    {isEn ? f.familyName : f.labelAr}
                   </option>
                 ))}
               </select>
@@ -328,7 +373,7 @@ export function AdminAppearanceSettingsCard() {
           </div>
 
           <div className="grid gap-3.5 sm:grid-cols-2">
-            <Field id="app-heading-scale" label="مقياس حجم العناوين">
+            <Field id="app-heading-scale" label={isEn ? 'Heading Size Scale' : 'مقياس حجم العناوين'}>
               <select
                 id="app-heading-scale"
                 className={selectClassName}
@@ -336,13 +381,22 @@ export function AdminAppearanceSettingsCard() {
                 disabled={loading}
                 onChange={(e) => setHeadingScale(e.target.value as BoslaHeadingScale)}
               >
-                <option value="compact">مكثّف ومتوازن (93%)</option>
-                <option value="standard">قياسي معتمد (100%)</option>
-                <option value="expressive">بارز وعريض (107%)</option>
+                <option value="compact">
+                  {isEn ? `Compact & Balanced (${formatNumber(93)}%)` : 'مكثّف ومتوازن (93%)'}
+                </option>
+                <option value="standard">
+                  {isEn ? `Standard (${formatNumber(100)}%)` : 'قياسي معتمد (100%)'}
+                </option>
+                <option value="expressive">
+                  {isEn ? `Bold & Expressive (${formatNumber(107)}%)` : 'بارز وعريض (107%)'}
+                </option>
               </select>
             </Field>
 
-            <Field id="app-theme-preset" label="لوحة ألوان الهوية الكحلية">
+            <Field
+              id="app-theme-preset"
+              label={isEn ? 'Public Brand Palette Preset' : 'لوحة ألوان الهوية الكحلية'}
+            >
               <select
                 id="app-theme-preset"
                 className={selectClassName}
@@ -360,13 +414,15 @@ export function AdminAppearanceSettingsCard() {
           </div>
 
           {/* Partner CTA quick configuration */}
-          <div className="rounded-2xl border border-[#8CA2FF]/16 bg-[#0B1440]/65 p-4 space-y-3">
-            <p className="text-xs font-extrabold text-[#C084FC] flex items-center gap-1.5">
+          <div className="rounded-2xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-4 space-y-3">
+            <p className="text-xs font-extrabold text-[var(--bosla-accent)] flex items-center gap-1.5">
               <Handshake className="h-4 w-4" />
-              إعدادات زر «انضم كشريك نجاح» في الرئيسية
+              {isEn
+                ? 'Homepage "Become a Success Partner" CTA Settings'
+                : 'إعدادات زر «انضم كشريك نجاح» في الرئيسية'}
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field id="app-partner-label" label="نص الزر">
+              <Field id="app-partner-label" label={isEn ? 'Button Label (AR)' : 'نص الزر'}>
                 <input
                   id="app-partner-label"
                   className={inputClassName}
@@ -377,8 +433,12 @@ export function AdminAppearanceSettingsCard() {
               </Field>
               <Field
                 id="app-partner-href"
-                label="وجهة الزر (مسار داخلي أو رابط رسمي)"
-                hint="الافتراضي: /partner-apply (يمكن تعديله لرابط خارجي أو /contact أو واتساب)"
+                label={isEn ? 'Destination URL or Path' : 'وجهة الزر (مسار داخلي أو رابط رسمي)'}
+                hint={
+                  isEn
+                    ? 'Default: /partner-apply (or external URL / /contact / WhatsApp)'
+                    : 'الافتراضي: /partner-apply (يمكن تعديله لرابط خارجي أو /contact أو واتساب)'
+                }
               >
                 <input
                   id="app-partner-href"
@@ -391,15 +451,18 @@ export function AdminAppearanceSettingsCard() {
               </Field>
             </div>
             {(!partnerCtaHref.trim() || partnerCtaHref.trim() === '#') && (
-              <p className="text-xs font-bold text-[#F5B94A]">
-                تنبيه: لم يتم تحديد وجهة رابط فعلية — لن يتم ربط الزر بـ # وهمية، أدخل مساراً أو رابطاً صالحاً.
+              <p className="text-xs font-bold text-[var(--bosla-status-warning)]">
+                {isEn
+                  ? 'Notice: No valid destination is entered — fake # anchors are blocked. Enter a valid path or URL.'
+                  : 'تنبيه: لم يتم تحديد وجهة رابط فعلية — لن يتم ربط الزر بـ # وهمية، أدخل مساراً أو رابطاً صالحاً.'}
               </p>
             )}
           </div>
         </div>
 
-        {/* Live Bidirectional Ar/En Specimen Preview */}
-        <div className="lg:col-span-5 flex flex-col justify-between gap-4 rounded-2xl border border-[#EDEDFD]/16 p-5"
+        {/* Live Bidirectional Ar/En Specimen Preview (Isolated Dark Public Storefront Palette) */}
+        <div
+          className="bosla-preserve-dark lg:col-span-5 flex flex-col justify-between gap-4 rounded-2xl border border-[#EDEDFD]/16 p-5"
           style={{
             backgroundColor: activeThemeSpec.deepNavy,
             color: activeThemeSpec.softWhite,
@@ -409,7 +472,7 @@ export function AdminAppearanceSettingsCard() {
             <div className="flex items-center justify-between gap-2 border-b border-white/12 pb-3">
               <span className="text-xs font-extrabold text-[#D8CEFF] flex items-center gap-1.5">
                 <Palette className="h-4 w-4" />
-                معاينة حية (عربي / English)
+                {isEn ? 'Live Storefront Preview (AR / EN)' : 'معاينة حية (عربي / English)'}
               </span>
               <div className="flex items-center gap-1.5">
                 {[
@@ -430,11 +493,13 @@ export function AdminAppearanceSettingsCard() {
 
             <div
               data-testid="appearance-font-specimen-preview"
-              className="rounded-xl p-4 space-y-2.5 border border-white/12"
+              className="bosla-preserve-dark rounded-xl p-4 space-y-2.5 border border-white/12"
               style={{ backgroundColor: activeThemeSpec.surfaceNavy }}
             >
               <p className="text-[11px] font-bold text-[#D8CEFF]">
-                العناوين: {activeHeadingSpec.familyName} • النصوص: {activeBodySpec.familyName}
+                {isEn ? 'Headings: ' : 'العناوين: '}
+                {activeHeadingSpec.familyName} • {isEn ? 'Body: ' : 'النصوص: '}
+                {activeBodySpec.familyName}
               </p>
               <h3
                 className="text-lg sm:text-xl font-black text-white leading-snug"
@@ -453,7 +518,7 @@ export function AdminAppearanceSettingsCard() {
                 className="text-xs leading-relaxed text-[#C2C9EC] pt-1"
                 style={{ fontFamily: getFontFamilyStackCss(bodyFont) }}
               >
-                {activeBodySpec.descriptionAr} أرقام قياس الأداء: 100% — 24 كورس تطبيقي.
+                {activeBodySpec.descriptionAr} {isEn ? 'Metrics: 100% — 24 Applied Courses.' : 'أرقام قياس الأداء: 100% — 24 كورس تطبيقي.'}
               </p>
               <div className="pt-2">
                 <span
@@ -477,9 +542,16 @@ export function AdminAppearanceSettingsCard() {
               data-testid="appearance-save-draft-btn"
               disabled={busy !== null}
               onClick={() => void handleSaveDraft()}
+              className="border-white/25 text-white hover:bg-white/10"
             >
               <Save className="h-3.5 w-3.5" />
-              {busy === 'draft' ? 'جاري الحفظ...' : 'حفظ كمسودة'}
+              {busy === 'draft'
+                ? isEn
+                  ? 'Saving...'
+                  : 'جاري الحفظ...'
+                : isEn
+                  ? 'Save Draft'
+                  : 'حفظ كمسودة'}
             </Button>
 
             <Button
@@ -491,7 +563,13 @@ export function AdminAppearanceSettingsCard() {
               onClick={() => void handlePublish()}
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              {busy === 'publish' ? 'جاري النشر...' : 'نشر للزوار'}
+              {busy === 'publish'
+                ? isEn
+                  ? 'Publishing...'
+                  : 'جاري النشر...'
+                : isEn
+                  ? 'Publish Live'
+                  : 'نشر للزوار'}
             </Button>
 
             <Button
@@ -501,9 +579,10 @@ export function AdminAppearanceSettingsCard() {
               data-testid="appearance-reset-btn"
               disabled={busy !== null}
               onClick={() => void handleResetDefaults()}
+              className="text-[#D8CEFF] hover:bg-white/10"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              استعادة الافتراضي
+              {isEn ? 'Reset Defaults' : 'استعادة الافتراضي'}
             </Button>
           </div>
         </div>

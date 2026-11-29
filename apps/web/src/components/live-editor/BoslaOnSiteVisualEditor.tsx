@@ -7,7 +7,11 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Eye,
+  EyeOff,
+  Globe,
+  Languages,
   Loader2,
   Monitor,
   Pencil,
@@ -20,17 +24,36 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { apiFetch, formatNumber } from '@/lib/api';
+import {
+  buildCanonicalSectionsFromLayout,
+  extractI18nPlaceholders,
+  getLiveEditorPageLabel,
+  getLiveLayoutTranslationReport,
+  normalizeLiveEditorPageKey,
+  sanitizeI18nOverrideText,
+  type BoslaLocale,
+  type I18nOverrideScope,
+} from '@bosla/shared';
+import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n, useI18nScopes, useUnsavedFormGuard } from '@/i18n/I18nProvider';
 import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
+import { useHomeLenis } from '@/components/home/BoslaLenisProvider';
 import {
   BoslaLiveInspectorPanels,
   type InspectorAreaKey,
 } from './BoslaLiveInspectorPanels';
+import {
+  InlineTextPopover,
+  resolveLiveFieldPair,
+  type ActiveInlineEditTarget,
+} from './LivePageTextsInspector';
 
 type EditorMode = 'EDIT' | 'PREVIEW';
 type PreviewViewport = 'DESKTOP' | 'TABLET' | 'MOBILE';
 type SaveStatus = 'IDLE' | 'DIRTY' | 'SAVING' | 'SAVED' | 'CONFLICT' | 'ERROR';
+
+const SESSION_EDITOR_LOCALE_KEY = 'bosla_onsite_editor_locale';
 
 const SECTION_TO_TAB: Record<string, InspectorAreaKey> = {
   hero: 'hero',
@@ -44,42 +67,84 @@ const SECTION_TO_TAB: Record<string, InspectorAreaKey> = {
   faq: 'faqs',
   contact: 'contact',
   footer: 'footer',
+  partner_apply: 'sections',
+  careers: 'sections',
 };
 
-const QUICK_TABS: Array<{ id: InspectorAreaKey; label: string }> = [
-  { id: 'hero', label: 'Hero' },
-  { id: 'appearance', label: 'الخطوط والألوان' },
-  { id: 'sections', label: 'الأقسام' },
-  { id: 'header', label: 'الهيدر' },
-  { id: 'courses', label: 'الكورسات' },
-  { id: 'trainers', label: 'المدربون' },
-  { id: 'pricing', label: 'الباقات' },
-  { id: 'partners', label: 'الشركاء' },
-  { id: 'testimonials', label: 'الآراء' },
-  { id: 'faqs', label: 'الأسئلة' },
-  { id: 'contact', label: 'التواصل' },
-  { id: 'footer', label: 'الفوتر' },
-  { id: 'page', label: 'الصفحة الحالية' },
-  { id: 'history', label: 'الإصدارات' },
-];
+function getQuickTabs(uiIsEn: boolean): Array<{ id: InspectorAreaKey; label: string }> {
+  if (uiIsEn) {
+    return [
+      { id: 'texts', label: 'Page Texts' },
+      { id: 'sections', label: 'Sections' },
+      { id: 'section_item', label: 'Selected Block' },
+      { id: 'hero', label: 'Hero' },
+      { id: 'appearance', label: 'Fonts & Colors' },
+      { id: 'header', label: 'Header' },
+      { id: 'courses', label: 'Courses' },
+      { id: 'trainers', label: 'Instructors' },
+      { id: 'pricing', label: 'Pricing' },
+      { id: 'partners', label: 'Partners' },
+      { id: 'testimonials', label: 'Testimonials' },
+      { id: 'faqs', label: 'FAQs' },
+      { id: 'contact', label: 'Contact' },
+      { id: 'footer', label: 'Footer' },
+      { id: 'page', label: 'Current Page & SEO' },
+      { id: 'history', label: 'Revisions' },
+    ];
+  }
+  return [
+    { id: 'texts', label: 'نصوص الصفحة' },
+    { id: 'sections', label: 'أقسام الصفحة' },
+    { id: 'section_item', label: 'العنصر المخصص' },
+    { id: 'hero', label: 'Hero' },
+    { id: 'appearance', label: 'الخطوط والألوان' },
+    { id: 'header', label: 'الهيدر' },
+    { id: 'courses', label: 'الكورسات' },
+    { id: 'trainers', label: 'المدربون' },
+    { id: 'pricing', label: 'الباقات' },
+    { id: 'partners', label: 'الشركاء' },
+    { id: 'testimonials', label: 'الآراء' },
+    { id: 'faqs', label: 'الأسئلة' },
+    { id: 'contact', label: 'التواصل' },
+    { id: 'footer', label: 'الفوتر' },
+    { id: 'page', label: 'الصفحة والـ SEO' },
+    { id: 'history', label: 'الإصدارات' },
+  ];
+}
 
-const EDITABLE_ROUTES = [
-  { label: 'الرئيسية /', href: '/?liveEdit=1', key: 'home' },
-  { label: 'الكورسات /courses', href: '/courses?liveEdit=1', key: 'courses' },
-  { label: 'الباقات /pricing', href: '/pricing?liveEdit=1', key: 'pricing' },
-  { label: 'الشراكة /partner-apply', href: '/partner-apply?liveEdit=1', key: 'partner-apply' },
-  { label: 'التواصل /contact', href: '/contact?liveEdit=1', key: 'contact' },
-  { label: 'عن بوصلة /about', href: '/about?liveEdit=1', key: 'about' },
-];
+function getEditableRoutes(uiIsEn: boolean) {
+  return [
+    { label: uiIsEn ? 'Home /' : 'الرئيسية /', href: '/?liveEdit=1', key: 'home' },
+    { label: uiIsEn ? 'Courses /courses' : 'الكورسات /courses', href: '/courses?liveEdit=1', key: 'courses' },
+    { label: uiIsEn ? 'Pricing /pricing' : 'الباقات /pricing', href: '/pricing?liveEdit=1', key: 'pricing' },
+    { label: uiIsEn ? 'Partner /partner-apply' : 'الشراكة /partner-apply', href: '/partner-apply?liveEdit=1', key: 'partner-apply' },
+    { label: uiIsEn ? 'Contact /contact' : 'التواصل /contact', href: '/contact?liveEdit=1', key: 'contact' },
+    { label: uiIsEn ? 'About /about' : 'عن بوصلة /about', href: '/about?liveEdit=1', key: 'about' },
+    { label: uiIsEn ? 'Careers /careers' : 'التوظيف /careers', href: '/careers?liveEdit=1', key: 'careers' },
+    { label: uiIsEn ? 'Community /community' : 'المجتمع /community', href: '/community?liveEdit=1', key: 'community' },
+    { label: uiIsEn ? 'Certificates Verify /certificates/verify' : 'التحقق من الشهادة /certificates/verify', href: '/certificates/verify?liveEdit=1', key: 'certificates-verify' },
+    { label: uiIsEn ? 'Cart /cart' : 'السلة /cart', href: '/cart?liveEdit=1', key: 'cart' },
+    { label: uiIsEn ? 'Login /login' : 'تسجيل الدخول /login', href: '/login?liveEdit=1', key: 'login' },
+    { label: uiIsEn ? 'Register /register' : 'إنشاء حساب /register', href: '/register?liveEdit=1', key: 'register' },
+    { label: uiIsEn ? 'Student Portal /student' : 'بوابة الطالب /student', href: '/student?liveEdit=1', key: 'student' },
+    { label: uiIsEn ? 'Instructor Portal /instructor' : 'بوابة المدرب /instructor', href: '/instructor?liveEdit=1', key: 'instructor' },
+    { label: uiIsEn ? 'Seller Portal /seller' : 'بوابة البائع /seller', href: '/seller?liveEdit=1', key: 'seller' },
+    { label: uiIsEn ? 'Org Portal /org' : 'بوابة المؤسسة /org', href: '/org?liveEdit=1', key: 'org' },
+    { label: uiIsEn ? 'Support Portal /support' : 'بوابة الدعم /support', href: '/support?liveEdit=1', key: 'support' },
+    { label: uiIsEn ? 'Admin Portal /admin' : 'لوحة الإدارة /admin', href: '/admin?liveEdit=1', key: 'admin' },
+  ];
+}
 
 export function BoslaOnSiteVisualEditor({
   pageKey = 'home',
+  initialEditLocale,
   externalSelectedSection,
   onSelectSectionExternal,
   onEditModeActiveChange,
   onClose,
 }: {
   pageKey?: string;
+  initialEditLocale?: BoslaLocale | null;
   externalSelectedSection?: string | null;
   onSelectSectionExternal?: (sectionKey: string) => void;
   onEditModeActiveChange?: (isEditing: boolean) => void;
@@ -88,25 +153,58 @@ export function BoslaOnSiteVisualEditor({
   const router = useRouter();
   const { pushToast } = useAuth();
   const {
+    locale: uiLocale,
+    tUi,
+    formatNumber,
+    resolveI18nKeyByDisplayText,
+    getDictionaryBaseline,
+  } = useI18n();
+  const uiIsEn = uiLocale === 'en';
+  useI18nScopes(['dashboard']);
+  const homeLenis = useHomeLenis();
+  const normalizedPageKey = useMemo(() => normalizeLiveEditorPageKey(pageKey), [pageKey]);
+  const {
+    showHiddenInEditor,
     setPreviewAppearance,
     setPreviewLiveConfig,
+    setShowHiddenInEditor,
+    setEditorContentLocale,
     resetPreviewAppearance,
+    reloadPublicLiveLayout,
   } = useBoslaLiveTheme();
 
   const [mode, setMode] = useState<EditorMode>('EDIT');
+  const [contentLocale, setContentLocale] = useState<BoslaLocale>(() => {
+    if (initialEditLocale === 'ar' || initialEditLocale === 'en') {
+      return initialEditLocale;
+    }
+    if (typeof window !== 'undefined') {
+      const stored = window.sessionStorage.getItem(SESSION_EDITOR_LOCALE_KEY);
+      if (stored === 'ar' || stored === 'en') return stored;
+    }
+    return uiLocale;
+  });
   const [viewport, setViewport] = useState<PreviewViewport>('DESKTOP');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeArea, setActiveArea] = useState<InspectorAreaKey>(
-    pageKey === 'home' ? 'hero' : 'page',
+    normalizedPageKey === 'home' ? 'hero' : 'texts',
+  );
+  const [selectedSectionId, setSelectedSectionId] = useState<string | null>(
+    normalizedPageKey === 'home' ? 'hero' : null,
   );
 
   const [loading, setLoading] = useState(true);
   const [stateData, setStateData] = useState<any>(null);
   const [draftConfig, setDraftConfig] = useState<any>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('IDLE');
+  const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [rollingBackId, setRollingBackId] = useState<string | null>(null);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+  const [localeSwitchConfirm, setLocaleSwitchConfirm] = useState<BoslaLocale | null>(null);
+  const [copyConfirmOpen, setCopyConfirmOpen] = useState(false);
+  const [copyingLocale, setCopyingLocale] = useState(false);
+  const [inlineTarget, setInlineTarget] = useState<ActiveInlineEditTarget | null>(null);
 
   // Admin real data sources
   const [trainersList, setTrainersList] = useState<any[]>([]);
@@ -125,13 +223,15 @@ export function BoslaOnSiteVisualEditor({
     key: string;
   } | null>(null);
   const [selectedKey, setSelectedKey] = useState<string>(
-    pageKey === 'home' ? 'hero' : 'page',
+    normalizedPageKey === 'home' ? 'hero' : normalizedPageKey,
   );
 
   const autoSaveTimerRef = useRef<number | null>(null);
   const draftRef = useRef<any>(null);
   const baseVersionRef = useRef<number>(1);
   const lastSavedJsonRef = useRef<string>('');
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const fetchSeqRef = useRef<number>(0);
 
   const loadAdminSources = useCallback(async () => {
     try {
@@ -149,10 +249,27 @@ export function BoslaOnSiteVisualEditor({
   }, []);
 
   const loadEditorState = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
     setLoading(true);
+    setInlineTarget(null);
+    setSaveErrorMessage(null);
     try {
-      const res = await apiFetch<any>('/admin/live-editor/state?pageKey=home');
-      const cfg = res?.draftConfig ?? res?.publishedConfig ?? {};
+      const res = await apiFetch<any>(
+        `/admin/live-editor/state?pageKey=${encodeURIComponent(normalizedPageKey)}&locale=${contentLocale}`,
+      );
+      if (seq !== fetchSeqRef.current) return;
+      const rawCfg = res?.draftConfig ?? res?.publishedConfig ?? {};
+      const canonicalSections = buildCanonicalSectionsFromLayout(rawCfg);
+      const cfg = {
+        ...rawCfg,
+        sections: canonicalSections,
+        textOverrides: rawCfg?.textOverrides ?? {},
+        sharedTextOverrides: res?.sharedTextOverrides ?? rawCfg?.sharedTextOverrides ?? {},
+      };
       const ver =
         res?.draft?.versionNumber ??
         res?.currentDraftVersion ??
@@ -168,46 +285,126 @@ export function BoslaOnSiteVisualEditor({
       setRedoStack([]);
       setPreviewLiveConfig(cfg);
       setPreviewAppearance(cfg?.typography, cfg?.theme);
-      await loadAdminSources();
+      if (normalizedPageKey === 'home') {
+        void loadAdminSources();
+      }
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر فتح المحرر المباشر للموقع', 'error');
+      if (seq !== fetchSeqRef.current) return;
+      pushToast(
+        err?.message || (uiIsEn ? 'Unable to open Live Site Editor' : 'تعذر فتح المحرر المباشر للموقع'),
+        'error',
+      );
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
-  }, [loadAdminSources, pushToast, setPreviewAppearance, setPreviewLiveConfig]);
+  }, [
+    contentLocale,
+    loadAdminSources,
+    normalizedPageKey,
+    pushToast,
+    setPreviewAppearance,
+    setPreviewLiveConfig,
+    uiIsEn,
+  ]);
+
+  useEffect(() => {
+    setSelectedKey(normalizedPageKey === 'home' ? 'hero' : normalizedPageKey);
+    setSelectedSectionId(normalizedPageKey === 'home' ? 'hero' : null);
+    setActiveArea(normalizedPageKey === 'home' ? 'hero' : 'texts');
+  }, [normalizedPageKey]);
 
   useEffect(() => {
     void loadEditorState();
+  }, [loadEditorState]);
+
+  useEffect(() => {
     return () => {
       if (autoSaveTimerRef.current) {
         window.clearTimeout(autoSaveTimerRef.current);
       }
       resetPreviewAppearance();
     };
-  }, [loadEditorState, resetPreviewAppearance]);
+  }, [resetPreviewAppearance]);
+
+  useEffect(() => {
+    setEditorContentLocale(contentLocale);
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(SESSION_EDITOR_LOCALE_KEY, contentLocale);
+    }
+  }, [contentLocale, setEditorContentLocale]);
 
   // Communicate active Edit Mode state cleanly so GSAP + Lenis pause in Edit Mode & run smoothly in Preview Mode
   useEffect(() => {
     const isEditing = mode === 'EDIT';
     onEditModeActiveChange?.(isEditing);
+    if (!isEditing && showHiddenInEditor) {
+      setShowHiddenInEditor(false);
+    }
     if (typeof document !== 'undefined') {
       document.documentElement.dataset.boslaEditing = isEditing ? 'edit' : 'preview';
     }
+    window.requestAnimationFrame(() => {
+      homeLenis?.refresh();
+    });
     return () => {
       if (typeof document !== 'undefined') {
         delete document.documentElement.dataset.boslaEditing;
       }
     };
-  }, [mode, onEditModeActiveChange]);
+  }, [homeLenis, mode, onEditModeActiveChange, setShowHiddenInEditor, showHiddenInEditor]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    root.dataset.boslaEditorOpen = '1';
+    const syncBarHeight = () => {
+      const h = toolbarRef.current?.offsetHeight;
+      if (h && h > 0) {
+        root.style.setProperty('--bosla-editor-bar-h', `${Math.ceil(h)}px`);
+      }
+    };
+    syncBarHeight();
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && toolbarRef.current) {
+      ro = new ResizeObserver(syncBarHeight);
+      ro.observe(toolbarRef.current);
+    }
+    window.addEventListener('resize', syncBarHeight);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', syncBarHeight);
+      delete root.dataset.boslaEditorOpen;
+      root.style.removeProperty('--bosla-editor-bar-h');
+    };
+  }, []);
+
+  const resolveSectionSelection = useCallback((key: string) => {
+    const canonicalSecs: any[] = Array.isArray(draftRef.current?.sections)
+      ? draftRef.current.sections
+      : [];
+    const matched = canonicalSecs.find((s) => s.id === key);
+    if (matched) {
+      setSelectedSectionId(matched.id);
+      if (SECTION_TO_TAB[matched.id]) {
+        setActiveArea(SECTION_TO_TAB[matched.id]);
+      } else {
+        setActiveArea('section_item');
+      }
+    } else {
+      setSelectedSectionId(key);
+      setActiveArea(SECTION_TO_TAB[key] ?? 'section_item');
+    }
+  }, []);
 
   // Respond to external click selection passed down from section elements
   useEffect(() => {
     if (!externalSelectedSection || mode !== 'EDIT') return;
-    const mapped = SECTION_TO_TAB[externalSelectedSection] ?? 'hero';
     setSelectedKey(externalSelectedSection);
-    setActiveArea(mapped);
+    resolveSectionSelection(externalSelectedSection);
     setSidebarOpen(true);
-  }, [externalSelectedSection, mode]);
+  }, [externalSelectedSection, mode, resolveSectionSelection]);
 
   // Sync live viewport preview width cleanly onto site stage without distorting editor chrome
   useEffect(() => {
@@ -250,6 +447,8 @@ export function BoslaOnSiteVisualEditor({
   const hasUnsavedLocal =
     saveStatus === 'DIRTY' || saveStatus === 'SAVING' || saveStatus === 'ERROR';
 
+  useUnsavedFormGuard('onsite-live-editor', hasUnsavedLocal);
+
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       if (hasUnsavedLocal) {
@@ -261,18 +460,39 @@ export function BoslaOnSiteVisualEditor({
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [hasUnsavedLocal]);
 
+  const scrollPreviewToSection = useCallback(
+    (sectionId: string) => {
+      if (typeof document === 'undefined') return;
+      const el = document.querySelector(
+        `[data-bosla-section="${CSS.escape(sectionId)}"]`,
+      ) as HTMLElement | null;
+      if (!el) return;
+      if (homeLenis) {
+        homeLenis.scrollToElement(el, { clearance: 72 });
+      } else {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    },
+    [homeLenis],
+  );
+
   const persistDraftNow = useCallback(
     async (configToSave: any, summary = 'تحديث تلقائي من المحرر المباشر') => {
       if (!configToSave) return null;
       setSaveStatus('SAVING');
+      setSaveErrorMessage(null);
       try {
         const res = await apiFetch<any>('/admin/live-editor/draft', {
           method: 'PUT',
           body: JSON.stringify({
-            pageKey: 'home',
+            pageKey: normalizedPageKey,
+            locale: contentLocale,
             baseVersion: baseVersionRef.current,
             summaryAr: summary,
             config: configToSave,
+            textOverrides: configToSave?.textOverrides ?? {},
+            sharedTextOverrides: configToSave?.sharedTextOverrides ?? {},
+            syncSharedChrome: normalizedPageKey === 'home',
           }),
         });
         const nextVer =
@@ -294,10 +514,15 @@ export function BoslaOnSiteVisualEditor({
         } else {
           setSaveStatus('ERROR');
         }
+        const msg =
+          err?.message ||
+          (uiIsEn ? 'Failed to save draft' : 'تعذر حفظ المسودة — تحقق من القيم');
+        setSaveErrorMessage(msg);
+        pushToast(msg, 'error');
         return null;
       }
     },
-    [],
+    [contentLocale, normalizedPageKey, pushToast, uiIsEn],
   );
 
   const scheduleAutoSave = useCallback(
@@ -326,9 +551,13 @@ export function BoslaOnSiteVisualEditor({
       setPreviewLiveConfig(cloned);
       setPreviewAppearance(cloned?.typography, cloned?.theme);
       setSaveStatus('DIRTY');
+      setSaveErrorMessage(null);
       scheduleAutoSave(cloned);
+      window.requestAnimationFrame(() => {
+        homeLenis?.refresh();
+      });
     },
-    [scheduleAutoSave, setPreviewAppearance, setPreviewLiveConfig],
+    [homeLenis, scheduleAutoSave, setPreviewAppearance, setPreviewLiveConfig],
   );
 
   const updateDraft = useCallback(
@@ -338,6 +567,101 @@ export function BoslaOnSiteVisualEditor({
       applyNewDraftConfig(next, true);
     },
     [applyNewDraftConfig],
+  );
+
+  const handleSetI18nOverride = useCallback(
+    (key: string, rawVal: string, scope: I18nOverrideScope) => {
+      const clean = sanitizeI18nOverrideText(rawVal);
+      if (!clean) return;
+      updateDraft((prev) => {
+        const nextPageOverrides = { ...(prev?.textOverrides ?? {}) };
+        const nextSharedOverrides = { ...(prev?.sharedTextOverrides ?? {}) };
+        if (scope === 'shared') {
+          nextSharedOverrides[key] = clean;
+          delete nextPageOverrides[key];
+        } else {
+          nextPageOverrides[key] = clean;
+        }
+        return {
+          ...prev,
+          textOverrides: nextPageOverrides,
+          sharedTextOverrides: nextSharedOverrides,
+        };
+      });
+    },
+    [updateDraft],
+  );
+
+  const handleClearI18nOverride = useCallback(
+    (key: string, scope: I18nOverrideScope | 'both') => {
+      updateDraft((prev) => {
+        const nextPageOverrides = { ...(prev?.textOverrides ?? {}) };
+        const nextSharedOverrides = { ...(prev?.sharedTextOverrides ?? {}) };
+        if (scope === 'page' || scope === 'both') {
+          delete nextPageOverrides[key];
+        }
+        if (scope === 'shared' || scope === 'both') {
+          delete nextSharedOverrides[key];
+        }
+        return {
+          ...prev,
+          textOverrides: nextPageOverrides,
+          sharedTextOverrides: nextSharedOverrides,
+        };
+      });
+    },
+    [updateDraft],
+  );
+
+  const handleApplyLiveField = useCallback(
+    (fieldPath: string, value: string, hrefPath?: string, hrefVal?: string) => {
+      const parts = fieldPath.split('.');
+      if (parts.length !== 2) return;
+      const [secKey, prop] = parts;
+      const clean = sanitizeI18nOverrideText(value);
+      updateDraft((prev) => {
+        const next = { ...prev };
+        const secObj = { ...(next[secKey] ?? {}) };
+        secObj[contentLocale === 'en' ? `${prop}En` : `${prop}Ar`] = clean;
+        if (hrefPath && hrefVal !== undefined) {
+          const hrefParts = hrefPath.split('.');
+          if (hrefParts.length === 2 && hrefParts[0] === secKey) {
+            secObj[hrefParts[1]] = hrefVal.trim();
+          }
+        }
+        next[secKey] = secObj;
+        return next;
+      });
+    },
+    [contentLocale, updateDraft],
+  );
+
+  const handleRestoreInlineDefault = useCallback(
+    (target: ActiveInlineEditTarget) => {
+      if (target.kind === 'i18n-key' && target.i18nKey) {
+        handleClearI18nOverride(target.i18nKey, 'both');
+        return;
+      }
+      if (target.kind === 'live-field' && target.fieldPath) {
+        const parts = target.fieldPath.split('.');
+        if (parts.length !== 2) return;
+        const [secKey, prop] = parts;
+        const propKey = contentLocale === 'en' ? `${prop}En` : `${prop}Ar`;
+        const pubVal = stateData?.publishedConfig?.[secKey]?.[propKey];
+        updateDraft((prev) => {
+          const next = { ...prev };
+          const secObj = { ...(next[secKey] ?? {}) };
+          if (typeof pubVal === 'string' && secKey === 'hero') {
+            secObj[propKey] = pubVal;
+          } else {
+            secObj[propKey] = '';
+          }
+          next[secKey] = secObj;
+          return next;
+        });
+      }
+    },
+    [contentLocale, handleClearI18nOverride, stateData?.publishedConfig, updateDraft],
   );
 
   const handleUndo = useCallback(() => {
@@ -377,10 +701,11 @@ export function BoslaOnSiteVisualEditor({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleRedo, handleUndo]);
 
-  // Edit Mode Hover Highlight & Link Click Guard
+  // Edit Mode Hover Highlight, Direct Inline Text Click & Link Click Guard
   useEffect(() => {
     if (mode !== 'EDIT') {
       setHoveredBox(null);
+      setInlineTarget(null);
       return;
     }
 
@@ -390,21 +715,40 @@ export function BoslaOnSiteVisualEditor({
         setHoveredBox(null);
         return;
       }
+      const dynEl = target.closest('[data-bosla-dynamic-source]') as HTMLElement | null;
+      const liveEl = target.closest('[data-bosla-live-field]') as HTMLElement | null;
+      const i18nEl = target.closest('[data-bosla-i18n-key]') as HTMLElement | null;
       const secEl = target.closest('[data-bosla-section]') as HTMLElement | null;
-      if (!secEl) {
+
+      const boxEl = dynEl || liveEl || i18nEl || secEl;
+      if (!boxEl) {
         setHoveredBox(null);
         return;
       }
-      const rect = secEl.getBoundingClientRect();
+      const rect = boxEl.getBoundingClientRect();
+      const label = dynEl
+        ? uiIsEn
+          ? `DB Dynamic: ${dynEl.dataset.boslaDynamicLabel || dynEl.dataset.boslaDynamicSource}`
+          : `مصدر قاعدة البيانات: ${dynEl.dataset.boslaDynamicLabel || dynEl.dataset.boslaDynamicSource}`
+        : liveEl
+          ? uiIsEn
+            ? `Edit Field: ${liveEl.dataset.boslaLiveField}`
+            : `تعديل النص: ${liveEl.dataset.boslaLiveField}`
+          : i18nEl
+            ? uiIsEn
+              ? `Edit Copy: ${i18nEl.dataset.boslaI18nKey}`
+              : `تعديل النص: ${i18nEl.dataset.boslaI18nKey}`
+            : secEl?.dataset.boslaSectionLabel || secEl?.dataset.boslaSection || (uiIsEn ? 'Section' : 'قسم');
+
       setHoveredBox({
         rect: {
           top: Math.max(58, rect.top),
           left: rect.left,
-          width: rect.width,
-          height: Math.min(rect.height, window.innerHeight - 64),
+          width: Math.max(36, rect.width),
+          height: Math.min(Math.max(24, rect.height), window.innerHeight - 64),
         },
-        label: secEl.dataset.boslaSectionLabel || secEl.dataset.boslaSection || 'قسم',
-        key: secEl.dataset.boslaSection || 'hero',
+        label,
+        key: secEl?.dataset.boslaSection || normalizedPageKey,
       });
     };
 
@@ -413,16 +757,111 @@ export function BoslaOnSiteVisualEditor({
       if (!target || target.closest('[data-bosla-editor-chrome="true"]')) {
         return;
       }
-      const clickable = target.closest('a[href], button');
+      const dynEl = target.closest('[data-bosla-dynamic-source]') as HTMLElement | null;
+      const liveEl = target.closest('[data-bosla-live-field]') as HTMLElement | null;
+      const i18nEl = target.closest('[data-bosla-i18n-key]') as HTMLElement | null;
       const secEl = target.closest('[data-bosla-section]') as HTMLElement | null;
+      const clickable = target.closest('a[href], button');
+
+      if (dynEl) {
+        e.preventDefault();
+        e.stopPropagation();
+        const r = dynEl.getBoundingClientRect();
+        setInlineTarget({
+          kind: 'dynamic-readonly',
+          rect: { top: r.top, left: r.left, width: r.width, height: r.height },
+          label: dynEl.dataset.boslaDynamicLabel || dynEl.dataset.boslaDynamicSource || 'DB',
+          dynamicSourceLabel: dynEl.dataset.boslaDynamicLabel || dynEl.dataset.boslaDynamicSource,
+          dynamicAdminHref: dynEl.dataset.boslaAdminHref,
+        });
+        return;
+      }
+
+      if (liveEl) {
+        e.preventDefault();
+        e.stopPropagation();
+        const fieldPath = liveEl.dataset.boslaLiveField || '';
+        const r = liveEl.getBoundingClientRect();
+        const pair = resolveLiveFieldPair(draftRef.current, fieldPath, contentLocale);
+        const pubPair = stateData?.publishedConfig
+          ? resolveLiveFieldPair(stateData.publishedConfig, fieldPath, contentLocale)
+          : null;
+        if (secEl) {
+          const secKey = secEl.dataset.boslaSection || 'hero';
+          setSelectedKey(secKey);
+          resolveSectionSelection(secKey);
+          onSelectSectionExternal?.(secKey);
+        }
+        setInlineTarget({
+          kind: 'live-field',
+          fieldPath,
+          label: fieldPath,
+          baselineText: pubPair?.value ?? pair?.value ?? '',
+          hrefPath: pair?.hrefPath,
+          rect: { top: r.top, left: r.left, width: r.width, height: r.height },
+        });
+        return;
+      }
+
+      if (i18nEl) {
+        e.preventDefault();
+        e.stopPropagation();
+        const key = i18nEl.dataset.boslaI18nKey || '';
+        const r = i18nEl.getBoundingClientRect();
+        const baseline = getDictionaryBaseline(key, contentLocale);
+        const isShared = Boolean(draftRef.current?.sharedTextOverrides?.[key]);
+        if (secEl) {
+          const secKey = secEl.dataset.boslaSection || 'hero';
+          setSelectedKey(secKey);
+          resolveSectionSelection(secKey);
+        }
+        setInlineTarget({
+          kind: 'i18n-key',
+          i18nKey: key,
+          label: key,
+          baselineText: baseline,
+          placeholders: extractI18nPlaceholders(baseline),
+          initialScope: isShared ? 'shared' : 'page',
+          rect: { top: r.top, left: r.left, width: r.width, height: r.height },
+        });
+        return;
+      }
+
+      const textLeaf = target.closest(
+        'h1,h2,h3,h4,h5,h6,p,span,a,button,label,li,th,summary,small,strong',
+      ) as HTMLElement | null;
+      if (textLeaf && !textLeaf.closest('input, textarea, select, option')) {
+        const rawText = (textLeaf.innerText || '').trim();
+        if (rawText.length > 0 && rawText.length <= 220) {
+          const matched = resolveI18nKeyByDisplayText(rawText, contentLocale);
+          if (matched) {
+            e.preventDefault();
+            e.stopPropagation();
+            const r = textLeaf.getBoundingClientRect();
+            const isShared = Boolean(draftRef.current?.sharedTextOverrides?.[matched.key]);
+            setInlineTarget({
+              kind: 'i18n-key',
+              i18nKey: matched.key,
+              label: matched.key,
+              baselineText: matched.baselineText,
+              placeholders: matched.placeholders,
+              initialScope: isShared ? 'shared' : 'page',
+              rect: { top: r.top, left: r.left, width: r.width, height: r.height },
+            });
+            return;
+          }
+        }
+      }
+
       if (clickable || secEl) {
         e.preventDefault();
         e.stopPropagation();
       }
+      setInlineTarget(null);
       if (secEl) {
         const key = secEl.dataset.boslaSection || 'hero';
         setSelectedKey(key);
-        setActiveArea(SECTION_TO_TAB[key] ?? 'hero');
+        resolveSectionSelection(key);
         setSidebarOpen(true);
         onSelectSectionExternal?.(key);
       }
@@ -434,7 +873,17 @@ export function BoslaOnSiteVisualEditor({
       document.removeEventListener('mouseover', handleMouseOver, true);
       document.removeEventListener('click', handleClickCapture, true);
     };
-  }, [mode, onSelectSectionExternal]);
+  }, [
+    contentLocale,
+    getDictionaryBaseline,
+    mode,
+    normalizedPageKey,
+    onSelectSectionExternal,
+    resolveI18nKeyByDisplayText,
+    resolveSectionSelection,
+    stateData?.publishedConfig,
+    uiIsEn,
+  ]);
 
   const handlePublishAll = async () => {
     if (publishing || !draftRef.current) return;
@@ -443,16 +892,22 @@ export function BoslaOnSiteVisualEditor({
       if (autoSaveTimerRef.current) {
         window.clearTimeout(autoSaveTimerRef.current);
       }
-      const saved = await persistDraftNow(draftRef.current, 'حفظ المسودة قبل النشر الفوري');
+      const saved = await persistDraftNow(
+        draftRef.current,
+        `حفظ المسودة قبل النشر (${contentLocale.toUpperCase()})`,
+      );
+      if (!saved) return;
       const verToPublish =
         saved?.draft?.versionNumber ?? saved?.currentDraftVersion ?? baseVersionRef.current;
 
       const pubRes = await apiFetch<any>('/admin/live-editor/publish', {
         method: 'POST',
         body: JSON.stringify({
-          pageKey: 'home',
+          pageKey: normalizedPageKey,
+          locale: contentLocale,
           baseVersion: verToPublish,
-          summaryAr: 'نشر تعديلات المحرر البصري المباشر على الموقع العام',
+          summaryAr: `نشر تعديلات المحرر البصري (${contentLocale.toUpperCase()})`,
+          publishShared: true,
         }),
       });
       await fetch('/api/revalidate', { method: 'POST', credentials: 'include' }).catch(() => {});
@@ -467,11 +922,26 @@ export function BoslaOnSiteVisualEditor({
         publishedVersion: pubRes?.publishedVersion ?? verToPublish,
         hasUnpublishedChanges: false,
       }));
+      await reloadPublicLiveLayout(normalizedPageKey, contentLocale);
       await loadEditorState();
       router.refresh();
-      pushToast('تم نشر تعديلات الموقع مباشرة للزوار بنجاح!', 'success');
+      pushToast(
+        uiIsEn
+          ? `Published ${contentLocale.toUpperCase()} live site updates to visitors!`
+          : `تم نشر تعديلات الموقع (${contentLocale.toUpperCase()}) مباشرة للزوار بنجاح!`,
+        'success',
+      );
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر نشر التعديلات، تحقق من الصلاحيات أو حدّث الصفحة', 'error');
+      if (err?.status === 409) {
+        setSaveStatus('CONFLICT');
+        pushToast(err?.message || tUi('editor.conflictBanner'), 'error');
+      } else {
+        const msg =
+          err?.message ||
+          (uiIsEn ? 'Publish failed. Check permissions or refresh.' : 'تعذر نشر التعديلات، تحقق من الصلاحيات أو حدّث الصفحة');
+        setSaveErrorMessage(msg);
+        pushToast(msg, 'error');
+      }
     } finally {
       setPublishing(false);
     }
@@ -481,18 +951,71 @@ export function BoslaOnSiteVisualEditor({
     if (rollingBackId) return;
     setRollingBackId(revisionId);
     try {
-      await apiFetch<any>(`/admin/live-editor/rollback/${revisionId}?pageKey=home`, {
-        method: 'POST',
-      });
+      await apiFetch<any>(
+        `/admin/live-editor/rollback/${revisionId}?pageKey=${encodeURIComponent(normalizedPageKey)}&locale=${contentLocale}`,
+        { method: 'POST' },
+      );
       await fetch('/api/revalidate', { method: 'POST', credentials: 'include' }).catch(() => {});
+      await reloadPublicLiveLayout(normalizedPageKey, contentLocale);
       await loadEditorState();
       router.refresh();
-      pushToast('تمت استعادة الإصدار السابق ونشره للزوار فوراً', 'success');
+      pushToast(
+        uiIsEn
+          ? `Restored & published ${contentLocale.toUpperCase()} revision`
+          : `تمت استعادة إصدار (${contentLocale.toUpperCase()}) ونشره للزوار`,
+        'success',
+      );
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر استرجاع الإصدار', 'error');
+      pushToast(
+        err?.message || (uiIsEn ? 'Failed to restore revision' : 'تعذر استرجاع الإصدار'),
+        'error',
+      );
     } finally {
       setRollingBackId(null);
     }
+  };
+
+  const handleCopyFromOtherLocale = async () => {
+    if (copyingLocale) return;
+    setCopyingLocale(true);
+    const fromLoc: BoslaLocale = contentLocale === 'en' ? 'ar' : 'en';
+    try {
+      await apiFetch<any>('/admin/live-editor/copy-locale', {
+        method: 'POST',
+        body: JSON.stringify({
+          pageKey: normalizedPageKey,
+          sourceLocale: fromLoc,
+          targetLocale: contentLocale,
+          includeSharedChrome: normalizedPageKey === 'home',
+        }),
+      });
+      setCopyConfirmOpen(false);
+      await loadEditorState();
+      await reloadPublicLiveLayout(normalizedPageKey, contentLocale);
+      pushToast(
+        uiIsEn
+          ? `Copied ${fromLoc.toUpperCase()} structure into ${contentLocale.toUpperCase()} draft.`
+          : `تم نسخ تخطيط ${fromLoc.toUpperCase()} إلى مسودة ${contentLocale.toUpperCase()} بنجاح.`,
+        'success',
+      );
+    } catch (err: any) {
+      pushToast(
+        err?.message || (uiIsEn ? 'Copy failed' : 'تعذر النسخ من اللغة الأخرى'),
+        'error',
+      );
+    } finally {
+      setCopyingLocale(false);
+    }
+  };
+
+  const handleRequestSwitchContentLocale = (targetLocale: BoslaLocale) => {
+    if (targetLocale === contentLocale) return;
+    if (hasUnsavedLocal) {
+      setLocaleSwitchConfirm(targetLocale);
+      return;
+    }
+    setInlineTarget(null);
+    setContentLocale(targetLocale);
   };
 
   const requestClose = () => {
@@ -504,31 +1027,81 @@ export function BoslaOnSiteVisualEditor({
     onClose();
   };
 
+  const translationReport = useMemo(
+    () => (draftConfig ? getLiveLayoutTranslationReport(draftConfig) : null),
+    [draftConfig],
+  );
+  const quickTabs = useMemo(() => getQuickTabs(uiIsEn), [uiIsEn]);
+  const editableRoutes = useMemo(() => getEditableRoutes(uiIsEn), [uiIsEn]);
+
+  const inlinePopoverState = useMemo(() => {
+    if (!inlineTarget) return null;
+    if (inlineTarget.kind === 'live-field' && inlineTarget.fieldPath) {
+      const pair = resolveLiveFieldPair(draftConfig, inlineTarget.fieldPath, contentLocale);
+      return {
+        initialValue: pair?.value ?? inlineTarget.baselineText ?? '',
+        initialHrefValue: pair?.hrefValue,
+      };
+    }
+    if (inlineTarget.kind === 'i18n-key' && inlineTarget.i18nKey) {
+      const key = inlineTarget.i18nKey;
+      const val =
+        draftConfig?.textOverrides?.[key] ??
+        draftConfig?.sharedTextOverrides?.[key] ??
+        inlineTarget.baselineText ??
+        getDictionaryBaseline(key, contentLocale);
+      return { initialValue: val, initialHrefValue: undefined };
+    }
+    return { initialValue: '', initialHrefValue: undefined };
+  }, [contentLocale, draftConfig, getDictionaryBaseline, inlineTarget]);
+
   const statusPill = useMemo(() => {
     if (saveStatus === 'SAVING') {
-      return { text: 'جارٍ الحفظ...', tone: 'bg-[#F5B94A]/20 text-[#F5B94A]' };
+      return { text: tUi('editor.draftSaving'), tone: 'bg-[#F5B94A]/20 text-[#F5B94A]' };
     }
     if (saveStatus === 'CONFLICT') {
-      return { text: 'تعارض إصدار — يرجى التحديث', tone: 'bg-[#FF9CAA]/20 text-[#FF9CAA]' };
+      return {
+        text: uiIsEn ? 'Version conflict — Reload' : 'تعارض إصدار — يرجى التحديث',
+        tone: 'bg-[#FF9CAA]/20 text-[#FF9CAA]',
+      };
     }
     if (saveStatus === 'ERROR') {
-      return { text: 'تعذر الحفظ التلقائي', tone: 'bg-[#FF9CAA]/20 text-[#FF9CAA]' };
+      return {
+        text: uiIsEn ? 'Save failed' : 'تعذر الحفظ',
+        tone: 'bg-[#FF9CAA]/20 text-[#FF9CAA]',
+      };
     }
     if (saveStatus === 'SAVED' || stateData?.hasUnpublishedChanges) {
-      return { text: 'مسودة محفوظة (غير منشورة)', tone: 'bg-[#77E2B5]/18 text-[#77E2B5]' };
+      return {
+        text: uiIsEn
+          ? `Draft Saved (${contentLocale.toUpperCase()})`
+          : `مسودة محفوظة (${contentLocale.toUpperCase()})`,
+        tone: 'bg-[#77E2B5]/18 text-[#77E2B5]',
+      };
     }
     if (saveStatus === 'DIRTY') {
-      return { text: 'تغييرات معلّقة...', tone: 'bg-[#D8CEFF]/18 text-[#D8CEFF]' };
+      return {
+        text: uiIsEn ? 'Pending changes...' : 'تغييرات معلّقة...',
+        tone: 'bg-[#D8CEFF]/18 text-[#D8CEFF]',
+      };
     }
     return {
-      text: `منشور v${formatNumber(stateData?.publishedVersion ?? 1)}`,
+      text: `${uiIsEn ? 'Published' : 'منشور'} (${contentLocale.toUpperCase()}) v${formatNumber(stateData?.publishedVersion ?? 1)}`,
       tone: 'bg-white/10 text-[#C2C9EC]',
     };
-  }, [saveStatus, stateData?.hasUnpublishedChanges, stateData?.publishedVersion]);
+  }, [
+    contentLocale,
+    formatNumber,
+    saveStatus,
+    stateData?.hasUnpublishedChanges,
+    stateData?.publishedVersion,
+    tUi,
+    uiIsEn,
+  ]);
 
   return (
     <>
-      {/* Live Section Hover Highlight Overlay (Edit Mode only) */}
+      {/* Live Section / Inline Element Hover Highlight Overlay (Edit Mode only) */}
       {mode === 'EDIT' && hoveredBox && (
         <div
           aria-hidden="true"
@@ -547,8 +1120,30 @@ export function BoslaOnSiteVisualEditor({
         </div>
       )}
 
+      {/* Inline Click-to-Edit Text Popover (Edit Mode only) */}
+      {mode === 'EDIT' && inlineTarget && inlinePopoverState && (
+        <InlineTextPopover
+          key={`${inlineTarget.kind}:${inlineTarget.fieldPath ?? inlineTarget.i18nKey ?? 'dyn'}:${contentLocale}`}
+          target={inlineTarget}
+          pageKey={normalizedPageKey}
+          contentLocale={contentLocale}
+          initialValue={inlinePopoverState.initialValue}
+          initialHrefValue={inlinePopoverState.initialHrefValue}
+          onApplyLiveField={handleApplyLiveField}
+          onApplyI18nOverride={handleSetI18nOverride}
+          onRestoreDefault={(target) => handleRestoreInlineDefault(target)}
+          onSaveDraft={() => {
+            if (draftRef.current) {
+              void persistDraftNow(draftRef.current, 'حفظ تعديل نص مباشر');
+            }
+          }}
+          onClose={() => setInlineTarget(null)}
+        />
+      )}
+
       {/* Top Sticky Contextual Live Editor Bar */}
       <div
+        ref={toolbarRef}
         data-testid="onsite-live-editor-toolbar"
         data-bosla-editor-chrome="true"
         className="bosla-admin-scope fixed inset-x-0 top-0 z-[95] flex flex-wrap items-center justify-between gap-2 border-b border-[#D8CEFF]/25 bg-[#070D2B]/96 px-3 sm:px-5 py-2 text-[#EDEDFD] backdrop-blur-xl shadow-[0_12px_32px_rgba(4,8,28,0.75)]"
@@ -556,26 +1151,51 @@ export function BoslaOnSiteVisualEditor({
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#5E22DC] px-2.5 py-1 text-xs font-extrabold text-white">
             <Sparkles className="h-3.5 w-3.5" />
-            المحرر المباشر
+            {tUi('editor.headerTitle')}
           </span>
 
           <select
-            aria-label="التنقل السريع بين صفحات التحرير"
-            value={pageKey}
-            onChange={(e) => {
-              const target = EDITABLE_ROUTES.find((r) => r.key === e.target.value);
+            aria-label={uiIsEn ? 'Switch Editable Route' : 'التنقل السريع بين صفحات التحرير'}
+            data-testid="onsite-route-select"
+            value={normalizedPageKey}
+            onChange={async (e) => {
+              const target = editableRoutes.find((r) => r.key === e.target.value);
               if (target) {
+                if (hasUnsavedLocal && draftRef.current) {
+                  await persistDraftNow(draftRef.current, 'حفظ تلقائي قبل الانتقال لصفحة أخرى');
+                }
                 router.push(target.href);
               }
             }}
             className="h-8 rounded-lg border border-white/15 bg-[#0C1444] px-2 text-xs font-bold text-white"
           >
-            {EDITABLE_ROUTES.map((r) => (
+            {editableRoutes.map((r) => (
               <option key={r.key} value={r.key}>
                 {r.label}
               </option>
             ))}
+            {!editableRoutes.some((r) => r.key === normalizedPageKey) && (
+              <option value={normalizedPageKey}>
+                {getLiveEditorPageLabel(normalizedPageKey, uiIsEn ? 'en' : 'ar')}
+              </option>
+            )}
           </select>
+
+          <span
+            data-testid="onsite-active-locale-banner"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#D8CEFF]/40 bg-[#3002A5]/75 px-2.5 py-1 text-[11px] font-extrabold text-white"
+          >
+            <Globe className="h-3.5 w-3.5 text-[#77E2B5]" />
+            <span>
+              {contentLocale === 'en'
+                ? uiIsEn
+                  ? 'You are editing: English'
+                  : 'أنت تعدّل الآن: الإنجليزية (EN)'
+                : uiIsEn
+                  ? 'You are editing: Arabic'
+                  : 'أنت تعدّل الآن: العربية (AR)'}
+            </span>
+          </span>
 
           <span
             data-testid="onsite-save-status"
@@ -583,9 +1203,31 @@ export function BoslaOnSiteVisualEditor({
           >
             {statusPill.text}
           </span>
+
+          {translationReport && normalizedPageKey === 'home' && (
+            <span
+              data-testid="onsite-translation-status"
+              title={
+                translationReport.missingFields.length > 0
+                  ? translationReport.missingFields.map((m) => m.labelAr).join(' · ')
+                  : undefined
+              }
+              className={`hidden xl:inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold ${
+                translationReport.missingFields.length === 0
+                  ? 'bg-[#77E2B5]/15 text-[#77E2B5]'
+                  : 'bg-[#F5B94A]/18 text-[#F5B94A]'
+              }`}
+            >
+              <Languages className="h-3 w-3" />
+              <span>
+                EN {formatNumber(translationReport.translatedFields)}/
+                {formatNumber(translationReport.totalFields)}
+              </span>
+            </span>
+          )}
         </div>
 
-        {/* Center Mode & Viewport Controls */}
+        {/* Center Mode, Content Language & Viewport Controls */}
         <div className="flex flex-wrap items-center gap-1.5">
           <div className="inline-flex rounded-lg border border-white/15 bg-[#0C1444] p-0.5">
             <button
@@ -597,13 +1239,14 @@ export function BoslaOnSiteVisualEditor({
               }`}
             >
               <Pencil className="h-3.5 w-3.5" />
-              تعديل
+              {tUi('editor.modeVisual')}
             </button>
             <button
               type="button"
               data-testid="onsite-mode-preview"
               onClick={() => {
                 setMode('PREVIEW');
+                setInlineTarget(null);
                 setSidebarOpen(false);
               }}
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-bold cursor-pointer ${
@@ -611,15 +1254,75 @@ export function BoslaOnSiteVisualEditor({
               }`}
             >
               <Eye className="h-3.5 w-3.5" />
-              معاينة
+              {tUi('editor.modePreview')}
             </button>
           </div>
 
+          <div className="inline-flex rounded-lg border border-white/15 bg-[#0C1444] p-0.5">
+            <button
+              type="button"
+              data-testid="onsite-content-locale-ar"
+              onClick={() => handleRequestSwitchContentLocale('ar')}
+              className={`rounded-md px-2 py-1 text-[11px] font-extrabold cursor-pointer ${
+                contentLocale === 'ar' ? 'bg-[#5E22DC] text-white' : 'text-[#C2C9EC] hover:text-white'
+              }`}
+            >
+              AR
+            </button>
+            <button
+              type="button"
+              data-testid="onsite-content-locale-en"
+              onClick={() => handleRequestSwitchContentLocale('en')}
+              className={`rounded-md px-2 py-1 text-[11px] font-extrabold cursor-pointer ${
+                contentLocale === 'en' ? 'bg-[#5E22DC] text-white' : 'text-[#C2C9EC] hover:text-white'
+              }`}
+            >
+              EN
+            </button>
+          </div>
+
+          <button
+            type="button"
+            data-testid="onsite-copy-locale-btn"
+            title={
+              uiIsEn
+                ? `Copy layout & texts from ${contentLocale === 'en' ? 'AR' : 'EN'} to ${contentLocale.toUpperCase()}`
+                : `نسخ التخطيط والنصوص من ${contentLocale === 'en' ? 'العربية AR' : 'الإنجليزية EN'} إلى ${contentLocale.toUpperCase()}`
+            }
+            disabled={loading || copyingLocale}
+            onClick={() => setCopyConfirmOpen(true)}
+            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#0C1444] px-2 py-1 text-[11px] font-bold text-[#C2C9EC] hover:border-[#D8CEFF] hover:text-white disabled:opacity-45 cursor-pointer"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            <span className="hidden 2xl:inline">
+              {uiIsEn
+                ? `Copy ${contentLocale === 'en' ? 'AR' : 'EN'} -> ${contentLocale.toUpperCase()}`
+                : `نسخ من ${contentLocale === 'en' ? 'AR' : 'EN'}`}
+            </span>
+          </button>
+
+          {mode === 'EDIT' && normalizedPageKey === 'home' && (
+            <button
+              type="button"
+              data-testid="onsite-toggle-show-hidden"
+              title={tUi('editor.previewHiddenToggle')}
+              onClick={() => setShowHiddenInEditor(!showHiddenInEditor)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer ${
+                showHiddenInEditor
+                  ? 'border-[#F5B94A]/50 bg-[#F5B94A]/20 text-[#F5B94A]'
+                  : 'border-white/15 bg-[#0C1444] text-[#C2C9EC] hover:text-white'
+              }`}
+            >
+              {showHiddenInEditor ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+              <span className="hidden xl:inline">{uiIsEn ? 'Hidden' : 'المخفي'}</span>
+            </button>
+          )}
+
           <div className="hidden md:inline-flex rounded-lg border border-white/15 bg-[#0C1444] p-0.5">
             {[
-              { id: 'DESKTOP' as PreviewViewport, Icon: Monitor, title: 'ديسكتوب' },
-              { id: 'TABLET' as PreviewViewport, Icon: Tablet, title: 'تابلت 768px' },
-              { id: 'MOBILE' as PreviewViewport, Icon: Smartphone, title: 'موبايل 390px' },
+              { id: 'DESKTOP' as PreviewViewport, Icon: Monitor, title: uiIsEn ? 'Desktop' : 'ديسكتوب' },
+              { id: 'TABLET' as PreviewViewport, Icon: Tablet, title: uiIsEn ? 'Tablet 768px' : 'تابلت 768px' },
+              { id: 'MOBILE' as PreviewViewport, Icon: Smartphone, title: uiIsEn ? 'Mobile 390px' : 'موبايل 390px' },
             ].map(({ id, Icon, title }) => (
               <button
                 key={id}
@@ -637,7 +1340,7 @@ export function BoslaOnSiteVisualEditor({
 
           <button
             type="button"
-            title="تراجع (Ctrl+Z)"
+            title={`${tUi('editor.undoBtn')} (Ctrl+Z)`}
             disabled={undoStack.length === 0}
             onClick={handleUndo}
             className="rounded-lg border border-white/15 bg-[#0C1444] p-1.5 text-[#C2C9EC] hover:text-white disabled:opacity-35 cursor-pointer"
@@ -646,7 +1349,7 @@ export function BoslaOnSiteVisualEditor({
           </button>
           <button
             type="button"
-            title="إعادة (Ctrl+Y)"
+            title={`${tUi('editor.redoBtn')} (Ctrl+Y)`}
             disabled={redoStack.length === 0}
             onClick={handleRedo}
             className="rounded-lg border border-white/15 bg-[#0C1444] p-1.5 text-[#C2C9EC] hover:text-white disabled:opacity-35 cursor-pointer"
@@ -660,11 +1363,12 @@ export function BoslaOnSiteVisualEditor({
           {saveStatus === 'CONFLICT' && (
             <button
               type="button"
+              data-testid="onsite-conflict-reload-btn"
               onClick={() => void loadEditorState()}
               className="inline-flex items-center gap-1 rounded-lg bg-[#FF9CAA]/20 px-2.5 py-1.5 text-xs font-bold text-[#FF9CAA] cursor-pointer"
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              تحديث النسخة
+              {uiIsEn ? 'Reload Latest' : 'تحديث النسخة'}
             </button>
           )}
 
@@ -680,7 +1384,7 @@ export function BoslaOnSiteVisualEditor({
             ) : (
               <Save className="h-3.5 w-3.5" />
             )}
-            <span>حفظ مسودة</span>
+            <span>{uiIsEn ? 'Save Draft' : 'حفظ مسودة'}</span>
           </button>
 
           <button
@@ -695,7 +1399,11 @@ export function BoslaOnSiteVisualEditor({
             ) : (
               <CheckCircle2 className="h-3.5 w-3.5" />
             )}
-            <span>نشر</span>
+            <span>
+              {publishing
+                ? tUi('editor.publishingBtn')
+                : `${tUi('editor.publishBtn')} (${contentLocale.toUpperCase()})`}
+            </span>
           </button>
 
           <button
@@ -708,18 +1416,18 @@ export function BoslaOnSiteVisualEditor({
             ) : (
               <ChevronLeft className="h-3.5 w-3.5" />
             )}
-            <span>{sidebarOpen ? 'طي اللوحة' : 'الأدوات'}</span>
+            <span>{sidebarOpen ? (uiIsEn ? 'Collapse' : 'طي اللوحة') : (uiIsEn ? 'Tools' : 'الأدوات')}</span>
           </button>
 
           <button
             type="button"
             data-testid="onsite-exit-btn"
             onClick={requestClose}
-            aria-label="خروج من المحرر"
+            aria-label={uiIsEn ? 'Exit Editor' : 'خروج من المحرر'}
             className="inline-flex items-center gap-1 rounded-lg border border-[#FF9CAA]/35 bg-[#FF9CAA]/12 px-2.5 py-1.5 text-xs font-bold text-[#FF9CAA] hover:bg-[#FF9CAA]/25 cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">خروج</span>
+            <span className="hidden sm:inline">{uiIsEn ? 'Exit' : 'خروج'}</span>
           </button>
         </div>
       </div>
@@ -736,25 +1444,28 @@ export function BoslaOnSiteVisualEditor({
           <div className="border-b border-white/12 p-3 space-y-2">
             <div className="flex items-center justify-between text-[11px] font-bold text-[#C2C9EC]">
               <span>
-                العنصر المحدد: {QUICK_TABS.find((t) => t.id === activeArea)?.label} (
+                {uiIsEn ? 'Selected:' : 'العنصر المحدد:'}{' '}
+                {quickTabs.find((tab) => tab.id === activeArea)?.label} (
                 <bdi dir="ltr">{selectedKey}</bdi>)
               </span>
-              <span className="text-[10px] text-[#9CA7D6]">انقر على أي قسم للتحديد</span>
+              <span className="text-[10px] text-[#9CA7D6]">
+                {uiIsEn ? 'Click text or section' : 'انقر على أي نص أو قسم'}
+              </span>
             </div>
             <div className="flex flex-wrap gap-1">
-              {QUICK_TABS.map((t) => (
+              {quickTabs.map((tab) => (
                 <button
-                  key={t.id}
+                  key={tab.id}
                   type="button"
-                  data-testid={`onsite-tab-${t.id}`}
-                  onClick={() => setActiveArea(t.id)}
+                  data-testid={`onsite-tab-${tab.id}`}
+                  onClick={() => setActiveArea(tab.id)}
                   className={`rounded-lg px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
-                    activeArea === t.id
+                    activeArea === tab.id
                       ? 'bg-[#5E22DC] text-white'
                       : 'bg-[#142660] text-[#C2C9EC] hover:text-white'
                   }`}
                 >
-                  {t.label}
+                  {tab.label}
                 </button>
               ))}
             </div>
@@ -762,15 +1473,60 @@ export function BoslaOnSiteVisualEditor({
 
           {/* Contextual Controls Body */}
           <div className="flex-1 overflow-y-auto p-3.5">
+            {saveStatus === 'CONFLICT' && (
+              <div
+                data-testid="onsite-conflict-banner"
+                className="mb-3 rounded-xl border border-[#FF9CAA]/40 bg-[#FF9CAA]/12 p-3 text-xs text-[#FF9CAA] space-y-2"
+              >
+                <p className="font-bold">{tUi('editor.conflictBanner')}</p>
+                <button
+                  type="button"
+                  onClick={() => void loadEditorState()}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#FF9CAA]/20 px-2.5 py-1 text-[11px] font-extrabold text-white cursor-pointer"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  <span>{uiIsEn ? 'Reload Latest Draft' : 'تحميل أحدث مسودة'}</span>
+                </button>
+              </div>
+            )}
+
+            {saveStatus === 'ERROR' && saveErrorMessage && (
+              <div
+                data-testid="onsite-error-banner"
+                className="mb-3 rounded-xl border border-[#FF9CAA]/40 bg-[#FF9CAA]/12 p-3 text-xs text-[#FF9CAA]"
+              >
+                <p className="font-bold">{saveErrorMessage}</p>
+              </div>
+            )}
+
             {loading || !draftConfig ? (
               <div className="py-12 text-center space-y-2">
                 <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#D8CEFF]" />
-                <p className="text-xs text-[#C2C9EC]">جاري تحميل بيانات المحرر الحية...</p>
+                <p className="text-xs text-[#C2C9EC]">
+                  {uiIsEn ? 'Loading live site editor state...' : 'جاري تحميل بيانات المحرر الحية...'}
+                </p>
               </div>
             ) : (
               <BoslaLiveInspectorPanels
                 activeArea={activeArea}
-                pageKey={pageKey}
+                pageKey={normalizedPageKey}
+                contentLocale={contentLocale}
+                selectedSectionId={selectedSectionId}
+                showHiddenInEditor={showHiddenInEditor}
+                onToggleShowHiddenInEditor={setShowHiddenInEditor}
+                onSelectSection={(secId, targetTab) => {
+                  setSelectedSectionId(secId);
+                  setSelectedKey(secId);
+                  if (targetTab) {
+                    setActiveArea(targetTab);
+                  } else if (SECTION_TO_TAB[secId]) {
+                    setActiveArea(SECTION_TO_TAB[secId]);
+                  } else {
+                    setActiveArea('section_item');
+                  }
+                  scrollPreviewToSection(secId);
+                }}
+                onScrollPreviewToSection={scrollPreviewToSection}
                 draftConfig={draftConfig}
                 updateDraft={updateDraft}
                 stateData={stateData}
@@ -781,11 +1537,132 @@ export function BoslaOnSiteVisualEditor({
                 onReloadAdminSources={loadAdminSources}
                 onRollbackRevision={handleRollbackRevision}
                 rollingBackId={rollingBackId}
+                onSetI18nOverride={handleSetI18nOverride}
+                onClearI18nOverride={handleClearI18nOverride}
+                onRequestCopyFromOtherLocale={() => setCopyConfirmOpen(true)}
+                copyingLocale={copyingLocale}
                 pushToast={pushToast}
               />
             )}
           </div>
         </aside>
+      )}
+
+      {/* Unsaved Guard on Switching Editing Content Locale */}
+      {localeSwitchConfirm && (
+        <div
+          data-bosla-editor-chrome="true"
+          data-testid="onsite-locale-switch-modal"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#04081E]/75 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[#D8CEFF]/30 bg-[#0C1444] p-5 text-[#EDEDFD] shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="h-5 w-5 text-[#F5B94A] shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <h3 className="text-sm font-extrabold text-white">
+                  {uiIsEn
+                    ? `Unsaved ${contentLocale.toUpperCase()} Changes`
+                    : `تعديلات غير محفوظة في اللغة (${contentLocale.toUpperCase()})`}
+                </h3>
+                <p className="text-xs leading-relaxed text-[#C2C9EC]">
+                  {uiIsEn
+                    ? `Save your ${contentLocale.toUpperCase()} draft before switching editor content to ${localeSwitchConfirm.toUpperCase()}?`
+                    : `هل ترغب في حفظ مسودة اللغة (${contentLocale.toUpperCase()}) قبل الانتقال لتحرير اللغة (${localeSwitchConfirm.toUpperCase()})؟`}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                data-testid="onsite-locale-switch-cancel"
+                onClick={() => setLocaleSwitchConfirm(null)}
+                className="rounded-xl border border-white/20 px-3.5 py-2 text-xs font-bold text-[#C2C9EC] hover:text-white cursor-pointer"
+              >
+                {uiIsEn ? 'Continue Editing' : 'إلغاء'}
+              </button>
+              <button
+                type="button"
+                data-testid="onsite-locale-switch-discard"
+                onClick={() => {
+                  const target = localeSwitchConfirm;
+                  setLocaleSwitchConfirm(null);
+                  setInlineTarget(null);
+                  setContentLocale(target);
+                }}
+                className="rounded-xl border border-[#FF9CAA]/35 bg-[#FF9CAA]/15 px-3.5 py-2 text-xs font-bold text-[#FF9CAA] cursor-pointer"
+              >
+                {uiIsEn ? 'Discard & Switch' : 'تجاهل والانتقال'}
+              </button>
+              <button
+                type="button"
+                data-testid="onsite-locale-switch-save"
+                onClick={async () => {
+                  const target = localeSwitchConfirm;
+                  const saved = await persistDraftNow(draftRef.current, 'حفظ المسودة قبل تبديل لغة التحرير');
+                  if (!saved) return;
+                  setLocaleSwitchConfirm(null);
+                  setInlineTarget(null);
+                  setContentLocale(target);
+                }}
+                className="rounded-xl bg-[#5E22DC] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#3002A5] cursor-pointer"
+              >
+                {uiIsEn ? 'Save Draft & Switch' : 'حفظ المسودة والانتقال'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Explicit Opt-in Confirmation Modal for Copy From Other Language */}
+      {copyConfirmOpen && (
+        <div
+          data-bosla-editor-chrome="true"
+          data-testid="onsite-copy-locale-modal"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#04081E]/75 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[#D8CEFF]/30 bg-[#0C1444] p-5 text-[#EDEDFD] shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <Copy className="h-5 w-5 text-[#D8CEFF] shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <h3 className="text-sm font-extrabold text-white">
+                  {uiIsEn
+                    ? `Copy from ${contentLocale === 'en' ? 'Arabic (AR)' : 'English (EN)'}?`
+                    : `نسخ التخطيط من ${contentLocale === 'en' ? 'العربية (AR)' : 'الإنجليزية (EN)'}؟`}
+                </h3>
+                <p className="text-xs leading-relaxed text-[#C2C9EC]">
+                  {uiIsEn
+                    ? `This overwrites ONLY the ${contentLocale.toUpperCase()} draft sections and styling with the published/draft structure from ${contentLocale === 'en' ? 'AR' : 'EN'}. It will not publish automatically.`
+                    : `سيتم استبدال مسودة (${contentLocale.toUpperCase()}) الحالية بنسخة من تخطيط (${contentLocale === 'en' ? 'AR' : 'EN'}) كمسودة قابلة للتعديل دون نشر تلقائي.`}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                data-testid="onsite-copy-locale-cancel"
+                onClick={() => setCopyConfirmOpen(false)}
+                className="rounded-xl border border-white/20 px-3.5 py-2 text-xs font-bold text-[#C2C9EC] hover:text-white cursor-pointer"
+              >
+                {uiIsEn ? 'Cancel' : 'إلغاء'}
+              </button>
+              <button
+                type="button"
+                data-testid="onsite-copy-locale-confirm"
+                disabled={copyingLocale}
+                onClick={() => void handleCopyFromOtherLocale()}
+                className="rounded-xl bg-[#5E22DC] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#3002A5] disabled:opacity-50 cursor-pointer"
+              >
+                {copyingLocale
+                  ? uiIsEn
+                    ? 'Copying...'
+                    : 'جاري النسخ...'
+                  : uiIsEn
+                    ? 'Confirm Copy to Draft'
+                    : 'تأكيد النسخ للمسودة'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Exit Confirmation Modal on Unsaved Changes */}
@@ -798,9 +1675,13 @@ export function BoslaOnSiteVisualEditor({
             <div className="flex items-start gap-3">
               <AlertTriangle className="h-5 w-5 text-[#F5B94A] shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <h3 className="text-sm font-extrabold text-white">تغييرات محلية غير محفوظة</h3>
+                <h3 className="text-sm font-extrabold text-white">
+                  {uiIsEn ? 'Unsaved Local Changes' : 'تغييرات محلية غير محفوظة'}
+                </h3>
                 <p className="text-xs leading-relaxed text-[#C2C9EC]">
-                  لديك تعديلات حديثة لم تُحفظ كمسودة على الخادم بعد. هل ترغب في حفظها كمسودة قبل الخروج؟
+                  {uiIsEn
+                    ? 'You have recent local edits not yet saved to the server draft. Save before closing?'
+                    : 'لديك تعديلات حديثة لم تُحفظ كمسودة على الخادم بعد. هل ترغب في حفظها كمسودة قبل الخروج؟'}
                 </p>
               </div>
             </div>
@@ -810,7 +1691,7 @@ export function BoslaOnSiteVisualEditor({
                 onClick={() => setExitConfirmOpen(false)}
                 className="rounded-xl border border-white/20 px-3.5 py-2 text-xs font-bold text-[#C2C9EC] hover:text-white cursor-pointer"
               >
-                متابعة التحرير
+                {uiIsEn ? 'Continue Editing' : 'متابعة التحرير'}
               </button>
               <button
                 type="button"
@@ -821,7 +1702,7 @@ export function BoslaOnSiteVisualEditor({
                 }}
                 className="rounded-xl border border-[#FF9CAA]/35 bg-[#FF9CAA]/15 px-3.5 py-2 text-xs font-bold text-[#FF9CAA] cursor-pointer"
               >
-                تجاهل والخروج
+                {uiIsEn ? 'Discard & Exit' : 'تجاهل والخروج'}
               </button>
               <button
                 type="button"
@@ -833,7 +1714,7 @@ export function BoslaOnSiteVisualEditor({
                 }}
                 className="rounded-xl bg-[#5E22DC] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#3002A5] cursor-pointer"
               >
-                حفظ المسودة والخروج
+                {uiIsEn ? 'Save Draft & Exit' : 'حفظ المسودة والخروج'}
               </button>
             </div>
           </div>

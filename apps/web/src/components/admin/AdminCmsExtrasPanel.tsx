@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   ArrowDown,
   ArrowUp,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import {
   Badge,
   Button,
@@ -25,6 +27,9 @@ import {
 
 export function AdminCmsExtrasPanel() {
   const { pushToast } = useAuth();
+  const { isEn, pick, formatNumber } = useI18n();
+  const isEnRef = useRef(isEn);
+  isEnRef.current = isEn;
   const [careers, setCareers] = useState<any[]>([]);
   const [trainers, setTrainers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,7 +59,13 @@ export function AdminCmsExtrasPanel() {
       setCareers(Array.isArray(cRes) ? cRes : []);
       setTrainers(Array.isArray(tRes) ? tRes : []);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحميل إدارة الوظائف والمدربين', 'error');
+      pushToast(
+        err?.message ||
+          (isEnRef.current
+            ? 'Unable to load careers & trainers management'
+            : 'تعذر تحميل إدارة الوظائف والمدربين'),
+        'error',
+      );
     } finally {
       setLoading(false);
     }
@@ -83,7 +94,10 @@ export function AdminCmsExtrasPanel() {
           sortOrder: Number(careerForm.sortOrder || 0),
         }),
       });
-      pushToast('تم حفظ الفرصة الوظيفية بنجاح', 'success');
+      pushToast(
+        isEn ? 'Job opening saved successfully' : 'تم حفظ الفرصة الوظيفية بنجاح',
+        'success',
+      );
       setCareerForm({
         id: '',
         titleAr: '',
@@ -98,7 +112,10 @@ export function AdminCmsExtrasPanel() {
       });
       await loadData();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ الفرصة الوظيفية', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to save job opening' : 'تعذر حفظ الفرصة الوظيفية'),
+        'error',
+      );
     } finally {
       setSavingCareer(false);
     }
@@ -107,10 +124,10 @@ export function AdminCmsExtrasPanel() {
   const handleDeleteCareer = async (id: string) => {
     try {
       await apiFetch(`/admin/careers/${id}`, { method: 'DELETE' });
-      pushToast('تم حذف الفرصة الوظيفية', 'info');
+      pushToast(isEn ? 'Job opening deleted' : 'تم حذف الفرصة الوظيفية', 'info');
       await loadData();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر الحذف', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to delete' : 'تعذر الحذف'), 'error');
     }
   };
 
@@ -148,9 +165,17 @@ export function AdminCmsExtrasPanel() {
         }),
       });
       setTrainers(Array.isArray(res) ? res : trainers);
-      pushToast('تم حفظ ترتيب وظهور المدربين على الصفحة الرئيسية', 'success');
+      pushToast(
+        isEn
+          ? 'Homepage trainers order & visibility saved'
+          : 'تم حفظ ترتيب وظهور المدربين على الصفحة الرئيسية',
+        'success',
+      );
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ ترتيب المدربين', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to save trainers order' : 'تعذر حفظ ترتيب المدربين'),
+        'error',
+      );
     } finally {
       setSavingTrainers(false);
     }
@@ -160,55 +185,74 @@ export function AdminCmsExtrasPanel() {
     <div className="space-y-6">
       {/* Careers Management */}
       <Card className="p-6 space-y-5">
-        <div>
-          <h2 className="text-lg font-bold text-[#EEF0FF] flex items-center gap-2">
-            <Briefcase className="h-5 w-5 text-[#8CA2FF]" />
-            إدارة صفحة الوظائف وفرص العمل (/careers)
-          </h2>
-          <p className="text-xs text-[#A9B1E0] mt-1">
-            أضف فرص العمل المفتوحة مع رابط التقديم أو البريد المخصص، مع إمكانية النشر أو الإخفاء دون التأثير على الصفحة العامة.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-[#EEF0FF] flex items-center gap-2">
+              <Briefcase className="h-5 w-5 text-[#8CA2FF]" />
+              {isEn
+                ? 'Careers Quick Publish (/careers)'
+                : 'الإضافة السريعة لصفحة الوظائف (/careers)'}
+            </h2>
+            <p className="text-xs text-[#A9B1E0] mt-1">
+              {isEn
+                ? 'For bilingual drafts, salary visibility, deadlines, applicant CVs, and statuses, open the dedicated Careers & Job Applications workspace.'
+                : 'لإدارة النسخ المستقلة (AR/EN)، نطاق الراتب، المواعيد النهائية، وطلبات التوظيف والسير الذاتية افتح قسم «الوظائف وطلبات التوظيف».'}
+            </p>
+          </div>
+          <Link href="/admin/careers">
+            <Button type="button" variant="outline" size="sm">
+              {isEn ? 'Open Careers & Applications' : 'فتح قسم الوظائف وطلبات التوظيف'}
+            </Button>
+          </Link>
         </div>
 
         <form onSubmit={handleSaveCareer} className="grid gap-3 md:grid-cols-3 rounded-xl border border-[#8CA2FF]/15 bg-[#0B1440] p-4">
-          <Field label="المسمى الوظيفي *" required>
+          <Field label={isEn ? 'Job Title *' : 'المسمى الوظيفي *'} required>
             <input
               value={careerForm.titleAr}
               onChange={(e) => setCareerForm({ ...careerForm, titleAr: e.target.value })}
-              placeholder="أخصائي إنتاج داجني / مصمم تعليمي"
+              placeholder={
+                isEn
+                  ? 'Poultry Production Specialist / Instructional Designer'
+                  : 'أخصائي إنتاج داجني / مصمم تعليمي'
+              }
               className={inputClassName}
               required
             />
           </Field>
-          <Field label="القسم">
+          <Field label={isEn ? 'Department' : 'القسم'}>
             <input
               value={careerForm.departmentAr}
               onChange={(e) => setCareerForm({ ...careerForm, departmentAr: e.target.value })}
-              placeholder="المحتوى العلمي / العمليات"
+              placeholder={isEn ? 'Academic Content / Operations' : 'المحتوى العلمي / العمليات'}
               className={inputClassName}
             />
           </Field>
-          <Field label="الموقع ونمط العمل">
+          <Field label={isEn ? 'Location & Work Mode' : 'الموقع ونمط العمل'}>
             <input
               value={careerForm.locationAr}
               onChange={(e) => setCareerForm({ ...careerForm, locationAr: e.target.value })}
-              placeholder="القاهرة / عن بُعد"
+              placeholder={isEn ? 'Cairo / Remote' : 'القاهرة / عن بُعد'}
               className={inputClassName}
             />
           </Field>
           <div className="md:col-span-3">
-            <Field label="وصف الدور والمهام *" required>
+            <Field label={isEn ? 'Role Description & Responsibilities *' : 'وصف الدور والمهام *'} required>
               <textarea
                 rows={3}
                 value={careerForm.summaryAr}
                 onChange={(e) => setCareerForm({ ...careerForm, summaryAr: e.target.value })}
-                placeholder="ملخص واضح للمهام والخبرة المطلوبة..."
+                placeholder={
+                  isEn
+                    ? 'Clear summary of responsibilities and required experience...'
+                    : 'ملخص واضح للمهام والخبرة المطلوبة...'
+                }
                 className={textareaClassName}
                 required
               />
             </Field>
           </div>
-          <Field label="رابط التقديم الخارجي (اختياري)">
+          <Field label={isEn ? 'External Application URL (optional)' : 'رابط التقديم الخارجي (اختياري)'}>
             <input
               dir="ltr"
               value={careerForm.applyUrl}
@@ -217,7 +261,7 @@ export function AdminCmsExtrasPanel() {
               className={inputClassName}
             />
           </Field>
-          <Field label="أو بريد التقديم المباشر (اختياري)">
+          <Field label={isEn ? 'Or Direct Application Email (optional)' : 'أو بريد التقديم المباشر (اختياري)'}>
             <input
               dir="ltr"
               type="email"
@@ -234,18 +278,30 @@ export function AdminCmsExtrasPanel() {
                 checked={careerForm.isPublished}
                 onChange={(e) => setCareerForm({ ...careerForm, isPublished: e.target.checked })}
               />
-              منشورة للجمهور
+              {isEn ? 'Published to public' : 'منشورة للجمهور'}
             </label>
             <Button type="submit" variant="primary" size="sm" disabled={savingCareer}>
               <Plus className="h-4 w-4" />
-              {savingCareer ? 'جاري الحفظ...' : careerForm.id ? 'تحديث الفرصة' : 'نشر الفرصة'}
+              {savingCareer
+                ? isEn
+                  ? 'Saving...'
+                  : 'جاري الحفظ...'
+                : careerForm.id
+                  ? isEn
+                    ? 'Update Opening'
+                    : 'تحديث الفرصة'
+                  : isEn
+                    ? 'Publish Opening'
+                    : 'نشر الفرصة'}
             </Button>
           </div>
         </form>
 
         <div className="space-y-2 text-xs">
           {careers.length === 0 ? (
-            <p className="text-[#A9B1E0]">لا توجد فرص وظيفية مضافة حالياً.</p>
+            <p className="text-[#A9B1E0]">
+              {isEn ? 'No job openings added yet.' : 'لا توجد فرص وظيفية مضافة حالياً.'}
+            </p>
           ) : (
             careers.map((job) => (
               <div
@@ -254,13 +310,27 @@ export function AdminCmsExtrasPanel() {
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-[#EEF0FF]">{job.titleAr}</span>
+                    <span className="font-bold text-[#EEF0FF]">
+                      {isEn ? pick(job, 'title').text || job.titleAr : job.titleAr}
+                    </span>
                     <Badge tone={job.isPublished ? 'success' : 'neutral'}>
-                      {job.isPublished ? 'منشورة' : 'مسودة'}
+                      {job.isPublished
+                        ? isEn
+                          ? 'Published'
+                          : 'منشورة'
+                        : isEn
+                          ? 'Draft'
+                          : 'مسودة'}
                     </Badge>
-                    {job.departmentAr && <Badge tone="info">{job.departmentAr}</Badge>}
+                    {job.departmentAr && (
+                      <Badge tone="info">
+                        {isEn ? pick(job, 'department').text || job.departmentAr : job.departmentAr}
+                      </Badge>
+                    )}
                   </div>
-                  <p className="text-[#A9B1E0] line-clamp-2">{job.summaryAr}</p>
+                  <p className="text-[#A9B1E0] line-clamp-2">
+                    {isEn ? pick(job, 'summary').text || job.summaryAr : job.summaryAr}
+                  </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <Button
@@ -282,7 +352,7 @@ export function AdminCmsExtrasPanel() {
                       })
                     }
                   >
-                    تعديل
+                    {isEn ? 'Edit' : 'تعديل'}
                   </Button>
                   <Button
                     type="button"
@@ -291,7 +361,7 @@ export function AdminCmsExtrasPanel() {
                     onClick={() => void handleDeleteCareer(job.id)}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    حذف
+                    {isEn ? 'Delete' : 'حذف'}
                   </Button>
                 </div>
               </div>
@@ -306,10 +376,14 @@ export function AdminCmsExtrasPanel() {
           <div>
             <h2 className="text-lg font-bold text-[#EEF0FF] flex items-center gap-2">
               <Users className="h-5 w-5 text-[#77E2B5]" />
-              ترتيب وظهور المدربين في شريط الصفحة الرئيسية (Marquee)
+              {isEn
+                ? 'Homepage Trainers Order & Visibility (Marquee)'
+                : 'ترتيب وظهور المدربين في شريط الصفحة الرئيسية (Marquee)'}
             </h2>
             <p className="text-xs text-[#A9B1E0] mt-1">
-              حدّد المدربين الظاهرين في واجهة الأكاديمية ورتّب أولوية ظهورهم بالتسلسل الفعلي.
+              {isEn
+                ? 'Choose which trainers appear on the academy homepage and order their display sequence.'
+                : 'حدّد المدربين الظاهرين في واجهة الأكاديمية ورتّب أولوية ظهورهم بالتسلسل الفعلي.'}
             </p>
           </div>
           <Button
@@ -320,7 +394,13 @@ export function AdminCmsExtrasPanel() {
             disabled={savingTrainers || loading}
           >
             <Save className="h-4 w-4" />
-            {savingTrainers ? 'جاري الحفظ...' : 'حفظ الترتيب'}
+            {savingTrainers
+              ? isEn
+                ? 'Saving...'
+                : 'جاري الحفظ...'
+              : isEn
+                ? 'Save Order'
+                : 'حفظ الترتيب'}
           </Button>
         </div>
 
@@ -337,7 +417,9 @@ export function AdminCmsExtrasPanel() {
                 <div>
                   <p className="font-bold text-[#EEF0FF]">{t.fullName}</p>
                   <p className="text-[#A9B1E0]">
-                    {t.headlineAr || 'مدرب بالأكاديمية'} • {t.publishedCoursesCount || 0} كورسات منشورة
+                    {isEn
+                      ? `${pick(t, 'headline').text || t.headlineAr || 'Academy Instructor'} • ${formatNumber(t.publishedCoursesCount || 0)} published courses`
+                      : `${t.headlineAr || 'مدرب بالأكاديمية'} • ${t.publishedCoursesCount || 0} كورسات منشورة`}
                   </p>
                 </div>
               </div>
@@ -348,7 +430,7 @@ export function AdminCmsExtrasPanel() {
                   size="sm"
                   onClick={() => moveTrainer(idx, -1)}
                   disabled={idx === 0}
-                  aria-label="تحريك لأعلى"
+                  aria-label={isEn ? 'Move up' : 'تحريك لأعلى'}
                 >
                   <ArrowUp className="h-3.5 w-3.5" />
                 </Button>
@@ -358,7 +440,7 @@ export function AdminCmsExtrasPanel() {
                   size="sm"
                   onClick={() => moveTrainer(idx, 1)}
                   disabled={idx === trainers.length - 1}
-                  aria-label="تحريك لأسفل"
+                  aria-label={isEn ? 'Move down' : 'تحريك لأسفل'}
                 >
                   <ArrowDown className="h-3.5 w-3.5" />
                 </Button>
@@ -371,12 +453,12 @@ export function AdminCmsExtrasPanel() {
                   {t.showOnHomepage ? (
                     <>
                       <Eye className="h-3.5 w-3.5" />
-                      ظاهر بالرئيسية
+                      {isEn ? 'Visible on Home' : 'ظاهر بالرئيسية'}
                     </>
                   ) : (
                     <>
                       <EyeOff className="h-3.5 w-3.5" />
-                      مخفي
+                      {isEn ? 'Hidden' : 'مخفي'}
                     </>
                   )}
                 </Button>

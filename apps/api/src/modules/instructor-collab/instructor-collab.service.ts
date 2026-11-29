@@ -87,9 +87,13 @@ export class InstructorCollabService {
     category: string;
     recipientEmail?: string | null;
     recipientName?: string | null;
+    recipientLocale?: string | null;
     subjectAr: string;
+    subjectEn?: string;
     headlineAr: string;
+    headlineEn?: string;
     summaryAr: string;
+    summaryEn?: string;
     actionPath: string;
   }) {
     const email = (params.recipientEmail || '').trim();
@@ -111,6 +115,18 @@ export class InstructorCollabService {
       };
     }
 
+    let resolvedLocale = params.recipientLocale;
+    if (!resolvedLocale) {
+      const recipientRow = await this.prisma.user
+        .findFirst({ where: { email }, select: { preferredLocale: true } })
+        .catch(() => null);
+      resolvedLocale = recipientRow?.preferredLocale ?? 'ar';
+    }
+    const isEn = resolvedLocale === 'en';
+    const subject = isEn ? params.subjectEn || params.subjectAr : params.subjectAr;
+    const headline = isEn ? params.headlineEn || params.headlineAr : params.headlineAr;
+    const summary = isEn ? params.summaryEn || params.summaryAr : params.summaryAr;
+
     const webOrigin = (process.env.WEB_PUBLIC_URL || process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
     const actionUrl = `${webOrigin}${params.actionPath}`;
 
@@ -119,15 +135,17 @@ export class InstructorCollabService {
       category: params.category,
       recipientEmail: email,
       recipientName: params.recipientName ?? null,
-      subjectAr: params.subjectAr,
-      textAr: `${params.headlineAr}\n${params.summaryAr}\nرابط المتابعة: ${actionUrl}`,
+      subjectAr: subject,
+      textAr: isEn
+        ? `${headline}\n${summary}\nOpen workspace: ${actionUrl}`
+        : `${headline}\n${summary}\nرابط المتابعة: ${actionUrl}`,
       htmlAr: `
-        <div dir="rtl" style="font-family: Arial, sans-serif; line-height: 1.8; color: #0F172A; padding: 20px;">
-          <h2 style="color: #1536B5;">${params.headlineAr}</h2>
-          <p>${params.summaryAr}</p>
+        <div dir="${isEn ? 'ltr' : 'rtl'}" style="font-family: Arial, sans-serif; line-height: 1.8; color: #0F172A; padding: 20px;">
+          <h2 style="color: #5E22DC;">${headline}</h2>
+          <p>${summary}</p>
           <p style="margin: 18px 0;">
-            <a href="${actionUrl}" style="background:#1536B5;color:#fff;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">
-              فتح لوحة المتابعة
+            <a href="${actionUrl}" style="background:#5E22DC;color:#fff;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">
+              ${isEn ? 'Open Workspace' : 'فتح لوحة المتابعة'}
             </a>
           </p>
         </div>
@@ -539,8 +557,11 @@ export class InstructorCollabService {
       recipientEmail: instructorProfile.email,
       recipientName: instructorProfile.fullName,
       subjectAr: 'رسالة جديدة من إدارة أكاديمية بوصلة',
+      subjectEn: 'New message from BOSLA Academy Administration',
       headlineAr: 'رسالة جديدة من الإدارة',
+      headlineEn: 'New message from Administration',
       summaryAr: parsed.bodyAr.slice(0, 400),
+      summaryEn: parsed.bodyAr.slice(0, 400),
       actionPath: '/instructor?tab=collab',
     });
 
@@ -651,8 +672,11 @@ export class InstructorCollabService {
       recipientEmail: task.instructor.email,
       recipientName: task.instructor.fullName,
       subjectAr: `مهمة جديدة مسندة إليك: ${task.titleAr}`,
+      subjectEn: `New task assigned to you: ${task.titleAr}`,
       headlineAr: `مهمة جديدة (${PRIORITY_LABELS_AR[task.priority]})`,
+      headlineEn: `New task (${task.priority})`,
       summaryAr: `${task.titleAr} — ${task.descriptionAr.slice(0, 350)}`,
+      summaryEn: `${task.titleAr} — ${task.descriptionAr.slice(0, 350)}`,
       actionPath: '/instructor?tab=collab',
     });
 
@@ -779,8 +803,11 @@ export class InstructorCollabService {
           recipientEmail: updated.instructor.email,
           recipientName: updated.instructor.fullName,
           subjectAr: `تحديث على المهمة: ${updated.titleAr}`,
+          subjectEn: `Task update: ${updated.titleAr}`,
           headlineAr: `تحديث إداري للحالة: ${STATUS_LABELS_AR[updated.status]}`,
+          headlineEn: `Admin status update: ${updated.status}`,
           summaryAr: `المهمة "${updated.titleAr}" — الحالة الحالية: ${STATUS_LABELS_AR[updated.status]} • الأولوية: ${PRIORITY_LABELS_AR[updated.priority]}`,
+          summaryEn: `Task "${updated.titleAr}" — Current status: ${updated.status} • Priority: ${updated.priority}`,
           actionPath: '/instructor?tab=collab',
         })
       : null;
@@ -1007,8 +1034,11 @@ export class InstructorCollabService {
         recipientEmail: adm.email,
         recipientName: adm.fullName,
         subjectAr: `رسالة جديدة من المدرب ${instructor.fullName}`,
+        subjectEn: `New message from instructor ${instructor.fullName}`,
         headlineAr: `رسالة جديدة من المدرب ${instructor.fullName}`,
+        headlineEn: `New message from instructor ${instructor.fullName}`,
         summaryAr: parsed.bodyAr.slice(0, 350),
+        summaryEn: parsed.bodyAr.slice(0, 350),
         actionPath: `/admin/instructors/tasks?instructorId=${instructorId}`,
       });
     }
@@ -1123,8 +1153,11 @@ export class InstructorCollabService {
       recipientEmail: updated.assignedBy.email,
       recipientName: updated.assignedBy.fullName,
       subjectAr: `تحديث مهمة من المدرب ${existing.instructor.fullName}`,
+      subjectEn: `Task status update from instructor ${existing.instructor.fullName}`,
       headlineAr: `تم تحديث حالة المهمة "${updated.titleAr}"`,
+      headlineEn: `Task "${updated.titleAr}" status updated`,
       summaryAr: `الحالة الجديدة: ${STATUS_LABELS_AR[updated.status]}${noteSuffix}`,
+      summaryEn: `New status: ${updated.status}${parsed.instructorNotesAr ? ` — ${parsed.instructorNotesAr}` : ''}`,
       actionPath: `/admin/instructors/tasks?instructorId=${existing.instructorId}`,
     });
 

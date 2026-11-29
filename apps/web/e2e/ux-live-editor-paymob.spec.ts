@@ -26,7 +26,7 @@ async function loginWithPhone(page: Page, phone: string, password: string) {
   await page.goto('/login');
   await page.fill('#login-phone', phone);
   await page.fill('#login-pass', password);
-  await page.getByRole('button', { name: 'دخول برقم الموبايل وكلمة المرور' }).click();
+  await page.getByRole('button', { name: 'دخول', exact: true }).click();
 }
 
 async function logoutSession(page: Page) {
@@ -218,8 +218,15 @@ test.describe('BOSLA UX Overhaul E2E — 4-Step Course Wizard, Video Recovery, L
     }, createdCourseId);
     expect(publishedCourseSlug).toBeTruthy();
 
-    // Open Live Site Editor tab ("تخصيص الموقع (Live Editor)")
-    await page.getByRole('button', { name: /تخصيص الموقع \(Live Editor\)/ }).click();
+    // Open Live Site Editor page ("تخصيص الموقع (Live Editor)")
+    await page.locator('aside nav button[aria-expanded]').first().waitFor({ state: 'visible', timeout: 15_000 });
+    const liveLink = page.getByRole('link', { name: /تخصيص الموقع \(Live Editor\)/ }).first();
+    if (!(await liveLink.isVisible().catch(() => false))) {
+      await page.locator('aside nav button[aria-expanded]').filter({ hasText: /الموقع والمحتوى والتسويق/ }).first().click();
+    }
+    await liveLink.waitFor({ state: 'visible', timeout: 10_000 });
+    await liveLink.click();
+    await expect(page).toHaveURL(/\/admin\/live-editor/);
     await expect(page.getByTestId('admin-live-site-editor')).toBeVisible();
 
     // Test responsive preview switcher (Desktop -> Tablet -> Mobile -> Desktop)
@@ -264,8 +271,8 @@ test.describe('BOSLA UX Overhaul E2E — 4-Step Course Wizard, Video Recovery, L
       fullPage: true,
     });
 
-    // Open Paymob Settings tab ("الإعدادات ← المدفوعات ← Paymob")
-    await page.getByRole('button', { name: /الإعدادات ← المدفوعات ← Paymob/ }).click();
+    // Open Paymob Settings tab (/admin/settings?section=paymob)
+    await page.goto('/admin/settings?section=paymob');
     await expect(page.getByTestId('admin-paymob-settings-panel')).toBeVisible();
 
     await page.getByTestId('paymob-enable-toggle').check();

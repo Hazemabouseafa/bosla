@@ -54,6 +54,8 @@ const PERMISSION_DEFS: Array<{ code: string; module: string; nameAr: string; des
   { code: 'b2b.manage', module: 'B2B', nameAr: 'إدارة المؤسسات والشركات', descriptionAr: 'إدارة الجهات والعقود والمقاعد المؤسسية' },
   { code: 'b2b.org_admin', module: 'B2B', nameAr: 'بوابة مسؤول المؤسسة', descriptionAr: 'إدارة متدربي ومقاعد المؤسسة الخاصة به فقط' },
   { code: 'support.manage', module: 'Support', nameAr: 'إدارة تذاكر الدعم', descriptionAr: 'الرد على تذاكر الدعم وإدارة SLA' },
+  { code: 'careers.manage', module: 'Careers', nameAr: 'إدارة الوظائف الشاغرة', descriptionAr: 'إنشاء ونشر وإغلاق وأرشفة الوظائف الشاغرة' },
+  { code: 'careers.applications.manage', module: 'Careers', nameAr: 'إدارة طلبات التوظيف والسير الذاتية', descriptionAr: 'مراجعة طلبات المتقدمين وتنزيل السير الذاتية الخاصة وتحديث حالات التوظيف' },
   { code: 'learning.access', module: 'Learning', nameAr: 'الوصول التعليمي', descriptionAr: 'مشاهدة الكورسات وحل الاختبارات والواجبات' },
 ];
 
@@ -67,7 +69,7 @@ const DEFAULT_ROLE_PERMS: Record<UserRole, string[]> = {
     'attendance.manage', 'lms.grade', 'certificates.issue', 'certificates.revoke',
     'events.manage', 'community.moderate', 'orders.read', 'sellers.manage',
     'commissions.rules.manage', 'crm.manage', 'b2b.manage', 'instructor.finance.manage',
-    'support.manage', 'learning.access',
+    'support.manage', 'careers.manage', 'careers.applications.manage', 'learning.access',
   ],
   TRAINING_COORDINATOR: [
     'courses.manage', 'training.coordinate', 'attendance.manage', 'lms.grade',

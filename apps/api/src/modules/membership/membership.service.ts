@@ -35,7 +35,7 @@ export class MembershipService {
   ) {}
 
   getPublicPaymentGatewayConfig() {
-    return this.paymob.getPublicConfig();
+    return this.paymob.getPublicConfigAsync();
   }
 
   async listPublicPlans() {
@@ -57,19 +57,19 @@ export class MembershipService {
                         id: true,
                         slug: true,
                         status: true,
-                        publishedVersion: { select: { titleAr: true } },
+                        publishedVersion: { select: { titleAr: true, titleEn: true } },
                       },
                     },
                   },
                 },
                 learningPaths: {
                   include: {
-                    learningPath: { select: { id: true, slug: true, titleAr: true, status: true } },
+                    learningPath: { select: { id: true, slug: true, titleAr: true, titleEn: true, status: true } },
                   },
                 },
                 diplomas: {
                   include: {
-                    diploma: { select: { id: true, slug: true, titleAr: true, status: true } },
+                    diploma: { select: { id: true, slug: true, titleAr: true, titleEn: true, status: true } },
                   },
                 },
               },
@@ -219,11 +219,11 @@ export class MembershipService {
           select: {
             id: true,
             slug: true,
-            publishedVersion: { select: { titleAr: true, thumbnailUrl: true } },
+            publishedVersion: { select: { titleAr: true, titleEn: true, thumbnailUrl: true } },
           },
         },
-        learningPath: { select: { id: true, slug: true, titleAr: true, thumbnailUrl: true } },
-        diploma: { select: { id: true, slug: true, titleAr: true, thumbnailUrl: true } },
+        learningPath: { select: { id: true, slug: true, titleAr: true, titleEn: true, thumbnailUrl: true } },
+        diploma: { select: { id: true, slug: true, titleAr: true, titleEn: true, thumbnailUrl: true } },
       },
       orderBy: { purchasedAt: 'desc' },
     });
@@ -269,6 +269,59 @@ export class MembershipService {
     };
   }
 
+  async getUserB2bContractedCourseIds(userId: string, now = new Date()): Promise<string[]> {
+    if (!this.prisma.courseEnrollment?.findMany || !this.prisma.organizationMember?.findMany) {
+      return [];
+    }
+    const [b2bEnrollments, activeMemberships] = await Promise.all([
+      this.prisma.courseEnrollment.findMany({
+        where: { userId, source: 'B2B_ORG_ENROLLMENT' },
+        select: { courseId: true },
+      }),
+      this.prisma.organizationMember.findMany({
+        where: {
+          userId,
+          organization: { isActive: true },
+        },
+        include: {
+          organization: {
+            include: {
+              contracts: {
+                where: {
+                  status: 'ACTIVE',
+                  validFrom: { lte: now },
+                  OR: [{ validTo: null }, { validTo: { gte: now } }],
+                },
+                select: { assignedCourseIds: true },
+              },
+            },
+          },
+        },
+      }),
+    ]);
+
+    if (b2bEnrollments.length === 0 || activeMemberships.length === 0) {
+      return [];
+    }
+
+    const activeContractedCourseIds = new Set<string>();
+    for (const member of activeMemberships) {
+      for (const contract of member.organization.contracts) {
+        for (const cid of contract.assignedCourseIds) {
+          activeContractedCourseIds.add(cid);
+        }
+      }
+    }
+
+    return Array.from(
+      new Set(
+        b2bEnrollments
+          .map((e) => e.courseId)
+          .filter((cid) => activeContractedCourseIds.has(cid)),
+      ),
+    );
+  }
+
   async isUserAssignedInstructorForCourse(userId: string, courseId: string): Promise<boolean> {
     const count = await this.prisma.programInstructorAssignment.count({
       where: {
@@ -304,24 +357,27 @@ export class MembershipService {
     const isInstructor = hasAnyRole(['INSTRUCTOR'], params.userRole, params.userRoles);
     const isAdmin = isAdminRole(params.userRole, params.userRoles);
 
-    const [activeSubs, directEntitled, isCoInstructor] = params.userId
+    const [activeSubs, directEntitled, b2bCourseIds, isCoInstructor] = params.userId
       ? await Promise.all([
           this.getUserActiveSubscriptionsWithEntitlements(params.userId),
           this.getUserDirectPurchasedEntitlements(params.userId),
+          this.getUserB2bContractedCourseIds(params.userId),
           isInstructor && course.instructorId !== params.userId
             ? this.isUserAssignedInstructorForCourse(params.userId, course.id)
             : Promise.resolve(false),
         ])
-      : [[], { courseIds: [], pathIds: [], diplomaIds: [], purchases: [] }, false];
+      : [[], { courseIds: [], pathIds: [], diplomaIds: [], purchases: [] }, [], false];
 
     return evaluateCourseAccess({
       isCoursePublished: course.status === 'PUBLISHED' && Boolean(course.publishedVersionId),
+      hasPublishedVersion: Boolean(course.publishedVersionId),
       isCourseFree: course.isFree,
       isLessonFreePreview: Boolean(params.isLessonFreePreview),
       isAdmin,
       isCourseOwnerInstructor: isInstructor && course.instructorId === params.userId,
       isCoInstructor,
       directPurchasedCourseIds: directEntitled.courseIds,
+      organizationEntitledCourseIds: b2bCourseIds,
       activeSubscriptions: course.includedInMembership
         ? activeSubs.map((s) => ({
             status: s.subscription.status as any,
@@ -334,9 +390,10 @@ export class MembershipService {
   }
 
   async getMyMembershipSummary(userId: string) {
-    const [activeSubs, directEntitled, allSubs, payments] = await Promise.all([
+    const [activeSubs, directEntitled, b2bCourseIds, allSubs, payments] = await Promise.all([
       this.getUserActiveSubscriptionsWithEntitlements(userId),
       this.getUserDirectPurchasedEntitlements(userId),
+      this.getUserB2bContractedCourseIds(userId),
       this.prisma.subscription.findMany({
         where: { userId },
         include: { plan: true },
@@ -345,24 +402,27 @@ export class MembershipService {
       this.prisma.paymentTransaction.findMany({
         where: { userId },
         include: {
-          plan: { select: { nameAr: true, interval: true } },
-          event: { select: { id: true, slug: true, titleAr: true, startsAt: true, cityAr: true } },
+          plan: { select: { nameAr: true, nameEn: true, interval: true } },
+          event: { select: { id: true, slug: true, titleAr: true, titleEn: true, startsAt: true, cityAr: true, cityEn: true } },
           course: {
             select: {
               id: true,
               slug: true,
-              publishedVersion: { select: { titleAr: true } },
+              publishedVersion: { select: { titleAr: true, titleEn: true } },
             },
           },
-          learningPath: { select: { id: true, slug: true, titleAr: true } },
-          diploma: { select: { id: true, slug: true, titleAr: true } },
+          learningPath: { select: { id: true, slug: true, titleAr: true, titleEn: true } },
+          diploma: { select: { id: true, slug: true, titleAr: true, titleEn: true } },
         },
         orderBy: { createdAt: 'desc' },
         take: 25,
       }),
     ]);
 
-    const entitledCourseIdSet = new Set<string>(directEntitled.courseIds);
+    const entitledCourseIdSet = new Set<string>([
+      ...directEntitled.courseIds,
+      ...b2bCourseIds,
+    ]);
     const entitledPathIdSet = new Set<string>(directEntitled.pathIds);
     const entitledDiplomaIdSet = new Set<string>(directEntitled.diplomaIds);
     for (const s of activeSubs) {
@@ -374,6 +434,8 @@ export class MembershipService {
     return {
       activeSubscription: activeSubs[0]?.subscription ?? null,
       entitledCourseIds: Array.from(entitledCourseIdSet),
+      directPurchasedCourseIds: directEntitled.courseIds,
+      b2bEntitledCourseIds: b2bCourseIds,
       entitledPathIds: Array.from(entitledPathIdSet),
       entitledDiplomaIds: Array.from(entitledDiplomaIdSet),
       directPurchases: directEntitled.purchases,
@@ -829,7 +891,7 @@ export class MembershipService {
         plan: true,
         event: true,
         eventRegistration: true,
-        course: { include: { publishedVersion: { select: { titleAr: true } } } },
+        course: { include: { publishedVersion: { select: { titleAr: true, titleEn: true } } } },
         learningPath: true,
         diploma: true,
         directPurchase: true,
@@ -1428,20 +1490,20 @@ export class MembershipService {
     const tx = await this.prisma.paymentTransaction.findUnique({
       where: { merchantOrderId },
       include: {
-        plan: { select: { nameAr: true, interval: true } },
+        plan: { select: { nameAr: true, nameEn: true, interval: true } },
         subscription: true,
         course: {
           select: {
             id: true,
             slug: true,
-            publishedVersion: { select: { titleAr: true, thumbnailUrl: true } },
+            publishedVersion: { select: { titleAr: true, titleEn: true, thumbnailUrl: true } },
           },
         },
         learningPath: {
-          select: { id: true, slug: true, titleAr: true, thumbnailUrl: true },
+          select: { id: true, slug: true, titleAr: true, titleEn: true, thumbnailUrl: true },
         },
         diploma: {
-          select: { id: true, slug: true, titleAr: true, thumbnailUrl: true },
+          select: { id: true, slug: true, titleAr: true, titleEn: true, thumbnailUrl: true },
         },
         directPurchase: true,
         event: {
@@ -1449,8 +1511,11 @@ export class MembershipService {
             id: true,
             slug: true,
             titleAr: true,
+            titleEn: true,
             cityAr: true,
+            cityEn: true,
             venueNameAr: true,
+            venueNameEn: true,
             startsAt: true,
             thumbnailUrl: true,
           },

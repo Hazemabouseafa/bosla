@@ -14,8 +14,9 @@ import {
   Search,
   Users,
 } from 'lucide-react';
-import { apiFetch, formatDate } from '../../lib/api';
+import { apiFetch } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
+import { useI18n } from '../../i18n/I18nProvider';
 import {
   AlertBanner,
   Badge,
@@ -37,6 +38,7 @@ import type {
 export interface CommunityLessonOption {
   id: string;
   titleAr: string;
+  titleEn?: string | null;
   type: string;
   durationSeconds: number;
 }
@@ -56,11 +58,13 @@ export function CourseCommunityPanel({
 }) {
   const router = useRouter();
   const { pushToast } = useAuth();
+  const { isEn, pick, formatDate, formatNumber, formatApiError } = useI18n();
 
   const [courseMeta, setCourseMeta] = useState<{
     id: string;
     slug: string;
     titleAr: string;
+    titleEn?: string | null;
   } | null>(null);
   const [settings, setSettings] = useState<CommunitySettingsSummary | null>(null);
   const [access, setAccess] = useState<CommunityAccessDecision | null>(null);
@@ -94,7 +98,7 @@ export function CourseCommunityPanel({
       if (!cursor) setLoading(true);
       try {
         const accessRes = await apiFetch<{
-          course: { id: string; slug: string; titleAr: string };
+          course: { id: string; slug: string; titleAr: string; titleEn?: string | null };
           settings: CommunitySettingsSummary;
           access: CommunityAccessDecision;
         }>(`/community/courses/${encodeURIComponent(courseSlug)}/access`);
@@ -123,13 +127,19 @@ export function CourseCommunityPanel({
         setPosts((prev) => (cursor ? [...prev, ...feed.items] : feed.items));
         setNextCursor(feed.nextCursor);
       } catch (err: any) {
-        pushToast(err?.message || 'تعذر تحميل مجتمع الكورس', 'error');
+        pushToast(
+          formatApiError(
+            err?.code,
+            err?.message || (isEn ? 'Failed to load course community' : 'تعذر تحميل مجتمع الكورس'),
+          ),
+          'error',
+        );
       } finally {
         setLoading(false);
         setLoadingMore(false);
       }
     },
-    [courseSlug, filter, sort, search, pushToast],
+    [courseSlug, filter, sort, search, pushToast, formatApiError, isEn],
   );
 
   useEffect(() => {
@@ -141,11 +151,19 @@ export function CourseCommunityPanel({
     setEnrolling(true);
     try {
       await apiFetch(`/learning/courses/${courseMeta.id}/enroll`, { method: 'POST' });
-      pushToast('تم تسجيلك في الكورس وفتح الوصول إلى مجتمع الكورس', 'success');
+      pushToast(
+        isEn
+          ? 'Enrolled in course — community access unlocked'
+          : 'تم تسجيلك في الكورس وفتح الوصول إلى مجتمع الكورس',
+        'success',
+      );
       onEnrolled?.();
       await loadFeed();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر التسجيل في الكورس', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Failed to enroll in course' : 'تعذر التسجيل في الكورس')),
+        'error',
+      );
     } finally {
       setEnrolling(false);
     }
@@ -169,10 +187,16 @@ export function CourseCommunityPanel({
       setBody('');
       setSelectedLessonId('');
       setCreateOpen(false);
-      pushToast('تم نشر المشاركة في مجتمع الكورس', 'success');
+      pushToast(
+        isEn ? 'Post published to course community' : 'تم نشر المشاركة في مجتمع الكورس',
+        'success',
+      );
       await loadFeed();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر نشر المشاركة', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Failed to publish post' : 'تعذر نشر المشاركة')),
+        'error',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -192,7 +216,10 @@ export function CourseCommunityPanel({
         ),
       );
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث الإعجاب', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Failed to update like' : 'تعذر تحديث الإعجاب')),
+        'error',
+      );
     }
   };
 
@@ -214,29 +241,57 @@ export function CourseCommunityPanel({
         router.push(target.playerPath);
       }
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر الانتقال إلى الدرس المرتبط', 'error');
+      pushToast(
+        formatApiError(
+          err?.code,
+          err?.message || (isEn ? 'Unable to jump to lesson moment' : 'تعذر الانتقال إلى الدرس المرتبط'),
+        ),
+        'error',
+      );
     }
   };
+
+  const courseDisplayTitle = courseMeta ? pick(courseMeta, 'title').text || courseMeta.titleAr : '';
+  const localizedAccessMessage = !access
+    ? ''
+    : isEn
+      ? (access as any).messageEn ||
+        (access.reason === 'NOT_AUTHENTICATED'
+          ? 'Please sign in to access this course community.'
+          : access.reason === 'NOT_ENROLLED'
+            ? 'Enroll in this course to join community discussions and ask instructors questions.'
+            : access.reason === 'MEMBERSHIP_EXPIRED'
+              ? 'Your membership expired. Renew your plan to regain community access.'
+              : access.reason === 'NO_ACTIVE_MEMBERSHIP'
+                ? 'Active membership or course purchase is required to participate in this community.'
+                : access.messageAr)
+      : access.messageAr;
 
   return (
     <div className="space-y-6">
       <Card className="p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <Badge tone="info">مجتمع تعليمي خاص بالكورس</Badge>
-            <h2 className="mt-2 text-xl font-extrabold text-[#EEF0FF] flex items-center gap-2">
-              <Users className="h-5 w-5 text-[#8CA2FF]" />
-              مجتمع الكورس {courseMeta ? `— ${courseMeta.titleAr}` : ''}
+            <Badge tone="info">
+              {isEn ? 'Course Learning Community' : 'مجتمع تعليمي خاص بالكورس'}
+            </Badge>
+            <h2 className="mt-2 text-xl font-extrabold text-bosla-ink flex items-center gap-2">
+              <Users className="h-5 w-5 text-[var(--bosla-accent)]" />
+              {isEn
+                ? `Course Community ${courseDisplayTitle ? `— ${courseDisplayTitle}` : ''}`
+                : `مجتمع الكورس ${courseDisplayTitle ? `— ${courseDisplayTitle}` : ''}`}
             </h2>
             <p className="text-xs text-bosla-muted mt-1">
-              مجتمع موحد يضم جميع الطلاب المشتركين عبر العضوية الشهرية أو السنوية أو المسارات والدبلومات، إلى جانب مدرب الكورس.
+              {isEn
+                ? 'A unified space connecting all enrolled learners (via monthly/annual memberships, paths, or diplomas) directly with the course instructor.'
+                : 'مجتمع موحد يضم جميع الطلاب المشتركين عبر العضوية الشهرية أو السنوية أو المسارات والدبلومات، إلى جانب مدرب الكورس.'}
             </p>
           </div>
 
           {access?.allowed && access.canPost && (
             <Button type="button" variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
               <MessageSquarePlus className="h-4 w-4" />
-              مشاركة أو سؤال جديد
+              {isEn ? 'New Post or Question' : 'مشاركة أو سؤال جديد'}
             </Button>
           )}
         </div>
@@ -244,15 +299,19 @@ export function CourseCommunityPanel({
         {!loading && access && !access.allowed && (
           <AlertBanner
             tone={access.reason === 'MEMBERSHIP_EXPIRED' ? 'warning' : 'info'}
-            title="الوصول إلى المجتمع الخاص مقيد حاليًا"
+            title={
+              isEn
+                ? 'Private Community Access Restricted'
+                : 'الوصول إلى المجتمع الخاص مقيد حاليًا'
+            }
           >
             <div className="space-y-3">
-              <p>{access.messageAr}</p>
+              <p>{localizedAccessMessage}</p>
               <div className="flex flex-wrap gap-2">
                 {access.reason === 'NOT_AUTHENTICATED' && (
                   <Link href={`/login?next=/courses/${courseSlug}/community`}>
                     <Button type="button" size="sm" variant="primary">
-                      تسجيل الدخول
+                      {isEn ? 'Sign In' : 'تسجيل الدخول'}
                     </Button>
                   </Link>
                 )}
@@ -264,7 +323,13 @@ export function CourseCommunityPanel({
                     disabled={enrolling}
                     onClick={() => void handleEnroll()}
                   >
-                    {enrolling ? 'جاري التسجيل...' : 'سجّل وابدأ الكورس للدخول إلى المجتمع'}
+                    {enrolling
+                      ? isEn
+                        ? 'Enrolling...'
+                        : 'جاري التسجيل...'
+                      : isEn
+                        ? 'Enroll & Enter Community'
+                        : 'سجّل وابدأ الكورس للدخول إلى المجتمع'}
                   </Button>
                 )}
                 {(access.reason === 'MEMBERSHIP_EXPIRED' ||
@@ -272,8 +337,12 @@ export function CourseCommunityPanel({
                   <Link href="/pricing">
                     <Button type="button" size="sm" variant="gold">
                       {access.reason === 'MEMBERSHIP_EXPIRED'
-                        ? 'تجديد الاشتراك لاستعادة الوصول'
-                        : 'استعراض باقات الاشتراك'}
+                        ? isEn
+                          ? 'Renew Membership to Restore Access'
+                          : 'تجديد الاشتراك لاستعادة الوصول'
+                        : isEn
+                          ? 'Explore Membership Plans'
+                          : 'استعراض باقات الاشتراك'}
                     </Button>
                   </Link>
                 )}
@@ -284,7 +353,9 @@ export function CourseCommunityPanel({
 
         {access?.allowed && settings && !settings.allowStudentDiscussions && !access.canModerate && (
           <AlertBanner tone="warning">
-            تم اقتصار المناقشات العامة حاليًا من قِبل مدرب الكورس؛ لا تزال قراءة الأسئلة والإعلانات متاحة.
+            {isEn
+              ? 'Open student discussions are currently paused by the instructor; reading questions and announcements remains available.'
+              : 'تم اقتصار المناقشات العامة حاليًا من قِبل مدرب الكورس؛ لا تزال قراءة الأسئلة والإعلانات متاحة.'}
           </AlertBanner>
         )}
       </Card>
@@ -296,12 +367,12 @@ export function CourseCommunityPanel({
             <div className="flex flex-wrap gap-2">
               {(
                 [
-                  { id: 'all', label: 'جميع المناقشات' },
-                  { id: 'questions', label: 'الأسئلة' },
-                  { id: 'lesson_questions', label: 'أسئلة الدروس' },
-                  { id: 'unanswered', label: 'بدون إجابة' },
-                  { id: 'answered', label: 'تمت الإجابة' },
-                  { id: 'announcements', label: 'إعلانات المدرب' },
+                  { id: 'all', label: isEn ? 'All Discussions' : 'جميع المناقشات' },
+                  { id: 'questions', label: isEn ? 'Questions' : 'الأسئلة' },
+                  { id: 'lesson_questions', label: isEn ? 'Lesson Q&A' : 'أسئلة الدروس' },
+                  { id: 'unanswered', label: isEn ? 'Unanswered' : 'بدون إجابة' },
+                  { id: 'answered', label: isEn ? 'Answered' : 'تمت الإجابة' },
+                  { id: 'announcements', label: isEn ? 'Announcements' : 'إعلانات المدرب' },
                 ] as const
               ).map((tab) => (
                 <button
@@ -310,8 +381,8 @@ export function CourseCommunityPanel({
                   onClick={() => setFilter(tab.id)}
                   className={`rounded-xl px-3.5 py-2 text-xs font-extrabold transition-colors cursor-pointer ${
                     filter === tab.id
-                      ? 'bg-[#7C95FF] text-[#070D2B] shadow-sm'
-                      : 'border border-[#22307A] bg-[#0B1440] text-[#A9B1E0] hover:text-[#EEF0FF] hover:border-[#8CA2FF]'
+                      ? 'bg-[#5E22DC] text-white shadow-sm'
+                      : 'border border-bosla-line bg-[var(--bosla-surface-raised)] text-bosla-muted hover:text-bosla-ink hover:border-[var(--bosla-border-strong)]'
                   }`}
                 >
                   {tab.label}
@@ -321,42 +392,50 @@ export function CourseCommunityPanel({
 
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
-                <Search className="h-4 w-4 text-[#A9B1E0] absolute top-3.5 start-3 pointer-events-none" />
+                <Search className="h-4 w-4 text-bosla-muted absolute top-3.5 start-3 pointer-events-none" />
                 <input
                   type="search"
-                  aria-label="بحث في مناقشات الكورس"
-                  placeholder="ابحث في مجتمع الكورس..."
+                  aria-label={isEn ? 'Search course discussions' : 'بحث في مناقشات الكورس'}
+                  placeholder={isEn ? 'Search course community...' : 'ابحث في مجتمع الكورس...'}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   autoCorrect="off"
                   spellCheck={false}
-                  className="min-h-[44px] rounded-xl border border-[#22307A] bg-[#0B1440] ps-9 pe-3 text-sm text-[#EEF0FF] placeholder:text-[#A9B1E0]/70 focus:border-[#8CA2FF] focus:outline-none"
+                  className={`${inputClassName} ps-9`}
                 />
               </div>
               <select
-                aria-label="ترتيب المناقشات"
+                aria-label={isEn ? 'Sort discussions' : 'ترتيب المناقشات'}
                 value={sort}
                 onChange={(e) => setSort(e.target.value as 'latest' | 'relevant')}
-                className="min-h-[44px] rounded-xl border border-[#22307A] bg-[#0B1440] px-3 text-sm font-bold text-[#EEF0FF] focus:border-[#8CA2FF] focus:outline-none"
+                className={inputClassName}
               >
-                <option value="latest">الأحدث</option>
-                <option value="relevant">الأكثر تفاعلاً</option>
+                <option value="latest">{isEn ? 'Latest' : 'الأحدث'}</option>
+                <option value="relevant">{isEn ? 'Most Active' : 'الأكثر تفاعلاً'}</option>
               </select>
             </div>
           </div>
 
           {loading ? (
             <div className="py-10 text-center text-xs font-bold text-bosla-muted">
-              جاري تحميل المناقشات...
+              {isEn ? 'Loading discussions...' : 'جاري تحميل المناقشات...'}
             </div>
           ) : posts.length === 0 ? (
             <EmptyState
-              title="لا توجد مناقشات مطابقة لبحثك"
-              description="ابدأ أول سؤال أو مناقشة مع زملائك ومدرب الكورس."
+              title={
+                isEn
+                  ? 'No discussions match your search'
+                  : 'لا توجد مناقشات مطابقة لبحثك'
+              }
+              description={
+                isEn
+                  ? 'Start the first question or discussion with your peers and instructor.'
+                  : 'ابدأ أول سؤال أو مناقشة مع زملائك ومدرب الكورس.'
+              }
               action={
                 access.canPost ? (
                   <Button type="button" variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
-                    مشاركة جديدة
+                    {isEn ? 'New Post' : 'مشاركة جديدة'}
                   </Button>
                 ) : undefined
               }
@@ -368,15 +447,15 @@ export function CourseCommunityPanel({
                   key={post.id}
                   className={`rounded-2xl border p-5 space-y-3 ${
                     post.isPinned
-                      ? 'border-[#F5B94A]/50 bg-[#F5B94A]/10'
+                      ? 'border-amber-400/50 bg-amber-500/10'
                       : post.type === 'ANNOUNCEMENT'
-                        ? 'border-[#C4B5FD]/40 bg-[#C4B5FD]/10'
-                        : 'border-[#22307A] bg-[#0B1440]'
+                        ? 'border-violet-400/40 bg-violet-500/10'
+                        : 'border-bosla-line bg-[var(--bosla-surface-raised)]'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      {post.isPinned && <Badge tone="warning">مثبت</Badge>}
+                      {post.isPinned && <Badge tone="warning">{isEn ? 'Pinned' : 'مثبت'}</Badge>}
                       <Badge
                         tone={
                           post.type === 'ANNOUNCEMENT'
@@ -387,26 +466,38 @@ export function CourseCommunityPanel({
                         }
                       >
                         {post.type === 'ANNOUNCEMENT'
-                          ? 'إعلان المدرب'
+                          ? isEn
+                            ? 'Instructor Announcement'
+                            : 'إعلان المدرب'
                           : post.type === 'QUESTION'
-                            ? 'سؤال'
-                            : 'مناقشة'}
+                            ? isEn
+                              ? 'Question'
+                              : 'سؤال'
+                            : isEn
+                              ? 'Discussion'
+                              : 'مناقشة'}
                       </Badge>
                       {post.type === 'QUESTION' && (
                         <Badge tone={post.isAnswered ? 'success' : 'warning'}>
-                          {post.isAnswered ? 'تمت الإجابة' : 'بانتظار الإجابة'}
+                          {post.isAnswered
+                            ? isEn
+                              ? 'Answered'
+                              : 'تمت الإجابة'
+                            : isEn
+                              ? 'Pending Answer'
+                              : 'بانتظار الإجابة'}
                         </Badge>
                       )}
                       {post.instructorParticipated && (
                         <Badge tone="info">
                           <Award className="h-3 w-3" />
-                          إجابة المدرب
+                          {isEn ? 'Instructor Reply' : 'إجابة المدرب'}
                         </Badge>
                       )}
                       {post.lessonTitleAr && (
                         <Badge tone="neutral">
                           <BookOpen className="h-3 w-3" />
-                          {post.lessonTitleAr}
+                          {pick(post, 'lessonTitle').text || post.lessonTitleAr}
                         </Badge>
                       )}
                     </div>
@@ -420,53 +511,61 @@ export function CourseCommunityPanel({
                     <button
                       type="button"
                       onClick={() => setActivePostId(post.id)}
-                      className="text-start text-base font-extrabold text-[#EEF0FF] hover:text-[#8CA2FF] cursor-pointer transition-colors"
+                      className="text-start text-base font-extrabold text-bosla-ink hover:text-[var(--bosla-accent)] cursor-pointer transition-colors"
                     >
-                      {post.title}
+                      <bdi>{post.title}</bdi>
                     </button>
-                    <p className="mt-1.5 text-sm leading-relaxed text-[#A9B1E0] line-clamp-3">
-                      {post.body}
+                    <p className="mt-1.5 text-sm leading-relaxed text-bosla-muted line-clamp-3">
+                      <bdi>{post.body}</bdi>
                     </p>
                   </div>
 
                   {post.acceptedComment && (
-                    <div className="rounded-xl border border-[#77E2B5]/35 bg-[#77E2B5]/10 p-3 text-xs space-y-1">
-                      <p className="font-extrabold text-[#77E2B5] flex items-center gap-1.5">
+                    <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs space-y-1">
+                      <p className="font-extrabold text-emerald-700 dark:text-[#77E2B5] flex items-center gap-1.5">
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        الإجابة المعتمدة:
+                        {isEn ? 'Accepted Answer:' : 'الإجابة المعتمدة:'}
                       </p>
-                      <p className="text-[#EEF0FF] line-clamp-2">{post.acceptedComment.body}</p>
+                      <p className="text-bosla-ink line-clamp-2">
+                        <bdi>{post.acceptedComment.body}</bdi>
+                      </p>
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#22307A] text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-bosla-line text-xs">
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => void handleToggleLike(post.id)}
                         className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-bold ${
                           post.viewerHasLiked
-                            ? 'border-[#FF9CAA]/50 bg-[#FF9CAA]/15 text-[#FF9CAA]'
-                            : 'border-[#22307A] bg-[#0F1A4A] text-[#A9B1E0] hover:text-[#EEF0FF]'
+                            ? 'border-rose-400/50 bg-rose-500/15 text-rose-600 dark:text-[#FF9CAA]'
+                            : 'border-bosla-line bg-[var(--bosla-surface-card)] text-bosla-muted hover:text-bosla-ink'
                         }`}
                       >
                         <Heart className={`h-3.5 w-3.5 ${post.viewerHasLiked ? 'fill-current' : ''}`} />
-                        {post.likeCount}
+                        {formatNumber(post.likeCount)}
                       </button>
-                      <span className="inline-flex items-center gap-1 text-[#A9B1E0] font-bold">
+                      <span className="inline-flex items-center gap-1 text-bosla-muted font-bold">
                         <MessageCircle className="h-3.5 w-3.5" />
-                        {post.commentCount} ردود
+                        {isEn
+                          ? `${formatNumber(post.commentCount)} replies`
+                          : `${formatNumber(post.commentCount)} ردود`}
                       </span>
                       {post.lessonId && (
                         <button
                           type="button"
                           onClick={() => void handleJumpTimestamp(post)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#8CA2FF]/40 bg-[#7C95FF]/15 px-2.5 py-1 font-bold text-[#8CA2FF] hover:bg-[#7C95FF]/25 cursor-pointer transition-colors"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--bosla-border-strong)] bg-[var(--bosla-brand-soft)] px-2.5 py-1 font-bold text-[var(--bosla-accent)] hover:opacity-90 cursor-pointer transition-colors"
                         >
                           <Clock className="h-3.5 w-3.5" />
                           {post.videoTimestampLabel
-                            ? `مشاهدة الدقيقة المرتبطة بالسؤال — ${post.videoTimestampLabel}`
-                            : 'الانتقال إلى الدرس'}
+                            ? isEn
+                              ? `Watch Moment — ${post.videoTimestampLabel}`
+                              : `مشاهدة الدقيقة المرتبطة بالسؤال — ${post.videoTimestampLabel}`
+                            : isEn
+                              ? 'Go to Lesson'
+                              : 'الانتقال إلى الدرس'}
                         </button>
                       )}
                     </div>
@@ -477,7 +576,7 @@ export function CourseCommunityPanel({
                       size="sm"
                       onClick={() => setActivePostId(post.id)}
                     >
-                      عرض المناقشة والإجابات
+                      {isEn ? 'View Thread & Answers' : 'عرض المناقشة والإجابات'}
                     </Button>
                   </div>
                 </div>
@@ -495,7 +594,13 @@ export function CourseCommunityPanel({
                       void loadFeed(nextCursor);
                     }}
                   >
-                    {loadingMore ? 'جاري التحميل...' : 'تحميل المزيد'}
+                    {loadingMore
+                      ? isEn
+                        ? 'Loading...'
+                        : 'جاري التحميل...'
+                      : isEn
+                        ? 'Load More'
+                        : 'تحميل المزيد'}
                   </Button>
                 </div>
               )}
@@ -508,10 +613,10 @@ export function CourseCommunityPanel({
       <NativeModal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="إنشاء مشاركة في مجتمع الكورس"
+        title={isEn ? 'New Course Community Post' : 'إنشاء مشاركة في مجتمع الكورس'}
       >
         <form onSubmit={handleCreatePost} className="space-y-4">
-          <Field id="cc-type" label="نوع المشاركة">
+          <Field id="cc-type" label={isEn ? 'Post Type' : 'نوع المشاركة'}>
             <select
               id="cc-type"
               className={inputClassName}
@@ -520,35 +625,50 @@ export function CourseCommunityPanel({
                 setPostType(e.target.value as 'DISCUSSION' | 'QUESTION' | 'ANNOUNCEMENT')
               }
             >
-              <option value="QUESTION">سؤال تعليمي</option>
-              <option value="DISCUSSION">مناقشة عامة حول الكورس</option>
-              {access?.canModerate && <option value="ANNOUNCEMENT">إعلان من المدرب</option>}
+              <option value="QUESTION">{isEn ? 'Course Question' : 'سؤال تعليمي'}</option>
+              <option value="DISCUSSION">
+                {isEn ? 'General Course Discussion' : 'مناقشة عامة حول الكورس'}
+              </option>
+              {access?.canModerate && (
+                <option value="ANNOUNCEMENT">
+                  {isEn ? 'Instructor Announcement' : 'إعلان من المدرب'}
+                </option>
+              )}
             </select>
           </Field>
 
           {lessons.length > 0 && postType !== 'ANNOUNCEMENT' && (
-            <Field id="cc-lesson" label="ربط بدرس محدد (اختياري)">
+            <Field
+              id="cc-lesson"
+              label={isEn ? 'Link to Specific Lesson (Optional)' : 'ربط بدرس محدد (اختياري)'}
+            >
               <select
                 id="cc-lesson"
                 className={inputClassName}
                 value={selectedLessonId}
                 onChange={(e) => setSelectedLessonId(e.target.value)}
               >
-                <option value="">مشاركة عامة على مستوى الكورس</option>
+                <option value="">
+                  {isEn ? 'General course-level post' : 'مشاركة عامة على مستوى الكورس'}
+                </option>
                 {lessons.map((l) => (
                   <option key={l.id} value={l.id}>
-                    {l.titleAr}
+                    {pick(l, 'title').text || l.titleAr}
                   </option>
                 ))}
               </select>
             </Field>
           )}
 
-          <Field id="cc-title" label="العنوان" required>
+          <Field id="cc-title" label={isEn ? 'Title' : 'العنوان'} required>
             <input
               id="cc-title"
               className={inputClassName}
-              placeholder="اكتب عنوانًا واضحًا للمناقشة أو السؤال"
+              placeholder={
+                isEn
+                  ? 'Write a clear title for your discussion or question'
+                  : 'اكتب عنوانًا واضحًا للمناقشة أو السؤال'
+              }
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
@@ -557,12 +677,16 @@ export function CourseCommunityPanel({
             />
           </Field>
 
-          <Field id="cc-body" label="المحتوى" required>
+          <Field id="cc-body" label={isEn ? 'Content' : 'المحتوى'} required>
             <textarea
               id="cc-body"
               rows={4}
               className={inputClassName}
-              placeholder="شارك استفسارك أو تجربتك العملية مع زملائك..."
+              placeholder={
+                isEn
+                  ? 'Share your question or field experience with fellow learners...'
+                  : 'شارك استفسارك أو تجربتك العملية مع زملائك...'
+              }
               value={body}
               onChange={(e) => setBody(e.target.value)}
               required
@@ -572,7 +696,13 @@ export function CourseCommunityPanel({
           </Field>
 
           <Button type="submit" variant="primary" className="w-full" disabled={submitting}>
-            {submitting ? 'جاري النشر...' : 'نشر في مجتمع الكورس'}
+            {submitting
+              ? isEn
+                ? 'Publishing...'
+                : 'جاري النشر...'
+              : isEn
+                ? 'Publish to Course Community'
+                : 'نشر في مجتمع الكورس'}
           </Button>
         </form>
       </NativeModal>

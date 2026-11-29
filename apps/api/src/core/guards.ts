@@ -7,7 +7,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { createHash } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { UserRole } from '@bosla/db';
 import type { PermissionCode } from '@bosla/shared';
 import { PrismaService } from './prisma.service';
@@ -23,8 +23,15 @@ import { resolveUserAccess, roleMatchesRequired } from './rbac-resolver';
 export const SESSION_COOKIE_NAME = 'bosla_session';
 
 export function hashSessionToken(rawToken: string): string {
-  const secret = process.env.SESSION_SECRET || 'dev_only_replace_with_64_char_random_secret_for_production_use';
-  return createHash('sha256').update(`${secret}:${rawToken}`).digest('hex');
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || secret.trim().length < 16) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('SESSION_SECRET is missing or too weak in production');
+    }
+  }
+  const effectiveSecret =
+    secret || 'dev_only_replace_with_64_char_random_secret_for_production_use';
+  return createHash('sha256').update(`${effectiveSecret}:${rawToken}`).digest('hex');
 }
 
 @Injectable()
@@ -193,7 +200,16 @@ export class CsrfGuard implements CanActivate {
     if (!user) return true;
 
     const headerToken = request.headers['x-csrf-token'];
-    if (!headerToken || headerToken !== user.csrfSecret) {
+    const tokenValue = typeof headerToken === 'string' ? headerToken : '';
+    const expectedValue = user.csrfSecret || '';
+    const providedBuf = Buffer.from(tokenValue, 'utf8');
+    const expectedBuf = Buffer.from(expectedValue, 'utf8');
+    if (
+      !tokenValue ||
+      !expectedValue ||
+      providedBuf.length !== expectedBuf.length ||
+      !timingSafeEqual(providedBuf, expectedBuf)
+    ) {
       throw new ForbiddenException({
         code: 'CSRF_INVALID',
         message: 'انتهت جلسة الأمان، حدّث الصفحة وحاول مرة أخرى',

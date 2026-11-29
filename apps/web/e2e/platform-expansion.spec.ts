@@ -10,7 +10,7 @@ async function loginWithPhone(page: Page, phone: string, password: string) {
   await page.goto('/login');
   await page.fill('#login-phone', phone);
   await page.fill('#login-pass', password);
-  await page.getByRole('button', { name: 'دخول برقم الموبايل وكلمة المرور' }).click();
+  await page.getByRole('button', { name: 'دخول', exact: true }).click();
 }
 
 async function logoutSession(page: Page) {
@@ -44,9 +44,7 @@ test.describe('BOSLA Platform Expansion — Storefront, Split Admin, Themes, Rec
     // Redesigned storefront: removed storytelling band, immediate courses showcase + Partners CTA
     await expect(page.locator('#storytelling')).toHaveCount(0);
     await expect(page.locator('#courses-showcase')).toBeVisible();
-    await expect(
-      page.getByRole('link', { name: 'انضم كشريك نجاح', exact: true }),
-    ).toBeVisible();
+    await expect(page.getByTestId('partners-cta-btn')).toBeVisible();
 
     // Testimonials section renders seeded published CMS testimonials cleanly (and hides automatically if none published)
     const testimonialsSection = page.locator('#testimonials');
@@ -128,7 +126,7 @@ test.describe('BOSLA Platform Expansion — Storefront, Split Admin, Themes, Rec
 
     // /careers shows honest empty state initially
     await page.goto('/careers');
-    await expect(page.getByText('لا توجد شواغر وظيفية معلنة في الوقت الحالي')).toBeVisible();
+    await expect(page.getByText(/لا توجد شواغر وظيفية معلنة/)).toBeVisible();
 
     // =========================================================================
     // 2. GUEST CART & WISHLIST -> LOGIN MERGE -> STUDENT OVERVIEW, THEME SWITCHER & RECOMMENDATION REQUEST
@@ -181,30 +179,26 @@ test.describe('BOSLA Platform Expansion — Storefront, Split Admin, Themes, Rec
         wishlistAfterLogin.some((w: any) => w.courseId === targetCourse.id || w.targetId === targetCourse.id),
     ).toBe(true);
 
-    // Test Dashboard Theme Toggle (Dark -> Light -> persisted reload -> Dark)
-    const themeToggle = page.getByRole('button', {
-      name: /التبديل إلى الوضع النهاري|التبديل إلى الوضع الليلي/,
-    });
+    // Test Dashboard Theme Toggle (Light default -> persisted reload -> Dark -> persisted reload -> Light)
+    const themeToggle = page.getByTestId('dashboard-theme-toggle').first();
     await expect(themeToggle).toBeVisible();
-    await themeToggle.click();
     await expect(page.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'light');
     await page.waitForTimeout(300);
     await page.screenshot({
       path: `${SCREENSHOT_DIR}/04-student-overview-light-theme.png`,
     });
 
+    await themeToggle.click();
+    await expect(page.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'dark');
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'light');
-
-    const backToDarkBtn = page.getByRole('button', {
-      name: /التبديل إلى الوضع الليلي|التبديل إلى الوضع النهاري/,
-    });
-    await backToDarkBtn.click();
     await expect(page.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'dark');
     await page.waitForTimeout(300);
     await page.screenshot({
       path: `${SCREENSHOT_DIR}/05-student-overview-dark-theme.png`,
     });
+
+    await page.getByTestId('dashboard-theme-toggle').first().click();
+    await expect(page.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'light');
 
     // Expand Credentials Accordion group + open Student Credentials tab and request Recommendation Letter
     const certGroupBtn = page.getByRole('button', { name: /الشهادات والتوصيات/ });

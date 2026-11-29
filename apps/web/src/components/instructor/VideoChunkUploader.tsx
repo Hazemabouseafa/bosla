@@ -11,8 +11,9 @@ import {
   Wrench,
   XCircle,
 } from 'lucide-react';
-import { apiFetch, API_BASE_URL, ensureCsrfToken, formatNumber } from '@/lib/api';
+import { apiFetch, API_BASE_URL, ensureCsrfToken } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import {
   AlertBanner,
   Badge,
@@ -51,12 +52,16 @@ interface UploadQueueItem {
   errorMessage?: string;
 }
 
-function formatFileSizeAr(bytes: number): string {
-  if (bytes < 1024) return `${formatNumber(bytes)} بايت`;
+function formatFileSize(
+  bytes: number,
+  isEn: boolean,
+  formatNum: (v: number | string | null | undefined) => string,
+): string {
+  if (bytes < 1024) return `${formatNum(bytes)} ${isEn ? 'B' : 'بايت'}`;
   const kb = bytes / 1024;
-  if (kb < 1024) return `${kb.toFixed(1)} ك.ب`;
+  if (kb < 1024) return `${kb.toFixed(1)} ${isEn ? 'KB' : 'ك.ب'}`;
   const mb = kb / 1024;
-  return `${mb.toFixed(2)} ميجابايت`;
+  return `${mb.toFixed(2)} ${isEn ? 'MB' : 'ميجابايت'}`;
 }
 
 function stripExtension(filename: string): string {
@@ -77,6 +82,7 @@ export function VideoChunkUploader({
   compact?: boolean;
 }) {
   const { pushToast } = useAuth();
+  const { isEn, formatNumber } = useI18n();
   const [queue, setQueue] = useState<UploadQueueItem[]>([]);
   const [isRunningQueue, setIsRunningQueue] = useState(false);
   const cancelledIdsRef = useRef<Set<string>>(new Set());
@@ -89,13 +95,14 @@ export function VideoChunkUploader({
     if (!hasActiveUploads) return;
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
-      e.returnValue =
-        'يوجد رفع فيديو جارٍ حالياً. مغادرة الصفحة ستؤدي إلى إيقاف استكمال رفع الأجزاء المتبقية.';
+      e.returnValue = isEn
+        ? 'A video upload is currently in progress. Leaving this page will stop the remaining chunks from uploading.'
+        : 'يوجد رفع فيديو جارٍ حالياً. مغادرة الصفحة ستؤدي إلى إيقاف استكمال رفع الأجزاء المتبقية.';
       return e.returnValue;
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [hasActiveUploads]);
+  }, [hasActiveUploads, isEn]);
 
   // Poll post-upload HLS processing status until READY or FAILED
   useEffect(() => {
@@ -158,7 +165,9 @@ export function VideoChunkUploader({
                       stage: 'FAILED',
                       errorMessage:
                         diag.failureReason ||
-                        'تعذر تحويل الفيديو إلى بث تكيفي HLS. يمكنك الضغط على إعادة تجهيز الفيديو.',
+                        (isEn
+                          ? 'Failed to convert video to adaptive HLS streaming. You can click Re-transcode to retry.'
+                          : 'تعذر تحويل الفيديو إلى بث تكيفي HLS. يمكنك الضغط على إعادة تجهيز الفيديو.'),
                     }
                   : q,
               ),
@@ -171,7 +180,7 @@ export function VideoChunkUploader({
     }, 2000);
 
     return () => window.clearInterval(timer);
-  }, [queue, onBatchItemReady, onCompleted]);
+  }, [queue, onBatchItemReady, onCompleted, isEn]);
 
   const handleFilesSelected = (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
@@ -179,7 +188,11 @@ export function VideoChunkUploader({
     const additions: UploadQueueItem[] = files.map((file, idx) => ({
       localId: `vq_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 7)}`,
       file,
-      titleAr: stripExtension(file.name) || `درس فيديو ${queue.length + idx + 1}`,
+      titleAr:
+        stripExtension(file.name) ||
+        (isEn
+          ? `Video Lesson ${queue.length + idx + 1}`
+          : `درس فيديو ${queue.length + idx + 1}`),
       stage: 'PENDING',
       uploadPercent: 0,
     }));
@@ -200,7 +213,9 @@ export function VideoChunkUploader({
     try {
       const totalChunks = Math.max(1, Math.ceil(item.file.size / CHUNK_SIZE_BYTES));
       const cleanTitle =
-        item.titleAr.trim() || stripExtension(item.file.name) || 'درس فيديو';
+        item.titleAr.trim() ||
+        stripExtension(item.file.name) ||
+        (isEn ? 'Video Lesson' : 'درس فيديو');
       const initRes = await apiFetch<{
         sessionId: string;
         totalChunks?: number;
@@ -250,7 +265,11 @@ export function VideoChunkUploader({
         );
 
         if (!chunkRes.ok) {
-          throw new Error(`تعذر رفع الجزء رقم ${idx + 1} من الملف (${chunkRes.status})`);
+          throw new Error(
+            isEn
+              ? `Failed to upload chunk ${idx + 1} (${chunkRes.status})`
+              : `تعذر رفع الجزء رقم ${idx + 1} من الملف (${chunkRes.status})`,
+          );
         }
 
         const pct = Math.min(98, Math.round(((idx + 1) / totalChunks) * 95));
@@ -310,7 +329,9 @@ export function VideoChunkUploader({
       }
 
       pushToast(
-        `اكتمل رفع "${item.titleAr}" وجارٍ تجهيز الجودات واستخراج المدة تلقائياً`,
+        isEn
+          ? `Upload complete for "${item.titleAr}". Preparing qualities and extracting duration automatically.`
+          : `اكتمل رفع "${item.titleAr}" وجارٍ تجهيز الجودات واستخراج المدة تلقائياً`,
         'info',
       );
     } catch (err: any) {
@@ -321,12 +342,16 @@ export function VideoChunkUploader({
             ? {
                 ...q,
                 stage: 'FAILED',
-                errorMessage: err?.message || 'حدث خطأ أثناء رفع ملف الفيديو.',
+                errorMessage:
+                  err?.message ||
+                  (isEn
+                    ? 'An error occurred while uploading the video file.'
+                    : 'حدث خطأ أثناء رفع ملف الفيديو.'),
               }
             : q,
         ),
       );
-      pushToast(err?.message || 'فشل رفع الفيديو', 'error');
+      pushToast(err?.message || (isEn ? 'Video upload failed' : 'فشل رفع الفيديو'), 'error');
     }
   };
 
@@ -349,7 +374,11 @@ export function VideoChunkUploader({
     setQueue((prev) =>
       prev.map((q) =>
         q.localId === item.localId
-          ? { ...q, stage: 'CANCELLED', errorMessage: 'تم إلغاء الرفع بواسطة المستخدم.' }
+          ? {
+              ...q,
+              stage: 'CANCELLED',
+              errorMessage: isEn ? 'Upload cancelled by user.' : 'تم إلغاء الرفع بواسطة المستخدم.',
+            }
           : q,
       ),
     );
@@ -377,7 +406,12 @@ export function VideoChunkUploader({
       await apiFetch(`/instructor/videos/${item.videoAssetId}/retranscode`, {
         method: 'POST',
       });
-      pushToast('تم بدء إعادة تجهيز الفيديو بجودات HLS متعددة', 'info');
+      pushToast(
+        isEn
+          ? 'Started re-transcoding video into multiple HLS qualities'
+          : 'تم بدء إعادة تجهيز الفيديو بجودات HLS متعددة',
+        'info',
+      );
     } catch (err: any) {
       setQueue((prev) =>
         prev.map((q) =>
@@ -385,7 +419,9 @@ export function VideoChunkUploader({
             ? {
                 ...q,
                 stage: 'FAILED',
-                errorMessage: err?.message || 'تعذر إعادة تجهيز الفيديو.',
+                errorMessage:
+                  err?.message ||
+                  (isEn ? 'Failed to re-transcode video.' : 'تعذر إعادة تجهيز الفيديو.'),
               }
             : q,
         ),
@@ -404,22 +440,33 @@ export function VideoChunkUploader({
           <UploadCloud className="h-5 w-5 text-indigo-400" />
           <h3 className="text-base font-extrabold text-slate-100">
             {allowMultiple
-              ? 'رفع الفيديوهات دفعة واحدة أو منفردة (تجهيز البث التكيفي HLS)'
+              ? isEn
+                ? 'Batch or Single Video Upload (Adaptive HLS Streaming)'
+                : 'رفع الفيديوهات دفعة واحدة أو منفردة (تجهيز البث التكيفي HLS)'
+              : isEn
+              ? 'Upload New Video (Chunked Resumable Upload)'
               : 'رفع فيديو جديد مجزأ (Chunked Resumable Upload)'}
           </h3>
         </div>
         {queue.length > 0 && (
           <Badge tone="info">
             {formatNumber(queue.filter((q) => q.stage === 'READY').length)} /{' '}
-            {formatNumber(queue.length)} جاهز للتشغيل
+            {formatNumber(queue.length)} {isEn ? 'ready for playback' : 'جاهز للتشغيل'}
           </Badge>
         )}
       </div>
 
       {hasActiveUploads && (
         <div className="mb-3" data-testid="active-upload-warning">
-          <AlertBanner tone="warning" title="تنبيه: جاري رفع ملفات الفيديو الآن">
-            يرجى عدم إغلاق هذه الصفحة أو تحديث المتصفح حتى يكتمل شريط الرفع وتنتقل الحالة إلى «اكتمل الرفع».
+          <AlertBanner
+            tone="warning"
+            title={
+              isEn ? 'Notice: Uploading video files now' : 'تنبيه: جاري رفع ملفات الفيديو الآن'
+            }
+          >
+            {isEn
+              ? 'Please do not close this page or refresh your browser until the upload finishes and status transitions to "Upload Complete".'
+              : 'يرجى عدم إغلاق هذه الصفحة أو تحديث المتصفح حتى يكتمل شريط الرفع وتنتقل الحالة إلى «اكتمل الرفع».'}
           </AlertBanner>
         </div>
       )}
@@ -428,10 +475,18 @@ export function VideoChunkUploader({
         <Field
           label={
             allowMultiple
-              ? 'اختر ملف فيديو واحد أو عدة ملفات فيديو (MP4 / WebM / MOV)'
+              ? isEn
+                ? 'Select one or more video files (MP4 / WebM / MOV)'
+                : 'اختر ملف فيديو واحد أو عدة ملفات فيديو (MP4 / WebM / MOV)'
+              : isEn
+              ? 'Select video file (MP4 / WebM / MOV)'
               : 'اختر ملف الفيديو (MP4 / WebM / MOV)'
           }
-          hint="يتم رفع كل فيديو على أجزاء متتالية، ثم تحويله تلقائياً إلى بث تكيفي واستخراج مدة الدرس."
+          hint={
+            isEn
+              ? 'Each video is uploaded in sequential chunks, then automatically converted to adaptive streaming with lesson duration extracted.'
+              : 'يتم رفع كل فيديو على أجزاء متتالية، ثم تحويله تلقائياً إلى بث تكيفي واستخراج مدة الدرس.'
+          }
         >
           <input
             id="vid-file"
@@ -441,7 +496,7 @@ export function VideoChunkUploader({
             data-testid="video-chunk-file-input"
             disabled={isRunningQueue}
             onChange={(e) => handleFilesSelected(e.target.files)}
-            className="block w-full text-xs text-indigo-100 file:ml-3 file:rounded-xl file:border-0 file:bg-indigo-950 file:px-3.5 file:py-2 file:text-xs file:font-bold file:text-indigo-100 hover:file:bg-indigo-900"
+            className="block w-full text-xs text-bosla-ink file:me-3 file:rounded-xl file:border-0 file:bg-[#5E22DC] file:px-3.5 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-[#4C16BF]"
           />
         </Field>
 
@@ -451,7 +506,7 @@ export function VideoChunkUploader({
               <div
                 key={item.localId}
                 data-testid={`video-queue-item-${idx}`}
-                className="rounded-xl border border-slate-800 bg-slate-900/90 p-3.5 space-y-2.5"
+                className="rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-3.5 space-y-2.5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -469,14 +524,20 @@ export function VideoChunkUploader({
                             ),
                           );
                         }}
-                        aria-label={`عنوان الفيديو ${idx + 1}`}
+                        aria-label={
+                          isEn ? `Video title ${idx + 1}` : `عنوان الفيديو ${idx + 1}`
+                        }
                         className={`${inputClassName} h-8 py-1 text-xs font-bold`}
                       />
                       <p className="mt-1 text-[11px] text-slate-400 truncate tabular-nums">
-                        الملف: <span dir="ltr">{item.file.name}</span> • الحجم:{' '}
-                        {formatFileSizeAr(item.file.size)}
+                        {isEn ? 'File:' : 'الملف:'} <span dir="ltr">{item.file.name}</span> •{' '}
+                        {isEn ? 'Size:' : 'الحجم:'}{' '}
+                        {formatFileSize(item.file.size, isEn, formatNumber)}
                         {item.durationSeconds && item.durationSeconds > 0 ? (
-                          <> • المدة المستخرجة: {formatNumber(item.durationSeconds)} ثانية</>
+                          <>
+                            {' '}• {isEn ? 'Extracted duration:' : 'المدة المستخرجة:'}{' '}
+                            {formatNumber(item.durationSeconds)} {isEn ? 'sec' : 'ثانية'}
+                          </>
                         ) : null}
                       </p>
                     </div>
@@ -484,37 +545,45 @@ export function VideoChunkUploader({
 
                   {/* Distinct Status Badges: Uploading vs Uploaded/Processing vs Ready for Playback */}
                   <div className="shrink-0">
-                    {item.stage === 'PENDING' && <Badge tone="neutral">في انتظار الرفع</Badge>}
+                    {item.stage === 'PENDING' && (
+                      <Badge tone="neutral">
+                        {isEn ? 'Waiting to upload' : 'في انتظار الرفع'}
+                      </Badge>
+                    )}
                     {item.stage === 'UPLOADING' && (
                       <Badge tone="info">
-                        جارٍ الرفع ({formatNumber(item.uploadPercent)}%)
+                        {isEn ? 'Uploading' : 'جارٍ الرفع'} ({formatNumber(item.uploadPercent)}%)
                       </Badge>
                     )}
                     {item.stage === 'UPLOADED_PROCESSING' && (
                       <span data-testid="status-uploaded-processing">
                         <Badge tone="warning">
-                          <Loader2 className="h-3 w-3 animate-spin inline ml-1" />
-                          اكتمل الرفع — جارٍ التجهيز للتشغيل
+                          <Loader2 className="h-3 w-3 animate-spin inline me-1" />
+                          {isEn
+                            ? 'Uploaded — Processing for playback'
+                            : 'اكتمل الرفع — جارٍ التجهيز للتشغيل'}
                         </Badge>
                       </span>
                     )}
                     {item.stage === 'READY' && (
                       <span data-testid="status-ready-for-playback">
                         <Badge tone="success">
-                          <CheckCircle2 className="h-3 w-3 inline ml-1" />
-                          جاهز للتشغيل
+                          <CheckCircle2 className="h-3 w-3 inline me-1" />
+                          {isEn ? 'Ready for playback' : 'جاهز للتشغيل'}
                         </Badge>
                       </span>
                     )}
                     {item.stage === 'FAILED' && (
                       <span data-testid="status-upload-failed">
                         <Badge tone="danger">
-                          <AlertTriangle className="h-3 w-3 inline ml-1" />
-                          تعذر التجهيز
+                          <AlertTriangle className="h-3 w-3 inline me-1" />
+                          {isEn ? 'Processing failed' : 'تعذر التجهيز'}
                         </Badge>
                       </span>
                     )}
-                    {item.stage === 'CANCELLED' && <Badge tone="neutral">تم الإلغاء</Badge>}
+                    {item.stage === 'CANCELLED' && (
+                      <Badge tone="neutral">{isEn ? 'Cancelled' : 'تم الإلغاء'}</Badge>
+                    )}
                   </div>
                 </div>
 
@@ -538,13 +607,21 @@ export function VideoChunkUploader({
                     <div className="flex items-center justify-between text-[11px] text-slate-400">
                       <span>
                         {item.stage === 'UPLOADING' &&
-                          'المرحلة 1 من 2: رفع أجزاء الملف إلى الخادم...'}
+                          (isEn
+                            ? 'Step 1 of 2: Uploading file chunks to server...'
+                            : 'المرحلة 1 من 2: رفع أجزاء الملف إلى الخادم...')}
                         {item.stage === 'UPLOADED_PROCESSING' &&
-                          'المرحلة 2 من 2: اكتمل الرفع وجارٍ تحويل الفيديو إلى بث تكيفي HLS واستخراج المدة...'}
+                          (isEn
+                            ? 'Step 2 of 2: Upload complete. Converting video to adaptive HLS and extracting duration...'
+                            : 'المرحلة 2 من 2: اكتمل الرفع وجارٍ تحويل الفيديو إلى بث تكيفي HLS واستخراج المدة...')}
                         {item.stage === 'READY' &&
-                          `اكتمل التجهيز بنجاح وأصبح الفيديو جاهزاً للتشغيل (${
-                            (item.availableQualities ?? ['360p', '720p']).join(' / ')
-                          })`}
+                          (isEn
+                            ? `Processing complete — video is ready for playback (${(
+                                item.availableQualities ?? ['360p', '720p']
+                              ).join(' / ')})`
+                            : `اكتمل التجهيز بنجاح وأصبح الفيديو جاهزاً للتشغيل (${(
+                                item.availableQualities ?? ['360p', '720p']
+                              ).join(' / ')})`)}
                       </span>
                       <span className="font-bold tabular-nums">
                         {formatNumber(item.uploadPercent)}%
@@ -568,7 +645,7 @@ export function VideoChunkUploader({
                       onClick={() => void handleCancelItem(item)}
                     >
                       <XCircle className="h-3.5 w-3.5" />
-                      إلغاء الرفع
+                      {isEn ? 'Cancel upload' : 'إلغاء الرفع'}
                     </Button>
                   )}
 
@@ -582,7 +659,7 @@ export function VideoChunkUploader({
                       onClick={() => void uploadSingleItem(item)}
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
-                      إعادة محاولة الرفع
+                      {isEn ? 'Retry upload' : 'إعادة محاولة الرفع'}
                     </Button>
                   )}
 
@@ -596,7 +673,9 @@ export function VideoChunkUploader({
                         onClick={() => void handleRetranscodeItem(item)}
                       >
                         <Wrench className="h-3.5 w-3.5" />
-                        إعادة تجهيز البث (Re-transcode)
+                        {isEn
+                          ? 'Re-transcode stream'
+                          : 'إعادة تجهيز البث (Re-transcode)'}
                       </Button>
                     )}
                 </div>
@@ -616,13 +695,17 @@ export function VideoChunkUploader({
             {isRunningQueue ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                جاري رفع وتجهيز الفيديوهات...
+                {isEn ? 'Uploading and processing videos...' : 'جاري رفع وتجهيز الفيديوهات...'}
               </>
             ) : (
               <>
                 <UploadCloud className="h-4 w-4" />
                 {pendingOrFailedCount > 1
-                  ? `بدء رفع وتجهيز (${formatNumber(pendingOrFailedCount)}) فيديوهات`
+                  ? isEn
+                    ? `Start upload & processing (${formatNumber(pendingOrFailedCount)}) videos`
+                    : `بدء رفع وتجهيز (${formatNumber(pendingOrFailedCount)}) فيديوهات`
+                  : isEn
+                  ? 'Start upload & processing'
                   : 'بدء رفع وتجهيز الفيديو'}
               </>
             )}
@@ -635,7 +718,7 @@ export function VideoChunkUploader({
               size="sm"
               onClick={() => setQueue([])}
             >
-              مسح القائمة
+              {isEn ? 'Clear queue' : 'مسح القائمة'}
             </Button>
           )}
         </div>

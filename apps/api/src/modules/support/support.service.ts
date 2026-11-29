@@ -170,7 +170,9 @@ export class SupportService {
               userId: ticket.userId,
               type: 'SUPPORT_TICKET_UPDATED',
               titleAr: `رد جديد على التذكرة ${ticket.ticketNumber}`,
+              titleEn: `New reply on ticket ${ticket.ticketNumber}`,
               bodyAr: parsed.data.bodyAr.slice(0, 140),
+              bodyEn: `A support agent replied to ticket ${ticket.ticketNumber}. Open the Support Desk to view the full message.`,
               actionUrl: '/support',
               dedupKey: `ticket-reply-${created.id}`,
             },
@@ -483,7 +485,7 @@ export class SupportService {
       include: {
         user: { select: { id: true, fullName: true, email: true, phoneE164: true } },
         grantedBy: { select: { id: true, fullName: true, role: true } },
-        plan: { select: { id: true, nameAr: true, interval: true } },
+        plan: { select: { id: true, nameAr: true, nameEn: true, interval: true } },
       },
     });
 
@@ -493,7 +495,9 @@ export class SupportService {
           userId: targetUser.id,
           type: 'ORDER_PAYMENT_CONFIRMED',
           titleAr: `تم تفعيل عضوية (${plan.nameAr}) لحسابك`,
+          titleEn: `Membership Activated: ${plan.nameEn || plan.nameAr}`,
           bodyAr: `تم منحك عضوية لمدة ${parsed.durationDays} يوماً: ${parsed.reasonAr}`,
+          bodyEn: `A ${parsed.durationDays}-day membership has been activated on your account (${plan.nameEn || plan.nameAr}).`,
           actionUrl: '/student',
           dedupKey: `manual_grant_${subscription.id}`,
         },

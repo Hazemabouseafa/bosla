@@ -290,6 +290,18 @@ export class AdminOperationsService {
       },
     });
 
+    const prevExtraRoles =
+      parsed.extraRoles !== undefined && typeof this.prisma.userRoleAssignment?.findMany === 'function'
+        ? (
+            await this.prisma.userRoleAssignment.findMany({
+              where: { userId: targetUserId },
+              select: { role: true },
+            })
+          )
+            .map((r) => r.role)
+            .sort()
+        : null;
+
     if (parsed.role !== undefined || parsed.extraRoles !== undefined) {
       await syncUserRoleAssignmentsAndProvision(this.prisma, {
         userId: targetUserId,
@@ -299,7 +311,22 @@ export class AdminOperationsService {
       });
     }
 
-    if (parsed.status === 'SUSPENDED' || passwordReset) {
+    const nextExtraRoles =
+      parsed.extraRoles !== undefined
+        ? Array.from(new Set(parsed.extraRoles.filter((r) => r !== updated.role))).sort()
+        : null;
+    const roleChanged =
+      (parsed.role !== undefined && parsed.role !== existing.role) ||
+      (prevExtraRoles !== null &&
+        nextExtraRoles !== null &&
+        prevExtraRoles.join(',') !== nextExtraRoles.join(','));
+
+    if (
+      parsed.status === 'SUSPENDED' ||
+      parsed.status === 'LOCKED' ||
+      roleChanged ||
+      passwordReset
+    ) {
       await this.prisma.session.updateMany({
         where: { userId: targetUserId, revokedAt: null },
         data: { revokedAt: new Date() },
@@ -924,7 +951,9 @@ export class AdminOperationsService {
         userId,
         type: 'COMMUNITY_POST_MODERATED',
         titleAr: parsed.titleAr,
+        titleEn: parsed.titleEn ?? null,
         bodyAr: parsed.bodyAr,
+        bodyEn: parsed.bodyEn ?? null,
         actionUrl: safeActionUrl,
         dedupKey: `admin-broadcast-${batchId}-${userId}`,
         courseId: parsed.courseId || null,

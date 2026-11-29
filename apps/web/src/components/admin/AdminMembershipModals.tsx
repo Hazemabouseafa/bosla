@@ -5,6 +5,7 @@ import { CreditCard, FileEdit } from 'lucide-react';
 import { slugifyTitle } from '@bosla/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import { Button, Field, NativeModal, inputClassName } from '@/components/ui/primitives';
 
 export function AdminMembershipPlanModal({
@@ -25,6 +26,7 @@ export function AdminMembershipPlanModal({
   onSaved: () => Promise<void> | void;
 }) {
   const { pushToast } = useAuth();
+  const { isEn, formatNumber, pick } = useI18n();
   const [nameAr, setNameAr] = useState('');
   const [slug, setSlug] = useState('');
   const [slugManual, setSlugManual] = useState(false);
@@ -82,7 +84,7 @@ export function AdminMembershipPlanModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (descriptionAr.trim().length < 5) {
-      pushToast('أدخل وصفاً واضحاً للباقة', 'error');
+      pushToast(isEn ? 'Enter a clear plan description' : 'أدخل وصفاً واضحاً للباقة', 'error');
       return;
     }
     setSubmitting(true);
@@ -113,18 +115,23 @@ export function AdminMembershipPlanModal({
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
-        pushToast('تم تحديث سعر ومحتوى العضوية بنسخة جديدة', 'success');
+        pushToast(
+          isEn
+            ? 'Membership pricing and contents updated (new revision created)'
+            : 'تم تحديث سعر ومحتوى العضوية بنسخة جديدة',
+          'success',
+        );
       } else {
         await apiFetch('/admin/membership-plans', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        pushToast('تم إنشاء باقة العضوية بنجاح', 'success');
+        pushToast(isEn ? 'Membership plan created successfully' : 'تم إنشاء باقة العضوية بنجاح', 'success');
       }
       onClose();
       await onSaved();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ باقة العضوية', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to save membership plan' : 'تعذر حفظ باقة العضوية'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -134,11 +141,19 @@ export function AdminMembershipPlanModal({
     <NativeModal
       open={open}
       onClose={onClose}
-      title={plan ? `تعديل باقة: ${plan.nameAr}` : 'إضافة باقة عضوية جديدة'}
+      title={
+        plan
+          ? isEn
+            ? `Edit Plan: ${pick(plan, 'name').text}`
+            : `تعديل باقة: ${plan.nameAr}`
+          : isEn
+            ? 'Add New Membership Plan'
+            : 'إضافة باقة عضوية جديدة'
+      }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field id="pl-name" label="اسم الباقة" required>
+          <Field id="pl-name" label={isEn ? 'Plan Name (AR)' : 'اسم الباقة'} required>
             <input
               id="pl-name"
               className={inputClassName}
@@ -148,26 +163,26 @@ export function AdminMembershipPlanModal({
                 setNameAr(v);
                 if (!slugManual) setSlug(slugifyTitle(v, 'plan'));
               }}
-              placeholder="مثال: الباقة الذهبية السنوية"
+              placeholder={isEn ? 'e.g. Annual Gold Plan' : 'مثال: الباقة الذهبية السنوية'}
               required
             />
           </Field>
-          <Field id="pl-interval" label="دورة الفوترة">
+          <Field id="pl-interval" label={isEn ? 'Billing Interval' : 'دورة الفوترة'}>
             <select
               id="pl-interval"
               className={inputClassName}
               value={interval}
               onChange={(e) => setInterval(e.target.value as any)}
             >
-              <option value="MONTHLY">باقة شهرية</option>
-              <option value="QUARTERLY">باقة ربع سنوية</option>
-              <option value="ANNUAL">باقة سنوية</option>
+              <option value="MONTHLY">{isEn ? 'Monthly Plan' : 'باقة شهرية'}</option>
+              <option value="QUARTERLY">{isEn ? 'Quarterly Plan' : 'باقة ربع سنوية'}</option>
+              <option value="ANNUAL">{isEn ? 'Annual Plan' : 'باقة سنوية'}</option>
             </select>
           </Field>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field id="pl-price" label="السعر بالجنيه المصري" required>
+          <Field id="pl-price" label={isEn ? 'Price (EGP)' : 'السعر بالجنيه المصري'} required>
             <input
               id="pl-price"
               type="number"
@@ -178,7 +193,7 @@ export function AdminMembershipPlanModal({
               required
             />
           </Field>
-          <Field id="pl-compare" label="السعر قبل الخصم (اختياري)">
+          <Field id="pl-compare" label={isEn ? 'Compare-at Price (Optional)' : 'السعر قبل الخصم (اختياري)'}>
             <input
               id="pl-compare"
               type="number"
@@ -188,19 +203,19 @@ export function AdminMembershipPlanModal({
               onChange={(e) => setCompareAtPriceEgp(e.target.value)}
             />
           </Field>
-          <Field id="pl-badge" label="شارة تمييز (اختياري)">
+          <Field id="pl-badge" label={isEn ? 'Highlight Badge (Optional)' : 'شارة تمييز (اختياري)'}>
             <input
               id="pl-badge"
               className={inputClassName}
               value={discountLabelAr}
               onChange={(e) => setDiscountLabelAr(e.target.value)}
-              placeholder="الأكثر توفيراً"
+              placeholder={isEn ? 'Best Value' : 'الأكثر توفيراً'}
             />
           </Field>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field id="pl-slug" label="الرابط المختصر" required>
+          <Field id="pl-slug" label={isEn ? 'URL Slug' : 'الرابط المختصر'} required>
             <input
               id="pl-slug"
               dir="ltr"
@@ -213,20 +228,31 @@ export function AdminMembershipPlanModal({
               required
             />
           </Field>
-          <Field id="pl-mode" label="تحديث المحتوى للمشتركين الحاليين">
+          <Field
+            id="pl-mode"
+            label={isEn ? 'Existing Subscribers Entitlement Mode' : 'تحديث المحتوى للمشتركين الحاليين'}
+          >
             <select
               id="pl-mode"
               className={inputClassName}
               value={entitlementMode}
               onChange={(e) => setEntitlementMode(e.target.value as any)}
             >
-              <option value="FOLLOW_LATEST_PLAN">يحصل المشتركون على الكورسات المضافة حديثاً</option>
-              <option value="SNAPSHOT_ON_SUBSCRIBE">يحتفظ كل مشترك بمحتوى وقت الاشتراك فقط</option>
+              <option value="FOLLOW_LATEST_PLAN">
+                {isEn
+                  ? 'Subscribers receive newly added courses'
+                  : 'يحصل المشتركون على الكورسات المضافة حديثاً'}
+              </option>
+              <option value="SNAPSHOT_ON_SUBSCRIBE">
+                {isEn
+                  ? 'Subscribers retain snapshot from subscribe time'
+                  : 'يحتفظ كل مشترك بمحتوى وقت الاشتراك فقط'}
+              </option>
             </select>
           </Field>
         </div>
 
-        <Field id="pl-desc" label="وصف الباقة" required>
+        <Field id="pl-desc" label={isEn ? 'Plan Description (AR)' : 'وصف الباقة'} required>
           <textarea
             id="pl-desc"
             rows={2}
@@ -245,7 +271,7 @@ export function AdminMembershipPlanModal({
               onChange={(e) => setIsActive(e.target.checked)}
               className="h-4 w-4 accent-bosla-primary"
             />
-            باقة متاحة للاشتراك حالياً
+            {isEn ? 'Available for subscription' : 'باقة متاحة للاشتراك حالياً'}
           </label>
           <label className="flex items-center gap-2 rounded-xl border border-bosla-line p-2.5 font-bold cursor-pointer">
             <input
@@ -254,13 +280,17 @@ export function AdminMembershipPlanModal({
               onChange={(e) => setIsVisible(e.target.checked)}
               className="h-4 w-4 accent-bosla-primary"
             />
-            ظاهرة في صفحة الأسعار للجمهور
+            {isEn ? 'Visible on public pricing page' : 'ظاهرة في صفحة الأسعار للجمهور'}
           </label>
         </div>
 
         <div className="space-y-3 max-h-60 overflow-y-auto border border-[#22307A] rounded-xl p-3 text-sm bg-[#0B1440]">
           <div className="space-y-1.5">
-            <p className="font-extrabold text-[#8CA2FF]">الكورسات المشمولة ({courseIds.length}):</p>
+            <p className="font-extrabold text-[#8CA2FF]">
+              {isEn
+                ? `Included Courses (${formatNumber(courseIds.length)}):`
+                : `الكورسات المشمولة (${formatNumber(courseIds.length)}):`}
+            </p>
             {allCourses.map((c) => (
               <label key={c.id} className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -273,14 +303,20 @@ export function AdminMembershipPlanModal({
                   }
                   className="h-4 w-4 accent-bosla-primary"
                 />
-                <span>{c.publishedVersion?.titleAr || c.draftVersion?.titleAr || c.slug}</span>
+                <span>
+                  {pick(c.publishedVersion ?? c.draftVersion, 'title').text || c.slug}
+                </span>
               </label>
             ))}
           </div>
 
           {paths.length > 0 && (
             <div className="space-y-1.5 border-t border-[#22307A] pt-2.5">
-              <p className="font-extrabold text-[#8CA2FF]">المسارات التعليمية المشمولة ({pathIds.length}):</p>
+              <p className="font-extrabold text-[#8CA2FF]">
+                {isEn
+                  ? `Included Learning Paths (${formatNumber(pathIds.length)}):`
+                  : `المسارات التعليمية المشمولة (${formatNumber(pathIds.length)}):`}
+              </p>
               {paths.map((p) => (
                 <label key={p.id} className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -293,7 +329,7 @@ export function AdminMembershipPlanModal({
                     }
                     className="h-4 w-4 accent-bosla-primary"
                   />
-                  <span>{p.titleAr}</span>
+                  <span>{pick(p, 'title').text}</span>
                 </label>
               ))}
             </div>
@@ -301,7 +337,11 @@ export function AdminMembershipPlanModal({
 
           {diplomas.length > 0 && (
             <div className="space-y-1.5 border-t border-[#22307A] pt-2.5">
-              <p className="font-extrabold text-[#8CA2FF]">الدبلومات المشمولة ({diplomaIds.length}):</p>
+              <p className="font-extrabold text-[#8CA2FF]">
+                {isEn
+                  ? `Included Diplomas (${formatNumber(diplomaIds.length)}):`
+                  : `الدبلومات المشمولة (${formatNumber(diplomaIds.length)}):`}
+              </p>
               {diplomas.map((d) => (
                 <label key={d.id} className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -314,7 +354,7 @@ export function AdminMembershipPlanModal({
                     }
                     className="h-4 w-4 accent-bosla-primary"
                   />
-                  <span>{d.titleAr}</span>
+                  <span>{pick(d, 'title').text}</span>
                 </label>
               ))}
             </div>
@@ -324,10 +364,16 @@ export function AdminMembershipPlanModal({
         <Button type="submit" variant="primary" className="w-full" disabled={submitting}>
           <CreditCard className="h-4 w-4" />
           {submitting
-            ? 'جاري الحفظ...'
+            ? isEn
+              ? 'Saving...'
+              : 'جاري الحفظ...'
             : plan
-            ? 'حفظ التغييرات وإصدار نسخة خطة جديدة'
-            : 'إنشاء باقة العضوية'}
+              ? isEn
+                ? 'Save & Issue New Plan Version'
+                : 'حفظ التغييرات وإصدار نسخة خطة جديدة'
+              : isEn
+                ? 'Create Membership Plan'
+                : 'إنشاء باقة العضوية'}
         </Button>
       </form>
     </NativeModal>
@@ -344,9 +390,11 @@ export function AdminCmsPageModal({
   onSaved: () => Promise<void> | void;
 }) {
   const { pushToast } = useAuth();
+  const { isEn, pick } = useI18n();
   const [titleAr, setTitleAr] = useState('');
   const [seoTitleAr, setSeoTitleAr] = useState('');
   const [seoDescriptionAr, setSeoDescriptionAr] = useState('');
+  const [bodyAr, setBodyAr] = useState('');
   const [isPublished, setIsPublished] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -355,6 +403,11 @@ export function AdminCmsPageModal({
     setTitleAr(page.titleAr || '');
     setSeoTitleAr(page.seoTitleAr || '');
     setSeoDescriptionAr(page.seoDescriptionAr || '');
+    const secBody =
+      page.sections && typeof page.sections === 'object' && !Array.isArray(page.sections)
+        ? (page.sections as Record<string, unknown>).bodyAr
+        : undefined;
+    setBodyAr(typeof secBody === 'string' ? secBody : page.bodyAr || '');
     setIsPublished(Boolean(page.isPublished ?? true));
   }, [page]);
 
@@ -363,21 +416,27 @@ export function AdminCmsPageModal({
     if (!page) return;
     setSubmitting(true);
     try {
+      const nextSections =
+        page.sections && typeof page.sections === 'object' && !Array.isArray(page.sections)
+          ? { ...(page.sections as Record<string, unknown>), bodyAr: bodyAr.trim() }
+          : bodyAr.trim()
+            ? { bodyAr: bodyAr.trim() }
+            : (page.sections ?? []);
       await apiFetch(`/admin/cms/pages/${page.slug}`, {
         method: 'PUT',
         body: JSON.stringify({
           titleAr: titleAr.trim(),
           seoTitleAr: seoTitleAr.trim() || null,
           seoDescriptionAr: seoDescriptionAr.trim() || null,
-          sections: page.sections ?? [],
+          sections: nextSections,
           isPublished,
         }),
       });
-      pushToast('تم تحديث بيانات الصفحة بنجاح', 'success');
+      pushToast(isEn ? 'Page updated successfully' : 'تم تحديث بيانات الصفحة بنجاح', 'success');
       onClose();
       await onSaved();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ تعديلات الصفحة', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to save page updates' : 'تعذر حفظ تعديلات الصفحة'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -387,11 +446,19 @@ export function AdminCmsPageModal({
     <NativeModal
       open={Boolean(page)}
       onClose={onClose}
-      title={page ? `تعديل الصفحة: ${page.titleAr}` : 'تعديل الصفحة'}
+      title={
+        page
+          ? isEn
+            ? `Edit Page: ${pick(page, 'title').text}`
+            : `تعديل الصفحة: ${page.titleAr}`
+          : isEn
+            ? 'Edit Page'
+            : 'تعديل الصفحة'
+      }
     >
       {page && (
         <form onSubmit={handleSave} className="space-y-4">
-          <Field id="pg-title" label="عنوان الصفحة الرئيسي" required>
+          <Field id="pg-title" label={isEn ? 'Main Page Title' : 'عنوان الصفحة الرئيسي'} required>
             <input
               id="pg-title"
               className={inputClassName}
@@ -400,7 +467,7 @@ export function AdminCmsPageModal({
               required
             />
           </Field>
-          <Field id="pg-seo-t" label="عنوان الظهور في محركات البحث">
+          <Field id="pg-seo-t" label={isEn ? 'SEO Meta Title' : 'عنوان الظهور في محركات البحث'}>
             <input
               id="pg-seo-t"
               className={inputClassName}
@@ -408,13 +475,22 @@ export function AdminCmsPageModal({
               onChange={(e) => setSeoTitleAr(e.target.value)}
             />
           </Field>
-          <Field id="pg-seo-d" label="وصف الصفحة التعريفي">
+          <Field id="pg-seo-d" label={isEn ? 'SEO Meta Description' : 'وصف الصفحة التعريفي'}>
             <textarea
               id="pg-seo-d"
               rows={3}
               className={inputClassName}
               value={seoDescriptionAr}
               onChange={(e) => setSeoDescriptionAr(e.target.value)}
+            />
+          </Field>
+          <Field id="pg-body-ar" label={isEn ? 'Main Page Body Content' : 'المحتوى النصي الرئيسي للصفحة'}>
+            <textarea
+              id="pg-body-ar"
+              rows={5}
+              className={inputClassName}
+              value={bodyAr}
+              onChange={(e) => setBodyAr(e.target.value)}
             />
           </Field>
           <label className="flex items-center gap-2 text-sm font-bold text-bosla-ink cursor-pointer">
@@ -424,11 +500,17 @@ export function AdminCmsPageModal({
               onChange={(e) => setIsPublished(e.target.checked)}
               className="h-4 w-4 accent-bosla-primary"
             />
-            نشر الصفحة وإظهارها للزوار
+            {isEn ? 'Publish and show page to visitors' : 'نشر الصفحة وإظهارها للزوار'}
           </label>
           <Button type="submit" variant="primary" className="w-full" disabled={submitting}>
             <FileEdit className="h-4 w-4" />
-            {submitting ? 'جاري الحفظ...' : 'حفظ التغييرات'}
+            {submitting
+              ? isEn
+                ? 'Saving...'
+                : 'جاري الحفظ...'
+              : isEn
+                ? 'Save Changes'
+                : 'حفظ التغييرات'}
           </Button>
         </form>
       )}

@@ -25,19 +25,21 @@ import {
   instructorPayoutSchema,
   isAdminRole,
   hasAnyRole,
-  careerOpportunityUpsertSchema,
   cmsTestimonialUpsertSchema,
   instructorHomepageOrderSchema,
   learningPathSchema,
   membershipPlanSchema,
   normalizePhoneToE164,
   programInstructorAssignmentsSchema,
+  sanitizeLiveEditorConfig,
+  sanitizeLiveEditorString,
 } from '@bosla/shared';
 import { AuditService } from '../../core/audit.service';
 import { PrismaService } from '../../core/prisma.service';
 import { syncUserRoleAssignmentsAndProvision } from '../../core/rbac-resolver';
 import { tryIssuePathAndDiplomaCertificates } from '../learning/certificate.helper';
 import { VideoService } from '../video/video.service';
+import { LiveEditorAndPaymobService } from './live-editor-paymob.service';
 
 @Injectable()
 export class AdminService {
@@ -45,6 +47,8 @@ export class AdminService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(VideoService) private readonly videoService: VideoService,
+    @Inject(LiveEditorAndPaymobService)
+    private readonly liveEditor: LiveEditorAndPaymobService,
   ) {}
 
   async getOverview() {
@@ -199,7 +203,11 @@ export class AdminService {
       assignedById: adminId,
     });
 
-    if (parsed.status === 'SUSPENDED') {
+    if (
+      parsed.status === 'SUSPENDED' ||
+      parsed.status === 'LOCKED' ||
+      parsed.role !== existing.role
+    ) {
       await this.prisma.session.updateMany({
         where: { userId: targetUserId, revokedAt: null },
         data: { revokedAt: new Date() },
@@ -314,7 +322,9 @@ export class AdminService {
     id?: string;
     slug: string;
     nameAr: string;
+    nameEn?: string | null;
     descriptionAr?: string | null;
+    descriptionEn?: string | null;
     thumbnailUrl?: string | null;
     isAvailable?: boolean;
     sortOrder?: number;
@@ -325,7 +335,9 @@ export class AdminService {
         data: {
           slug: input.slug,
           nameAr: input.nameAr,
+          nameEn: input.nameEn ?? null,
           descriptionAr: input.descriptionAr ?? null,
+          descriptionEn: input.descriptionEn ?? null,
           thumbnailUrl: input.thumbnailUrl ?? null,
           isAvailable: input.isAvailable ?? true,
           sortOrder: input.sortOrder ?? 0,
@@ -336,7 +348,9 @@ export class AdminService {
       data: {
         slug: input.slug,
         nameAr: input.nameAr,
+        nameEn: input.nameEn ?? null,
         descriptionAr: input.descriptionAr ?? null,
+        descriptionEn: input.descriptionEn ?? null,
         thumbnailUrl: input.thumbnailUrl ?? null,
         isAvailable: input.isAvailable ?? true,
         sortOrder: input.sortOrder ?? 0,
@@ -454,11 +468,16 @@ export class AdminService {
           versionNumber: 1,
           status: initialStatus,
           titleAr: parsed.titleAr,
+          titleEn: parsed.titleEn ?? null,
           subtitleAr: parsed.subtitleAr ?? null,
+          subtitleEn: parsed.subtitleEn ?? null,
           descriptionAr: parsed.descriptionAr,
+          descriptionEn: parsed.descriptionEn ?? null,
           thumbnailUrl: parsed.thumbnailUrl ?? null,
           learningObjectives: parsed.learningObjectives,
+          learningObjectivesEn: parsed.learningObjectivesEn ?? [],
           requirements: parsed.requirements,
+          requirementsEn: parsed.requirementsEn ?? [],
           ...(parsed.publishImmediately
             ? { reviewedById: adminId, reviewedAt: now, publishedById: adminId, publishedAt: now }
             : {}),
@@ -544,11 +563,16 @@ export class AdminService {
       if (versionIdsToUpdate.length > 0) {
         const versionData: Record<string, any> = {};
         if (parsed.titleAr !== undefined) versionData.titleAr = parsed.titleAr;
+        if (parsed.titleEn !== undefined) versionData.titleEn = parsed.titleEn;
         if (parsed.subtitleAr !== undefined) versionData.subtitleAr = parsed.subtitleAr;
+        if (parsed.subtitleEn !== undefined) versionData.subtitleEn = parsed.subtitleEn;
         if (parsed.descriptionAr !== undefined) versionData.descriptionAr = parsed.descriptionAr;
+        if (parsed.descriptionEn !== undefined) versionData.descriptionEn = parsed.descriptionEn;
         if (parsed.thumbnailUrl !== undefined) versionData.thumbnailUrl = parsed.thumbnailUrl;
         if (parsed.learningObjectives !== undefined) versionData.learningObjectives = parsed.learningObjectives;
+        if (parsed.learningObjectivesEn !== undefined) versionData.learningObjectivesEn = parsed.learningObjectivesEn;
         if (parsed.requirements !== undefined) versionData.requirements = parsed.requirements;
+        if (parsed.requirementsEn !== undefined) versionData.requirementsEn = parsed.requirementsEn;
 
         if (Object.keys(versionData).length > 0) {
           await tx.courseVersion.updateMany({
@@ -687,6 +711,44 @@ export class AdminService {
     return updated;
   }
 
+  async archiveCourseNow(adminId: string, courseId: string, ip?: string) {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+    });
+    if (!course) throw new NotFoundException('الكورس غير موجود');
+
+    const now = new Date();
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (course.publishedVersionId) {
+        await tx.courseVersion.update({
+          where: { id: course.publishedVersionId },
+          data: { status: 'ARCHIVED' },
+        });
+      }
+      return tx.course.update({
+        where: { id: courseId },
+        data: { status: 'ARCHIVED', unpublishedAt: course.unpublishedAt ?? now },
+        include: {
+          instructor: { select: { id: true, fullName: true } },
+          category: true,
+          draftVersion: true,
+          publishedVersion: true,
+        },
+      });
+    });
+
+    await this.audit.log({
+      actorId: adminId,
+      actorRole: 'ADMIN',
+      action: 'ADMIN_COURSE_ARCHIVED',
+      entityType: 'Course',
+      entityId: courseId,
+      ipAddress: ip,
+    });
+
+    return updated;
+  }
+
   async deleteCourse(adminId: string, courseId: string, ip?: string) {
     const course = await this.prisma.course.findUnique({
       where: { id: courseId },
@@ -698,6 +760,12 @@ export class AdminService {
             learningPathLinks: true,
             diplomaLinks: true,
             planCourseAssignments: true,
+            directPurchases: true,
+            orderItems: true,
+            commissions: true,
+            payments: true,
+            expenses: true,
+            reviews: true,
           },
         },
       },
@@ -709,10 +777,16 @@ export class AdminService {
       course._count.certificates > 0 ||
       course._count.learningPathLinks > 0 ||
       course._count.diplomaLinks > 0 ||
-      course._count.planCourseAssignments > 0
+      course._count.planCourseAssignments > 0 ||
+      course._count.directPurchases > 0 ||
+      course._count.orderItems > 0 ||
+      course._count.commissions > 0 ||
+      course._count.payments > 0 ||
+      course._count.expenses > 0 ||
+      course._count.reviews > 0
     ) {
       throw new BadRequestException(
-        'لا يمكن حذف كورس مرتبط بطلاب مسجلين أو شهادات أو مسارات أو خطط اشتراك؛ يمكنك إيقاف نشره بدلاً من ذلك.',
+        'لا يمكن حذف كورس مرتبط بمشتريات أو طلبات مالية أو عمولات أو طلاب مسجلين أو شهادات أو مسارات؛ يمكنك إيقاف نشره أو أرشفته بدلاً من ذلك.',
       );
     }
 
@@ -774,8 +848,11 @@ export class AdminService {
       data: {
         slug: parsed.slug,
         titleAr: parsed.titleAr,
+        titleEn: parsed.titleEn ?? null,
         subtitleAr: parsed.subtitleAr ?? null,
+        subtitleEn: parsed.subtitleEn ?? null,
         descriptionAr: parsed.descriptionAr,
+        descriptionEn: parsed.descriptionEn ?? null,
         thumbnailUrl: parsed.thumbnailUrl ?? null,
         ...(parsed.coverFocalX !== undefined ? { coverFocalX: parsed.coverFocalX } : {}),
         ...(parsed.coverFocalY !== undefined ? { coverFocalY: parsed.coverFocalY } : {}),
@@ -791,6 +868,7 @@ export class AdminService {
           ? { allowIndividualPurchase: parsed.allowIndividualPurchase }
           : {}),
         learningObjectives: parsed.learningObjectives,
+        learningObjectivesEn: parsed.learningObjectivesEn ?? [],
         completionCriteria: parsed.completionCriteria,
         status: 'DRAFT',
         courses: {
@@ -839,8 +917,11 @@ export class AdminService {
         data: {
           slug: parsed.slug,
           titleAr: parsed.titleAr,
+          ...(parsed.titleEn !== undefined ? { titleEn: parsed.titleEn ?? null } : {}),
           subtitleAr: parsed.subtitleAr ?? null,
+          ...(parsed.subtitleEn !== undefined ? { subtitleEn: parsed.subtitleEn ?? null } : {}),
           descriptionAr: parsed.descriptionAr,
+          ...(parsed.descriptionEn !== undefined ? { descriptionEn: parsed.descriptionEn ?? null } : {}),
           thumbnailUrl: parsed.thumbnailUrl ?? null,
           ...(parsed.coverFocalX !== undefined ? { coverFocalX: parsed.coverFocalX } : {}),
           ...(parsed.coverFocalY !== undefined ? { coverFocalY: parsed.coverFocalY } : {}),
@@ -856,6 +937,9 @@ export class AdminService {
             ? { allowIndividualPurchase: parsed.allowIndividualPurchase }
             : {}),
           learningObjectives: parsed.learningObjectives,
+          ...(parsed.learningObjectivesEn !== undefined
+            ? { learningObjectivesEn: parsed.learningObjectivesEn ?? [] }
+            : {}),
           completionCriteria: parsed.completionCriteria,
           courses: {
             create: parsed.courseLinks.map((link) => ({
@@ -973,8 +1057,11 @@ export class AdminService {
       data: {
         slug: parsed.slug,
         titleAr: parsed.titleAr,
+        titleEn: parsed.titleEn ?? null,
         subtitleAr: parsed.subtitleAr ?? null,
+        subtitleEn: parsed.subtitleEn ?? null,
         descriptionAr: parsed.descriptionAr,
+        descriptionEn: parsed.descriptionEn ?? null,
         thumbnailUrl: parsed.thumbnailUrl ?? null,
         ...(parsed.coverFocalX !== undefined ? { coverFocalX: parsed.coverFocalX } : {}),
         ...(parsed.coverFocalY !== undefined ? { coverFocalY: parsed.coverFocalY } : {}),
@@ -1041,8 +1128,11 @@ export class AdminService {
         data: {
           slug: parsed.slug,
           titleAr: parsed.titleAr,
+          ...(parsed.titleEn !== undefined ? { titleEn: parsed.titleEn ?? null } : {}),
           subtitleAr: parsed.subtitleAr ?? null,
+          ...(parsed.subtitleEn !== undefined ? { subtitleEn: parsed.subtitleEn ?? null } : {}),
           descriptionAr: parsed.descriptionAr,
+          ...(parsed.descriptionEn !== undefined ? { descriptionEn: parsed.descriptionEn ?? null } : {}),
           thumbnailUrl: parsed.thumbnailUrl ?? null,
           ...(parsed.coverFocalX !== undefined ? { coverFocalX: parsed.coverFocalX } : {}),
           ...(parsed.coverFocalY !== undefined ? { coverFocalY: parsed.coverFocalY } : {}),
@@ -1230,10 +1320,13 @@ export class AdminService {
               slug: parsed.slug,
               interval: parsed.interval,
               nameAr: parsed.nameAr,
+              ...(parsed.nameEn !== undefined ? { nameEn: parsed.nameEn ?? null } : {}),
               descriptionAr: parsed.descriptionAr,
+              ...(parsed.descriptionEn !== undefined ? { descriptionEn: parsed.descriptionEn ?? null } : {}),
               priceCents: parsed.priceCents,
               compareAtPriceCents: parsed.compareAtPriceCents ?? null,
               discountLabelAr: parsed.discountLabelAr ?? null,
+              ...(parsed.discountLabelEn !== undefined ? { discountLabelEn: parsed.discountLabelEn ?? null } : {}),
               isActive: parsed.isActive,
               isVisible: parsed.isVisible,
               sortOrder: parsed.sortOrder,
@@ -1244,10 +1337,13 @@ export class AdminService {
               slug: parsed.slug,
               interval: parsed.interval,
               nameAr: parsed.nameAr,
+              nameEn: parsed.nameEn ?? null,
               descriptionAr: parsed.descriptionAr,
+              descriptionEn: parsed.descriptionEn ?? null,
               priceCents: parsed.priceCents,
               compareAtPriceCents: parsed.compareAtPriceCents ?? null,
               discountLabelAr: parsed.discountLabelAr ?? null,
+              discountLabelEn: parsed.discountLabelEn ?? null,
               isActive: parsed.isActive,
               isVisible: parsed.isVisible,
               sortOrder: parsed.sortOrder,
@@ -1457,28 +1553,57 @@ export class AdminService {
     slug: string,
     input: {
       titleAr: string;
+      titleEn?: string | null;
       seoTitleAr?: string | null;
+      seoTitleEn?: string | null;
       seoDescriptionAr?: string | null;
+      seoDescriptionEn?: string | null;
       sections: unknown;
       isPublished?: boolean;
     },
   ) {
+    const safeTitleAr = sanitizeLiveEditorString(input.titleAr || '').trim() || 'صفحة';
+    const safeTitleEn = input.titleEn
+      ? sanitizeLiveEditorString(input.titleEn).trim() || null
+      : null;
+    const safeSeoTitleAr = input.seoTitleAr
+      ? sanitizeLiveEditorString(input.seoTitleAr).trim() || null
+      : null;
+    const safeSeoTitleEn = input.seoTitleEn
+      ? sanitizeLiveEditorString(input.seoTitleEn).trim() || null
+      : null;
+    const safeSeoDescriptionAr = input.seoDescriptionAr
+      ? sanitizeLiveEditorString(input.seoDescriptionAr).trim() || null
+      : null;
+    const safeSeoDescriptionEn = input.seoDescriptionEn
+      ? sanitizeLiveEditorString(input.seoDescriptionEn).trim() || null
+      : null;
+    const safeSections = sanitizeLiveEditorConfig(input.sections ?? {});
+
     return this.prisma.cmsPage.upsert({
       where: { slug },
       update: {
-        titleAr: input.titleAr,
-        seoTitleAr: input.seoTitleAr ?? null,
-        seoDescriptionAr: input.seoDescriptionAr ?? null,
-        sections: input.sections as any,
+        titleAr: safeTitleAr,
+        ...(input.titleEn !== undefined ? { titleEn: safeTitleEn } : {}),
+        seoTitleAr: safeSeoTitleAr,
+        ...(input.seoTitleEn !== undefined ? { seoTitleEn: safeSeoTitleEn } : {}),
+        seoDescriptionAr: safeSeoDescriptionAr,
+        ...(input.seoDescriptionEn !== undefined
+          ? { seoDescriptionEn: safeSeoDescriptionEn }
+          : {}),
+        sections: safeSections as any,
         isPublished: input.isPublished ?? true,
         updatedById: adminId,
       },
       create: {
         slug,
-        titleAr: input.titleAr,
-        seoTitleAr: input.seoTitleAr ?? null,
-        seoDescriptionAr: input.seoDescriptionAr ?? null,
-        sections: input.sections as any,
+        titleAr: safeTitleAr,
+        titleEn: safeTitleEn,
+        seoTitleAr: safeSeoTitleAr,
+        seoTitleEn: safeSeoTitleEn,
+        seoDescriptionAr: safeSeoDescriptionAr,
+        seoDescriptionEn: safeSeoDescriptionEn,
+        sections: safeSections as any,
         isPublished: input.isPublished ?? true,
         updatedById: adminId,
       },
@@ -1502,9 +1627,13 @@ export class AdminService {
   async saveCmsTestimonial(input: {
     id?: string;
     studentNameAr: string;
+    studentNameEn?: string | null;
     roleTitleAr?: string;
+    roleTitleEn?: string | null;
     companyAr?: string | null;
+    companyEn?: string | null;
     quoteAr: string;
+    quoteEn?: string | null;
     avatarUrl?: string | null;
     rating?: number;
     isPublished?: boolean;
@@ -1513,9 +1642,13 @@ export class AdminService {
     const parsed = cmsTestimonialUpsertSchema.parse(input);
     const data = {
       studentNameAr: parsed.studentNameAr,
+      studentNameEn: parsed.studentNameEn ?? null,
       roleTitleAr: parsed.roleTitleAr,
+      roleTitleEn: parsed.roleTitleEn ?? null,
       companyAr: parsed.companyAr ?? null,
+      companyEn: parsed.companyEn ?? null,
       quoteAr: parsed.quoteAr,
+      quoteEn: parsed.quoteEn ?? null,
       avatarUrl: parsed.avatarUrl ?? null,
       rating: parsed.rating,
       isPublished: parsed.isPublished,
@@ -1535,8 +1668,11 @@ export class AdminService {
   async saveCmsFaq(input: {
     id?: string;
     questionAr: string;
+    questionEn?: string | null;
     answerAr: string;
+    answerEn?: string | null;
     categoryAr?: string;
+    categoryEn?: string | null;
     isPublished?: boolean;
     sortOrder?: number;
   }) {
@@ -1545,8 +1681,11 @@ export class AdminService {
         where: { id: input.id },
         data: {
           questionAr: input.questionAr,
+          ...(input.questionEn !== undefined ? { questionEn: input.questionEn ?? null } : {}),
           answerAr: input.answerAr,
+          ...(input.answerEn !== undefined ? { answerEn: input.answerEn ?? null } : {}),
           categoryAr: input.categoryAr ?? 'عام',
+          ...(input.categoryEn !== undefined ? { categoryEn: input.categoryEn ?? null } : {}),
           isPublished: input.isPublished ?? true,
           sortOrder: input.sortOrder ?? 0,
         },
@@ -1555,8 +1694,11 @@ export class AdminService {
     return this.prisma.cmsFaq.create({
       data: {
         questionAr: input.questionAr,
+        questionEn: input.questionEn ?? null,
         answerAr: input.answerAr,
+        answerEn: input.answerEn ?? null,
         categoryAr: input.categoryAr ?? 'عام',
+        categoryEn: input.categoryEn ?? null,
         isPublished: input.isPublished ?? true,
         sortOrder: input.sortOrder ?? 0,
       },
@@ -1571,9 +1713,11 @@ export class AdminService {
   async saveCmsPartner(input: {
     id?: string;
     nameAr: string;
+    nameEn?: string | null;
     logoUrl?: string | null;
     websiteUrl?: string | null;
     descriptionAr?: string | null;
+    descriptionEn?: string | null;
     isPublished?: boolean;
     sortOrder?: number;
   }) {
@@ -1582,9 +1726,13 @@ export class AdminService {
         where: { id: input.id },
         data: {
           nameAr: input.nameAr,
+          ...(input.nameEn !== undefined ? { nameEn: input.nameEn ?? null } : {}),
           logoUrl: input.logoUrl ?? null,
           websiteUrl: input.websiteUrl ?? null,
           descriptionAr: input.descriptionAr ?? null,
+          ...(input.descriptionEn !== undefined
+            ? { descriptionEn: input.descriptionEn ?? null }
+            : {}),
           isPublished: input.isPublished ?? true,
           sortOrder: input.sortOrder ?? 0,
         },
@@ -1593,9 +1741,11 @@ export class AdminService {
     return this.prisma.cmsPartner.create({
       data: {
         nameAr: input.nameAr,
+        nameEn: input.nameEn ?? null,
         logoUrl: input.logoUrl ?? null,
         websiteUrl: input.websiteUrl ?? null,
         descriptionAr: input.descriptionAr ?? null,
+        descriptionEn: input.descriptionEn ?? null,
         isPublished: input.isPublished ?? true,
         sortOrder: input.sortOrder ?? 0,
       },
@@ -1613,6 +1763,40 @@ export class AdminService {
       const { watermarkPolicySchema } = await import('@bosla/shared');
       normalizedValue = watermarkPolicySchema.parse(value);
     }
+    if (key === 'section_visibility' || key === 'section_visibility_en') {
+      const rawMap =
+        value && typeof value === 'object' && !Array.isArray(value)
+          ? (value as Record<string, unknown>)
+          : {};
+      const knownKeys = [
+        'hero',
+        'metrics',
+        'courses',
+        'learningPaths',
+        'offlineEvents',
+        'diplomas',
+        'journey',
+        'specializationQuiz',
+        'instructors',
+        'memberships',
+        'testimonials',
+        'partners',
+        'b2bLead',
+        'faqs',
+        'footerCta',
+      ] as const;
+      const explicitMap: Record<string, boolean> = {};
+      for (const k of knownKeys) {
+        if (k === 'hero') {
+          explicitMap[k] = true;
+        } else if (typeof rawMap[k] === 'boolean') {
+          explicitMap[k] = Boolean(rawMap[k]);
+        } else {
+          explicitMap[k] = rawMap[k] !== false;
+        }
+      }
+      normalizedValue = explicitMap;
+    }
     if (normalizedValue === undefined) {
       throw new BadRequestException('قيمة الإعداد مطلوبة');
     }
@@ -1621,6 +1805,16 @@ export class AdminService {
       update: { value: normalizedValue as any, updatedById: adminId },
       create: { key, value: normalizedValue as any, updatedById: adminId },
     });
+    if (key === 'section_visibility' || key === 'section_visibility_en') {
+      const targetLocale = key === 'section_visibility_en' ? 'en' : 'ar';
+      await this.liveEditor
+        .syncSectionVisibilityFromPublishedSetting(
+          adminId,
+          targetLocale,
+          normalizedValue as Record<string, boolean>,
+        )
+        .catch(() => {});
+    }
     await this.audit.log({
       actorId: adminId,
       actorRole: 'ADMIN',
@@ -2111,7 +2305,9 @@ export class AdminService {
           userId: req.userId,
           type: 'COMPETENCY_CERTIFICATE_REVIEWED',
           titleAr: 'تم اعتماد وإصدار شهادة الكفاءة المهنية!',
+          titleEn: 'Your Professional Competency Certificate Is Approved!',
           bodyAr: `تهانينا! اعتمدت إدارة أكاديمية بوصلة شهادة الكفاءة المهنية الخاصة بك في "${programTitle}".`,
+          bodyEn: `Congratulations! BOSLA Academy administration approved your competency certificate for "${programTitle}".`,
           actionUrl: `/certificates/${code}`,
           dedupKey: `comp_admin_app_${req.id}`,
         },
@@ -2136,62 +2332,8 @@ export class AdminService {
   }
 
   // ============================================================================
-  // CAREERS OPPORTUNITIES & HOMEPAGE TRAINERS ORDER
+  // HOMEPAGE TRAINERS ORDER (Careers handled by CareersService)
   // ============================================================================
-
-  async listCareerOpportunitiesForAdmin() {
-    return this.prisma.careerOpportunity.findMany({
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
-    });
-  }
-
-  async saveCareerOpportunity(adminId: string, rawInput: unknown, ipAddress?: string) {
-    const body = (rawInput || {}) as Record<string, unknown>;
-    const parsed = careerOpportunityUpsertSchema.parse(body);
-    const id = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : null;
-
-    const data = {
-      titleAr: parsed.titleAr,
-      departmentAr: parsed.departmentAr ?? null,
-      locationAr: parsed.locationAr ?? null,
-      employmentTypeAr: parsed.employmentTypeAr ?? null,
-      summaryAr: parsed.summaryAr,
-      applyUrl: parsed.applyUrl?.trim() || null,
-      applyEmail: parsed.applyEmail?.trim() || null,
-      isPublished: parsed.isPublished,
-      sortOrder: parsed.sortOrder,
-    };
-
-    const saved = id
-      ? await this.prisma.careerOpportunity.update({ where: { id }, data })
-      : await this.prisma.careerOpportunity.create({
-          data: { ...data, createdById: adminId },
-        });
-
-    await this.audit.log({
-      actorId: adminId,
-      actorRole: 'ADMIN',
-      action: id ? 'CAREER_OPPORTUNITY_UPDATED' : 'CAREER_OPPORTUNITY_CREATED',
-      entityType: 'CareerOpportunity',
-      entityId: saved.id,
-      ipAddress,
-    });
-
-    return saved;
-  }
-
-  async deleteCareerOpportunity(adminId: string, id: string, ipAddress?: string) {
-    await this.prisma.careerOpportunity.delete({ where: { id } });
-    await this.audit.log({
-      actorId: adminId,
-      actorRole: 'ADMIN',
-      action: 'CAREER_OPPORTUNITY_DELETED',
-      entityType: 'CareerOpportunity',
-      entityId: id,
-      ipAddress,
-    });
-    return { deleted: true, id };
-  }
 
   async listHomepageTrainersForAdmin() {
     const instructors = await this.prisma.user.findMany({
@@ -2206,6 +2348,7 @@ export class AdminService {
         id: true,
         fullName: true,
         headlineAr: true,
+        headlineEn: true,
         avatarUrl: true,
         instructorProfile: {
           select: {
@@ -2228,6 +2371,7 @@ export class AdminService {
         userId: inst.id,
         fullName: inst.fullName,
         headlineAr: inst.headlineAr,
+        headlineEn: inst.headlineEn,
         avatarUrl: inst.avatarUrl,
         publishedCoursesCount: inst._count.instructedCourses,
         approvalStatus: inst.instructorProfile?.approvalStatus ?? 'APPROVED',

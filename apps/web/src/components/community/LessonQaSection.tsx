@@ -13,8 +13,9 @@ import {
   Search,
 } from 'lucide-react';
 import { formatVideoTimestamp } from '@bosla/shared';
-import { apiFetch, formatDate } from '../../lib/api';
+import { apiFetch } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
+import { useI18n } from '../../i18n/I18nProvider';
 import {
   AlertBanner,
   Badge,
@@ -36,6 +37,7 @@ export function LessonQaSection({
   courseSlug,
   lessonId,
   lessonTitleAr,
+  lessonTitleEn,
   lessonType,
   lessonDurationSeconds,
   getCurrentPlaybackSeconds,
@@ -47,6 +49,7 @@ export function LessonQaSection({
   courseSlug: string;
   lessonId: string;
   lessonTitleAr: string;
+  lessonTitleEn?: string | null;
   lessonType: string;
   lessonDurationSeconds: number;
   getCurrentPlaybackSeconds: () => number;
@@ -55,6 +58,7 @@ export function LessonQaSection({
   onEnrolled?: () => void;
 }) {
   const { pushToast } = useAuth();
+  const { isEn, pickValue, formatDate, formatNumber, formatApiError } = useI18n();
   const [access, setAccess] = useState<CommunityAccessDecision | null>(null);
   const [posts, setPosts] = useState<CommunityPostSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -111,13 +115,19 @@ export function LessonQaSection({
         setPosts((prev) => (cursor ? [...prev, ...feedRes.items] : feedRes.items));
         setNextCursor(feedRes.nextCursor);
       } catch (err: any) {
-        pushToast(err?.message || 'تعذر تحميل أسئلة الدرس', 'error');
+        pushToast(
+          formatApiError(
+            err?.code,
+            err?.message || (isEn ? 'Failed to load lesson Q&A' : 'تعذر تحميل أسئلة الدرس'),
+          ),
+          'error',
+        );
       } finally {
         setLoading(false);
         setLoadingMore(false);
       }
     },
-    [courseSlug, lessonId, filter, sort, search, pushToast],
+    [courseSlug, lessonId, filter, sort, search, pushToast, formatApiError, isEn],
   );
 
   useEffect(() => {
@@ -162,10 +172,18 @@ export function LessonQaSection({
       setTitle('');
       setBody('');
       setComposerOpen(false);
-      pushToast('تم نشر سؤالك على هذا الدرس وربطه بمجتمع الكورس', 'success');
+      pushToast(
+        isEn
+          ? 'Your question has been posted to this lesson and the course community'
+          : 'تم نشر سؤالك على هذا الدرس وربطه بمجتمع الكورس',
+        'success',
+      );
       await loadQuestions();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر نشر السؤال', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Failed to post question' : 'تعذر نشر السؤال')),
+        'error',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -185,7 +203,10 @@ export function LessonQaSection({
         ),
       );
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث الإعجاب', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Failed to update like' : 'تعذر تحديث الإعجاب')),
+        'error',
+      );
     }
   };
 
@@ -193,28 +214,58 @@ export function LessonQaSection({
     setEnrolling(true);
     try {
       await apiFetch(`/learning/courses/${courseId}/enroll`, { method: 'POST' });
-      pushToast('تم تسجيلك في الكورس وفتح أسئلة الدرس والمجتمع', 'success');
+      pushToast(
+        isEn
+          ? 'Enrolled in course — lesson Q&A and community unlocked'
+          : 'تم تسجيلك في الكورس وفتح أسئلة الدرس والمجتمع',
+        'success',
+      );
       onEnrolled?.();
       await loadQuestions();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر التسجيل في الكورس', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Unable to enroll in course' : 'تعذر التسجيل في الكورس')),
+        'error',
+      );
     } finally {
       setEnrolling(false);
     }
   };
 
   const timestampLabel = formatVideoTimestamp(capturedSeconds) || '00:00';
+  const lessonTitle = pickValue(lessonTitleAr, lessonTitleEn, lessonTitleAr).text;
+
+  const localizedAccessMessage = !access
+    ? ''
+    : isEn
+      ? (access as any).messageEn ||
+        (access.reason === 'NOT_ENROLLED'
+          ? 'Enroll in this course to ask questions and participate in lesson discussions.'
+          : access.reason === 'MEMBERSHIP_EXPIRED'
+            ? 'Your membership expired. Renew your plan to regain full access to Q&A discussions.'
+            : access.reason === 'NO_ACTIVE_MEMBERSHIP'
+              ? 'An active subscription or course purchase is required to participate in Q&A.'
+              : access.messageAr)
+      : access.messageAr;
 
   return (
     <Card className="p-6 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#22307A] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-bosla-line pb-4">
         <div>
-          <h2 className="text-lg font-extrabold text-[#EEF0FF] flex items-center gap-2">
-            <HelpCircle className="h-5 w-5 text-[#8CA2FF]" />
-            أسئلة هذا الدرس
+          <h2 className="text-lg font-extrabold text-bosla-ink flex items-center gap-2">
+            <HelpCircle className="h-5 w-5 text-[var(--bosla-accent)]" />
+            {isEn ? 'Lesson Q&A' : 'أسئلة هذا الدرس'}
           </h2>
           <p className="text-xs text-bosla-muted mt-1">
-            اسأل عن أي نقطة داخل &laquo;{lessonTitleAr}&raquo; وسيظهر سؤالك هنا وداخل مجتمع الكورس الموحد.
+            {isEn ? (
+              <>
+                Ask about any point in &ldquo;{lessonTitle}&rdquo; and your question will appear here and in the course community.
+              </>
+            ) : (
+              <>
+                اسأل عن أي نقطة داخل &laquo;{lessonTitle}&raquo; وسيظهر سؤالك هنا وداخل مجتمع الكورس الموحد.
+              </>
+            )}
           </p>
         </div>
 
@@ -226,7 +277,7 @@ export function LessonQaSection({
             onClick={handleOpenComposer}
           >
             <MessageSquarePlus className="h-4 w-4" />
-            اسأل عن هذا الدرس
+            {isEn ? 'Ask About This Lesson' : 'اسأل عن هذا الدرس'}
           </Button>
         )}
       </div>
@@ -234,10 +285,10 @@ export function LessonQaSection({
       {!loading && access && !access.allowed && (
         <AlertBanner
           tone={access.reason === 'MEMBERSHIP_EXPIRED' ? 'warning' : 'info'}
-          title="الوصول إلى أسئلة هذا الدرس"
+          title={isEn ? 'Access to Lesson Q&A' : 'الوصول إلى أسئلة هذا الدرس'}
         >
           <div className="space-y-3">
-            <p>{access.messageAr}</p>
+            <p>{localizedAccessMessage}</p>
             <div className="flex flex-wrap gap-2">
               {access.reason === 'NOT_ENROLLED' && (
                 <Button
@@ -247,7 +298,13 @@ export function LessonQaSection({
                   disabled={enrolling}
                   onClick={() => void handleEnrollAndUnlock()}
                 >
-                  {enrolling ? 'جاري التفعيل...' : 'بدء الكورس وفتح الأسئلة'}
+                  {enrolling
+                    ? isEn
+                      ? 'Activating...'
+                      : 'جاري التفعيل...'
+                    : isEn
+                      ? 'Start Course & Unlock Q&A'
+                      : 'بدء الكورس وفتح الأسئلة'}
                 </Button>
               )}
               {(access.reason === 'NO_ACTIVE_MEMBERSHIP' ||
@@ -255,8 +312,12 @@ export function LessonQaSection({
                 <Link href="/pricing">
                   <Button type="button" size="sm" variant="gold">
                     {access.reason === 'MEMBERSHIP_EXPIRED'
-                      ? 'تجديد العضوية'
-                      : 'استعراض باقات العضوية'}
+                      ? isEn
+                        ? 'Renew Membership'
+                        : 'تجديد العضوية'
+                      : isEn
+                        ? 'Explore Membership Plans'
+                        : 'استعراض باقات العضوية'}
                   </Button>
                 </Link>
               )}
@@ -268,10 +329,12 @@ export function LessonQaSection({
       {access?.allowed && composerOpen && (
         <form
           onSubmit={handleSubmitQuestion}
-          className="rounded-2xl border border-[#8CA2FF]/35 bg-[#18266E] p-4 space-y-4"
+          className="rounded-2xl border border-[var(--bosla-border-strong)] bg-[var(--bosla-surface-raised)] p-4 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-extrabold text-[#EEF0FF]">عندك سؤال عن الدرس؟</h3>
+            <h3 className="text-sm font-extrabold text-bosla-ink">
+              {isEn ? 'Have a question about this lesson?' : 'عندك سؤال عن الدرس؟'}
+            </h3>
             {lessonType === 'VIDEO' && lessonDurationSeconds > 0 && (
               <label className="inline-flex items-center gap-2 text-xs font-bold text-bosla-ink cursor-pointer">
                 <input
@@ -279,7 +342,9 @@ export function LessonQaSection({
                   checked={attachTimestamp}
                   onChange={(e) => handleToggleAttachTimestamp(e.target.checked)}
                 />
-                <span>ربط السؤال بالوقت الحالي من الفيديو</span>
+                <span>
+                  {isEn ? 'Attach current video timestamp' : 'ربط السؤال بالوقت الحالي من الفيديو'}
+                </span>
                 {attachTimestamp && (
                   <Badge tone="info">
                     <Clock className="h-3 w-3" />
@@ -290,11 +355,15 @@ export function LessonQaSection({
             )}
           </div>
 
-          <Field id="lesson-q-title" label="عنوان السؤال" required>
+          <Field id="lesson-q-title" label={isEn ? 'Question Title' : 'عنوان السؤال'} required>
             <input
               id="lesson-q-title"
               className={inputClassName}
-              placeholder="مثال: ما هي درجة الحرارة المثالية للتهوية في الأسبوع الأول؟"
+              placeholder={
+                isEn
+                  ? 'e.g. What is the ideal brooding ventilation temperature during week 1?'
+                  : 'مثال: ما هي درجة الحرارة المثالية للتهوية في الأسبوع الأول؟'
+              }
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
@@ -303,12 +372,16 @@ export function LessonQaSection({
             />
           </Field>
 
-          <Field id="lesson-q-body" label="تفاصيل سؤالك" required>
+          <Field id="lesson-q-body" label={isEn ? 'Question Details' : 'تفاصيل سؤالك'} required>
             <textarea
               id="lesson-q-body"
               rows={3}
               className={inputClassName}
-              placeholder="اكتب استفسارك بوضوح ليساعدك المدرب وزملاؤك..."
+              placeholder={
+                isEn
+                  ? 'Explain your question clearly so instructors and peers can help...'
+                  : 'اكتب استفسارك بوضوح ليساعدك المدرب وزملاؤك...'
+              }
               value={body}
               onChange={(e) => setBody(e.target.value)}
               required
@@ -319,7 +392,13 @@ export function LessonQaSection({
 
           <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="primary" size="sm" disabled={submitting}>
-              {submitting ? 'جاري النشر...' : 'نشر السؤال'}
+              {submitting
+                ? isEn
+                  ? 'Posting...'
+                  : 'جاري النشر...'
+                : isEn
+                  ? 'Post Question'
+                  : 'نشر السؤال'}
             </Button>
             <Button
               type="button"
@@ -327,7 +406,7 @@ export function LessonQaSection({
               size="sm"
               onClick={() => setComposerOpen(false)}
             >
-              إلغاء
+              {isEn ? 'Cancel' : 'إلغاء'}
             </Button>
           </div>
         </form>
@@ -340,9 +419,9 @@ export function LessonQaSection({
             <div className="flex flex-wrap gap-2">
               {(
                 [
-                  { id: 'all', label: 'جميع الأسئلة' },
-                  { id: 'unanswered', label: 'بدون إجابة' },
-                  { id: 'answered', label: 'تمت الإجابة' },
+                  { id: 'all', label: isEn ? 'All Questions' : 'جميع الأسئلة' },
+                  { id: 'unanswered', label: isEn ? 'Unanswered' : 'بدون إجابة' },
+                  { id: 'answered', label: isEn ? 'Answered' : 'تمت الإجابة' },
                 ] as const
               ).map((item) => (
                 <button
@@ -351,8 +430,8 @@ export function LessonQaSection({
                   onClick={() => setFilter(item.id)}
                   className={`rounded-xl px-3.5 py-2 text-xs font-extrabold transition-colors cursor-pointer ${
                     filter === item.id
-                      ? 'bg-[#7C95FF] text-[#070D2B] shadow-sm'
-                      : 'border border-[#22307A] bg-[#0B1440] text-[#A9B1E0] hover:text-[#EEF0FF] hover:border-[#8CA2FF]'
+                      ? 'bg-[#5E22DC] text-white shadow-sm'
+                      : 'border border-bosla-line bg-[var(--bosla-surface-raised)] text-bosla-muted hover:text-bosla-ink hover:border-[var(--bosla-border-strong)]'
                   }`}
                 >
                   {item.label}
@@ -362,42 +441,46 @@ export function LessonQaSection({
 
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
-                <Search className="h-4 w-4 text-[#A9B1E0] absolute top-3.5 start-3 pointer-events-none" />
+                <Search className="h-4 w-4 text-bosla-muted absolute top-3.5 start-3 pointer-events-none" />
                 <input
                   type="search"
-                  aria-label="ابحث في أسئلة هذا الدرس"
-                  placeholder="ابحث في أسئلة الدرس..."
+                  aria-label={isEn ? 'Search lesson questions' : 'ابحث في أسئلة هذا الدرس'}
+                  placeholder={isEn ? 'Search lesson Q&A...' : 'ابحث في أسئلة الدرس...'}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   autoCorrect="off"
                   spellCheck={false}
-                  className="min-h-[44px] rounded-xl border border-[#22307A] bg-[#0B1440] ps-9 pe-3 text-sm text-[#EEF0FF] placeholder:text-[#A9B1E0]/70 focus:border-[#8CA2FF] focus:outline-none"
+                  className={`${inputClassName} ps-9`}
                 />
               </div>
               <select
-                aria-label="ترتيب الأسئلة"
+                aria-label={isEn ? 'Sort questions' : 'ترتيب الأسئلة'}
                 value={sort}
                 onChange={(e) => setSort(e.target.value as 'latest' | 'relevant')}
-                className="min-h-[44px] rounded-xl border border-[#22307A] bg-[#0B1440] px-3 text-sm font-bold text-[#EEF0FF] focus:border-[#8CA2FF] focus:outline-none"
+                className={inputClassName}
               >
-                <option value="latest">الأحدث</option>
-                <option value="relevant">الأكثر تفاعلاً</option>
+                <option value="latest">{isEn ? 'Latest' : 'الأحدث'}</option>
+                <option value="relevant">{isEn ? 'Most Active' : 'الأكثر تفاعلاً'}</option>
               </select>
             </div>
           </div>
 
           {loading ? (
-            <div className="py-8 text-center text-xs font-bold text-[#A9B1E0]">
-              جاري تحميل أسئلة الدرس...
+            <div className="py-8 text-center text-xs font-bold text-bosla-muted">
+              {isEn ? 'Loading lesson questions...' : 'جاري تحميل أسئلة الدرس...'}
             </div>
           ) : posts.length === 0 ? (
             <EmptyState
-              title="لا توجد أسئلة لهذا الدرس حتى الآن"
-              description="لا توجد أسئلة لهذا الدرس حتى الآن. كن أول من يسأل!"
+              title={isEn ? 'No questions for this lesson yet' : 'لا توجد أسئلة لهذا الدرس حتى الآن'}
+              description={
+                isEn
+                  ? 'No questions have been asked on this lesson yet. Be the first to ask!'
+                  : 'لا توجد أسئلة لهذا الدرس حتى الآن. كن أول من يسأل!'
+              }
               action={
                 access.canPost ? (
                   <Button type="button" variant="primary" size="sm" onClick={handleOpenComposer}>
-                    اسأل عن هذا الدرس
+                    {isEn ? 'Ask About This Lesson' : 'اسأل عن هذا الدرس'}
                   </Button>
                 ) : undefined
               }
@@ -409,34 +492,44 @@ export function LessonQaSection({
                   key={q.id}
                   className={`rounded-2xl border p-4 space-y-3 transition-colors ${
                     q.isPinned
-                      ? 'border-[#F5B94A]/50 bg-[#F5B94A]/10'
-                      : 'border-[#22307A] bg-[#0B1440] hover:border-[#8CA2FF]'
+                      ? 'border-amber-400/50 bg-amber-500/10'
+                      : 'border-bosla-line bg-[var(--bosla-surface-raised)] hover:border-[var(--bosla-border-strong)]'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      {q.isPinned && <Badge tone="warning">مثبت</Badge>}
+                      {q.isPinned && <Badge tone="warning">{isEn ? 'Pinned' : 'مثبت'}</Badge>}
                       <Badge tone={q.isAnswered ? 'success' : 'warning'}>
-                        {q.isAnswered ? 'تمت الإجابة' : 'بانتظار الإجابة'}
+                        {q.isAnswered
+                          ? isEn
+                            ? 'Answered'
+                            : 'تمت الإجابة'
+                          : isEn
+                            ? 'Pending Answer'
+                            : 'بانتظار الإجابة'}
                       </Badge>
                       {q.instructorParticipated && (
                         <Badge tone="info">
                           <Award className="h-3 w-3" />
-                          إجابة المدرب
+                          {isEn ? 'Instructor Reply' : 'إجابة المدرب'}
                         </Badge>
                       )}
                       {q.videoTimestampSeconds !== null && q.videoTimestampLabel && (
                         <button
                           type="button"
                           onClick={() => onSeekTimestamp(q.videoTimestampSeconds!)}
-                          className="inline-flex items-center gap-1 rounded-full border border-[#8CA2FF]/40 bg-[#7C95FF]/15 px-3 py-1 text-xs font-extrabold text-[#8CA2FF] hover:bg-[#7C95FF]/25 cursor-pointer transition-colors"
+                          className="inline-flex items-center gap-1 rounded-full border border-[var(--bosla-border-strong)] bg-[var(--bosla-brand-soft)] px-3 py-1 text-xs font-extrabold text-[var(--bosla-accent)] hover:opacity-90 cursor-pointer transition-colors"
                         >
                           <Clock className="h-3.5 w-3.5" />
-                          <span>شاهد الجزء المرتبط بالسؤال — {q.videoTimestampLabel}</span>
+                          <span>
+                            {isEn
+                              ? `Jump to moment — ${q.videoTimestampLabel}`
+                              : `شاهد الجزء المرتبط بالسؤال — ${q.videoTimestampLabel}`}
+                          </span>
                         </button>
                       )}
                     </div>
-                    <span className="text-xs tabular-nums text-[#A9B1E0]">
+                    <span className="text-xs tabular-nums text-bosla-muted">
                       {q.author.fullName} • {formatDate(q.createdAt)}
                     </span>
                   </div>
@@ -445,22 +538,26 @@ export function LessonQaSection({
                     <button
                       type="button"
                       onClick={() => setActivePostId(q.id)}
-                      className="text-start text-sm font-extrabold text-[#EEF0FF] hover:text-[#8CA2FF] cursor-pointer transition-colors"
+                      className="text-start text-sm font-extrabold text-bosla-ink hover:text-[var(--bosla-accent)] cursor-pointer transition-colors"
                     >
-                      {q.title}
+                      <bdi>{q.title}</bdi>
                     </button>
-                    <p className="mt-1 text-xs leading-relaxed text-[#A9B1E0] line-clamp-2">
-                      {q.body}
+                    <p className="mt-1 text-xs leading-relaxed text-bosla-muted line-clamp-2">
+                      <bdi>{q.body}</bdi>
                     </p>
                   </div>
 
                   {q.acceptedComment && (
-                    <div className="rounded-xl border border-[#77E2B5]/35 bg-[#77E2B5]/10 p-3 text-xs space-y-1">
-                      <p className="font-extrabold text-[#77E2B5] flex items-center gap-1.5">
+                    <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs space-y-1">
+                      <p className="font-extrabold text-emerald-700 dark:text-[#77E2B5] flex items-center gap-1.5">
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        الإجابة المعتمدة ({q.acceptedComment.author.fullName}):
+                        {isEn
+                          ? `Accepted Answer (${q.acceptedComment.author.fullName}):`
+                          : `الإجابة المعتمدة (${q.acceptedComment.author.fullName}):`}
                       </p>
-                      <p className="text-[#EEF0FF] line-clamp-2">{q.acceptedComment.body}</p>
+                      <p className="text-bosla-ink line-clamp-2">
+                        <bdi>{q.acceptedComment.body}</bdi>
+                      </p>
                     </div>
                   )}
 
@@ -471,16 +568,18 @@ export function LessonQaSection({
                         onClick={() => void handleToggleLike(q.id)}
                         className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-bold ${
                           q.viewerHasLiked
-                            ? 'border-[#FF9CAA]/50 bg-[#FF9CAA]/15 text-[#FF9CAA]'
-                            : 'border-[#22307A] bg-[#0F1A4A] text-[#A9B1E0] hover:text-[#EEF0FF]'
+                            ? 'border-rose-400/50 bg-rose-500/15 text-rose-600 dark:text-[#FF9CAA]'
+                            : 'border-bosla-line bg-[var(--bosla-surface-card)] text-bosla-muted hover:text-bosla-ink'
                         }`}
                       >
                         <Heart className={`h-3.5 w-3.5 ${q.viewerHasLiked ? 'fill-current' : ''}`} />
-                        {q.likeCount}
+                        {formatNumber(q.likeCount)}
                       </button>
                       <span className="inline-flex items-center gap-1 text-bosla-muted font-bold">
                         <MessageCircle className="h-3.5 w-3.5" />
-                        {q.commentCount} ردود
+                        {isEn
+                          ? `${formatNumber(q.commentCount)} replies`
+                          : `${formatNumber(q.commentCount)} ردود`}
                       </span>
                     </div>
 
@@ -490,7 +589,7 @@ export function LessonQaSection({
                       size="sm"
                       onClick={() => setActivePostId(q.id)}
                     >
-                      عرض الإجابات والمناقشة
+                      {isEn ? 'View Answers & Discussion' : 'عرض الإجابات والمناقشة'}
                     </Button>
                   </div>
                 </div>
@@ -508,7 +607,13 @@ export function LessonQaSection({
                       void loadQuestions(nextCursor);
                     }}
                   >
-                    {loadingMore ? 'جاري التحميل...' : 'عرض المزيد من الأسئلة'}
+                    {loadingMore
+                      ? isEn
+                        ? 'Loading...'
+                        : 'جاري التحميل...'
+                      : isEn
+                        ? 'Load More Questions'
+                        : 'عرض المزيد من الأسئلة'}
                   </Button>
                 </div>
               )}

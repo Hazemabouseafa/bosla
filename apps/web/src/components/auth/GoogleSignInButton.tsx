@@ -5,6 +5,7 @@ import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { syncGuestCommerceOnAuth } from '@/lib/guest-commerce';
 import { AlertBanner, Button } from '@/components/ui/primitives';
+import { useI18n } from '@/i18n/I18nProvider';
 
 declare global {
   interface Window {
@@ -38,6 +39,7 @@ export function GoogleSignInButton({
   nextPath?: string | null;
 }) {
   const { refreshSession, pushToast } = useAuth();
+  const { locale, isEn } = useI18n();
   const btnContainerRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -90,13 +92,17 @@ export function GoogleSignInButton({
             await refreshSession();
             pushToast(
               mode === 'link'
-                ? 'تم ربط حساب جوجل بنجاح'
-                : 'تم تسجيل الدخول عبر حساب جوجل بنجاح',
+                ? isEn
+                  ? 'Google account linked successfully'
+                  : 'تم ربط حساب جوجل بنجاح'
+                : isEn
+                  ? 'Signed in with Google successfully'
+                  : 'تم تسجيل الدخول عبر حساب جوجل بنجاح',
               'success',
             );
             onSuccess?.();
           } catch (err: any) {
-            setError(err?.message || 'تعذر التحقق من حساب جوجل');
+            setError(err?.message || (isEn ? 'Could not verify Google account' : 'تعذر التحقق من حساب جوجل'));
           } finally {
             setBusy(false);
           }
@@ -108,7 +114,7 @@ export function GoogleSignInButton({
         size: 'large',
         width: 340,
         text: mode === 'signup' ? 'signup_with' : 'continue_with',
-        locale: 'ar',
+        locale: locale === 'en' ? 'en' : 'ar',
       });
     };
 
@@ -132,7 +138,7 @@ export function GoogleSignInButton({
     return () => {
       cancelled = true;
     };
-  }, [isConfigured, effectiveClientId, endpoint, mode, refreshSession, pushToast, onSuccess]);
+  }, [isConfigured, effectiveClientId, endpoint, mode, locale, isEn, refreshSession, pushToast, onSuccess]);
 
   if (!isConfigured) {
     if (mode !== 'link') {
@@ -140,7 +146,9 @@ export function GoogleSignInButton({
     }
     return (
       <p className="rounded-xl border border-bosla-line bg-bosla-bg/60 px-3 py-2.5 text-xs text-bosla-muted">
-        خدمة ربط حساب Google غير مفعّلة حالياً من إعدادات الإدارة.
+        {isEn
+          ? 'Google account linking is not currently enabled by administration.'
+          : 'خدمة ربط حساب Google غير مفعّلة حالياً من إعدادات الإدارة.'}
       </p>
     );
   }
@@ -158,13 +166,13 @@ export function GoogleSignInButton({
             className="w-full max-w-[340px]"
           >
             <Button type="button" variant="outline" size="sm" className="w-full text-xs">
-              أو المتابعة عبر نافذة Google OAuth المباشرة
+              {isEn ? 'Or continue via Google OAuth window' : 'أو المتابعة عبر نافذة Google OAuth المباشرة'}
             </Button>
           </a>
         )}
         {busy && (
           <p className="mt-1 text-xs font-bold text-bosla-tealText">
-            جاري التحقق من حساب جوجل...
+            {isEn ? 'Verifying your Google account...' : 'جاري التحقق من حساب جوجل...'}
           </p>
         )}
       </div>

@@ -6,6 +6,7 @@ export interface GuestTargetRef {
   targetType: 'COURSE' | 'LEARNING_PATH' | 'DIPLOMA';
   targetId: string;
   titleAr?: string;
+  titleEn?: string | null;
   slug?: string;
   priceCents?: number;
   thumbnailUrl?: string | null;

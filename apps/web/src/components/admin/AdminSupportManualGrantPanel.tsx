@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Award, CheckCircle2, RefreshCw, Search, ShieldCheck } from 'lucide-react';
-import { apiFetch, formatDateTime, formatEgp } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import {
   AlertBanner,
   Badge,
@@ -20,6 +21,7 @@ export function AdminSupportManualGrantPanel({
   onGranted?: () => Promise<void> | void;
 } = {}) {
   const { user, pushToast } = useAuth();
+  const { isEn, formatNumber, formatEgp, formatDateTime, pick } = useI18n();
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
 
@@ -53,13 +55,16 @@ export function AdminSupportManualGrantPanel({
         if (err?.status === 403) {
           setForbidden(true);
         } else {
-          pushToast(err?.message || 'تعذر تحميل بيانات منح العضوية اليدوي', 'error');
+          pushToast(
+            err?.message || (isEn ? 'Failed to load manual grant data' : 'تعذر تحميل بيانات منح العضوية اليدوي'),
+            'error',
+          );
         }
       } finally {
         setLoading(false);
       }
     },
-    [pushToast, selectedPlanId],
+    [isEn, pushToast, selectedPlanId],
   );
 
   useEffect(() => {
@@ -74,7 +79,7 @@ export function AdminSupportManualGrantPanel({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUserId || !selectedPlanId) {
-      pushToast('اختر المتدرب وباقة العضوية أولاً', 'error');
+      pushToast(isEn ? 'Select a student and plan first' : 'اختر المتدرب وباقة العضوية أولاً', 'error');
       return;
     }
     setSubmitting(true);
@@ -88,12 +93,17 @@ export function AdminSupportManualGrantPanel({
           reasonAr: reasonAr.trim(),
         }),
       });
-      pushToast('تم منح العضوية المؤقتة بنجاح وتوثيقها في سجل الدعم دون احتسابها ضمن الإيرادات', 'success');
+      pushToast(
+        isEn
+          ? 'Temporary membership granted and audited with 0 EGP revenue impact'
+          : 'تم منح العضوية المؤقتة بنجاح وتوثيقها في سجل الدعم دون احتسابها ضمن الإيرادات',
+        'success',
+      );
       setReasonAr('');
       await loadData(userSearch);
       await onGranted?.();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر منح العضوية اليدوي', 'error');
+      pushToast(err?.message || (isEn ? 'Manual grant failed' : 'تعذر منح العضوية اليدوي'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -101,8 +111,16 @@ export function AdminSupportManualGrantPanel({
 
   if (forbidden) {
     return (
-      <AlertBanner tone="warning" title="صلاحية خاصة مطلوبة">
-        تتطلب أداة منح العضوية اليدوي صلاحية <strong>membership.grant</strong> التي يحددها مدير النظام.
+      <AlertBanner tone="warning" title={isEn ? 'Permission Required' : 'صلاحية خاصة مطلوبة'}>
+        {isEn ? (
+          <>
+            Manual membership grants require the <strong>membership.grant</strong> permission.
+          </>
+        ) : (
+          <>
+            تتطلب أداة منح العضوية اليدوي صلاحية <strong>membership.grant</strong> التي يحددها مدير النظام.
+          </>
+        )}
       </AlertBanner>
     );
   }
@@ -114,48 +132,52 @@ export function AdminSupportManualGrantPanel({
           <div>
             <h2 className="text-lg font-bold text-[#EEF0FF] flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-[#77E2B5]" />
-              منح عضوية يدوي مؤقت من فريق الدعم (Manual Membership Grant)
+              {isEn
+                ? 'Support Manual Membership Grant'
+                : 'منح عضوية يدوي مؤقت من فريق الدعم (Manual Membership Grant)'}
             </h2>
             <p className="text-xs text-[#A9B1E0] mt-1">
-              يُمنح المتدرب وصولاً فعلياً لصلاحيات الباقة المختارة خلال المدة المحددة مع تسجيل الموظف المانح والسبب، ولا يُحتسب إطلاقاً ضمن الإيرادات المدفوعة.
+              {isEn
+                ? 'Grants temporary access to the selected plan with full audit logging and zero revenue impact.'
+                : 'يُمنح المتدرب وصولاً فعلياً لصلاحيات الباقة المختارة خلال المدة المحددة مع تسجيل الموظف المانح والسبب، ولا يُحتسب إطلاقاً ضمن الإيرادات المدفوعة.'}
             </p>
           </div>
-          <Badge tone="info">صلاحية: {user?.role}</Badge>
+          <Badge tone="info">{isEn ? `Role: ${user?.role}` : `صلاحية: ${user?.role}`}</Badge>
         </div>
 
         <form onSubmit={handleSearchUsers} className="flex flex-wrap items-end gap-2">
           <div className="min-w-[220px] flex-1">
-            <Field label="بحث عن متدرب (بالاسم، البريد، أو رقم الموبايل)">
+            <Field label={isEn ? 'Search Student (name, email, phone)' : 'بحث عن متدرب (بالاسم، البريد، أو رقم الموبايل)'}>
               <div className="relative">
                 <Search className="pointer-events-none absolute start-3 top-3.5 h-4 w-4 text-[#A9B1E0]" />
                 <input
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
-                  placeholder="ابحث ثم اضغط بحث..."
+                  placeholder={isEn ? 'Type query and search...' : 'ابحث ثم اضغط بحث...'}
                   className={`${inputClassName} ps-9`}
                 />
               </div>
             </Field>
           </div>
           <Button type="submit" variant="outline" size="sm">
-            بحث
+            {isEn ? 'Search' : 'بحث'}
           </Button>
           <Button type="button" variant="outline" size="sm" onClick={() => void loadData(userSearch)}>
             <RefreshCw className="h-4 w-4" />
-            تحديث
+            {isEn ? 'Refresh' : 'تحديث'}
           </Button>
         </form>
 
         <form onSubmit={handleSubmit} className="space-y-4 border-t border-[#8CA2FF]/15 pt-4">
           <div className="grid gap-4 md:grid-cols-3">
-            <Field label="المتدرب المستهدف *" required>
+            <Field label={isEn ? 'Target Student *' : 'المتدرب المستهدف *'} required>
               <select
                 value={selectedUserId}
                 onChange={(e) => setSelectedUserId(e.target.value)}
                 className={inputClassName}
                 required
               >
-                <option value="">-- اختر متدرباً --</option>
+                <option value="">{isEn ? '-- Select student --' : '-- اختر متدرباً --'}</option>
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.fullName} ({u.phoneE164 || u.email || u.id.slice(0, 6)})
@@ -164,7 +186,7 @@ export function AdminSupportManualGrantPanel({
               </select>
             </Field>
 
-            <Field label="باقة العضوية *" required>
+            <Field label={isEn ? 'Membership Plan *' : 'باقة العضوية *'} required>
               <select
                 value={selectedPlanId}
                 onChange={(e) => setSelectedPlanId(e.target.value)}
@@ -173,13 +195,17 @@ export function AdminSupportManualGrantPanel({
               >
                 {plans.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.nameAr} (سعر الباقة: {formatEgp(p.priceCents)} — يمنح مجاناً)
+                    {pick(p, 'name').text} (
+                    {isEn
+                      ? `Plan price: ${formatEgp(p.priceCents)} — Free Grant`
+                      : `سعر الباقة: ${formatEgp(p.priceCents)} — يمنح مجاناً`}
+                    )
                   </option>
                 ))}
               </select>
             </Field>
 
-            <Field label="مدة التفعيل بالأيام *" required>
+            <Field label={isEn ? 'Duration (Days) *' : 'مدة التفعيل بالأيام *'} required>
               <div className="flex gap-2">
                 <input
                   type="number"
@@ -198,7 +224,7 @@ export function AdminSupportManualGrantPanel({
                       onClick={() => setDurationDays(String(preset))}
                       className="rounded-lg border border-[#8CA2FF]/25 bg-[#0F1A4A] px-2.5 text-xs font-bold text-[#EEF0FF] hover:border-[#8CA2FF] cursor-pointer"
                     >
-                      {preset}د
+                      {formatNumber(preset)}{isEn ? 'd' : 'د'}
                     </button>
                   ))}
                 </div>
@@ -206,12 +232,23 @@ export function AdminSupportManualGrantPanel({
             </Field>
           </div>
 
-          <Field label="سبب منح العضوية اليدوي (يُحفظ في سجل التدقيق) *" required>
+          <Field
+            label={
+              isEn
+                ? 'Grant Reason (Audit Logged) *'
+                : 'سبب منح العضوية اليدوي (يُحفظ في سجل التدقيق) *'
+            }
+            required
+          >
             <textarea
               rows={2}
               value={reasonAr}
               onChange={(e) => setReasonAr(e.target.value)}
-              placeholder="مثال: تعويض تفعيل باقة بعد مراجعة تذكرة الدعم رقم TKT-2026-..."
+              placeholder={
+                isEn
+                  ? 'e.g. Support ticket compensation for TKT-2026-...'
+                  : 'مثال: تعويض تفعيل باقة بعد مراجعة تذكرة الدعم رقم TKT-2026-...'
+              }
               className={textareaClassName}
               required
             />
@@ -219,7 +256,13 @@ export function AdminSupportManualGrantPanel({
 
           <Button type="submit" variant="success" size="sm" disabled={submitting || loading}>
             <CheckCircle2 className="h-4 w-4" />
-            {submitting ? 'جاري التفعيل...' : 'منح وتفعيل العضوية الآن (بدون احتساب مالي)'}
+            {submitting
+              ? isEn
+                ? 'Activating...'
+                : 'جاري التفعيل...'
+              : isEn
+                ? 'Grant & Activate Now (0 Revenue)'
+                : 'منح وتفعيل العضوية الآن (بدون احتساب مالي)'}
           </Button>
         </form>
       </Card>
@@ -227,36 +270,47 @@ export function AdminSupportManualGrantPanel({
       <Card className="p-6 space-y-4">
         <h3 className="text-base font-bold text-[#EEF0FF] flex items-center gap-2">
           <Award className="h-4 w-4 text-[#F5B94A]" />
-          سجل العضويات الممنوحة من فريق الدعم ({grants.length})
+          {isEn
+            ? `Support Manual Grants Log (${formatNumber(grants.length)})`
+            : `سجل العضويات الممنوحة من فريق الدعم (${formatNumber(grants.length)})`}
         </h3>
         {grants.length === 0 ? (
-          <p className="text-xs text-[#A9B1E0]">لم تُسجل أي منح عضوية يدوية حتى الآن.</p>
+          <p className="text-xs text-[#A9B1E0]">
+            {isEn ? 'No manual membership grants recorded yet.' : 'لم تُسجل أي منح عضوية يدوية حتى الآن.'}
+          </p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-[#8CA2FF]/15">
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-[#8CA2FF]/15">
-                  <th className="p-2.5">المتدرب</th>
-                  <th className="p-2.5">الباقة</th>
-                  <th className="p-2.5">المدة والانتهاء</th>
-                  <th className="p-2.5">المانح</th>
-                  <th className="p-2.5">السبب الموثق</th>
-                  <th className="p-2.5">الإيراد</th>
+                  <th className="p-2.5">{isEn ? 'Student' : 'المتدرب'}</th>
+                  <th className="p-2.5">{isEn ? 'Plan' : 'الباقة'}</th>
+                  <th className="p-2.5">{isEn ? 'Duration & Expiry' : 'المدة والانتهاء'}</th>
+                  <th className="p-2.5">{isEn ? 'Granted By' : 'المانح'}</th>
+                  <th className="p-2.5">{isEn ? 'Audited Reason' : 'السبب الموثق'}</th>
+                  <th className="p-2.5">{isEn ? 'Revenue' : 'الإيراد'}</th>
                 </tr>
               </thead>
               <tbody>
                 {grants.map((g) => (
                   <tr key={g.id} className="border-t border-[#8CA2FF]/10">
                     <td className="p-2.5 font-semibold">{g.user?.fullName}</td>
-                    <td className="p-2.5">{g.plan?.nameAr}</td>
+                    <td className="p-2.5">{pick(g.plan, 'name').text}</td>
                     <td className="p-2.5 text-[#A9B1E0]">
-                      <div>{g.grantedDurationDays ?? '—'} يوم</div>
-                      <div className="text-[11px]">ينتهي: {formatDateTime(g.currentPeriodEnd)}</div>
+                      <div>
+                        {g.grantedDurationDays != null ? formatNumber(g.grantedDurationDays) : '—'}{' '}
+                        {isEn ? 'days' : 'يوم'}
+                      </div>
+                      <div className="text-[11px]">
+                        {isEn ? 'Ends:' : 'ينتهي:'} {formatDateTime(g.currentPeriodEnd)}
+                      </div>
                     </td>
                     <td className="p-2.5 text-[#8CA2FF]">{g.grantedBy?.fullName || '—'}</td>
                     <td className="p-2.5">{g.grantReasonAr}</td>
                     <td className="p-2.5">
-                      <Badge tone="neutral">منحة مجانية (0 ج.م)</Badge>
+                      <Badge tone="neutral">
+                        {isEn ? `Free Grant (${formatEgp(0)})` : `منحة مجانية (${formatEgp(0)})`}
+                      </Badge>
                     </td>
                   </tr>
                 ))}

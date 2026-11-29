@@ -4,7 +4,13 @@ import React from 'react';
  * Architectural Elevation Vectors derived from BOSLA's three-pillar ascending
  * spire silhouette, hairline-ruled for daylight & obsidian atlas grounds.
  */
-export function BoslaAscentDiagram({ activeStep }: { activeStep: number }) {
+export function BoslaAscentDiagram({
+  activeStep,
+  isEn = false,
+}: {
+  activeStep: number;
+  isEn?: boolean;
+}) {
   return (
     <svg
       viewBox="0 0 420 264"
@@ -66,7 +72,7 @@ export function BoslaAscentDiagram({ activeStep }: { activeStep: number }) {
         fontSize="14"
         fontWeight="700"
       >
-        الأساس
+        {isEn ? 'Foundation' : 'الأساس'}
       </text>
 
       {/* Stage 2 Block: Operational Protocol */}
@@ -89,7 +95,7 @@ export function BoslaAscentDiagram({ activeStep }: { activeStep: number }) {
         fontSize="14"
         fontWeight="700"
       >
-        الممارسة
+        {isEn ? 'Practice' : 'الممارسة'}
       </text>
 
       {/* Stage 3 Spire: Institutional Leadership */}
@@ -109,7 +115,7 @@ export function BoslaAscentDiagram({ activeStep }: { activeStep: number }) {
         fontSize="14"
         fontWeight="700"
       >
-        القيادة
+        {isEn ? 'Leadership' : 'القيادة'}
       </text>
 
       {/* Meridian slope trajectory */}

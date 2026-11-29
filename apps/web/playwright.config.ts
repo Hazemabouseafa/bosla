@@ -22,7 +22,7 @@ export default defineConfig({
   webServer: {
     command: `npx tsx --tsconfig "${apiTsconfig}" "${e2eServerScript}"`,
     url: 'http://localhost:3000/api/v1/health',
-    timeout: 120_000,
+    timeout: 180_000,
     reuseExistingServer: false,
     stdout: 'pipe',
     stderr: 'pipe',

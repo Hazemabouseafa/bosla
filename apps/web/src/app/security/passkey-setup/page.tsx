@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { startRegistration } from '@simplewebauthn/browser';
 import { CheckCircle2, Copy, Download, Fingerprint, KeyRound, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { BoslaCompassSvg } from '@/components/svg/BoslaCompassSvg';
 import { StatusCheckSvg } from '@/components/svg/StatusCheckSvg';
@@ -19,14 +19,27 @@ import {
 } from '@/components/ui/primitives';
 
 export default function PasskeySetupPage() {
-  const router = useRouter();
   const { user, isLoading, refreshSession, pushToast } = useAuth();
+  useI18nScopes(['auth']);
+  const { isEn, formatApiError } = useI18n();
 
-  const [friendlyName, setFriendlyName] = useState('جهازي الأساسي');
+  const [friendlyName, setFriendlyName] = useState(
+    isEn ? 'My Primary Device' : 'جهازي الأساسي',
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [acknowledgedSaved, setAcknowledgedSaved] = useState(false);
+
+  useEffect(() => {
+    setFriendlyName((prev) =>
+      prev === 'جهازي الأساسي' || prev === 'My Primary Device'
+        ? isEn
+          ? 'My Primary Device'
+          : 'جهازي الأساسي'
+        : prev,
+    );
+  }, [isEn]);
 
   const handleEnrollPasskey = async () => {
     setError(null);
@@ -44,20 +57,31 @@ export default function PasskeySetupPage() {
         method: 'POST',
         body: JSON.stringify({
           response: attestation,
-          friendlyName: friendlyName.trim() || 'جهازي المعتمد',
+          friendlyName:
+            friendlyName.trim() || (isEn ? 'My Verified Device' : 'جهازي المعتمد'),
         }),
       });
       await refreshSession();
-      pushToast('تم تأمين الجهاز وتفعيل حسابك بنجاح.', 'success');
+      pushToast(
+        isEn
+          ? 'Device secured and account activated successfully.'
+          : 'تم تأمين الجهاز وتفعيل حسابك بنجاح.',
+        'success',
+      );
       if (res.recoveryCodes && res.recoveryCodes.length > 0) {
         setRecoveryCodes(res.recoveryCodes);
       } else {
-        router.push('/student');
+        window.location.assign('/student');
       }
     } catch (err: any) {
       setError(
-        err?.message ||
-          'تعذر تفعيل أمان الجهاز. تأكد من تفعيل بصمة الجهاز أو قفل الشاشة في المتصفح.',
+        formatApiError(
+          err?.code,
+          err?.message ||
+            (isEn
+              ? 'Unable to enable device security. Make sure device biometrics or screen lock is active in your browser.'
+              : 'تعذر تفعيل أمان الجهاز. تأكد من تفعيل بصمة الجهاز أو قفل الشاشة في المتصفح.'),
+        ),
       );
     } finally {
       setBusy(false);
@@ -67,14 +91,19 @@ export default function PasskeySetupPage() {
   const handleCopyCodes = async () => {
     if (!recoveryCodes) return;
     await navigator.clipboard.writeText(recoveryCodes.join('\n'));
-    pushToast('تم نسخ جميع أكواد الاسترداد إلى الحافظة', 'success');
+    pushToast(
+      isEn ? 'All recovery codes copied to clipboard' : 'تم نسخ جميع أكواد الاسترداد إلى الحافظة',
+      'success',
+    );
   };
 
   const handleDownloadCodes = () => {
     if (!recoveryCodes) return;
     const content = [
-      'BOSLA ACADEMY — أكواد الاسترداد الاحتياطية (تُستخدم كل منها لمرة واحدة)',
-      `الحساب: ${user?.fullName || ''} (${user?.phoneE164 || ''})`,
+      isEn
+        ? 'BOSLA ACADEMY — Backup Recovery Codes (single-use each)'
+        : 'BOSLA ACADEMY — أكواد الاسترداد الاحتياطية (تُستخدم كل منها لمرة واحدة)',
+      `${isEn ? 'Account' : 'الحساب'}: ${user?.fullName || ''} (${user?.phoneE164 || ''})`,
       '------------------------------------------------------',
       ...recoveryCodes,
     ].join('\n');
@@ -104,12 +133,19 @@ export default function PasskeySetupPage() {
     return (
       <PublicPageLayout>
         <section className="mx-auto max-w-xl px-4 py-16 text-center">
-          <AlertBanner tone="warning" title="يجب تسجيل الدخول أولاً">
+          <AlertBanner
+            tone="warning"
+            title={isEn ? 'Sign In Required First' : 'يجب تسجيل الدخول أولاً'}
+          >
             <p className="mb-4">
-              يرجى تسجيل الدخول أو إنشاء حساب جديد قبل إعداد حماية الحساب.
+              {isEn
+                ? 'Please sign in or create an account before configuring device protection.'
+                : 'يرجى تسجيل الدخول أو إنشاء حساب جديد قبل إعداد حماية الحساب.'}
             </p>
             <Link href="/register">
-              <Button variant="primary">الانتقال إلى التسجيل</Button>
+              <Button variant="primary">
+                {isEn ? 'Go to Registration' : 'الانتقال إلى التسجيل'}
+              </Button>
             </Link>
           </AlertBanner>
         </section>
@@ -129,13 +165,23 @@ export default function PasskeySetupPage() {
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-8 space-y-3">
               <p className="hero-seq-1 text-xs sm:text-sm font-semibold text-[#C084FC]">
-                الخطوة الأخيرة لتفعيل الحساب
+                {isEn ? 'Final Step to Activate Your Account' : 'الخطوة الأخيرة لتفعيل الحساب'}
               </p>
               <h1 className="hero-seq-2 text-3xl font-extrabold sm:text-4xl leading-[1.38]">
-                حماية حسابك <span className="text-[#C084FC]">وتفعيله</span>
+                {isEn ? (
+                  <>
+                    Protect & <span className="text-[#C084FC]">Activate Your Account</span>
+                  </>
+                ) : (
+                  <>
+                    حماية حسابك <span className="text-[#C084FC]">وتفعيله</span>
+                  </>
+                )}
               </h1>
               <p className="hero-seq-3 text-sm sm:text-base text-[#A9B1E0] leading-[1.8]">
-                أهلاً {user.fullName}. لحماية حسابك ومنع الوصول غير المصرح به، قم بربطه ببصمة الإصبع أو الوجه أو قفل الشاشة الخاص بجهازك. ستستخدم هذه الطريقة للدخول السريع واستعادة الحساب بسهولة عند الحاجة.
+                {isEn
+                  ? `Welcome ${user.fullName}. To protect your account and prevent unauthorized access, link your device biometrics, face unlock, or screen lock passkey for fast sign-in and easy recovery.`
+                  : `أهلاً ${user.fullName}. لحماية حسابك ومنع الوصول غير المصرح به، قم بربطه ببصمة الإصبع أو الوجه أو قفل الشاشة الخاص بجهازك. ستستخدم هذه الطريقة للدخول السريع واستعادة الحساب بسهولة عند الحاجة.`}
               </p>
             </div>
             <div className="hidden lg:flex lg:col-span-4 justify-end">
@@ -158,34 +204,51 @@ export default function PasskeySetupPage() {
                 <div className="grid gap-3.5 sm:grid-cols-3 text-sm">
                   <div className="rounded-2xl border border-[#8CA2FF]/18 bg-[#0B1440]/85 p-4">
                     <Fingerprint className="h-5 w-5 text-[#8CA2FF] mb-2" strokeWidth={1.6} />
-                    <p className="font-bold text-[#EEF0FF]">البصمة أو قفل الشاشة</p>
+                    <p className="font-bold text-[#EEF0FF]">
+                      {isEn ? 'Biometrics or Screen Lock' : 'البصمة أو قفل الشاشة'}
+                    </p>
                     <p className="text-[#A9B1E0] mt-1 text-xs sm:text-sm">
-                      يعمل عبر بصمة الهاتف أو الوجه أو رمز قفل جهازك.
+                      {isEn
+                        ? 'Works seamlessly with your phone fingerprint, Face ID, or device PIN.'
+                        : 'يعمل عبر بصمة الهاتف أو الوجه أو رمز قفل جهازك.'}
                     </p>
                   </div>
                   <div className="rounded-2xl border border-[#8CA2FF]/18 bg-[#0B1440]/85 p-4">
                     <ShieldCheck className="h-5 w-5 text-[#77E2B5] mb-2" strokeWidth={1.6} />
-                    <p className="font-bold text-[#EEF0FF]">حماية بالتشفير</p>
+                    <p className="font-bold text-[#EEF0FF]">
+                      {isEn ? 'Hardware-Encrypted Security' : 'حماية بالتشفير'}
+                    </p>
                     <p className="text-[#A9B1E0] mt-1 text-xs sm:text-sm">
-                      بيانات القفل تبقى محفوظة على جهازك فقط.
+                      {isEn
+                        ? 'Your private cryptographic keys never leave your device.'
+                        : 'بيانات القفل تبقى محفوظة على جهازك فقط.'}
                     </p>
                   </div>
                   <div className="rounded-2xl border border-[#8CA2FF]/18 bg-[#0B1440]/85 p-4">
                     <KeyRound className="h-5 w-5 text-[#C084FC] mb-2" strokeWidth={1.6} />
-                    <p className="font-bold text-[#EEF0FF]">أكواد طوارئ</p>
+                    <p className="font-bold text-[#EEF0FF]">
+                      {isEn ? 'Emergency Codes' : 'أكواد طوارئ'}
+                    </p>
                     <p className="text-[#A9B1E0] mt-1 text-xs sm:text-sm">
-                      ستحصل فوراً على 10 أكواد استرداد للاستعمال مرة واحدة.
+                      {isEn
+                        ? 'You will immediately receive 10 single-use backup recovery codes.'
+                        : 'ستحصل فوراً على 10 أكواد استرداد للاستعمال مرة واحدة.'}
                     </p>
                   </div>
                 </div>
 
-                <Field id="pk-name" label="اسم الجهاز لتمييزه في الإعدادات">
+                <Field
+                  id="pk-name"
+                  label={
+                    isEn ? 'Device Name (to recognize it in settings)' : 'اسم الجهاز لتمييزه في الإعدادات'
+                  }
+                >
                   <input
                     id="pk-name"
                     className={inputClassName}
                     value={friendlyName}
                     onChange={(e) => setFriendlyName(e.target.value)}
-                    placeholder="مثال: لابتوب العمل أو هاتفي"
+                    placeholder={isEn ? 'e.g. Work Laptop or My Phone' : 'مثال: لابتوب العمل أو هاتفي'}
                   />
                 </Field>
 
@@ -199,8 +262,12 @@ export default function PasskeySetupPage() {
                 >
                   <Fingerprint className="h-5 w-5" />
                   {busy
-                    ? 'بانتظار التأكيد من جهازك...'
-                    : 'تفعيل الحساب وتأكيد الأمان الآن'}
+                    ? isEn
+                      ? 'Waiting for confirmation from your device...'
+                      : 'بانتظار التأكيد من جهازك...'
+                    : isEn
+                      ? 'Activate Account & Verify Passkey Now'
+                      : 'تفعيل الحساب وتأكيد الأمان الآن'}
                 </Button>
               </>
             ) : (
@@ -208,8 +275,15 @@ export default function PasskeySetupPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                   <StatusCheckSvg size={48} tone="emerald" />
                   <div className="flex-1">
-                    <AlertBanner tone="success" title="تم تفعيل حسابك بنجاح">
-                      احفظ أكواد الاسترداد العشرة التالية في مكان آمن الآن. لن تُعرض هذه الأكواد مرة أخرى وتُخزن لدينا بشكل مشفر وغير قابل للاسترجاع.
+                    <AlertBanner
+                      tone="success"
+                      title={
+                        isEn ? 'Account Activated Successfully' : 'تم تفعيل حسابك بنجاح'
+                      }
+                    >
+                      {isEn
+                        ? 'Save these 10 backup recovery codes in a safe place now. They will not be displayed again and are stored encrypted on our servers.'
+                        : 'احفظ أكواد الاسترداد العشرة التالية في مكان آمن الآن. لن تُعرض هذه الأكواد مرة أخرى وتُخزن لدينا بشكل مشفر وغير قابل للاسترجاع.'}
                     </AlertBanner>
                   </div>
                 </div>
@@ -229,11 +303,11 @@ export default function PasskeySetupPage() {
                 <div className="flex flex-wrap gap-3">
                   <Button type="button" variant="outline" size="sm" onClick={handleCopyCodes}>
                     <Copy className="h-4 w-4" />
-                    نسخ جميع الأكواد
+                    {isEn ? 'Copy All Codes' : 'نسخ جميع الأكواد'}
                   </Button>
                   <Button type="button" variant="outline" size="sm" onClick={handleDownloadCodes}>
                     <Download className="h-4 w-4" />
-                    تحميل ملف نصي (.txt)
+                    {isEn ? 'Download Text File (.txt)' : 'تحميل ملف نصي (.txt)'}
                   </Button>
                 </div>
 
@@ -245,7 +319,9 @@ export default function PasskeySetupPage() {
                     className="h-4 w-4 accent-[#6B21A8]"
                   />
                   <span>
-                    أقر أنني حفظت أكواد الاسترداد الاحتياطية في مكان آمن ولن أفقدها.
+                    {isEn
+                      ? 'I confirm that I have saved my backup recovery codes in a secure place.'
+                      : 'أقر أنني حفظت أكواد الاسترداد الاحتياطية في مكان آمن ولن أفقدها.'}
                   </span>
                 </label>
 
@@ -255,10 +331,10 @@ export default function PasskeySetupPage() {
                   size="lg"
                   className="w-full"
                   disabled={!acknowledgedSaved}
-                  onClick={() => router.push('/student')}
+                  onClick={() => window.location.assign('/student')}
                 >
                   <CheckCircle2 className="h-5 w-5" />
-                  الدخول إلى لوحة التعلم
+                  {isEn ? 'Enter Learning Portal' : 'الدخول إلى لوحة التعلم'}
                 </Button>
               </div>
             )}

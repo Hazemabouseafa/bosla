@@ -1,0 +1,62 @@
+
+> bosla-academy@1.0.0 test:unit
+> npm run test --workspace=@bosla/shared && npm run test --workspace=@bosla/api && npm run test --workspace=@bosla/worker
+
+
+> @bosla/shared@1.0.0 test
+> vitest run src
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mC:/Users/w.i/.gemini/antigravity/scratch/bosla-academy/packages/shared[39m
+
+ [32m✓[39m src/theme.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m src/audit-helpers.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 44[2mms[22m[39m
+ [32m✓[39m src/expansion-helpers.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 30[2mms[22m[39m
+ [32m✓[39m src/shared.test.ts [2m([22m[2m19 tests[22m[2m)[22m[32m 29[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+[2m      Tests [22m [1m[32m39 passed[39m[22m[90m (39)[39m
+[2m   Start at [22m 10:36:44
+[2m   Duration [22m 2.12s[2m (transform 1.96s, setup 0ms, import 3.95s, tests 118ms, environment 1ms)[22m
+
+
+> @bosla/api@1.0.0 test
+> vitest run src
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mC:/Users/w.i/.gemini/antigravity/scratch/bosla-academy/apps/api[39m
+
+ [32m✓[39m src/modules/membership/paymob.client.spec.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 24[2mms[22m[39m
+ [32m✓[39m src/core/guards.spec.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m src/modules/instructor-collab/instructor-collab.service.spec.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 79[2mms[22m[39m
+ [32m✓[39m src/modules/admin/admin-operations.service.spec.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 813[2mms[22m[39m
+     [33m[2m✓[22m[39m creates any role user and normalizes Egyptian phone number [33m 406[2mms[22m[39m
+     [33m[2m✓[22m[39m revokes sessions and resets lockout on password change [33m 388[2mms[22m[39m
+ [32m✓[39m src/modules/video/media-storage.service.spec.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m src/modules/video/video-image-upload.spec.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 43[2mms[22m[39m
+ [32m✓[39m src/modules/community/community.service.spec.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m src/modules/rbac/multi-role-admin.spec.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 31[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m8 passed[39m[22m[90m (8)[39m
+[2m      Tests [22m [1m[32m35 passed[39m[22m[90m (35)[39m
+[2m   Start at [22m 10:36:48
+[2m   Duration [22m 4.63s[2m (transform 4.93s, setup 0ms, import 22.45s, tests 1.06s, environment 3ms)[22m
+
+
+> @bosla/worker@1.0.0 test
+> vitest run src
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mC:/Users/w.i/.gemini/antigravity/scratch/bosla-academy/apps/worker[39m
+
+ [32m✓[39m src/captions.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 646[2mms[22m[39m
+     [33m[2m✓[22m[39m extracts audio with real FFmpeg and stores validated WebVTT when local ASR CLI is configured [33m 628[2mms[22m[39m
+ [32m✓[39m src/transcoder.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 3080[2mms[22m[39m
+     [33m[2m✓[22m[39m probes 720p MP4 and transcodes to 480p + 720p HLS without upscaling to 1080p [33m 2360[2mms[22m[39m
+     [33m[2m✓[22m[39m transcodes silent video without failing on missing audio stream [33m 706[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+[2m   Start at [22m 10:36:54
+[2m   Duration [22m 4.40s[2m (transform 503ms, setup 0ms, import 1.65s, tests 3.73s, environment 0ms)[22m
+

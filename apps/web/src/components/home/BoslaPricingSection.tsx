@@ -2,21 +2,26 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, CheckCircle2, ShieldCheck, Sparkles } from 'lucide-react';
-import { formatEgp, formatNumber } from '@/lib/api';
+import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck, Sparkles } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
+import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
 
 export interface HomepagePricingPlanItem {
   id: string;
   code: string;
   nameAr: string;
+  nameEn?: string | null;
   descriptionAr?: string | null;
+  descriptionEn?: string | null;
   interval: 'MONTHLY' | 'ANNUAL' | string;
   priceCents: number;
   currency: string;
   features?: string[];
+  featuresEn?: string[];
   isFeatured?: boolean;
   badgeLabelAr?: string | null;
+  badgeLabelEn?: string | null;
   coursesCount?: number;
   pathsCount?: number;
   diplomasCount?: number;
@@ -25,16 +30,31 @@ export interface HomepagePricingPlanItem {
 
 export function BoslaPricingSection({
   plans,
-  titleAr = 'الباقات والأسعار',
-  subtitleAr = 'اختر خطة العضوية المناسبة لمسارك المهني مع وصول فوري للكورسات والشهادات المعتمدة',
+  badgeAr,
+  titleAr,
+  subtitleAr,
+  featuredBadgeAr,
+  ctaLabelAr,
+  editorActive = false,
   onSelectSectionInEditor,
 }: {
   plans: HomepagePricingPlanItem[];
+  badgeAr?: string;
   titleAr?: string;
   subtitleAr?: string;
+  featuredBadgeAr?: string;
+  ctaLabelAr?: string;
+  editorActive?: boolean;
   onSelectSectionInEditor?: () => void;
 }) {
   const { user } = useAuth();
+  const { locale: uiLocale, t, formatEgp, formatNumber } = useI18n();
+  const { editorContentLocale } = useBoslaLiveTheme();
+  const isEn = (editorContentLocale ?? uiLocale) === 'en';
+  const ArrowIcon = isEn ? ArrowRight : ArrowLeft;
+  const resolvedBadge = badgeAr?.trim() || t('pricing.badge');
+  const resolvedTitle = titleAr?.trim() || t('pricing.title');
+  const resolvedSubtitle = subtitleAr?.trim() || t('pricing.subtitle');
   const [intervalFilter, setIntervalFilter] = useState<'ALL' | 'MONTHLY' | 'ANNUAL'>('ALL');
 
   const hasMonthly = useMemo(
@@ -53,7 +73,28 @@ export function BoslaPricingSection({
   }, [hasBothIntervals, intervalFilter, plans]);
 
   if (!plans || plans.length === 0) {
-    return null;
+    if (!editorActive) return null;
+    return (
+      <section
+        id="pricing"
+        data-testid="homepage-pricing-section"
+        data-section-state="enabled-empty"
+        onClick={onSelectSectionInEditor}
+        style={{ backgroundColor: 'var(--bosla-color-blue-primary)' }}
+        className="py-12 text-center text-[var(--bosla-color-ink)] border-y border-dashed border-[var(--bosla-home-border-strong)]"
+      >
+        <div className="mx-auto max-w-xl px-4 space-y-2">
+          <p className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
+            {isEn ? 'Section Enabled — No DB Plans Yet' : 'قسم مفعّل للعرض — لا توجد باقات عضوية منشورة حالياً'}
+          </p>
+          <p className="text-sm font-bold text-[var(--bosla-color-ink-muted)]">
+            {isEn
+              ? 'Publish active Membership Plans in Admin Console > Memberships & Plans to display them here automatically.'
+              : 'أضف أو فعّل باقات العضوية من لوحة الإدارة ليظهر هذا القسم بالأسعار الحقيقية.'}
+          </p>
+        </div>
+      </section>
+    );
   }
 
   return (
@@ -80,13 +121,24 @@ export function BoslaPricingSection({
 
       <div className="relative z-10 mx-auto max-w-[1320px] px-4 sm:px-8">
         <div className="mx-auto max-w-3xl text-center space-y-3.5">
-          <p className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">عضويات أكاديمية بوصلة</p>
+          <p
+            data-bosla-live-field="pricing.badge"
+            className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]"
+          >
+            {resolvedBadge}
+          </p>
 
-          <h2 className="text-[clamp(1.8rem,3.1vw,2.65rem)] font-black leading-[1.26] text-[var(--bosla-color-ink)] bosla-display-font">
-            {titleAr}
+          <h2
+            data-bosla-live-field="pricing.title"
+            className="text-[clamp(1.8rem,3.1vw,2.65rem)] font-black leading-[1.26] text-[var(--bosla-color-ink)] bosla-display-font"
+          >
+            {resolvedTitle}
           </h2>
-          <p className="text-sm sm:text-base leading-relaxed font-medium text-[var(--bosla-color-ink-muted)]">
-            {subtitleAr}
+          <p
+            data-bosla-live-field="pricing.subtitle"
+            className="text-sm sm:text-base leading-relaxed font-medium text-[var(--bosla-color-ink-muted)]"
+          >
+            {resolvedSubtitle}
           </p>
 
           {hasBothIntervals && (
@@ -94,7 +146,7 @@ export function BoslaPricingSection({
               data-testid="homepage-pricing-interval-switcher"
               className="inline-flex items-center rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-1.5 mt-2 shadow-sm"
               role="tablist"
-              aria-label="تصفية الباقات حسب مدة الاشتراك"
+              aria-label={isEn ? 'Filter plans by billing interval' : 'تصفية الباقات حسب مدة الاشتراك'}
             >
               <button
                 type="button"
@@ -111,7 +163,7 @@ export function BoslaPricingSection({
                     : 'text-[var(--bosla-color-ink-muted)] hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white'
                 }`}
               >
-                جميع الباقات
+                {isEn ? 'All Plans' : 'جميع الباقات'}
               </button>
               <button
                 type="button"
@@ -128,7 +180,7 @@ export function BoslaPricingSection({
                     : 'text-[var(--bosla-color-ink-muted)] hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white'
                 }`}
               >
-                اشتراك شهري
+                {isEn ? 'Monthly' : 'اشتراك شهري'}
               </button>
               <button
                 type="button"
@@ -145,7 +197,7 @@ export function BoslaPricingSection({
                     : 'text-[var(--bosla-color-ink-muted)] hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white'
                 }`}
               >
-                اشتراك سنوي
+                {isEn ? 'Annual' : 'اشتراك سنوي'}
               </button>
             </div>
           )}
@@ -163,7 +215,8 @@ export function BoslaPricingSection({
         >
           {visiblePlans.map((plan) => {
             const isFeatured = Boolean(plan.isFeatured);
-            const intervalLabel = plan.interval === 'ANNUAL' ? 'سنوياً' : 'شهرياً';
+            const intervalLabel =
+              plan.interval === 'ANNUAL' ? (isEn ? 'Annual' : 'سنوياً') : isEn ? 'Monthly' : 'شهرياً';
             const targetPricingPath = `/pricing?plan=${encodeURIComponent(plan.id)}`;
             const ctaHref = user
               ? targetPricingPath
@@ -171,32 +224,63 @@ export function BoslaPricingSection({
 
             const builtFeatures: string[] = [];
             if ((plan.coursesCount ?? 0) > 0 || (plan.pathsCount ?? 0) > 0) {
-              builtFeatures.push(
-                `تفتح ${formatNumber(plan.coursesCount ?? 0)} كورس تطبيقي${
-                  (plan.pathsCount ?? 0) > 0
-                    ? ` و${formatNumber(plan.pathsCount ?? 0)} مسار تخصصي`
-                    : ''
-                }${
-                  (plan.diplomasCount ?? 0) > 0
-                    ? ` و${formatNumber(plan.diplomasCount ?? 0)} دبلومة`
-                    : ''
-                }`,
-              );
+              if (isEn) {
+                builtFeatures.push(
+                  `Unlocks ${formatNumber(plan.coursesCount ?? 0)} applied courses${
+                    (plan.pathsCount ?? 0) > 0
+                      ? `, ${formatNumber(plan.pathsCount ?? 0)} learning paths`
+                      : ''
+                  }${
+                    (plan.diplomasCount ?? 0) > 0
+                      ? `, and ${formatNumber(plan.diplomasCount ?? 0)} diplomas`
+                      : ''
+                  }`,
+                );
+              } else {
+                builtFeatures.push(
+                  `تفتح ${formatNumber(plan.coursesCount ?? 0)} كورس تطبيقي${
+                    (plan.pathsCount ?? 0) > 0
+                      ? ` و${formatNumber(plan.pathsCount ?? 0)} مسار تخصصي`
+                      : ''
+                  }${
+                    (plan.diplomasCount ?? 0) > 0
+                      ? ` و${formatNumber(plan.diplomasCount ?? 0)} دبلومة`
+                      : ''
+                  }`,
+                );
+              }
             } else {
-              builtFeatures.push('وصول كامل لجميع الكورسات والمسارات المشمولة بالباقة');
+              builtFeatures.push(
+                isEn
+                  ? 'Full access to all included courses and learning paths'
+                  : 'وصول كامل لجميع الكورسات والمسارات المشمولة بالباقة',
+              );
             }
-            if (Array.isArray(plan.features) && plan.features.length > 0) {
-              for (const f of plan.features) {
+            const rawFeatures = isEn
+              ? (Array.isArray(plan.featuresEn) && plan.featuresEn.length > 0 ? plan.featuresEn : plan.features)
+              : plan.features;
+            if (Array.isArray(rawFeatures) && rawFeatures.length > 0) {
+              for (const f of rawFeatures) {
                 if (typeof f === 'string' && f.trim()) {
                   builtFeatures.push(f.trim());
                 }
               }
             } else {
               builtFeatures.push(
-                'تحميل المرفقات والملفات التشغيلية والشهادات المعتمدة برمز تحقق QR',
-                'وصول لمجتمع المشتركين والأسئلة المباشرة مع المدربين',
+                isEn
+                  ? 'Downloadable field checklists & QR-verified completion certificates'
+                  : 'تحميل المرفقات والملفات التشغيلية والشهادات المعتمدة برمز تحقق QR',
+                isEn
+                  ? 'Full access to subscriber Q&A community with instructors'
+                  : 'وصول لمجتمع المشتركين والأسئلة المباشرة مع المدربين',
               );
             }
+
+            const planTitle = isEn ? plan.nameEn || plan.nameAr : plan.nameAr;
+            const planDesc = isEn ? plan.descriptionEn || plan.descriptionAr : plan.descriptionAr;
+            const featuredBadgeText = isEn
+              ? plan.badgeLabelEn || plan.badgeLabelAr || featuredBadgeAr?.trim() || t('pricing.featuredLabel')
+              : plan.badgeLabelAr || featuredBadgeAr?.trim() || t('pricing.featuredLabel');
 
             return (
               <div
@@ -218,16 +302,22 @@ export function BoslaPricingSection({
                           : 'border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] text-[var(--bosla-color-ink)]'
                       }`}
                     >
-                      {plan.interval === 'ANNUAL' ? 'عضوية سنوية' : 'عضوية شهرية'}
+                      {plan.interval === 'ANNUAL'
+                        ? isEn
+                          ? 'Annual Membership'
+                          : 'عضوية سنوية'
+                        : isEn
+                          ? 'Monthly Membership'
+                          : 'عضوية شهرية'}
                     </span>
 
-                    {isFeatured && (plan.badgeLabelAr || 'الأفضل قيمة') && (
+                    {isFeatured && featuredBadgeText && (
                       <span
                         data-testid={`homepage-pricing-featured-badge-${plan.id}`}
                         className="inline-flex items-center gap-1 rounded-full bg-[var(--bosla-color-white)] px-3 py-1 text-xs font-extrabold text-[#3002A5] shadow-sm"
                       >
                         <Sparkles className="h-3 w-3" aria-hidden="true" />
-                        {plan.badgeLabelAr || 'الأفضل قيمة'}
+                        {featuredBadgeText}
                       </span>
                     )}
                   </div>
@@ -238,15 +328,15 @@ export function BoslaPricingSection({
                         isFeatured ? 'text-[var(--bosla-color-white)]' : 'text-[var(--bosla-color-ink)]'
                       }`}
                     >
-                      {plan.nameAr}
+                      {planTitle}
                     </h3>
-                    {plan.descriptionAr && (
+                    {planDesc && (
                       <p
                         className={`mt-1.5 text-xs sm:text-sm font-medium leading-relaxed ${
                           isFeatured ? 'text-[#EDE9FE]' : 'text-[var(--bosla-color-ink-muted)]'
                         }`}
                       >
-                        {plan.descriptionAr}
+                        {planDesc}
                       </p>
                     )}
                   </div>
@@ -259,7 +349,7 @@ export function BoslaPricingSection({
                         : 'border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)]/78 text-[var(--bosla-color-ink)]'
                     }`}
                   >
-                    <div className="flex items-baseline gap-2">
+                    <div className="flex items-baseline gap-2" data-bosla-dynamic-source="membership-plan-price">
                       <span
                         className={`text-3xl font-black tabular-nums ${
                           isFeatured ? 'text-[#5E22DC]' : 'text-[var(--bosla-color-purple-ink)]'
@@ -281,8 +371,12 @@ export function BoslaPricingSection({
                       }`}
                     >
                       {plan.autoRenewSupported
-                        ? 'يدعم التجديد التلقائي الاختياري'
-                        : 'اشتراك محدد المدة بدون سحب أو تجديد تلقائي'}
+                        ? isEn
+                          ? 'Optional auto-renewal supported'
+                          : 'يدعم التجديد التلقائي الاختياري'
+                        : isEn
+                          ? 'Fixed-term plan — no unexpected auto-charges'
+                          : 'اشتراك محدد المدة بدون سحب أو تجديد تلقائي'}
                     </p>
                   </div>
 
@@ -321,8 +415,10 @@ export function BoslaPricingSection({
                         : 'bg-[var(--bosla-color-purple-royal)] text-[var(--bosla-color-white)] hover:bg-[var(--bosla-color-purple-support)]'
                     }`}
                   >
-                    <span>اشترك في الباقة الآن</span>
-                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    <span data-bosla-live-field="pricing.ctaLabel">
+                      {ctaLabelAr?.trim() || t('pricing.subscribeCta')}
+                    </span>
+                    <ArrowIcon className="h-4 w-4" aria-hidden="true" />
                   </Link>
                   <div
                     className={`flex items-center justify-center gap-1.5 text-[11px] font-bold ${
@@ -335,7 +431,9 @@ export function BoslaPricingSection({
                       }`}
                       aria-hidden="true"
                     />
-                    <span>تفعيل فوري بعد السداد الآمن عبر Paymob</span>
+                    <span data-bosla-i18n-key="home.pricing.checkoutNotice">
+                      {t('home.pricing.checkoutNotice')}
+                    </span>
                   </div>
                 </div>
               </div>

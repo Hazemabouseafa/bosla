@@ -1,0 +1,41 @@
+[WebServer] (node:11000) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+[WebServer] (Use `Antigravity --trace-deprecation ...` to show where the warning was created)
+[WebServer] [e2e-server] NestJS API listening on http://127.0.0.1:4100
+[WebServer] [e2e-server] Warmed up catalog/home HTTP 200
+[WebServer]    ▲ Next.js 15.5.29
+[WebServer]    - Local:        http://localhost:3000
+[WebServer]    - Network:      http://localhost:3000
+[WebServer] 
+[WebServer]  ✓ Starting...
+[WebServer]  ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+[WebServer]  ✓ Ready in 2.5s
+
+Running 23 tests using 1 worker
+
+  ok  1 e2e\bosla.spec.ts:113:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 1. Public Arabic RTL storefront, specialization quiz, B2B lead, and strict 3-type catalog (no /programs) (5.0s)
+[WebServer] (node:11000) ExperimentalWarning: The supports Web Crypto API method is an experimental feature and might change at any time
+[WebServer] (node:11000) ExperimentalWarning: The ML-DSA-44 Web Crypto API algorithm is an experimental feature and might change at any time
+  ok  2 e2e\bosla.spec.ts:167:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 2. Phone + Password registration -> Mandatory WebAuthn Passkey enrollment (NO OTP) -> Recovery codes -> Passkey login & non-OTP recovery (11.2s)
+  ok  3 e2e\bosla.spec.ts:256:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 3. Full End-to-End Flow: Instructor chunked upload + FFmpeg HLS -> Admin editorial publish -> Student Paymob HMAC sandbox -> hls.js playback -> Quiz -> Public Certificate (33.0s)
+  ok  4 e2e\bosla.spec.ts:541:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 4. Admin-only Offline Event creation (inline + cover upload) -> Public Catalog -> Electronic Checkout -> Student Ticket (Zero Paymob UI) (14.6s)
+  ok  5 e2e\bosla.spec.ts:624:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 5. Admin Section Visibility Control hides a section live on / and restores it (6.7s)
+  ok  6 e2e\bosla.spec.ts:661:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 6. Excluded course standalone direct checkout, Quora /community Q&A, 100% attendance + competency cert approval, dual review & admin finance split (22.1s)
+  ok  7 e2e\bosla.spec.ts:797:3 › BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + FFmpeg HLS) › 9. Super Admin <-> Instructor Direct Chat & Tasks workflow from Admin & Instructor Dashboards (11.6s)
+  ok  8 e2e\community.spec.ts:100:3 › BOSLA Academy Course Community & Lesson Q&A E2E › Full Community + Lesson Q&A + Video Timestamp + Instructor Reply + Notifications + Admin Governance flow (36.1s)
+  ok  9 e2e\enterprise-v1_2.spec.ts:36:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 1. Referral link -> Multi-course Cart checkout (no Paymob string) -> Sandbox confirm -> Invoice (7.1s)
+  ok 10 e2e\enterprise-v1_2.spec.ts:81:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 2. Seller Portal (/seller) shows approved codes, SVG QR code, commissions, and strict Arabic RTL (3.2s)
+  ok 11 e2e\enterprise-v1_2.spec.ts:102:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 3. B2B Organization Portal (/org) & Support Portal (/support) (4.4s)
+  ok 12 e2e\enterprise-v1_2.spec.ts:122:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 4. Admin Enterprise Control Suite (/admin/*) renders RBAC, Sellers, Finance Reconciliation & Analytics (8.3s)
+  ok 13 e2e\enterprise-v1_2.spec.ts:164:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 5. Dedicated Support Agent Dashboard (SUPPORT) sees only support/CRM routes (NO Finance/Coupons), replies to & resolves ticket (4.8s)
+  ok 14 e2e\enterprise-v1_2.spec.ts:194:3 › BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal, B2B Org, Support, Admin Suite) › 6. Dedicated Finance Officer Dashboard (FINANCE_OFFICER) sees only financial/Maker-Checker/audit routes (4.1s)
+  ok 15 e2e\feature-audit.spec.ts:100:3 › BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificates & Commerce › Full Browser Audit Journey: Preserved RTL Homepage -> Admin Watermark, Coupons & Accredited Templates -> Instructor HLS + WebVTT Subtitles + Download Toggle -> Learner Adaptive Playback, Watermark, Speed, Resume, Coupon Preview & 3 Certificate Types (36.6s)
+  ok 16 e2e\homepage-redesign.spec.ts:22:3 › BOSLA Scroll-Driven Door Video Hero Verification › Verify closed->open video scrubbing (forward/reverse), seamless transition to real courses, mobile no-crop, fallback, Reduced Motion, and Live Editor (36.8s)
+  ok 17 e2e\launch-remediation-ux-sec.spec.ts:33:3 › BOSLA Launch Remediation Security, RBAC, SSR Middleware, CMS & Core Web Vitals E2E › 1. Security headers (CSP, XFO, nosniff, Referrer-Policy) + Zero CSP/Console/Runtime Errors + Unauthenticated SSR Redirects (5.9s)
+  ok 18 e2e\launch-remediation-ux-sec.spec.ts:94:3 › BOSLA Launch Remediation Security, RBAC, SSR Middleware, CMS & Core Web Vitals E2E › 2. Strict Portal & RBAC Enforcement in Browser: STUDENT blocked from /instructor & /admin, SUPPORT restricted from Finance, ACADEMY_MANAGER scoped cleanly, ADMIN revalidate OK (9.2s)
+  ok 19 e2e\launch-remediation-ux-sec.spec.ts:171:3 › BOSLA Launch Remediation Security, RBAC, SSR Middleware, CMS & Core Web Vitals E2E › 3. Admin CMS Page Body Editing (/admin/cms -> /privacy) persists to DB & strips <script> XSS payloads (8.3s)
+  ok 20 e2e\launch-remediation-ux-sec.spec.ts:216:3 › BOSLA Launch Remediation Security, RBAC, SSR Middleware, CMS & Core Web Vitals E2E › 4. Core Web Vitals, RTL Overflow Check (Desktop + Mobile), and Clean Evidence Output (6.7s)
+  ok 21 e2e\navy-fonts-onsite-editor.spec.ts:9:3 › BOSLA Navy Identity, Compact Trainers, Partner CTA, 5 Fonts & On-Site Visual Live Editor › Full E2E verification across desktop, mobile, visitor security, font editing, and contextual WYSIWYG Live Editor (29.3s)
+  ok 22 e2e\platform-expansion.spec.ts:34:3 › BOSLA Platform Expansion — Storefront, Split Admin, Themes, Recommendations, Wishlist & Settings E2E › Full Platform Expansion Journey across Storefront, Guest Cart/Wishlist, Student, Admin, Instructor & Public Verification (32.3s)
+  ok 23 e2e\ux-live-editor-paymob.spec.ts:88:3 › BOSLA UX Overhaul E2E — 4-Step Course Wizard, Video Recovery, Live Editor, Pricing & Paymob › Full User Journeys: Instructor 4-Step Wizard + Batch Video HLS -> Admin Live Editor + Encrypted Paymob -> Visitor Free Preview & Homepage Pricing Preservation (23.9s)
+
+  23 passed (6.6m)

@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
+  ArrowLeft,
+  ArrowRight,
   Award,
   BookOpen,
   CheckCircle2,
@@ -17,8 +19,9 @@ import {
   Star,
   Users,
 } from 'lucide-react';
-import { apiFetch, formatEgp, formatNumber } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { CourseCommunityPanel } from '@/components/community/CourseCommunityPanel';
 import { LessonQaSection } from '@/components/community/LessonQaSection';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
@@ -39,6 +42,8 @@ export default function CoursePlayerPage() {
   const params = useParams<{ slug: string }>();
   const slug = params?.slug;
   const { user, isLoading: authLoading, pushToast } = useAuth();
+  const { isEn, isRtl, t, pick, formatNumber, formatEgp, formatApiError } = useI18n();
+  useI18nScopes(['learning', 'public']);
 
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
@@ -96,6 +101,9 @@ export default function CoursePlayerPage() {
     }
   }, []);
 
+  const playerI18nRef = useRef({ isEn, formatApiError });
+  playerI18nRef.current = { isEn, formatApiError };
+
   const loadPlayer = useCallback(
     async (opts?: { silent?: boolean }) => {
       if (!slug) return;
@@ -140,7 +148,14 @@ export default function CoursePlayerPage() {
           return firstAccessible?.id ?? all[0]?.id ?? null;
         });
       } catch (err: any) {
-        setError(err?.message || 'تعذر تحميل بيانات مشغل الكورس.');
+        setError(
+          playerI18nRef.current.formatApiError(
+            err,
+            playerI18nRef.current.isEn
+              ? 'Unable to load course player data.'
+              : 'تعذر تحميل بيانات مشغل الكورس.',
+          ),
+        );
       } finally {
         if (!opts?.silent) {
           setLoading(false);
@@ -220,16 +235,24 @@ export default function CoursePlayerPage() {
           isCompleted: true,
         }),
       });
-      pushToast('تم تسجيل إتمام الدرس بنجاح', 'success');
+      pushToast(
+        isEn ? 'Lesson completion saved successfully' : 'تم تسجيل إتمام الدرس بنجاح',
+        'success',
+      );
       if (res?.issuedCertificate) {
         pushToast(
-          `تهانينا! صدرت شهادتك برمز ${res.issuedCertificate.certificateCode}`,
+          isEn
+            ? `Congratulations! Your certificate was issued: ${res.issuedCertificate.certificateCode}`
+            : `تهانينا! صدرت شهادتك برمز ${res.issuedCertificate.certificateCode}`,
           'success',
         );
       }
       await loadPlayer({ silent: true });
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ التقدم', 'error');
+      pushToast(
+        formatApiError(err, isEn ? 'Unable to save progress' : 'تعذر حفظ التقدم'),
+        'error',
+      );
     }
   };
 
@@ -249,13 +272,20 @@ export default function CoursePlayerPage() {
       setQuizResult(res);
       pushToast(
         res.passed
-          ? `أحسنت! اجتزت الاختبار بنسبة ${res.scorePercent}%`
-          : `حصلت على ${res.scorePercent}% — حاول مرة أخرى`,
+          ? isEn
+            ? `Well done! You passed the quiz with ${formatNumber(res.scorePercent)}%`
+            : `أحسنت! اجتزت الاختبار بنسبة ${formatNumber(res.scorePercent)}%`
+          : isEn
+            ? `You scored ${formatNumber(res.scorePercent)}% — try again`
+            : `حصلت على ${formatNumber(res.scorePercent)}% — حاول مرة أخرى`,
         res.passed ? 'success' : 'info',
       );
       await loadPlayer({ silent: true });
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إرسال إجابات الاختبار', 'error');
+      pushToast(
+        formatApiError(err, isEn ? 'Unable to submit quiz answers' : 'تعذر إرسال إجابات الاختبار'),
+        'error',
+      );
     } finally {
       setQuizBusy(false);
     }
@@ -273,7 +303,10 @@ export default function CoursePlayerPage() {
         window.location.href = res.checkoutUrl;
       }
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر بدء عملية الدفع الإلكتروني', 'error');
+      pushToast(
+        formatApiError(err, isEn ? 'Unable to start checkout' : 'تعذر بدء عملية الدفع الإلكتروني'),
+        'error',
+      );
     } finally {
       setBuyBusy(false);
     }
@@ -293,10 +326,21 @@ export default function CoursePlayerPage() {
           evidenceUrl: compEvidenceUrl.trim() || undefined,
         }),
       });
-      pushToast('تم إرسال طلب شهادة الكفاءة المهنية إلى الإدارة والمدرب بنجاح', 'success');
+      pushToast(
+        isEn
+          ? 'Competency certificate request sent to admin and instructor'
+          : 'تم إرسال طلب شهادة الكفاءة المهنية إلى الإدارة والمدرب بنجاح',
+        'success',
+      );
       await loadPlayer({ silent: true });
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إرسال طلب شهادة الكفاءة', 'error');
+      pushToast(
+        formatApiError(
+          err,
+          isEn ? 'Unable to submit competency request' : 'تعذر إرسال طلب شهادة الكفاءة',
+        ),
+        'error',
+      );
     } finally {
       setCompBusy(false);
     }
@@ -317,10 +361,16 @@ export default function CoursePlayerPage() {
           commentAr: revComment.trim() || undefined,
         }),
       });
-      pushToast('تم حفظ تقييمك للدورة والمدرب بنجاح', 'success');
+      pushToast(
+        isEn ? 'Course and instructor review saved successfully' : 'تم حفظ تقييمك للدورة والمدرب بنجاح',
+        'success',
+      );
       await loadPlayer({ silent: true });
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ التقييم', 'error');
+      pushToast(
+        formatApiError(err, isEn ? 'Unable to save review' : 'تعذر حفظ التقييم'),
+        'error',
+      );
     } finally {
       setRevBusy(false);
     }
@@ -340,10 +390,12 @@ export default function CoursePlayerPage() {
     return (
       <PublicPageLayout>
         <section className="mx-auto max-w-2xl px-4 py-16 space-y-4 text-center">
-          <AlertBanner tone="danger">{error || 'تعذر فتح الكورس'}</AlertBanner>
+          <AlertBanner tone="danger">
+            {error || (isEn ? 'Unable to open course' : 'تعذر فتح الكورس')}
+          </AlertBanner>
           {!user && (
             <Link href={`/login?next=${encodeURIComponent(`/learn/${slug}`)}`}>
-              <Button variant="primary">تسجيل الدخول</Button>
+              <Button variant="primary">{isEn ? 'Sign In' : 'تسجيل الدخول'}</Button>
             </Link>
           )}
         </section>
@@ -366,22 +418,31 @@ export default function CoursePlayerPage() {
                 href={`/courses/${data.course.slug}`}
                 className="inline-flex items-center gap-1.5 text-xs font-bold text-[#8CA2FF] hover:underline"
               >
-                ← العودة إلى صفحة الكورس
+                {isRtl ? <ArrowRight className="h-3.5 w-3.5" /> : <ArrowLeft className="h-3.5 w-3.5" />}
+                {isEn ? 'Back to course page' : 'العودة إلى صفحة الكورس'}
               </Link>
               <h1 className="text-2xl font-extrabold sm:text-3xl text-[#EEF0FF]">
-                {data.course.titleAr}
+                {pick(data.course, 'title').text}
               </h1>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
               <div className="rounded-xl border border-[#8CA2FF]/22 bg-[#0B1440]/90 px-3.5 py-2 text-xs tabular-nums">
-                <span className="text-[#A9B1E0]">نسبة الإنجاز: </span>
+                <span className="text-[#A9B1E0]">
+                  {isEn ? 'Completion: ' : 'نسبة الإنجاز: '}
+                </span>
                 <strong className="text-[#8CA2FF] font-extrabold">
                   {formatNumber(courseProgressPercent)}% ({formatNumber(completedCount)}/{formatNumber(allLessons.length)})
                 </strong>
               </div>
               <Badge tone={data.access.allowed ? 'success' : 'warning'}>
-                {data.access.allowed ? 'العضوية / الصلاحية مفعّلة' : 'وضع المعاينة المجانية فقط'}
+                {data.access.allowed
+                  ? isEn
+                    ? 'Membership / Access Active'
+                    : 'العضوية / الصلاحية مفعّلة'
+                  : isEn
+                    ? 'Free Preview Mode Only'
+                    : 'وضع المعاينة المجانية فقط'}
               </Badge>
             </div>
           </div>
@@ -395,7 +456,7 @@ export default function CoursePlayerPage() {
               onClick={() => setActiveTab('lesson')}
             >
               <BookOpen className="h-4 w-4" />
-              الدرس ومحتوى التعلم
+              {isEn ? 'Lesson & Learning Content' : 'الدرس ومحتوى التعلم'}
             </Button>
             <Button
               type="button"
@@ -404,7 +465,7 @@ export default function CoursePlayerPage() {
               onClick={() => setActiveTab('community')}
             >
               <Users className="h-4 w-4" />
-              مجتمع الكورس والمناقشات
+              {isEn ? 'Course Community & Discussions' : 'مجتمع الكورس والمناقشات'}
             </Button>
             <Link href={`/courses/${data.course.slug}/community`} className="ms-auto">
               <Button
@@ -413,7 +474,7 @@ export default function CoursePlayerPage() {
                 size="sm"
                 className="text-[#A9B1E0] hover:bg-[#18266E] hover:text-[#EEF0FF]"
               >
-                فتح صفحة المجتمع الكاملة ↗
+                {isEn ? 'Open Full Community Page ↗' : 'فتح صفحة المجتمع الكاملة ↗'}
               </Button>
             </Link>
           </div>
@@ -427,6 +488,7 @@ export default function CoursePlayerPage() {
             lessons={allLessons.map((l) => ({
               id: l.id,
               titleAr: l.titleAr,
+              titleEn: l.titleEn ?? null,
               type: l.type,
               durationSeconds: l.durationSeconds ?? 0,
             }))}
@@ -440,18 +502,37 @@ export default function CoursePlayerPage() {
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Active Lesson Stage */}
           <div ref={playerContainerRef} className="order-1 lg:order-2 lg:col-span-8 space-y-6">
+            {isEn &&
+              Boolean(
+                pick(data.course, 'title').isFallback ||
+                  (currentLesson &&
+                    (pick(currentLesson, 'title').isFallback ||
+                      (currentLesson.articleContentAr &&
+                        pick(currentLesson, 'articleContent').isFallback))),
+              ) && (
+                <AlertBanner tone="info">{t('courses.courseTranslationNotice')}</AlertBanner>
+              )}
+
             {!currentLesson ? (
-              <AlertBanner tone="info">لا توجد دروس منشورة في هذا الكورس بعد.</AlertBanner>
+              <AlertBanner tone="info">
+                {isEn
+                  ? 'No lessons have been published in this course yet.'
+                  : 'لا توجد دروس منشورة في هذا الكورس بعد.'}
+              </AlertBanner>
             ) : !currentLesson.hasAccess ? (
               <Card className="p-8 text-center space-y-4">
                 <Lock className="mx-auto h-10 w-10 text-[#F5B94A]" />
                 <h2 className="text-xl font-extrabold text-[#EEF0FF]">
-                  هذا الدرس متاح للمشتركين فقط
+                  {isEn ? 'This lesson is available to subscribers only' : 'هذا الدرس متاح للمشتركين فقط'}
                 </h2>
                 <p className="text-sm text-[#A9B1E0] max-w-md mx-auto">
                   {data.course.includedInMembership === false
-                    ? 'هذا الكورس غير مشمول في العضوية الشهرية/السنوية، ويمكنك شراؤه بشكل مستقل لفتح كافة الدروس والاختبارات والشهادات.'
-                    : 'يمكنك شراء هذا الكورس بمفرده دون التزام باشتراك شهري، أو الاشتراك في العضوية الشهرية أو السنوية لفتح الباقات المشمولة.'}
+                    ? isEn
+                      ? 'This course is not included in the monthly/annual membership. You can purchase it individually to unlock all lessons, quizzes, and certificates.'
+                      : 'هذا الكورس غير مشمول في العضوية الشهرية/السنوية، ويمكنك شراؤه بشكل مستقل لفتح كافة الدروس والاختبارات والشهادات.'
+                    : isEn
+                      ? 'You can purchase this course individually with no recurring commitment, or subscribe to a monthly/annual membership to access included programs.'
+                      : 'يمكنك شراء هذا الكورس بمفرده دون التزام باشتراك شهري، أو الاشتراك في العضوية الشهرية أو السنوية لفتح الباقات المشمولة.'}
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   {data.course.allowIndividualPurchase !== false &&
@@ -465,14 +546,20 @@ export default function CoursePlayerPage() {
                       >
                         <CreditCard className="h-4 w-4" />
                         {buyBusy
-                          ? 'جاري تجهيز الدفع...'
-                          : `شراء هذا الكورس منفرداً (${formatEgp(data.course.priceCents)})`}
+                          ? isEn
+                            ? 'Preparing checkout...'
+                            : 'جاري تجهيز الدفع...'
+                          : isEn
+                            ? `Purchase this course (${formatEgp(data.course.priceCents)})`
+                            : `شراء هذا الكورس منفرداً (${formatEgp(data.course.priceCents)})`}
                       </Button>
                     )}
                   {data.course.includedInMembership !== false && (
                     <Link href="/pricing">
                       <Button variant="primary" size="lg">
-                        عرض خطط العضوية الشهرية والسنوية
+                        {isEn
+                          ? 'View Monthly & Annual Membership Plans'
+                          : 'عرض خطط العضوية الشهرية والسنوية'}
                       </Button>
                     </Link>
                   )}
@@ -505,7 +592,9 @@ export default function CoursePlayerPage() {
                         onProgressSaved={(res) => {
                           if (res?.issuedCertificate) {
                             pushToast(
-                              `مبروك! صدرت شهادتك برمز ${res.issuedCertificate.certificateCode}`,
+                              isEn
+                                ? `Congratulations! Your certificate was issued: ${res.issuedCertificate.certificateCode}`
+                                : `مبروك! صدرت شهادتك برمز ${res.issuedCertificate.certificateCode}`,
                               'success',
                             );
                           }
@@ -521,23 +610,31 @@ export default function CoursePlayerPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge tone="info">
                             {currentLesson.type === 'VIDEO'
-                              ? 'درس فيديو تطبيقي'
+                              ? isEn
+                                ? 'Applied Video Lesson'
+                                : 'درس فيديو تطبيقي'
                               : currentLesson.type === 'QUIZ'
-                              ? 'اختبار تفاعلي'
-                              : 'درس مقروء'}
+                              ? isEn
+                                ? 'Interactive Quiz'
+                                : 'اختبار تفاعلي'
+                              : isEn
+                                ? 'Reading Lesson'
+                                : 'درس مقروء'}
                           </Badge>
                           <span className="text-xs font-semibold text-[#A9B1E0] tabular-nums">
-                            الدرس {formatNumber(currentLessonIndex + 1)} من {formatNumber(allLessons.length)}
+                            {isEn
+                              ? `Lesson ${formatNumber(currentLessonIndex + 1)} of ${formatNumber(allLessons.length)}`
+                              : `الدرس ${formatNumber(currentLessonIndex + 1)} من ${formatNumber(allLessons.length)}`}
                           </span>
                           {currentProgress?.isCompleted && (
                             <Badge tone="success">
                               <CheckCircle2 className="h-3.5 w-3.5" />
-                              مكتمل
+                              {isEn ? 'Completed' : 'مكتمل'}
                             </Badge>
                           )}
                         </div>
                         <h2 className="mt-2 text-xl font-extrabold text-[#EEF0FF]">
-                          {currentLesson.titleAr}
+                          {pick(currentLesson, 'title').text}
                         </h2>
                       </div>
                     </div>
@@ -548,14 +645,16 @@ export default function CoursePlayerPage() {
                         href="#lesson-qa"
                         className="rounded-xl border border-[#C084FC]/40 bg-[#6B21A8]/18 px-3.5 py-2 font-bold text-[#E9D5FF] hover:bg-[#6B21A8]/28 transition-colors"
                       >
-                        أسئلة هذا الدرس ↓
+                        {isEn ? 'Lesson Q&A ↓' : 'أسئلة هذا الدرس ↓'}
                       </a>
                       {currentLesson.attachments?.length > 0 && (
                         <a
                           href="#lesson-attachments"
                           className="rounded-xl border border-[#22307A] bg-[#0B1440] px-3.5 py-2 font-bold text-[#EEF0FF] hover:border-[#8CA2FF] transition-colors"
                         >
-                          المرفقات ({currentLesson.attachments.length}) ↓
+                          {isEn
+                            ? `Resources (${formatNumber(currentLesson.attachments.length)}) ↓`
+                            : `المرفقات (${formatNumber(currentLesson.attachments.length)}) ↓`}
                         </a>
                       )}
                       {currentLesson.quiz && (
@@ -563,7 +662,7 @@ export default function CoursePlayerPage() {
                           href="#lesson-quiz"
                           className="rounded-xl border border-[#22307A] bg-[#0B1440] px-3.5 py-2 font-bold text-[#EEF0FF] hover:border-[#8CA2FF] transition-colors"
                         >
-                          اختبار الدرس ↓
+                          {isEn ? 'Lesson Quiz ↓' : 'اختبار الدرس ↓'}
                         </a>
                       )}
                     </div>
@@ -571,13 +670,13 @@ export default function CoursePlayerPage() {
                   {/* Article / Written Content */}
                   {currentLesson.articleContentAr && (
                     <div className="rounded-2xl border border-[#22307A] bg-[#0B1440] p-5 text-sm leading-relaxed text-[#EEF0FF] whitespace-pre-line">
-                      {currentLesson.articleContentAr}
+                      {pick(currentLesson, 'articleContent').text}
                     </div>
                   )}
 
                   {currentLesson.descriptionAr && (
                     <p className="text-sm text-[#A9B1E0] leading-relaxed">
-                      {currentLesson.descriptionAr}
+                      {pick(currentLesson, 'description').text}
                     </p>
                   )}
 
@@ -590,10 +689,12 @@ export default function CoursePlayerPage() {
                       <div className="flex items-center justify-between gap-2">
                         <h3 className="text-lg font-extrabold text-[#EEF0FF] flex items-center gap-2">
                           <FileQuestion className="h-5 w-5 text-[#8CA2FF]" />
-                          {currentLesson.quiz.titleAr}
+                          {pick(currentLesson.quiz, 'title').text}
                         </h3>
                         <Badge tone="info">
-                          درجة النجاح: {currentLesson.quiz.passingScorePercent}%
+                          {isEn
+                            ? `Passing Score: ${formatNumber(currentLesson.quiz.passingScorePercent)}%`
+                            : `درجة النجاح: ${formatNumber(currentLesson.quiz.passingScorePercent)}%`}
                         </Badge>
                       </div>
 
@@ -602,37 +703,58 @@ export default function CoursePlayerPage() {
                           tone={quizResult.passed ? 'success' : 'warning'}
                           title={
                             quizResult.passed
-                              ? `نجحت بنسبة ${quizResult.scorePercent}%`
-                              : `حصلت على ${quizResult.scorePercent}% (المطلوب ${quizResult.passingScorePercent}%)`
+                              ? isEn
+                                ? `Passed with ${formatNumber(quizResult.scorePercent)}%`
+                                : `نجحت بنسبة ${formatNumber(quizResult.scorePercent)}%`
+                              : isEn
+                                ? `Scored ${formatNumber(quizResult.scorePercent)}% (Required: ${formatNumber(quizResult.passingScorePercent)}%)`
+                                : `حصلت على ${formatNumber(quizResult.scorePercent)}% (المطلوب ${formatNumber(quizResult.passingScorePercent)}%)`
                           }
                         >
                           {quizResult.maxAttempts ? (
-                            <p className="text-xs mt-1">
-                              المحاولات المستهلكة: {quizResult.attemptsUsed ?? 1} من {quizResult.maxAttempts}
+                            <p className="text-xs mt-1 tabular-nums">
+                              {isEn
+                                ? `Attempts used: ${formatNumber(quizResult.attemptsUsed ?? 1)} of ${formatNumber(quizResult.maxAttempts)}`
+                                : `المحاولات المستهلكة: ${formatNumber(quizResult.attemptsUsed ?? 1)} من ${formatNumber(quizResult.maxAttempts)}`}
                             </p>
                           ) : null}
                           {quizResult.answersDisclosed === false && !quizResult.passed && (
                             <p className="text-xs mt-1 text-[#A9B1E0]">
-                              يتم إظهار الإجابات النموذجية والشروحات بعد اجتياز الاختبار أو استنفاد المحاولات المتاحة.
+                              {isEn
+                                ? 'Answer explanations are shown after passing the quiz or exhausting available attempts.'
+                                : 'يتم إظهار الإجابات النموذجية والشروحات بعد اجتياز الاختبار أو استنفاد المحاولات المتاحة.'}
                             </p>
                           )}
                           {quizResult.answersDisclosed && Array.isArray(quizResult.feedback) && (
                             <div className="mt-3 space-y-1.5 text-xs border-t border-white/15 pt-2">
-                              {quizResult.feedback.map((fb: any, idx: number) => (
-                                <div key={fb.questionId || idx} className="text-[#EEF0FF]">
-                                  <span>السؤال {idx + 1}: </span>
-                                  <strong className={fb.isCorrect ? 'text-[#77E2B5]' : 'text-[#FF9CAA]'}>
-                                    {fb.isCorrect ? 'إجابة صحيحة' : 'إجابة غير صحيحة'}
-                                  </strong>
-                                  {fb.explanationAr ? ` — ${fb.explanationAr}` : ''}
-                                </div>
-                              ))}
+                              {quizResult.feedback.map((fb: any, idx: number) => {
+                                const explanation = pick(fb, 'explanation').text;
+                                return (
+                                  <div key={fb.questionId || idx} className="text-[#EEF0FF]">
+                                    <span>
+                                      {isEn
+                                        ? `Question ${formatNumber(idx + 1)}: `
+                                        : `السؤال ${formatNumber(idx + 1)}: `}
+                                    </span>
+                                    <strong className={fb.isCorrect ? 'text-[#77E2B5]' : 'text-[#FF9CAA]'}>
+                                      {fb.isCorrect
+                                        ? isEn
+                                          ? 'Correct answer'
+                                          : 'إجابة صحيحة'
+                                        : isEn
+                                          ? 'Incorrect answer'
+                                          : 'إجابة غير صحيحة'}
+                                    </strong>
+                                    {explanation ? ` — ${explanation}` : ''}
+                                  </div>
+                                );
+                              })}
                             </div>
                           )}
                           {quizResult.issuedCertificate && (
                             <div className="mt-2 flex flex-wrap items-center gap-3">
                               <span className="font-extrabold">
-                                تم إصدار شهادتك الرسمية برمز:{' '}
+                                {isEn ? 'Your official certificate code: ' : 'تم إصدار شهادتك الرسمية برمز: '}
                                 <code dir="ltr">{quizResult.issuedCertificate.certificateCode}</code>
                               </span>
                               <Link
@@ -642,7 +764,7 @@ export default function CoursePlayerPage() {
                               >
                                 <Button variant="gold" size="sm">
                                   <Award className="h-4 w-4" />
-                                  عرض الشهادة
+                                  {isEn ? 'View Certificate' : 'عرض الشهادة'}
                                 </Button>
                               </Link>
                             </div>
@@ -657,7 +779,7 @@ export default function CoursePlayerPage() {
                             className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4 space-y-3"
                           >
                             <legend className="px-1 text-sm font-extrabold text-[#EEF0FF]">
-                              {qIdx + 1}. {q.questionTextAr}
+                              {formatNumber(qIdx + 1)}. {pick(q, 'questionText').text}
                             </legend>
                             <div className="space-y-2">
                               {(q.options ?? []).map((opt: any) => (
@@ -676,14 +798,20 @@ export default function CoursePlayerPage() {
                                     className="h-4 w-4 accent-bosla-primary"
                                     required
                                   />
-                                  <span>{opt.textAr}</span>
+                                  <span>{pick(opt, 'text').text}</span>
                                 </label>
                               ))}
                             </div>
                           </fieldset>
                         ))}
                         <Button type="submit" variant="primary" disabled={quizBusy}>
-                          {quizBusy ? 'جاري التصحيح...' : 'إرسال إجابات الاختبار'}
+                          {quizBusy
+                            ? isEn
+                              ? 'Grading...'
+                              : 'جاري التصحيح...'
+                            : isEn
+                              ? 'Submit Quiz Answers'
+                              : 'إرسال إجابات الاختبار'}
                         </Button>
                       </form>
                     </div>
@@ -699,7 +827,12 @@ export default function CoursePlayerPage() {
                           size="sm"
                           onClick={() => jumpToLessonAndSeek(prevLesson.id, 0)}
                         >
-                          → الدرس السابق
+                          {isRtl ? (
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          ) : (
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                          )}
+                          {t('player.prevLesson')}
                         </Button>
                       )}
                     </div>
@@ -712,7 +845,7 @@ export default function CoursePlayerPage() {
                           onClick={markArticleCompleted}
                         >
                           <CheckCircle2 className="h-4 w-4" />
-                          تحديد هذا الدرس كمكتمل
+                          {isEn ? 'Mark This Lesson Completed' : 'تحديد هذا الدرس كمكتمل'}
                         </Button>
                       )}
                       {nextLesson && (
@@ -722,7 +855,12 @@ export default function CoursePlayerPage() {
                           size="sm"
                           onClick={() => jumpToLessonAndSeek(nextLesson.id, 0)}
                         >
-                          الدرس التالي ←
+                          {t('player.nextLesson')}
+                          {isRtl ? (
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                          ) : (
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          )}
                         </Button>
                       )}
                     </div>
@@ -732,7 +870,7 @@ export default function CoursePlayerPage() {
                   {currentLesson.attachments?.length > 0 && (
                     <div id="lesson-attachments" className="border-t border-[#22307A] pt-4 space-y-2">
                       <h3 className="text-sm font-extrabold text-[#EEF0FF]">
-                        المرفقات والملفات التشغيلية
+                        {t('player.attachmentsTab')}
                       </h3>
                       <div className="grid gap-2 sm:grid-cols-2">
                         {currentLesson.attachments.map((att: any) => (
@@ -745,10 +883,10 @@ export default function CoursePlayerPage() {
                           >
                             <span className="inline-flex items-center gap-2 truncate">
                               <FileDown className="h-4 w-4 text-[#8CA2FF] shrink-0" />
-                              {att.titleAr}
+                              {pick(att, 'title').text}
                             </span>
-                            <span className="text-[#A9B1E0] shrink-0">
-                              {Math.max(1, Math.round((att.sizeBytes ?? 0) / 1024))} KB
+                            <span className="text-[#A9B1E0] shrink-0 tabular-nums" dir="ltr">
+                              {formatNumber(Math.max(1, Math.round((att.sizeBytes ?? 0) / 1024)))} KB
                             </span>
                           </a>
                         ))}
@@ -764,6 +902,7 @@ export default function CoursePlayerPage() {
                     courseSlug={data.course.slug}
                     lessonId={currentLesson.id}
                     lessonTitleAr={currentLesson.titleAr}
+                    lessonTitleEn={currentLesson.titleEn ?? null}
                     lessonType={currentLesson.type}
                     lessonDurationSeconds={
                       livePlaybackDurationRef.current || currentLesson.durationSeconds || 0
@@ -790,10 +929,14 @@ export default function CoursePlayerPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#22307A] pb-3">
                       <h3 className="text-lg font-extrabold text-[#EEF0FF] flex items-center gap-2">
                         <Award className="h-5 w-5 text-[#F5B94A]" />
-                        شهادات الدورة (شهادة الحضور وشهادة الكفاءة المهنية)
+                        {isEn
+                          ? 'Course Certificates (Attendance & Competency)'
+                          : 'شهادات الدورة (شهادة الحضور وشهادة الكفاءة المهنية)'}
                       </h3>
                       <Badge tone={courseProgressPercent === 100 ? 'success' : 'info'}>
-                        التقدم: {courseProgressPercent}%
+                        {isEn
+                          ? `Progress: ${formatNumber(courseProgressPercent)}%`
+                          : `التقدم: ${formatNumber(courseProgressPercent)}%`}
                       </Badge>
                     </div>
 
@@ -811,24 +954,34 @@ export default function CoursePlayerPage() {
                           <div className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4 flex flex-wrap items-center justify-between gap-3">
                             <div>
                               <p className="text-sm font-extrabold text-[#EEF0FF]">
-                                1. شهادة إتمام الدورة (شهادة حضور)
+                                {isEn
+                                  ? '1. Course Completion Certificate (Attendance)'
+                                  : '1. شهادة إتمام الدورة (شهادة حضور)'}
                               </p>
                               <p className="text-xs text-[#A9B1E0] mt-0.5">
-                                تصدر تلقائياً فور إتمام جميع دروس الدورة بنسبة 100%.
+                                {isEn
+                                  ? 'Issued automatically once all course lessons are 100% completed.'
+                                  : 'تصدر تلقائياً فور إتمام جميع دروس الدورة بنسبة 100%.'}
                               </p>
                             </div>
                             {attendanceCert ? (
                               <Link href={`/certificates/${encodeURIComponent(attendanceCert.certificateCode)}`}>
                                 <Button variant="success" size="sm">
                                   <Award className="h-4 w-4" />
-                                  عرض شهادة الحضور ({attendanceCert.certificateCode})
+                                  {isEn
+                                    ? `View Attendance Certificate (${attendanceCert.certificateCode})`
+                                    : `عرض شهادة الحضور (${attendanceCert.certificateCode})`}
                                 </Button>
                               </Link>
                             ) : (
                               <Badge tone="neutral">
                                 {courseProgressPercent === 100
-                                  ? 'أكمل آخر درس لتأكيد الإصدار'
-                                  : `متبقي ${100 - courseProgressPercent}% لإصدار شهادة الحضور`}
+                                  ? isEn
+                                    ? 'Complete the final lesson to confirm issuance'
+                                    : 'أكمل آخر درس لتأكيد الإصدار'
+                                  : isEn
+                                    ? `${formatNumber(100 - courseProgressPercent)}% remaining for completion certificate`
+                                    : `متبقي ${formatNumber(100 - courseProgressPercent)}% لإصدار شهادة الحضور`}
                               </Badge>
                             )}
                           </div>
@@ -838,17 +991,21 @@ export default function CoursePlayerPage() {
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div>
                                 <p className="text-sm font-extrabold text-[#EEF0FF]">
-                                  2. شهادة الكفاءة المهنية (طلب اعتماد من الإدارة والمدرب)
+                                  {isEn
+                                    ? '2. Professional Competency Certificate (Admin & Instructor Review)'
+                                    : '2. شهادة الكفاءة المهنية (طلب اعتماد من الإدارة والمدرب)'}
                                 </p>
                                 <p className="text-xs text-[#A9B1E0] mt-0.5">
-                                  بعد إنهاء الدورة بنسبة 100% يمكنك تقديم طلب للحصول على شهادة الكفاءة، ويتم توجيهه مباشرة للإدارة ومدرب الدورة المعيّن.
+                                  {isEn
+                                    ? 'Once you reach 100% completion, you can submit a competency request sent directly to the academy administration and assigned instructor.'
+                                    : 'بعد إنهاء الدورة بنسبة 100% يمكنك تقديم طلب للحصول على شهادة الكفاءة، ويتم توجيهه مباشرة للإدارة ومدرب الدورة المعيّن.'}
                                 </p>
                               </div>
                               {competencyCert && (
                                 <Link href={`/certificates/${encodeURIComponent(competencyCert.certificateCode)}`}>
                                   <Button variant="gold" size="sm">
                                     <Award className="h-4 w-4" />
-                                    عرض شهادة الكفاءة
+                                    {isEn ? 'View Competency Certificate' : 'عرض شهادة الكفاءة'}
                                   </Button>
                                 </Link>
                               )}
@@ -857,7 +1014,9 @@ export default function CoursePlayerPage() {
                             {latestCompReq ? (
                               <div className="rounded-lg border border-[#22307A] bg-[#0B1440] p-3 text-xs space-y-1">
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="font-bold text-[#EEF0FF]">حالة طلب شهادة الكفاءة:</span>
+                                  <span className="font-bold text-[#EEF0FF]">
+                                    {isEn ? 'Competency request status:' : 'حالة طلب شهادة الكفاءة:'}
+                                  </span>
                                   <Badge
                                     tone={
                                       latestCompReq.status === 'APPROVED'
@@ -868,15 +1027,22 @@ export default function CoursePlayerPage() {
                                     }
                                   >
                                     {latestCompReq.status === 'APPROVED'
-                                      ? 'تم الاعتماد وإصدار الشهادة'
+                                      ? isEn
+                                        ? 'Approved & Issued'
+                                        : 'تم الاعتماد وإصدار الشهادة'
                                       : latestCompReq.status === 'REJECTED'
-                                        ? 'مُعاد بملاحظات'
-                                        : 'قيد المراجعة لدى الإدارة والمدرب'}
+                                        ? isEn
+                                          ? 'Returned with Feedback'
+                                          : 'مُعاد بملاحظات'
+                                        : isEn
+                                          ? 'Under Review by Admin & Instructor'
+                                          : 'قيد المراجعة لدى الإدارة والمدرب'}
                                   </Badge>
                                 </div>
                                 {latestCompReq.reviewNotesAr && (
                                   <p className="text-[#A9B1E0]">
-                                    ملاحظة المراجع: {latestCompReq.reviewNotesAr}
+                                    {isEn ? 'Reviewer note: ' : 'ملاحظة المراجع: '}
+                                    <bdi>{latestCompReq.reviewNotesAr}</bdi>
                                   </p>
                                 )}
                               </div>
@@ -885,17 +1051,35 @@ export default function CoursePlayerPage() {
                             {courseProgressPercent === 100 &&
                               (!latestCompReq || latestCompReq.status === 'REJECTED') && (
                                 <form onSubmit={handleRequestCompetency} className="space-y-3 pt-1">
-                                  <Field id="comp-notes" label="ملخص التطبيق العملي أو ملاحظات الطلب (اختياري)">
+                                  <Field
+                                    id="comp-notes"
+                                    label={
+                                      isEn
+                                        ? 'Practical application summary or notes (optional)'
+                                        : 'ملخص التطبيق العملي أو ملاحظات الطلب (اختياري)'
+                                    }
+                                  >
                                     <textarea
                                       id="comp-notes"
                                       rows={2}
                                       className={textareaClassName}
                                       value={compNotes}
                                       onChange={(e) => setCompNotes(e.target.value)}
-                                      placeholder="اذكر ما طبقته عملياً من هذه الدورة ليراجعه المدرب والإدارة..."
+                                      placeholder={
+                                        isEn
+                                          ? 'Describe what you applied practically from this course for instructor/admin review...'
+                                          : 'اذكر ما طبقته عملياً من هذه الدورة ليراجعه المدرب والإدارة...'
+                                      }
                                     />
                                   </Field>
-                                  <Field id="comp-evidence" label="رابط ملف أو شاهد تطبيقي (اختياري)">
+                                  <Field
+                                    id="comp-evidence"
+                                    label={
+                                      isEn
+                                        ? 'Supporting project file or evidence URL (optional)'
+                                        : 'رابط ملف أو شاهد تطبيقي (اختياري)'
+                                    }
+                                  >
                                     <input
                                       id="comp-evidence"
                                       dir="ltr"
@@ -914,8 +1098,12 @@ export default function CoursePlayerPage() {
                                   >
                                     <Send className="h-4 w-4" />
                                     {compBusy
-                                      ? 'جاري إرسال الطلب...'
-                                      : 'طلب شهادة الكفاءة المهنية الآن'}
+                                      ? isEn
+                                        ? 'Submitting...'
+                                        : 'جاري إرسال الطلب...'
+                                      : isEn
+                                        ? 'Request Competency Certificate Now'
+                                        : 'طلب شهادة الكفاءة المهنية الآن'}
                                   </Button>
                                 </form>
                               )}
@@ -931,11 +1119,14 @@ export default function CoursePlayerPage() {
                   <Card id="course-review-box" className="p-6 space-y-4">
                     <h3 className="text-lg font-extrabold text-[#EEF0FF] flex items-center gap-2">
                       <Star className="h-5 w-5 text-[#F5B94A]" />
-                      تقييم الدورة والمدرب
+                      {isEn ? 'Rate This Course & Instructor' : 'تقييم الدورة والمدرب'}
                     </h3>
                     <form onSubmit={handleSubmitDualReview} className="space-y-4">
                       <div className="grid gap-3 sm:grid-cols-3">
-                        <Field id="rev-inst" label="المدرب المقيّم">
+                        <Field
+                          id="rev-inst"
+                          label={isEn ? 'Instructor Evaluated' : 'المدرب المقيّم'}
+                        >
                           <select
                             id="rev-inst"
                             className={inputClassName}
@@ -944,19 +1135,23 @@ export default function CoursePlayerPage() {
                           >
                             {data.course.instructor && (
                               <option value={data.course.instructor.id}>
-                                {data.course.instructor.fullName} (المدرب الرئيسي)
+                                {data.course.instructor.fullName}{' '}
+                                ({isEn ? 'Lead Instructor' : 'المدرب الرئيسي'})
                               </option>
                             )}
                             {(data.course.instructorAssignments ?? [])
                               .filter((a: any) => a.instructor?.id !== data.course.instructor?.id)
                               .map((a: any) => (
                                 <option key={a.id} value={a.instructor.id}>
-                                  {a.instructor.fullName} ({a.roleTitleAr})
+                                  {a.instructor.fullName} ({pick(a, 'roleTitle').text})
                                 </option>
                               ))}
                           </select>
                         </Field>
-                        <Field id="rev-course-stars" label="تقييم البرنامج / الدورة (1-5)">
+                        <Field
+                          id="rev-course-stars"
+                          label={isEn ? 'Course Rating (1-5)' : 'تقييم البرنامج / الدورة (1-5)'}
+                        >
                           <select
                             id="rev-course-stars"
                             className={inputClassName}
@@ -965,12 +1160,15 @@ export default function CoursePlayerPage() {
                           >
                             {[5, 4, 3, 2, 1].map((n) => (
                               <option key={n} value={n}>
-                                {n} نجوم ★
+                                {formatNumber(n)} {isEn ? 'Stars' : 'نجوم'} ★
                               </option>
                             ))}
                           </select>
                         </Field>
-                        <Field id="rev-inst-stars" label="تقييم أداء المدرب (1-5)">
+                        <Field
+                          id="rev-inst-stars"
+                          label={isEn ? 'Instructor Rating (1-5)' : 'تقييم أداء المدرب (1-5)'}
+                        >
                           <select
                             id="rev-inst-stars"
                             className={inputClassName}
@@ -979,25 +1177,42 @@ export default function CoursePlayerPage() {
                           >
                             {[5, 4, 3, 2, 1].map((n) => (
                               <option key={n} value={n}>
-                                {n} نجوم ★
+                                {formatNumber(n)} {isEn ? 'Stars' : 'نجوم'} ★
                               </option>
                             ))}
                           </select>
                         </Field>
                       </div>
-                      <Field id="rev-comment" label="رأيك وتجربتك في البرنامج وأسلوب المدرب">
+                      <Field
+                        id="rev-comment"
+                        label={
+                          isEn
+                            ? 'Your feedback on the program & teaching style'
+                            : 'رأيك وتجربتك في البرنامج وأسلوب المدرب'
+                        }
+                      >
                         <textarea
                           id="rev-comment"
                           rows={2}
                           className={inputClassName}
                           value={revComment}
                           onChange={(e) => setRevComment(e.target.value)}
-                          placeholder="شاركنا تقييمك للمحتوى العملي وللشرح..."
+                          placeholder={
+                            isEn
+                              ? 'Share your feedback on the practical content and instruction...'
+                              : 'شاركنا تقييمك للمحتوى العملي وللشرح...'
+                          }
                         />
                       </Field>
                       <Button type="submit" variant="primary" size="sm" disabled={revBusy}>
                         <Star className="h-4 w-4" />
-                        {revBusy ? 'جاري الحفظ...' : 'إرسال التقييم المرتبط بالمدرب والبرنامج'}
+                        {revBusy
+                          ? isEn
+                            ? 'Saving...'
+                            : 'جاري الحفظ...'
+                          : isEn
+                            ? 'Submit Course & Instructor Review'
+                            : 'إرسال التقييم المرتبط بالمدرب والبرنامج'}
                       </Button>
                     </form>
                   </Card>
@@ -1006,17 +1221,19 @@ export default function CoursePlayerPage() {
             )}
           </div>
 
-          {/* Right RTL Sticky Syllabus Sidebar */}
+          {/* Sticky Syllabus Sidebar */}
           <aside className="order-2 lg:order-1 lg:col-span-4 space-y-4 lg:sticky lg:top-24 lg:self-start">
             <Card spotlight className="p-4 sm:p-5 space-y-4">
               <div className="flex items-center justify-between gap-3 border-b border-[#8CA2FF]/16 pb-3.5">
                 <div className="space-y-1 min-w-0">
                   <h2 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
                     <BookOpen className="h-4 w-4 text-[#8CA2FF]" />
-                    محتوى الكورس
+                    {t('player.lessonCurriculum')}
                   </h2>
                   <p className="text-xs text-[#A9B1E0] tabular-nums">
-                    مكتمل {formatNumber(completedCount)} من {formatNumber(allLessons.length)} دروس
+                    {isEn
+                      ? `Completed ${formatNumber(completedCount)} of ${formatNumber(allLessons.length)} lessons`
+                      : `مكتمل ${formatNumber(completedCount)} من ${formatNumber(allLessons.length)} دروس`}
                   </p>
                 </div>
                 <ProgressRingSvg
@@ -1037,7 +1254,9 @@ export default function CoursePlayerPage() {
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-extrabold text-[#EEF0FF] hover:bg-[#18266E]/45">
                       <span className="flex items-center gap-1.5 min-w-0 truncate tabular-nums">
                         <ChevronDown className="bosla-chevron h-3.5 w-3.5 text-[#8CA2FF] shrink-0" />
-                        <span className="truncate">{formatNumber(sIdx + 1)}. {sec.titleAr}</span>
+                        <span className="truncate">
+                          {formatNumber(sIdx + 1)}. {pick(sec, 'title').text}
+                        </span>
                       </span>
                       <span className="shrink-0 text-[11px] font-medium text-[#A9B1E0] tabular-nums">
                         {formatNumber(sec.lessons?.length ?? 0)}
@@ -1076,11 +1295,11 @@ export default function CoursePlayerPage() {
                               ) : (
                                 <Lock className="h-4 w-4 text-[#A9B1E0] shrink-0" />
                               )}
-                              <span className="truncate">{lesson.titleAr}</span>
+                              <span className="truncate">{pick(lesson, 'title').text}</span>
                             </span>
                             {lesson.isFreePreview && !data.access.allowed && (
                               <span className="shrink-0 text-[10px] font-bold text-[#77E2B5]">
-                                مجاني
+                                {isEn ? 'Free' : 'مجاني'}
                               </span>
                             )}
                           </button>
@@ -1105,7 +1324,7 @@ export default function CoursePlayerPage() {
                     }}
                   >
                     <PlayCircle className="h-4 w-4" />
-                    الدرس التالي
+                    {t('player.nextLesson')}
                   </Button>
                 </div>
               )}

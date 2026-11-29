@@ -1,0 +1,1040 @@
+import { z } from 'zod';
+import { sanitizeLiveEditorConfig, sanitizeLiveEditorHref, sanitizeLiveEditorString } from './audit-helpers';
+import {
+  type BoslaLiveThemeConfig,
+  type BoslaTypographyConfig,
+  resolveBoslaThemeConfig,
+  resolveBoslaTypographyConfig,
+} from './theme';
+
+export const LIVE_BUILTIN_SECTION_TYPES = [
+  'hero',
+  'courses',
+  'pricing',
+  'trainers',
+  'testimonials',
+  'partners',
+  'faq',
+  'contact',
+] as const;
+
+export const LIVE_CUSTOM_SECTION_TYPES = [
+  'text_block',
+  'media_text',
+  'gallery',
+  'video',
+  'cta',
+  'catalog_showcase',
+] as const;
+
+export const LIVE_SECTION_TYPES = [
+  ...LIVE_BUILTIN_SECTION_TYPES,
+  ...LIVE_CUSTOM_SECTION_TYPES,
+] as const;
+
+export type LiveSectionType = (typeof LIVE_SECTION_TYPES)[number];
+
+/** Legacy sections deliberately removed in BOSLA redesign — never resurrect automatically. */
+export const REMOVED_LEGACY_SECTION_IDS = new Set([
+  'storytelling',
+  'scene2',
+  'pillars',
+  'thesis',
+  'elevation',
+  'partner_apply',
+  'careers',
+]);
+
+export const LIVE_EDITOR_TEXT_LIMITS = {
+  badge: 80,
+  title: 120,
+  slogan: 140,
+  subtitle: 340,
+  body: 1600,
+  ctaLabel: 60,
+  shortLabel: 80,
+  navLabel: 50,
+  copyright: 200,
+  tagline: 180,
+  address: 200,
+} as const;
+
+export interface LiveSectionTemplateSpec {
+  type: LiveSectionType;
+  category: 'core' | 'editorial' | 'media' | 'catalog';
+  singleton: boolean;
+  canHide: boolean;
+  lockedReasonAr?: string;
+  lockedReasonEn?: string;
+  canDeleteAdded: boolean;
+  labelAr: string;
+  labelEn: string;
+  descriptionAr: string;
+  descriptionEn: string;
+  defaultData: Record<string, any>;
+}
+
+export interface LiveSectionInstance {
+  id: string;
+  type: LiveSectionType;
+  visible: boolean;
+  singleton: boolean;
+  lockedOrder?: boolean;
+  data: Record<string, any>;
+}
+
+export interface LiveSiteHeaderConfig {
+  brandNameAr: string;
+  brandNameEn: string;
+  primaryCtaLabelAr: string;
+  primaryCtaLabelEn: string;
+  primaryCtaHref: string;
+  loginLabelAr: string;
+  loginLabelEn: string;
+  navCoursesLabelAr: string;
+  navCoursesLabelEn: string;
+  navPricingLabelAr: string;
+  navPricingLabelEn: string;
+  navTrainersLabelAr: string;
+  navTrainersLabelEn: string;
+  navPartnersLabelAr: string;
+  navPartnersLabelEn: string;
+  navContactLabelAr: string;
+  navContactLabelEn: string;
+  navCareersLabelAr: string;
+  navCareersLabelEn: string;
+  announcementEnabled: boolean;
+  announcementAr: string;
+  announcementEn: string;
+}
+
+export interface LiveSiteFooterConfig {
+  copyrightAr: string;
+  copyrightEn: string;
+  taglineAr: string;
+  taglineEn: string;
+  portalLabelAr: string;
+  portalLabelEn: string;
+  exploreLabelAr: string;
+  exploreLabelEn: string;
+  policiesHeadingAr: string;
+  policiesHeadingEn: string;
+  verifyLabelAr: string;
+  verifyLabelEn: string;
+  verifyHref: string;
+  careersLabelAr: string;
+  careersLabelEn: string;
+  careersHref: string;
+  privacyLabelAr: string;
+  privacyLabelEn: string;
+  termsLabelAr: string;
+  termsLabelEn: string;
+  supportLabelAr: string;
+  supportLabelEn: string;
+  bottomNoteAr: string;
+  bottomNoteEn: string;
+}
+
+export interface LiveSiteLayoutConfig {
+  schemaVersion: number;
+  sectionOrder: string[];
+  deletedSectionIds: string[];
+  sections: LiveSectionInstance[];
+  header: LiveSiteHeaderConfig;
+  hero: {
+    visible: boolean;
+    badgeAr: string;
+    badgeEn: string;
+    titleAr: string;
+    titleEn: string;
+    sloganAr: string;
+    sloganEn: string;
+    subtitleAr: string;
+    subtitleEn: string;
+    primaryCtaLabelAr: string;
+    primaryCtaLabelEn: string;
+    primaryCtaHref: string;
+    secondaryCtaLabelAr: string;
+    secondaryCtaLabelEn: string;
+    secondaryCtaHref: string;
+    scrollHintAr: string;
+    scrollHintEn: string;
+    backgroundDesktopUrl: string;
+    backgroundMobileUrl: string;
+    heroImage1Url: string;
+    heroImage2Url: string;
+    heroVideoDesktopUrl: string;
+    heroVideoMobileUrl: string;
+    posterAltAr: string;
+    posterAltEn: string;
+    fitMode: 'cover' | 'contain';
+    focalX: number;
+    focalY: number;
+  };
+  courses: {
+    visible: boolean;
+    badgeAr: string;
+    badgeEn: string;
+    titleAr: string;
+    titleEn: string;
+    subtitleAr: string;
+    subtitleEn: string;
+    coursesTabAr: string;
+    coursesTabEn: string;
+    pathsTabAr: string;
+    pathsTabEn: string;
+    diplomasTabAr: string;
+    diplomasTabEn: string;
+    ctaLabelAr: string;
+    ctaLabelEn: string;
+    selectedCourseIds: string[];
+  };
+  pricing: {
+    visible: boolean;
+    badgeAr: string;
+    badgeEn: string;
+    titleAr: string;
+    titleEn: string;
+    subtitleAr: string;
+    subtitleEn: string;
+    featuredBadgeAr: string;
+    featuredBadgeEn: string;
+    ctaLabelAr: string;
+    ctaLabelEn: string;
+    featuredPlanId: string;
+    orderedPlanIds: string[];
+  };
+  trainers: {
+    visible: boolean;
+    badgeAr: string;
+    badgeEn: string;
+    titleAr: string;
+    titleEn: string;
+    subtitleAr: string;
+    subtitleEn: string;
+    selectedInstructorIds: string[];
+    autoSpeedSeconds: number;
+  };
+  testimonials: {
+    visible: boolean;
+    badgeAr: string;
+    badgeEn: string;
+    titleAr: string;
+    titleEn: string;
+    subtitleAr: string;
+    subtitleEn: string;
+  };
+  partners: {
+    visible: boolean;
+    badgeAr: string;
+    badgeEn: string;
+    titleAr: string;
+    titleEn: string;
+    subtitleAr: string;
+    subtitleEn: string;
+    ctaLabelAr: string;
+    ctaLabelEn: string;
+    ctaHref: string;
+  };
+  careers: {
+    visible: boolean;
+    titleAr: string;
+    titleEn: string;
+    subtitleAr: string;
+    subtitleEn: string;
+    navLabelAr: string;
+    navLabelEn: string;
+  };
+  faq: {
+    visible: boolean;
+    badgeAr: string;
+    badgeEn: string;
+    titleAr: string;
+    titleEn: string;
+    subtitleAr: string;
+    subtitleEn: string;
+  };
+  social: {
+    facebookUrl: string;
+    youtubeUrl: string;
+    linkedinUrl: string;
+    instagramUrl: string;
+    xUrl: string;
+  };
+  contact: {
+    visible: boolean;
+    badgeAr: string;
+    badgeEn: string;
+    titleAr: string;
+    titleEn: string;
+    subtitleAr: string;
+    subtitleEn: string;
+    whatsappLabelAr: string;
+    whatsappLabelEn: string;
+    emailLabelAr: string;
+    emailLabelEn: string;
+    phoneLabelAr: string;
+    phoneLabelEn: string;
+    addressLabelAr: string;
+    addressLabelEn: string;
+    whatsapp: string;
+    email: string;
+    phone: string;
+    addressAr: string;
+    addressEn: string;
+    portalCtaTitleAr: string;
+    portalCtaTitleEn: string;
+    portalCtaSubtitleAr: string;
+    portalCtaSubtitleEn: string;
+    portalCtaButtonAr: string;
+    portalCtaButtonEn: string;
+  };
+  footer: LiveSiteFooterConfig;
+  typography: BoslaTypographyConfig;
+  theme: BoslaLiveThemeConfig;
+  seo?: {
+    titleAr?: string;
+    titleEn?: string;
+    descriptionAr?: string;
+    descriptionEn?: string;
+  };
+  pageHero?: {
+    badgeAr?: string;
+    badgeEn?: string;
+    titleAr?: string;
+    titleEn?: string;
+    subtitleAr?: string;
+    subtitleEn?: string;
+    primaryCtaLabelAr?: string;
+    primaryCtaLabelEn?: string;
+    primaryCtaHref?: string;
+    imageUrl?: string;
+    altAr?: string;
+    altEn?: string;
+  };
+  textOverrides?: Record<string, string>;
+  sharedTextOverrides?: Record<string, string>;
+  pageOverrides: Record<
+    string,
+    {
+      titleAr?: string;
+      titleEn?: string;
+      subtitleAr?: string;
+      subtitleEn?: string;
+      badgeAr?: string;
+      badgeEn?: string;
+      ctaLabelAr?: string;
+      ctaLabelEn?: string;
+      ctaHref?: string;
+    }
+  >;
+}
+
+export const LIVE_EDITOR_SHARED_PAGE_KEY = '__shared__';
+
+export const LIVE_EDITOR_PAGE_LABELS: Readonly<
+  Record<string, { labelAr: string; labelEn: string }>
+> = {
+  home: { labelAr: 'الصفحة الرئيسية', labelEn: 'Homepage' },
+  courses: { labelAr: 'كتالوج الكورسات', labelEn: 'Courses Catalog' },
+  'course-detail': { labelAr: 'تفاصيل الكورس', labelEn: 'Course Detail' },
+  'learning-paths': { labelAr: 'المسارات التعليمية', labelEn: 'Learning Paths' },
+  'learning-path-detail': { labelAr: 'تفاصيل المسار', labelEn: 'Learning Path Detail' },
+  diplomas: { labelAr: 'الدبلومات المعتمدة', labelEn: 'Accredited Diplomas' },
+  'diploma-detail': { labelAr: 'تفاصيل الدبلومة', labelEn: 'Diploma Detail' },
+  pricing: { labelAr: 'الباقات والأسعار', labelEn: 'Pricing & Plans' },
+  events: { labelAr: 'الفعاليات الحضورية', labelEn: 'Offline Events' },
+  'event-detail': { labelAr: 'تفاصيل الفعالية', labelEn: 'Event Detail' },
+  instructors: { labelAr: 'المدربون والخبراء', labelEn: 'Instructors' },
+  'instructor-profile': { labelAr: 'ملف المدرب', labelEn: 'Instructor Profile' },
+  partners: { labelAr: 'شركاء النجاح', labelEn: 'Success Partners' },
+  'partner-apply': { labelAr: 'طلب شراكة', labelEn: 'Partner Application' },
+  careers: { labelAr: 'الوظائف والفرص', labelEn: 'Careers' },
+  'career-detail': { labelAr: 'تفاصيل الوظيفة', labelEn: 'Career Vacancy Detail' },
+  about: { labelAr: 'عن الأكاديمية', labelEn: 'About BOSLA' },
+  contact: { labelAr: 'تواصل معنا', labelEn: 'Contact Us' },
+  privacy: { labelAr: 'سياسة الخصوصية', labelEn: 'Privacy Policy' },
+  terms: { labelAr: 'الشروط والأحكام', labelEn: 'Terms of Service' },
+  'certificates-verify': { labelAr: 'التحقق من الشهادات', labelEn: 'Certificate Verification' },
+  cart: { labelAr: 'سلة المشتريات', labelEn: 'Shopping Cart' },
+  community: { labelAr: 'المجتمع والنقاشات', labelEn: 'Community' },
+  'course-community': { labelAr: 'مجتمع الكورس', labelEn: 'Course Community' },
+  login: { labelAr: 'تسجيل الدخول', labelEn: 'Sign In' },
+  register: { labelAr: 'إنشاء حساب', labelEn: 'Create Account' },
+  recovery: { labelAr: 'استرداد الحساب', labelEn: 'Account Recovery' },
+  student: { labelAr: 'بوابة المتدرب', labelEn: 'Student Portal' },
+  'student-settings': { labelAr: 'إعدادات المتدرب', labelEn: 'Student Settings' },
+  instructor: { labelAr: 'بوابة المدرب', labelEn: 'Instructor Portal' },
+  'instructor-courses': { labelAr: 'كورسات المدرب', labelEn: 'Instructor Courses' },
+  'instructor-videos': { labelAr: 'مكتبة فيديو المدرب', labelEn: 'Instructor Videos' },
+  seller: { labelAr: 'بوابة المسوق', labelEn: 'Affiliate Portal' },
+  org: { labelAr: 'بوابة المؤسسة', labelEn: 'Enterprise Portal' },
+  support: { labelAr: 'مركز الدعم', labelEn: 'Support Desk' },
+  notifications: { labelAr: 'مركز الإشعارات', labelEn: 'Notifications' },
+  'learn-player': { labelAr: 'مشغل الدروس', labelEn: 'Lesson Player' },
+  'referral-landing': { labelAr: 'صفحة الإحالة', labelEn: 'Referral Landing' },
+  admin: { labelAr: 'لوحة الإدارة', labelEn: 'Admin Console' },
+};
+
+export function normalizeLiveEditorPageKey(raw?: string | null): string {
+  const clean = (raw || '')
+    .split(/[?#]/)[0]
+    .trim()
+    .replace(/^\/+|\/+$/g, '')
+    .toLowerCase();
+  if (!clean || clean === 'home') return 'home';
+  if (clean === LIVE_EDITOR_SHARED_PAGE_KEY) return LIVE_EDITOR_SHARED_PAGE_KEY;
+  if (/^courses\/[^/]+\/community$/.test(clean)) return 'course-community';
+  if (/^courses\/[^/]+$/.test(clean)) return 'course-detail';
+  if (/^learning-paths\/[^/]+$/.test(clean)) return 'learning-path-detail';
+  if (/^diplomas\/[^/]+$/.test(clean)) return 'diploma-detail';
+  if (/^events\/[^/]+$/.test(clean)) return 'event-detail';
+  if (/^careers\/[^/]+$/.test(clean)) return 'career-detail';
+  if (/^instructors\/[^/]+$/.test(clean)) return 'instructor-profile';
+  if (/^learn\/[^/]+$/.test(clean)) return 'learn-player';
+  if (/^r\/[^/]+$/.test(clean)) return 'referral-landing';
+  if (clean === 'certificates/verify') return 'certificates-verify';
+  if (clean === 'student/settings') return 'student-settings';
+  if (clean === 'instructor/courses') return 'instructor-courses';
+  if (clean === 'instructor/videos') return 'instructor-videos';
+  if (clean.startsWith('admin')) return 'admin';
+  const slug = clean.replace(/\//g, '-').replace(/[^a-z0-9_-]/g, '');
+  if (slug.length >= 2 && slug.length <= 80) return slug;
+  return 'home';
+}
+
+export function getLiveEditorPageLabel(pageKey: string, locale: 'ar' | 'en' = 'ar'): string {
+  const normalized = normalizeLiveEditorPageKey(pageKey);
+  const meta = LIVE_EDITOR_PAGE_LABELS[normalized];
+  if (meta) return locale === 'en' ? meta.labelEn : meta.labelAr;
+  return normalized;
+}
+
+export const LIVE_SECTION_TEMPLATE_REGISTRY: Readonly<
+  Record<LiveSectionType, LiveSectionTemplateSpec>
+> = {
+  hero: {
+    type: 'hero',
+    category: 'core',
+    singleton: true,
+    canHide: false,
+    lockedReasonAr: 'قسم أساسي إلزامي: يدير بوابة الدخول المتحركة (GSAP ScrollTrigger) وأول شاشة على الرئيسية.',
+    lockedReasonEn: 'Required core stage: anchors the primary entrance animation (GSAP ScrollTrigger) above the fold.',
+    canDeleteAdded: false,
+    labelAr: 'واجهة الافتتاح وفيديو السكرول (Hero)',
+    labelEn: 'Scroll-Driven Hero Entrance',
+    descriptionAr: 'قسم فريد مرتبط بحركة فتح البوابة والـ GSAP ScrollTrigger — لا يمكن إخفاؤه أو تكراره.',
+    descriptionEn: 'Unique portal stage pinned with scroll video choreography; cannot be hidden or duplicated.',
+    defaultData: {},
+  },
+  courses: {
+    type: 'courses',
+    category: 'catalog',
+    singleton: false,
+    canHide: true,
+    canDeleteAdded: false,
+    labelAr: 'الكورسات والمسارات والدبلومات',
+    labelEn: 'Courses, Paths & Diplomas Showcase',
+    descriptionAr: 'يقرأ البرامج المعتمدة وأسعارها الحقيقية مباشرة من قاعدة البيانات.',
+    descriptionEn: 'Reads published programs and authentic pricing directly from the catalog database.',
+    defaultData: {
+      badgeAr: 'الكتالوج التعليمي',
+      badgeEn: 'Accredited Catalog',
+      titleAr: 'البرامج والكورسات التطبيقية المعتمدة',
+      titleEn: 'Applied Courses, Paths & Diplomas',
+      subtitleAr:
+        'مناهج تطبيقية منشورة ومعتمدة من خبراء الميدان في الدواجن والطب البيطري والتغذية والأجريبيزنس.',
+      subtitleEn:
+        'Field-tested programs across poultry production, veterinary diagnostics, nutrition, and agribusiness.',
+    },
+  },
+  pricing: {
+    type: 'pricing',
+    category: 'catalog',
+    singleton: true,
+    canHide: true,
+    canDeleteAdded: false,
+    labelAr: 'باقات العضوية والأسعار',
+    labelEn: 'Membership Plans & Pricing',
+    descriptionAr: 'يقرأ باقات العضوية الرسمية وأسعارها بالجنيه من قاعدة البيانات.',
+    descriptionEn: 'Displays live membership tiers and database-governed EGP pricing.',
+    defaultData: {
+      badgeAr: 'العضوية الشاملة',
+      badgeEn: 'Membership Plans',
+      titleAr: 'الباقات والأسعار',
+      titleEn: 'Plans & Pricing',
+      subtitleAr: 'اختر باقة العضوية المناسبة لمسارك المهني مع وصول كامل للكورسات المشمولة.',
+      subtitleEn: 'Select the membership plan tailored to your veterinary or agribusiness career.',
+    },
+  },
+  trainers: {
+    type: 'trainers',
+    category: 'catalog',
+    singleton: false,
+    canHide: true,
+    canDeleteAdded: false,
+    labelAr: 'نخبة المدربين وخبراء الميدان',
+    labelEn: 'Instructors & Field Experts',
+    descriptionAr: 'يعرض سجل المدربين المعتمدين للعرض على الرئيسية.',
+    descriptionEn: 'Renders verified homepage instructor profiles from the faculty directory.',
+    defaultData: {
+      badgeAr: 'الهيئة التدريبية',
+      badgeEn: 'Expert Faculty',
+      titleAr: 'نخبة المدربين وخبراء الميدان',
+      titleEn: 'Field Instructors & Advisors',
+      subtitleAr: 'تعلّم مباشرة من استشاريين وقيادات تشغيلية يقودون مواقع الإنتاج والأجريبيزنس.',
+      subtitleEn: 'Learn directly from practicing consultants and operational leaders.',
+    },
+  },
+  testimonials: {
+    type: 'testimonials',
+    category: 'editorial',
+    singleton: false,
+    canHide: true,
+    canDeleteAdded: false,
+    labelAr: 'آراء وتجارب المتدربين',
+    labelEn: 'Student Testimonials',
+    descriptionAr: 'آراء وتجارب الخريجين في الميدان مع إمكانية تكراره بقسم مخصص.',
+    descriptionEn: 'Verified alumni stories and field outcomes; duplicable with custom highlights.',
+    defaultData: {
+      badgeAr: 'أثر حقيقي',
+      badgeEn: 'Graduate Impact',
+      titleAr: 'تجارب المتدربين وخريجي بوصلة',
+      titleEn: 'Graduate Experiences',
+      subtitleAr: 'آراء حقيقية لخريجين طبقوا مناهج الأكاديمية في مواقع عملهم.',
+      subtitleEn: 'Authentic stories from trainees applying BOSLA protocols in the field.',
+      customItems: [],
+    },
+  },
+  partners: {
+    type: 'partners',
+    category: 'editorial',
+    singleton: false,
+    canHide: true,
+    canDeleteAdded: false,
+    labelAr: 'شركاء النجاح والأعمال',
+    labelEn: 'Success Partners',
+    descriptionAr: 'شركاء التدريب والقطاع البيطري والزراعي مع زر الانضمام كشريك.',
+    descriptionEn: 'Corporate training partners showcase with customizable Join as Partner CTA.',
+    defaultData: {
+      badgeAr: 'شراكات القطاع',
+      badgeEn: 'Industry Partners',
+      titleAr: 'شركاؤنا في التدريب وقطاع الأعمال',
+      titleEn: 'Training & Agribusiness Partners',
+      subtitleAr: 'مؤسسات وشركات رائدة تثق في مخرجات بوصلة التطبيقية.',
+      subtitleEn: 'Leading organizations trusting BOSLA’s field-ready talent pipeline.',
+      ctaLabelAr: 'انضم كشريك نجاح',
+      ctaLabelEn: 'Become a Success Partner',
+      ctaHref: '/partner-apply',
+    },
+  },
+  faq: {
+    type: 'faq',
+    category: 'editorial',
+    singleton: false,
+    canHide: true,
+    canDeleteAdded: false,
+    labelAr: 'الأسئلة الشائعة',
+    labelEn: 'Frequently Asked Questions',
+    descriptionAr: 'أسئلة وأجوبة مرنة بالعربية والإنجليزية (من السجل العام أو مخصصة لهذا القسم).',
+    descriptionEn: 'Collapsible Q&A items sourced from CMS FAQs or custom per-section questions.',
+    defaultData: {
+      badgeAr: 'استفسارات متكررة',
+      badgeEn: 'FAQ',
+      titleAr: 'الأسئلة الشائعة',
+      titleEn: 'Frequently Asked Questions',
+      subtitleAr: 'إجابات واضحة حول نظام الدراسة والشهادات والاشتراكات.',
+      subtitleEn: 'Clear answers about curriculum structure, certificates, and memberships.',
+      items: [],
+    },
+  },
+  contact: {
+    type: 'contact',
+    category: 'core',
+    singleton: true,
+    canHide: true,
+    canDeleteAdded: false,
+    labelAr: 'قنوات التواصل والدخول المباشر',
+    labelEn: 'Contact & Portal Access',
+    descriptionAr: 'بيانات التواصل الرسمية وروابط البوابات الرئيسية.',
+    descriptionEn: 'Official contact channels and quick portal access band.',
+    defaultData: {},
+  },
+  text_block: {
+    type: 'text_block',
+    category: 'editorial',
+    singleton: false,
+    canHide: true,
+    canDeleteAdded: true,
+    labelAr: 'عنوان ونص تحريري',
+    labelEn: 'Editorial Heading & Text',
+    descriptionAr: 'قسم نظيف يحتوي شارة، عنوان، فقرة وصفية، وزر اختياري.',
+    descriptionEn: 'Clean editorial block with badge, heading, multi-line body copy, and optional CTA.',
+    defaultData: {
+      badgeAr: 'رؤية أكاديمية',
+      badgeEn: 'Academy Note',
+      titleAr: 'من المعرفة إلى التطبيق الفوري',
+      titleEn: 'From Theory to Field Execution',
+      subtitleAr: 'منهجية تطبيقية متدرجة مصممة لبيئات العمل البيطرية والزراعية الحديثة.',
+      subtitleEn: 'A structured applied methodology tailored to modern veterinary and agribusiness teams.',
+      bodyAr:
+        'نربط بين التشخيص الميداني، اقتصاديات التشغيل، وبرامج التأهيل المعتمدة لرفع كفاءة الكوادر والمنشآت.',
+      bodyEn:
+        'We connect field diagnostics, farm economics, and accredited training to elevate operational readiness.',
+      ctaLabelAr: 'استعرض البرامج',
+      ctaLabelEn: 'Explore Programs',
+      ctaHref: '/courses',
+      align: 'start',
+    },
+  },
+  media_text: {
+    type: 'media_text',
+    category: 'media',
+    singleton: false,
+    canHide: true,
+    canDeleteAdded: true,
+    labelAr: 'صورة ونص تفاعلي',
+    labelEn: 'Image & Story Split',
+    descriptionAr: 'تخطيط ثنائي العمود يجمع صورة عالية الجودة مع عنوان ونص وزر.',
+    descriptionEn: 'Balanced two-column showcase pairing an academy image with editorial copy and CTA.',
+    defaultData: {
+      badgeAr: 'تأهيل ميداني',
+      badgeEn: 'Field Training',
+      titleAr: 'تدريب عملي داخل بيئات الإنتاج الحقيقية',
+      titleEn: 'Practical Training Inside Production Environments',
+      bodyAr:
+        'برامج مصممة لتقليص الفجوة بين الدراسة الأكاديمية ومتطلبات الإدارة والتشغيل اليومي.',
+      bodyEn:
+        'Designed to close the gap between academic study and real-world operational leadership.',
+      imageUrl: '/images/homepage-threshold/hero-scene1-desktop.webp',
+      altAr: 'فريق متدربي أكاديمية بوصلة في الموقع الميداني',
+      altEn: 'BOSLA Academy trainees on site',
+      imageSide: 'end',
+      ctaLabelAr: 'ابدأ التعلم',
+      ctaLabelEn: 'Start Learning',
+      ctaHref: '/courses',
+    },
+  },
+  gallery: {
+    type: 'gallery',
+    category: 'media',
+    singleton: false,
+    canHide: true,
+    canDeleteAdded: true,
+    labelAr: 'معرض صور ميداني',
+    labelEn: 'Media Gallery',
+    descriptionAr: 'شبكة صور متناسقة بأبعاد موحدة مع تسميات اختيارية.',
+    descriptionEn: 'Responsive 3-column photo grid with optional bilingual captions.',
+    defaultData: {
+      badgeAr: 'من الميدان',
+      badgeEn: 'Field Gallery',
+      titleAr: 'لقطات من مواقع التدريب والتطبيق',
+      titleEn: 'Inside BOSLA Field & Lab Sessions',
+      subtitleAr: 'تغطية مرئية لأنشطة المختبر، العنابر، والتخطيط التشغيلي.',
+      subtitleEn: 'Snapshots from diagnostics labs, production halls, and farm planning.',
+      items: [
+        {
+          imageUrl: '/images/homepage-threshold/scene2-lab-core.webp',
+          captionAr: 'معمل التشخيص وضبط الجودة',
+          captionEn: 'Diagnostics & Quality Lab',
+        },
+        {
+          imageUrl: '/images/homepage-threshold/scene3-poultry-hall.webp',
+          captionAr: 'هندسة العنابر والإنتاج الداجني',
+          captionEn: 'Poultry House Engineering',
+        },
+        {
+          imageUrl: '/images/homepage-threshold/scene6-command-bridge.webp',
+          captionAr: 'إدارة المنشآت والتخطيط التجاري',
+          captionEn: 'Agribusiness Management',
+        },
+      ],
+    },
+  },
+  video: {
+    type: 'video',
+    category: 'media',
+    singleton: false,
+    canHide: true,
+    canDeleteAdded: true,
+    labelAr: 'عرض فيديو تعريفي',
+    labelEn: 'Featured Video Block',
+    descriptionAr: 'قسم فيديو ترويجي أو تعريفي مع صورة غلاف آمنة وخيار التشغيل المرن.',
+    descriptionEn: 'Promotional or walkthrough video block with poster fallback and reduced-motion support.',
+    defaultData: {
+      badgeAr: 'نظرة عن قرب',
+      badgeEn: 'Inside BOSLA',
+      titleAr: 'جولة داخل تجربة الدراسة في بوصلة',
+      titleEn: 'Inside the BOSLA Learning Experience',
+      subtitleAr: 'تعرّف على بيئة التعلم الميدانية وكيفية متابعة تقدمك وشهاداتك.',
+      subtitleEn: 'See how field video modules, labs, and verified credentials work together.',
+      videoUrl: '/videos/bosla-door-hero-desktop.mp4',
+      posterUrl: '/images/homepage/bosla-door-poster-desktop.webp',
+      ctaLabelAr: 'ابدأ رحلتك الآن',
+      ctaLabelEn: 'Start Your Journey',
+      ctaHref: '/register',
+    },
+  },
+  cta: {
+    type: 'cta',
+    category: 'editorial',
+    singleton: false,
+    canHide: true,
+    canDeleteAdded: true,
+    labelAr: 'دعوة لاتخاذ إجراء (CTA)',
+    labelEn: 'Call To Action Banner',
+    descriptionAr: 'شريط تركيز مباشر لحث الزائر على التسجيل أو استعراض الباقات.',
+    descriptionEn: 'Focused conversion banner with dual primary and secondary CTAs.',
+    defaultData: {
+      badgeAr: 'خطوتك التالية',
+      badgeEn: 'Next Step',
+      titleAr: 'جاهز لبدء مسارك المهني مع بوصلة؟',
+      titleEn: 'Ready to Advance Your Career with BOSLA?',
+      subtitleAr: 'انضم الآن وابدأ بالكورسات التأسيسية المعتمدة أو اختر باقة العضوية الشاملة.',
+      subtitleEn: 'Join today with accredited foundation courses or an all-access membership.',
+      primaryLabelAr: 'إنشاء حساب',
+      primaryLabelEn: 'Create Account',
+      primaryHref: '/register',
+      secondaryLabelAr: 'تصفح الباقات',
+      secondaryLabelEn: 'View Pricing',
+      secondaryHref: '/pricing',
+    },
+  },
+  catalog_showcase: {
+    type: 'catalog_showcase',
+    category: 'catalog',
+    singleton: false,
+    canHide: true,
+    canDeleteAdded: true,
+    labelAr: 'عرض محتوى الكتالوج (مختار)',
+    labelEn: 'Curated Catalog Block',
+    descriptionAr: 'يعرض الكورسات أو المسارات أو الدبلومات الحقيقية من قاعدة البيانات دون أسعار وهمية.',
+    descriptionEn: 'Renders filtered courses, paths, or diplomas straight from live DB sources.',
+    defaultData: {
+      badgeAr: 'مختارات الأكاديمية',
+      badgeEn: 'Curated Programs',
+      titleAr: 'مسارات ودبلومات موصى بها',
+      titleEn: 'Recommended Tracks & Diplomas',
+      subtitleAr: 'محتوى فعلي محدث بالأسعار والتفاصيل المعتمدة من لوحة الإدارة.',
+      subtitleEn: 'Live published catalog entries synchronized directly with admin pricing.',
+      sourceType: 'all', // 'all' | 'courses' | 'paths' | 'diplomas'
+      maxItems: 6,
+      ctaLabelAr: 'عرض كل البرامج',
+      ctaLabelEn: 'View All Programs',
+      ctaHref: '/courses',
+    },
+  },
+};
+
+export const liveSectionInstanceSchema = z.object({
+  id: z.string().trim().min(2).max(80).regex(/^[a-zA-Z0-9_-]+$/),
+  type: z.enum(LIVE_SECTION_TYPES),
+  visible: z.boolean().default(true),
+  singleton: z.boolean().default(false),
+  lockedOrder: z.boolean().optional(),
+  data: z.record(z.string(), z.unknown()).default({}),
+});
+
+export function isSingletonSectionType(type: LiveSectionType): boolean {
+  return LIVE_SECTION_TEMPLATE_REGISTRY[type]?.singleton ?? false;
+}
+
+export function createNewSectionInstance(
+  type: LiveSectionType,
+  existingSections: readonly LiveSectionInstance[],
+  customSuffix?: string,
+): LiveSectionInstance | null {
+  const spec = LIVE_SECTION_TEMPLATE_REGISTRY[type];
+  if (!spec) return null;
+  if (spec.singleton && existingSections.some((s) => s.type === type)) {
+    return null;
+  }
+  const suffix =
+    customSuffix ||
+    `${Date.now().toString(36).slice(-4)}${Math.random().toString(36).slice(2, 5)}`;
+  const id = `${type}_${suffix}`.slice(0, 64);
+  return {
+    id,
+    type,
+    visible: true,
+    singleton: spec.singleton,
+    data: JSON.parse(JSON.stringify(spec.defaultData)),
+  };
+}
+
+export const DEFAULT_BUILTIN_SECTION_ORDER: readonly string[] = [
+  'hero',
+  'courses',
+  'pricing',
+  'trainers',
+  'testimonials',
+  'partners',
+  'faq',
+  'contact',
+];
+
+function trimToLimit(value: unknown, limit: number): string {
+  if (typeof value !== 'string') return '';
+  const clean = sanitizeLiveEditorString(value);
+  return clean.length > limit ? clean.slice(0, limit) : clean;
+}
+
+function defaultBuiltinInstance(
+  id: string,
+  base: LiveSiteLayoutConfig,
+  visibilityOverrides?: Record<string, boolean>,
+): LiveSectionInstance {
+  const type = (LIVE_BUILTIN_SECTION_TYPES as readonly string[]).includes(id)
+    ? (id as LiveSectionType)
+    : 'text_block';
+  const visMap: Record<string, boolean> = {
+    hero: visibilityOverrides?.hero ?? base.hero?.visible ?? true,
+    courses:
+      visibilityOverrides?.courses !== undefined
+        ? Boolean(visibilityOverrides.courses)
+        : (base.courses?.visible ?? true),
+    pricing:
+      visibilityOverrides?.memberships !== undefined
+        ? Boolean(visibilityOverrides.memberships)
+        : (base.pricing?.visible ?? true),
+    trainers:
+      visibilityOverrides?.instructors !== undefined
+        ? Boolean(visibilityOverrides.instructors)
+        : (base.trainers?.visible ?? true),
+    testimonials:
+      visibilityOverrides?.testimonials !== undefined
+        ? Boolean(visibilityOverrides.testimonials)
+        : (base.testimonials?.visible ?? true),
+    partners:
+      visibilityOverrides?.partners !== undefined
+        ? Boolean(visibilityOverrides.partners)
+        : (base.partners?.visible ?? true),
+    faq:
+      visibilityOverrides?.faqs !== undefined
+        ? Boolean(visibilityOverrides.faqs)
+        : (base.faq?.visible ?? true),
+    contact:
+      visibilityOverrides?.footerCta !== undefined
+        ? Boolean(visibilityOverrides.footerCta)
+        : (base.contact?.visible ?? true),
+  };
+  return {
+    id,
+    type,
+    visible: specLockedVisible(type) ? true : visMap[id] ?? true,
+    singleton: isSingletonSectionType(type),
+    data: {},
+  };
+}
+
+function specLockedVisible(type: LiveSectionType): boolean {
+  const spec = LIVE_SECTION_TEMPLATE_REGISTRY[type];
+  return Boolean(spec && !spec.canHide);
+}
+
+export function buildCanonicalSectionsFromLayout(
+  config: LiveSiteLayoutConfig,
+  rawSectionsInput?: unknown,
+  visibilityOverrides?: Record<string, boolean>,
+): LiveSectionInstance[] {
+  const deletedSet = new Set(
+    Array.isArray(config.deletedSectionIds) ? config.deletedSectionIds : [],
+  );
+  const out: LiveSectionInstance[] = [];
+  const seenIds = new Set<string>();
+  const resolvedSectionsInput =
+    rawSectionsInput !== undefined ? rawSectionsInput : config?.sections;
+
+  if (Array.isArray(resolvedSectionsInput) && resolvedSectionsInput.length > 0) {
+    for (const item of resolvedSectionsInput) {
+      const parsed = liveSectionInstanceSchema.safeParse(item);
+      if (!parsed.success) continue;
+      const inst = parsed.data;
+      if (REMOVED_LEGACY_SECTION_IDS.has(inst.id) || deletedSet.has(inst.id)) continue;
+      if (seenIds.has(inst.id)) continue;
+      if (isSingletonSectionType(inst.type) && out.some((s) => s.type === inst.type)) {
+        continue;
+      }
+      seenIds.add(inst.id);
+      out.push({
+        id: inst.id,
+        type: inst.type,
+        visible: specLockedVisible(inst.type) ? true : Boolean(inst.visible),
+        singleton: isSingletonSectionType(inst.type),
+        lockedOrder: inst.lockedOrder,
+        data: sanitizeLiveEditorConfig(inst.data ?? {}),
+      });
+    }
+  } else {
+    const rawOrder = Array.isArray(config.sectionOrder)
+      ? config.sectionOrder
+      : [...DEFAULT_BUILTIN_SECTION_ORDER];
+    for (const key of rawOrder) {
+      if (typeof key !== 'string') continue;
+      if (REMOVED_LEGACY_SECTION_IDS.has(key) || deletedSet.has(key)) continue;
+      if (seenIds.has(key)) continue;
+      if (!(LIVE_BUILTIN_SECTION_TYPES as readonly string[]).includes(key)) continue;
+      seenIds.add(key);
+      out.push(defaultBuiltinInstance(key, config, visibilityOverrides));
+    }
+  }
+
+  // Ensure built-ins not explicitly deleted remain accessible in order unless deleted by Admin
+  for (const coreId of DEFAULT_BUILTIN_SECTION_ORDER) {
+    if (deletedSet.has(coreId) || seenIds.has(coreId)) continue;
+    seenIds.add(coreId);
+    out.push(defaultBuiltinInstance(coreId, config, visibilityOverrides));
+  }
+
+  return out;
+}
+
+export function applyTextLimitsToLayout(cfg: LiveSiteLayoutConfig): LiveSiteLayoutConfig {
+  cfg.header.brandNameAr = trimToLimit(cfg.header.brandNameAr, LIVE_EDITOR_TEXT_LIMITS.shortLabel);
+  cfg.header.brandNameEn = trimToLimit(cfg.header.brandNameEn, LIVE_EDITOR_TEXT_LIMITS.shortLabel);
+  cfg.header.primaryCtaLabelAr = trimToLimit(
+    cfg.header.primaryCtaLabelAr,
+    LIVE_EDITOR_TEXT_LIMITS.ctaLabel,
+  );
+  cfg.header.primaryCtaLabelEn = trimToLimit(
+    cfg.header.primaryCtaLabelEn,
+    LIVE_EDITOR_TEXT_LIMITS.ctaLabel,
+  );
+  cfg.header.primaryCtaHref = sanitizeLiveEditorHref(cfg.header.primaryCtaHref);
+  cfg.hero.badgeAr = trimToLimit(cfg.hero.badgeAr, LIVE_EDITOR_TEXT_LIMITS.badge);
+  cfg.hero.badgeEn = trimToLimit(cfg.hero.badgeEn, LIVE_EDITOR_TEXT_LIMITS.badge);
+  cfg.hero.titleAr = trimToLimit(cfg.hero.titleAr, LIVE_EDITOR_TEXT_LIMITS.title);
+  cfg.hero.titleEn = trimToLimit(cfg.hero.titleEn, LIVE_EDITOR_TEXT_LIMITS.title);
+  cfg.hero.sloganAr = trimToLimit(cfg.hero.sloganAr, LIVE_EDITOR_TEXT_LIMITS.slogan);
+  cfg.hero.sloganEn = trimToLimit(cfg.hero.sloganEn, LIVE_EDITOR_TEXT_LIMITS.slogan);
+  cfg.hero.subtitleAr = trimToLimit(cfg.hero.subtitleAr, LIVE_EDITOR_TEXT_LIMITS.subtitle);
+  cfg.hero.subtitleEn = trimToLimit(cfg.hero.subtitleEn, LIVE_EDITOR_TEXT_LIMITS.subtitle);
+  cfg.footer.copyrightAr = trimToLimit(cfg.footer.copyrightAr, LIVE_EDITOR_TEXT_LIMITS.copyright);
+  cfg.footer.copyrightEn = trimToLimit(cfg.footer.copyrightEn, LIVE_EDITOR_TEXT_LIMITS.copyright);
+  cfg.typography = resolveBoslaTypographyConfig(cfg.typography);
+  cfg.theme = resolveBoslaThemeConfig(cfg.theme);
+  if (cfg.seo) {
+    cfg.seo = {
+      titleAr: trimToLimit(cfg.seo.titleAr, 160),
+      titleEn: trimToLimit(cfg.seo.titleEn, 160),
+      descriptionAr: trimToLimit(cfg.seo.descriptionAr, 340),
+      descriptionEn: trimToLimit(cfg.seo.descriptionEn, 340),
+    };
+  }
+  if (cfg.pageHero) {
+    cfg.pageHero = {
+      badgeAr: trimToLimit(cfg.pageHero.badgeAr, LIVE_EDITOR_TEXT_LIMITS.badge),
+      badgeEn: trimToLimit(cfg.pageHero.badgeEn, LIVE_EDITOR_TEXT_LIMITS.badge),
+      titleAr: trimToLimit(cfg.pageHero.titleAr, LIVE_EDITOR_TEXT_LIMITS.title),
+      titleEn: trimToLimit(cfg.pageHero.titleEn, LIVE_EDITOR_TEXT_LIMITS.title),
+      subtitleAr: trimToLimit(cfg.pageHero.subtitleAr, LIVE_EDITOR_TEXT_LIMITS.subtitle),
+      subtitleEn: trimToLimit(cfg.pageHero.subtitleEn, LIVE_EDITOR_TEXT_LIMITS.subtitle),
+      primaryCtaLabelAr: trimToLimit(
+        cfg.pageHero.primaryCtaLabelAr,
+        LIVE_EDITOR_TEXT_LIMITS.ctaLabel,
+      ),
+      primaryCtaLabelEn: trimToLimit(
+        cfg.pageHero.primaryCtaLabelEn,
+        LIVE_EDITOR_TEXT_LIMITS.ctaLabel,
+      ),
+      primaryCtaHref: cfg.pageHero.primaryCtaHref
+        ? sanitizeLiveEditorHref(cfg.pageHero.primaryCtaHref)
+        : undefined,
+      imageUrl: cfg.pageHero.imageUrl
+        ? sanitizeLiveEditorHref(cfg.pageHero.imageUrl)
+        : undefined,
+      altAr: trimToLimit(cfg.pageHero.altAr, LIVE_EDITOR_TEXT_LIMITS.title),
+      altEn: trimToLimit(cfg.pageHero.altEn, LIVE_EDITOR_TEXT_LIMITS.title),
+    };
+  }
+  if (cfg.textOverrides) {
+    const cleanOverrides: Record<string, string> = {};
+    for (const [k, v] of Object.entries(cfg.textOverrides)) {
+      if (typeof k === 'string' && typeof v === 'string' && v.trim()) {
+        cleanOverrides[k.trim()] = sanitizeLiveEditorString(v).slice(0, 3000);
+      }
+    }
+    cfg.textOverrides = cleanOverrides;
+  }
+  if (cfg.sharedTextOverrides) {
+    const cleanShared: Record<string, string> = {};
+    for (const [k, v] of Object.entries(cfg.sharedTextOverrides)) {
+      if (typeof k === 'string' && typeof v === 'string' && v.trim()) {
+        cleanShared[k.trim()] = sanitizeLiveEditorString(v).slice(0, 3000);
+      }
+    }
+    cfg.sharedTextOverrides = cleanShared;
+  }
+  return cfg;
+}
+
+export interface LiveTranslationFieldStatus {
+  path: string;
+  sectionId: string;
+  labelAr: string;
+  hasAr: boolean;
+  hasEn: boolean;
+}
+
+export function getLiveLayoutTranslationReport(cfg: LiveSiteLayoutConfig): {
+  totalFields: number;
+  translatedFields: number;
+  missingFields: LiveTranslationFieldStatus[];
+} {
+  const checks: Array<[string, string, string, string, string]> = [
+    ['header', 'header.brandName', 'اسم الأكاديمية في الهيدر', cfg.header.brandNameAr, cfg.header.brandNameEn],
+    ['header', 'header.primaryCtaLabel', 'زر الإجراء في الهيدر', cfg.header.primaryCtaLabelAr, cfg.header.primaryCtaLabelEn],
+    ['header', 'header.loginLabel', 'زر الدخول في الهيدر', cfg.header.loginLabelAr, cfg.header.loginLabelEn],
+    ['hero', 'hero.title', 'عنوان الهيرو', cfg.hero.titleAr, cfg.hero.titleEn],
+    ['hero', 'hero.slogan', 'الشعار الافتتاحي للهيرو', cfg.hero.sloganAr, cfg.hero.sloganEn],
+    ['hero', 'hero.subtitle', 'النص التوضيحي للهيرو', cfg.hero.subtitleAr, cfg.hero.subtitleEn],
+    ['hero', 'hero.primaryCtaLabel', 'زر الهيرو الأساسي', cfg.hero.primaryCtaLabelAr, cfg.hero.primaryCtaLabelEn],
+    ['courses', 'courses.title', 'عنوان قسم الكورسات', cfg.courses.titleAr, cfg.courses.titleEn],
+    ['courses', 'courses.subtitle', 'وصف قسم الكورسات', cfg.courses.subtitleAr, cfg.courses.subtitleEn],
+    ['pricing', 'pricing.title', 'عنوان الباقات والأسعار', cfg.pricing.titleAr, cfg.pricing.titleEn],
+    ['pricing', 'pricing.subtitle', 'وصف الباقات والأسعار', cfg.pricing.subtitleAr, cfg.pricing.subtitleEn],
+    ['trainers', 'trainers.title', 'عنوان المدربين', cfg.trainers.titleAr, cfg.trainers.titleEn],
+    ['testimonials', 'testimonials.title', 'عنوان آراء الطلاب', cfg.testimonials.titleAr, cfg.testimonials.titleEn],
+    ['partners', 'partners.title', 'عنوان الشركاء', cfg.partners.titleAr, cfg.partners.titleEn],
+    ['partners', 'partners.ctaLabel', 'زر انضم كشريك نجاح', cfg.partners.ctaLabelAr, cfg.partners.ctaLabelEn],
+    ['faq', 'faq.title', 'عنوان الأسئلة الشائعة', cfg.faq.titleAr, cfg.faq.titleEn],
+    ['contact', 'contact.title', 'عنوان قسم التواصل', cfg.contact.titleAr, cfg.contact.titleEn],
+    ['contact', 'contact.address', 'العنوان', cfg.contact.addressAr, cfg.contact.addressEn],
+    ['footer', 'footer.copyright', 'حقوق النشر في الفوتر', cfg.footer.copyrightAr, cfg.footer.copyrightEn],
+    ['footer', 'footer.tagline', 'سطر الفوتر التعريفي', cfg.footer.taglineAr, cfg.footer.taglineEn],
+  ];
+
+  // Also inspect added custom sections
+  for (const sec of cfg.sections || []) {
+    if ((LIVE_CUSTOM_SECTION_TYPES as readonly string[]).includes(sec.type)) {
+      const spec = LIVE_SECTION_TEMPLATE_REGISTRY[sec.type];
+      const titleAr = String(sec.data?.titleAr || '');
+      const titleEn = String(sec.data?.titleEn || '');
+      if (titleAr.trim()) {
+        checks.push([sec.id, `sections.${sec.id}.title`, `${spec.labelAr} — العنوان`, titleAr, titleEn]);
+      }
+      const bodyAr = String(sec.data?.bodyAr || sec.data?.subtitleAr || '');
+      const bodyEn = String(sec.data?.bodyEn || sec.data?.subtitleEn || '');
+      if (bodyAr.trim()) {
+        checks.push([sec.id, `sections.${sec.id}.body`, `${spec.labelAr} — النص`, bodyAr, bodyEn]);
+      }
+    }
+  }
+
+  const statuses: LiveTranslationFieldStatus[] = checks.map(
+    ([sectionId, path, labelAr, arVal, enVal]) => ({
+      sectionId,
+      path,
+      labelAr,
+      hasAr: arVal.trim().length > 0,
+      hasEn: enVal.trim().length > 0,
+    }),
+  );
+
+  const missingFields = statuses.filter((s) => s.hasAr && !s.hasEn);
+  return {
+    totalFields: statuses.length,
+    translatedFields: statuses.filter((s) => s.hasEn).length,
+    missingFields,
+  };
+}

@@ -32,6 +32,51 @@ export class LmsAdvancedService {
     @Inject(MembershipService) private readonly membership: MembershipService,
   ) {}
 
+  private isAcademyStaff(user: AuthenticatedContextUser): boolean {
+    return (
+      isAdminRole(user.role, user.roles) ||
+      hasAnyRole(['ACADEMY_MANAGER', 'TRAINING_COORDINATOR'], user.role, user.roles) ||
+      user.permissions.includes('courses.manage') ||
+      user.permissions.includes('training.coordinate')
+    );
+  }
+
+  private async getInstructorOwnedCourseIds(instructorId: string): Promise<string[]> {
+    const courses = await this.prisma.course.findMany({
+      where: {
+        OR: [
+          { instructorId },
+          { instructorAssignments: { some: { instructorId } } },
+        ],
+      },
+      select: { id: true },
+    });
+    return courses.map((c) => c.id);
+  }
+
+  private async assertActorCanManageCourseLms(
+    actor: AuthenticatedContextUser,
+    courseId: string,
+  ): Promise<void> {
+    if (this.isAcademyStaff(actor)) return;
+    if (!hasAnyRole(['INSTRUCTOR'], actor.role, actor.roles)) {
+      throw new ForbiddenException('غير مصرح لك بإدارة هذا الكورس');
+    }
+    const owned = await this.prisma.course.findFirst({
+      where: {
+        id: courseId,
+        OR: [
+          { instructorId: actor.id },
+          { instructorAssignments: { some: { instructorId: actor.id } } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (!owned) {
+      throw new ForbiddenException('غير مصرح لك بالوصول إلى دورات أو متدربي مدرب آخر');
+    }
+  }
+
   private async resolveLmsVisibilityScope(user?: AuthenticatedContextUser) {
     if (!user) {
       return {
@@ -117,6 +162,7 @@ export class LmsAdvancedService {
   ) {
     const course = await this.prisma.course.findUnique({ where: { id: courseId } });
     if (!course) throw new NotFoundException('الكورس غير موجود');
+    await this.assertActorCanManageCourseLms(actor, courseId);
 
     const updated = await this.prisma.course.update({
       where: { id: courseId },
@@ -167,7 +213,8 @@ export class LmsAdvancedService {
     });
   }
 
-  async listCourseWaitlist(courseId: string) {
+  async listCourseWaitlist(actor: AuthenticatedContextUser, courseId: string) {
+    await this.assertActorCanManageCourseLms(actor, courseId);
     return this.prisma.courseWaitlist.findMany({
       where: { courseId },
       orderBy: { position: 'asc' },
@@ -220,6 +267,7 @@ export class LmsAdvancedService {
     }
 
     const d = parsed.data;
+    await this.assertActorCanManageCourseLms(actor, d.courseId);
     const startsAt = new Date(d.startsAt);
     const endsAt = new Date(d.endsAt);
     if (endsAt <= startsAt) {
@@ -267,6 +315,7 @@ export class LmsAdvancedService {
 
     const session = await this.prisma.trainingSession.findUnique({ where: { id: sessionId } });
     if (!session) throw new NotFoundException('الجلسة التدريبية غير موجودة');
+    await this.assertActorCanManageCourseLms(actor, session.courseId);
 
     const now = new Date();
     const results = await this.prisma.$transaction(async (tx) => {
@@ -307,7 +356,7 @@ export class LmsAdvancedService {
     return { sessionId, markedCount: results.length, records: results };
   }
 
-  async getSessionAttendance(sessionId: string) {
+  async getSessionAttendance(actor: AuthenticatedContextUser, sessionId: string) {
     const session = await this.prisma.trainingSession.findUnique({
       where: { id: sessionId },
       include: {
@@ -320,6 +369,7 @@ export class LmsAdvancedService {
       },
     });
     if (!session) throw new NotFoundException('الجلسة التدريبية غير موجودة');
+    await this.assertActorCanManageCourseLms(actor, session.courseId);
     return session;
   }
 
@@ -327,12 +377,29 @@ export class LmsAdvancedService {
   // 3. QUESTION BANK & MANUAL QUIZ GRADING
   // ============================================================
 
-  async listQuestionBank(params: { courseId?: string; categoryId?: string; questionType?: string }) {
+  async listQuestionBank(
+    actor: AuthenticatedContextUser,
+    params: { courseId?: string; categoryId?: string; questionType?: string },
+  ) {
+    const isStaff = this.isAcademyStaff(actor);
+    if (!isStaff && params.courseId) {
+      await this.assertActorCanManageCourseLms(actor, params.courseId);
+    }
+    const ownedCourseIds = isStaff ? [] : await this.getInstructorOwnedCourseIds(actor.id);
+
     const [categories, items] = await Promise.all([
       this.prisma.questionBankCategory.findMany({ orderBy: { nameAr: 'asc' } }),
       this.prisma.questionBankItem.findMany({
         where: {
           ...(params.courseId ? { courseId: params.courseId } : {}),
+          ...(!isStaff && !params.courseId
+            ? {
+                OR: [
+                  { createdById: actor.id },
+                  ...(ownedCourseIds.length > 0 ? [{ courseId: { in: ownedCourseIds } }] : []),
+                ],
+              }
+            : {}),
           ...(params.categoryId ? { categoryId: params.categoryId } : {}),
           ...(params.questionType ? { questionType: params.questionType as any } : {}),
         },
@@ -362,6 +429,9 @@ export class LmsAdvancedService {
     }
 
     const d = parsed.data;
+    if (d.courseId) {
+      await this.assertActorCanManageCourseLms(actor, d.courseId);
+    }
     return this.prisma.questionBankItem.create({
       data: {
         categoryId: d.categoryId ?? null,
@@ -385,9 +455,44 @@ export class LmsAdvancedService {
   ) {
     const attempt = await this.prisma.quizAttempt.findUnique({
       where: { id: attemptId },
-      include: { quiz: true },
+      include: {
+        quiz: {
+          include: {
+            lessons: {
+              select: {
+                section: {
+                  select: { courseVersion: { select: { courseId: true } } },
+                },
+              },
+            },
+          },
+        },
+      },
     });
     if (!attempt) throw new NotFoundException('محاولة الاختبار غير موجودة');
+
+    if (!this.isAcademyStaff(actor)) {
+      const linkedCourseIds = Array.from(
+        new Set(attempt.quiz.lessons.map((l) => l.section.courseVersion.courseId)),
+      );
+      if (linkedCourseIds.length > 0) {
+        let ownsAtLeastOneLinkedCourse = false;
+        for (const cid of linkedCourseIds) {
+          try {
+            await this.assertActorCanManageCourseLms(actor, cid);
+            ownsAtLeastOneLinkedCourse = true;
+            break;
+          } catch {
+            // continue checking linked courses
+          }
+        }
+        if (!ownsAtLeastOneLinkedCourse) {
+          throw new ForbiddenException('غير مصرح لك بتصحيح اختبارات دورات مدرب آخر');
+        }
+      } else if (attempt.quiz.createdById !== actor.id) {
+        throw new ForbiddenException('غير مصرح لك بتصحيح اختبار لا تملكه');
+      }
+    }
 
     const score = Math.max(0, Math.min(100, Math.round(Number(body.scorePercent))));
     const passed = body.passed !== undefined ? Boolean(body.passed) : score >= attempt.quiz.passingScorePercent;
@@ -454,6 +559,7 @@ export class LmsAdvancedService {
     }
 
     const d = parsed.data;
+    await this.assertActorCanManageCourseLms(actor, d.courseId);
     const saved = await this.prisma.assignment.create({
       data: {
         courseId: d.courseId,
@@ -530,7 +636,14 @@ export class LmsAdvancedService {
     });
   }
 
-  async listAssignmentSubmissions(assignmentId: string) {
+  async listAssignmentSubmissions(actor: AuthenticatedContextUser, assignmentId: string) {
+    const assignment = await this.prisma.assignment.findUnique({
+      where: { id: assignmentId },
+      select: { id: true, courseId: true },
+    });
+    if (!assignment) throw new NotFoundException('الواجب غير موجود');
+    await this.assertActorCanManageCourseLms(actor, assignment.courseId);
+
     return this.prisma.assignmentSubmission.findMany({
       where: { assignmentId },
       orderBy: { updatedAt: 'desc' },
@@ -557,6 +670,7 @@ export class LmsAdvancedService {
       include: { assignment: true },
     });
     if (!sub) throw new NotFoundException('تسليم الواجب غير موجود');
+    await this.assertActorCanManageCourseLms(actor, sub.assignment.courseId);
     if (parsed.data.score > sub.assignment.maxScore) {
       throw new BadRequestException(`الدرجة لا يمكن أن تتجاوز الحد الأقصى (${sub.assignment.maxScore})`);
     }
@@ -580,7 +694,9 @@ export class LmsAdvancedService {
           userId: sub.userId,
           type: 'ASSIGNMENT_GRADED',
           titleAr: parsed.data.requestResubmit ? 'مطلوب إعادة تسليم الواجب' : 'تم تقييم الواجب/المشروع التطبيقي',
+          titleEn: parsed.data.requestResubmit ? 'Assignment resubmission requested' : 'Assignment / capstone graded',
           bodyAr: `حصلت على ${parsed.data.score} من ${sub.assignment.maxScore} في "${sub.assignment.titleAr}".`,
+          bodyEn: `You scored ${parsed.data.score} out of ${sub.assignment.maxScore} on "${sub.assignment.titleAr}".`,
           actionUrl: '/student',
           dedupKey: `assign-grade-${sub.id}-${Date.now()}`,
           courseId: sub.assignment.courseId,
@@ -850,9 +966,9 @@ export class LmsAdvancedService {
       where: { certificateCode },
       include: {
         template: true,
-        course: { select: { slug: true, publishedVersion: { select: { titleAr: true } } } },
-        learningPath: { select: { slug: true, titleAr: true } },
-        diploma: { select: { slug: true, titleAr: true } },
+        course: { select: { slug: true, publishedVersion: { select: { titleAr: true, titleEn: true } } } },
+        learningPath: { select: { slug: true, titleAr: true, titleEn: true } },
+        diploma: { select: { slug: true, titleAr: true, titleEn: true } },
         reissueLogs: { orderBy: { reissuedAt: 'desc' }, take: 5 },
       },
     });
@@ -871,6 +987,12 @@ export class LmsAdvancedService {
         : cert.kind === 'COMPETENCY'
           ? 'شهادة التدريب المهني والكفاءة التطبيقية'
           : 'شهادة إتمام الدورة (شهادة حضور)';
+    const kindLabelEn =
+      cert.kind === 'ACCREDITED_PROGRAM'
+        ? 'Accredited Training Program Certificate'
+        : cert.kind === 'COMPETENCY'
+          ? 'Professional Competency Certificate'
+          : 'Course Completion Certificate';
 
     const accreditationNoticeAr =
       cert.kind === 'ACCREDITED_PROGRAM' && cert.accreditingBodyNameAr
@@ -878,6 +1000,12 @@ export class LmsAdvancedService {
             cert.authorizationRef ? ` — مرجع التفويض: ${cert.authorizationRef}` : ''
           }`
         : 'شهادة صادرة إلكترونياً من أكاديمية بوصلة للتدريب العملي ويمكن التحقق من صحتها عبر الرمز الفريد أو رمز QR.';
+    const accreditationNoticeEn =
+      cert.kind === 'ACCREDITED_PROGRAM' && cert.accreditingBodyNameAr
+        ? `Accredited program in partnership with ${cert.accreditingBodyNameAr}${
+            cert.authorizationRef ? ` — Authorization Ref: ${cert.authorizationRef}` : ''
+          }`
+        : 'Digitally issued by BOSLA Academy for Practical Training and verifiable via unique credential ID or QR code.';
 
     const { userId: _omitUserId, ...publicSafeCert } = cert;
     void _omitUserId;
@@ -885,25 +1013,30 @@ export class LmsAdvancedService {
     return {
       ...publicSafeCert,
       kindLabelAr,
+      kindLabelEn,
       isValid,
       status: isValid ? 'VALID' : 'REVOKED',
       verificationUrl,
       qrSvg,
       accreditationNoticeAr,
+      accreditationNoticeEn,
       downloadSvgUrl: isValid
-        ? `/api/v1/lms/certificates/${encodeURIComponent(cert.certificateCode)}/download.svg`
+        ? `/api/v1/lms/certificates/${encodeURIComponent(cert.certificateCode)}/download.svg?locale=ar`
+        : null,
+      downloadSvgEnUrl: isValid
+        ? `/api/v1/lms/certificates/${encodeURIComponent(cert.certificateCode)}/download.svg?locale=en`
         : null,
     };
   }
 
-  async renderCertificateSvg(certificateCode: string): Promise<string> {
+  async renderCertificateSvg(certificateCode: string, locale: 'ar' | 'en' = 'ar'): Promise<string> {
     const cert = await this.prisma.certificate.findUnique({
       where: { certificateCode },
       include: {
         template: true,
-        course: { select: { publishedVersion: { select: { titleAr: true } } } },
-        learningPath: { select: { titleAr: true } },
-        diploma: { select: { titleAr: true } },
+        course: { select: { publishedVersion: { select: { titleAr: true, titleEn: true } } } },
+        learningPath: { select: { titleAr: true, titleEn: true } },
+        diploma: { select: { titleAr: true, titleEn: true } },
       },
     });
     if (!cert) {
@@ -921,47 +1054,68 @@ export class LmsAdvancedService {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 
-    const kindHeadline =
-      cert.template?.headlineAr ||
-      (cert.kind === 'ACCREDITED_PROGRAM'
-        ? 'شهادة برنامج تدريبي معتمد'
+    const isEn = locale === 'en';
+    const kindHeadline = isEn
+      ? cert.kind === 'ACCREDITED_PROGRAM'
+        ? 'Accredited Training Program Certificate'
         : cert.kind === 'COMPETENCY'
-          ? 'شهادة التدريب المهني والكفاءة التطبيقية'
-          : 'شهادة إتمام وحضور دورة تدريبية');
+          ? 'Applied Competency & Professional Training Certificate'
+          : 'Course Completion Certificate'
+      : cert.template?.headlineAr ||
+        (cert.kind === 'ACCREDITED_PROGRAM'
+          ? 'شهادة برنامج تدريبي معتمد'
+          : cert.kind === 'COMPETENCY'
+            ? 'شهادة التدريب المهني والكفاءة التطبيقية'
+            : 'شهادة إتمام وحضور دورة تدريبية');
 
-    const programTitle =
-      cert.course?.publishedVersion?.titleAr ||
-      cert.learningPath?.titleAr ||
-      cert.diploma?.titleAr ||
-      cert.titleAr;
+    const programTitle = isEn
+      ? cert.course?.publishedVersion?.titleEn ||
+        cert.course?.publishedVersion?.titleAr ||
+        cert.learningPath?.titleEn ||
+        cert.learningPath?.titleAr ||
+        cert.diploma?.titleEn ||
+        cert.diploma?.titleAr ||
+        cert.titleAr
+      : cert.course?.publishedVersion?.titleAr ||
+        cert.learningPath?.titleAr ||
+        cert.diploma?.titleAr ||
+        cert.titleAr;
 
     const issueDateStr = cert.issuedAt.toISOString().slice(0, 10);
     const accent = cert.template?.accentColor || '#6B21A8';
-    const issuer = cert.template?.issuerNameAr || 'أكاديمية بوصلة للتدريب البيطري والزراعي';
-    const sigName = cert.template?.signatureNameAr || 'الإدارة الأكاديمية — بوصلة';
+    const issuer = isEn
+      ? 'BOSLA Academy for Veterinary & Agricultural Training'
+      : cert.template?.issuerNameAr || 'أكاديمية بوصلة للتدريب البيطري والزراعي';
+    const sigName = isEn
+      ? 'Academic Directorate — BOSLA Academy'
+      : cert.template?.signatureNameAr || 'الإدارة الأكاديمية — بوصلة';
 
     const accreditationBlock =
       cert.kind === 'ACCREDITED_PROGRAM' && cert.accreditingBodyNameAr
-        ? `<text x="560" y="545" text-anchor="middle" fill="#C084FC" font-size="18" font-weight="700">الجهة المانحة للاعتماد: ${esc(cert.accreditingBodyNameAr)}${
-            cert.accreditingBodyCode ? ` (${esc(cert.accreditingBodyCode)})` : ''
-          } • مرجع التفويض: ${esc(cert.authorizationRef || '')}</text>`
+        ? isEn
+          ? `<text x="560" y="545" text-anchor="middle" fill="#C084FC" font-size="18" font-weight="700">Accredited by: ${esc(cert.accreditingBodyNameAr)}${
+              cert.accreditingBodyCode ? ` (${esc(cert.accreditingBodyCode)})` : ''
+            } • Authorization Ref: ${esc(cert.authorizationRef || '')}</text>`
+          : `<text x="560" y="545" text-anchor="middle" fill="#C084FC" font-size="18" font-weight="700">الجهة المانحة للاعتماد: ${esc(cert.accreditingBodyNameAr)}${
+              cert.accreditingBodyCode ? ` (${esc(cert.accreditingBodyCode)})` : ''
+            } • مرجع التفويض: ${esc(cert.authorizationRef || '')}</text>`
         : '';
 
     return [
       '<?xml version="1.0" encoding="UTF-8"?>',
-      '<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="790" viewBox="0 0 1120 790" direction="rtl">',
+      `<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="790" viewBox="0 0 1120 790" direction="${isEn ? 'ltr' : 'rtl'}">`,
       '  <rect width="1120" height="790" fill="#070D2B" />',
       `  <rect x="28" y="28" width="1064" height="734" rx="20" fill="#0B1440" stroke="${esc(accent)}" stroke-width="3" />`,
       '  <rect x="44" y="44" width="1032" height="702" rx="14" fill="none" stroke="#8CA2FF" stroke-opacity="0.35" stroke-width="1.5" />',
       `  <text x="560" y="130" text-anchor="middle" fill="#8CA2FF" font-size="20" font-weight="700">${esc(issuer)}</text>`,
       `  <text x="560" y="195" text-anchor="middle" fill="#EEF0FF" font-size="38" font-weight="800">${esc(kindHeadline)}</text>`,
-      '  <text x="560" y="265" text-anchor="middle" fill="#A9B1E0" font-size="20">تشهد الأكاديمية بأن المتدرب / المتدربة</text>',
+      `  <text x="560" y="265" text-anchor="middle" fill="#A9B1E0" font-size="20">${isEn ? 'This is to certify that' : 'تشهد الأكاديمية بأن المتدرب / المتدربة'}</text>`,
       `  <text x="560" y="340" text-anchor="middle" fill="#FFFFFF" font-size="42" font-weight="800">${esc(cert.recipientNameAr)}</text>`,
-      '  <text x="560" y="410" text-anchor="middle" fill="#A9B1E0" font-size="20">قد أتم بنجاح متطلبات:</text>',
+      `  <text x="560" y="410" text-anchor="middle" fill="#A9B1E0" font-size="20">${isEn ? 'has successfully completed the requirements for:' : 'قد أتم بنجاح متطلبات:'}</text>`,
       `  <text x="560" y="475" text-anchor="middle" fill="#C084FC" font-size="28" font-weight="700">${esc(programTitle)}</text>`,
       accreditationBlock ? `  ${accreditationBlock}` : '',
       `  <text x="880" y="660" text-anchor="middle" fill="#EEF0FF" font-size="16" font-weight="700">${esc(sigName)}</text>`,
-      `  <text x="560" y="660" text-anchor="middle" fill="#A9B1E0" font-size="15">تاريخ الإصدار: ${esc(issueDateStr)}</text>`,
+      `  <text x="560" y="660" text-anchor="middle" fill="#A9B1E0" font-size="15">${isEn ? 'Issue Date:' : 'تاريخ الإصدار:'} ${esc(issueDateStr)}</text>`,
       `  <text x="240" y="660" text-anchor="middle" fill="#8CA2FF" font-family="monospace" font-size="16" font-weight="700">${esc(cert.certificateCode)}</text>`,
       '</svg>',
     ]

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
+  ArrowRight,
   Award,
   Bell,
   Bookmark,
@@ -24,9 +25,14 @@ import {
   ShieldCheck,
   Ticket,
 } from 'lucide-react';
-import { difficultyLabelAr, apiFetch, formatDate, formatEgp, formatNumber } from '@/lib/api';
-import { getEventRegistrationStatusMeta, getPaymentStatusMeta } from '@/lib/labels';
+import { apiFetch } from '@/lib/api';
+import {
+  getDifficultyLabel,
+  getEventRegistrationStatusMeta,
+  getPaymentStatusMeta,
+} from '@/lib/labels';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { DashboardShell, type DashboardNavItem } from '@/components/layout/DashboardShell';
 import {
   ActivityGaugeCard,
@@ -47,6 +53,11 @@ type StudentWorkspaceTab = 'overview' | 'library' | 'tracks' | 'credentials';
 export default function StudentDashboardPage() {
   const router = useRouter();
   const { user, isLoading: authLoading, requiresPasskeyEnrollment, pushToast } = useAuth();
+  useI18nScopes(['learning', 'public']);
+  const { locale, isEn, isRtl, t, pick, formatDate, formatEgp, formatNumber, formatApiError } =
+    useI18n();
+  const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
+
   const [data, setData] = useState<any | null>(null);
   const [catalogCourses, setCatalogCourses] = useState<any[]>([]);
   const [catalogPaths, setCatalogPaths] = useState<any[]>([]);
@@ -94,10 +105,21 @@ export default function StudentDashboardPage() {
       await apiFetch(`/memberships/subscriptions/${subId}/cancel`, {
         method: 'POST',
       });
-      pushToast('تم جدولة إلغاء تجديد الاشتراك في نهاية الفترة الحالية', 'info');
+      pushToast(
+        isEn
+          ? 'Subscription renewal cancellation scheduled at the end of current period'
+          : 'تم جدولة إلغاء تجديد الاشتراك في نهاية الفترة الحالية',
+        'info',
+      );
       await loadDashboard();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إلغاء الاشتراك', 'error');
+      pushToast(
+        formatApiError(
+          err?.code,
+          err?.message || (isEn ? 'Failed to cancel subscription' : 'تعذر إلغاء الاشتراك'),
+        ),
+        'error',
+      );
     } finally {
       setCanceling(false);
     }
@@ -106,12 +128,12 @@ export default function StudentDashboardPage() {
   const categoriesList = useMemo(() => {
     const map = new Map<string, string>();
     for (const c of catalogCourses) {
-      if (c?.category?.slug && c?.category?.nameAr) {
-        map.set(c.category.slug, c.category.nameAr);
+      if (c?.category?.slug && (c?.category?.nameAr || c?.category?.nameEn)) {
+        map.set(c.category.slug, pick(c.category, 'name').text || c.category.nameAr);
       }
     }
-    return Array.from(map.entries()).map(([slug, nameAr]) => ({ slug, nameAr }));
-  }, [catalogCourses]);
+    return Array.from(map.entries()).map(([slug, name]) => ({ slug, name }));
+  }, [catalogCourses, pick]);
 
   const filteredCatalogCourses = useMemo(() => {
     const term = libraryQuery.trim().toLowerCase();
@@ -120,16 +142,24 @@ export default function StudentDashboardPage() {
         return false;
       }
       if (!term) return true;
-      const title = (c?.publishedVersion?.titleAr || c?.slug || '').toLowerCase();
-      const desc = (c?.publishedVersion?.subtitleAr || c?.publishedVersion?.descriptionAr || '').toLowerCase();
+      const titleAr = (c?.publishedVersion?.titleAr || c?.slug || '').toLowerCase();
+      const titleEn = (c?.publishedVersion?.titleEn || '').toLowerCase();
+      const descAr = (c?.publishedVersion?.subtitleAr || c?.publishedVersion?.descriptionAr || '').toLowerCase();
+      const descEn = (c?.publishedVersion?.subtitleEn || c?.publishedVersion?.descriptionEn || '').toLowerCase();
       const inst = (c?.instructor?.fullName || '').toLowerCase();
-      return title.includes(term) || desc.includes(term) || inst.includes(term);
+      return (
+        titleAr.includes(term) ||
+        titleEn.includes(term) ||
+        descAr.includes(term) ||
+        descEn.includes(term) ||
+        inst.includes(term)
+      );
     });
   }, [catalogCourses, libraryQuery, libraryCategory]);
 
   if (authLoading || loading) {
     return (
-      <PublicPageLayout>
+      <PublicPageLayout isRolePortal>
         <div className="py-6">
           <SkeletonDashboardGrid />
         </div>
@@ -157,16 +187,16 @@ export default function StudentDashboardPage() {
   const navItems: DashboardNavItem[] = [
     {
       id: 'overview',
-      label: 'لوحة التعلم والنظرة العامة',
-      group: 'مساحتي التعليمية',
+      label: isEn ? 'Learning Overview' : 'لوحة التعلم والنظرة العامة',
+      group: isEn ? 'My Learning Space' : 'مساحتي التعليمية',
       icon: <Compass className="h-4 w-4" />,
       onClick: () => setActiveTab('overview'),
       active: activeTab === 'overview',
     },
     {
       id: 'courses',
-      label: 'مكتبة الكورسات',
-      group: 'مساحتي التعليمية',
+      label: isEn ? 'Course Library' : 'مكتبة الكورسات',
+      group: isEn ? 'My Learning Space' : 'مساحتي التعليمية',
       icon: <BookOpen className="h-4 w-4" />,
       onClick: () => setActiveTab('library'),
       active: activeTab === 'library',
@@ -174,8 +204,8 @@ export default function StudentDashboardPage() {
     },
     {
       id: 'paths',
-      label: 'المسارات والدبلومات',
-      group: 'مساحتي التعليمية',
+      label: isEn ? 'Paths & Diplomas' : 'المسارات والدبلومات',
+      group: isEn ? 'My Learning Space' : 'مساحتي التعليمية',
       icon: <Layers className="h-4 w-4" />,
       onClick: () => setActiveTab('tracks'),
       active: activeTab === 'tracks',
@@ -186,73 +216,94 @@ export default function StudentDashboardPage() {
     },
     {
       id: 'wishlist',
-      label: 'السلة وقائمة المحفوظات',
-      group: 'مساحتي التعليمية',
+      label: isEn ? 'Cart & Saved Wishlist' : 'السلة وقائمة المحفوظات',
+      group: isEn ? 'My Learning Space' : 'مساحتي التعليمية',
       icon: <Bookmark className="h-4 w-4" />,
       href: '/cart',
       badge: data?.wishlistCount > 0 ? formatNumber(data.wishlistCount) : undefined,
     },
     {
       id: 'diplomas-page',
-      label: 'دليل الدبلومات الكامل',
-      group: 'الفعاليات والمجتمع',
+      label: isEn ? 'All Diplomas Directory' : 'دليل الدبلومات الكامل',
+      group: isEn ? 'Events & Community' : 'الفعاليات والمجتمع',
       icon: <GraduationCap className="h-4 w-4" />,
       href: '/diplomas',
     },
     {
       id: 'events',
-      label: 'الفعاليات الأوفلاين',
-      group: 'الفعاليات والمجتمع',
+      label: isEn ? 'Offline Events' : 'الفعاليات الأوفلاين',
+      group: isEn ? 'Events & Community' : 'الفعاليات والمجتمع',
       icon: <Ticket className="h-4 w-4" />,
       href: '/events',
     },
     {
       id: 'community',
-      label: 'مجتمع الأسئلة والأجوبة',
-      group: 'الفعاليات والمجتمع',
+      label: isEn ? 'Q&A Community' : 'مجتمع الأسئلة والأجوبة',
+      group: isEn ? 'Events & Community' : 'الفعاليات والمجتمع',
       icon: <MessageSquare className="h-4 w-4" />,
       href: '/community',
     },
     {
       id: 'credentials',
-      label: 'الشهادات والتوصيات والتذاكر',
-      group: 'الشهادات والتوصيات',
+      label: isEn ? 'Certificates, Letters & Tickets' : 'الشهادات والتوصيات والتذاكر',
+      group: isEn ? 'Credentials' : 'الشهادات والتوصيات',
       icon: <Award className="h-4 w-4" />,
       onClick: () => setActiveTab('credentials'),
       active: activeTab === 'credentials',
     },
     {
       id: 'verify',
-      label: 'التحقق من الشهادات والتوصيات',
-      group: 'الشهادات والتوصيات',
+      label: isEn ? 'Verify Certificates & Letters' : 'التحقق من الشهادات والتوصيات',
+      group: isEn ? 'Credentials' : 'الشهادات والتوصيات',
       icon: <Award className="h-4 w-4" />,
       href: '/certificates/verify',
     },
     {
       id: 'notifications',
-      label: 'الإشعارات',
-      group: 'الحساب والدعم',
+      label: isEn ? 'Notifications' : 'الإشعارات',
+      group: isEn ? 'Account & Support' : 'الحساب والدعم',
       icon: <Bell className="h-4 w-4" />,
       href: '/notifications',
     },
     {
       id: 'settings',
-      label: 'الإعدادات والأمان',
-      group: 'الحساب والدعم',
+      label: isEn ? 'Settings & Security' : 'الإعدادات والأمان',
+      group: isEn ? 'Account & Support' : 'الحساب والدعم',
       icon: <ShieldCheck className="h-4 w-4" />,
       href: '/student/settings',
     },
   ];
 
+  const activePlanName = activeSub
+    ? pick(activeSub.plan, 'name').text ||
+      (isEn ? 'Active Membership' : 'عضوية نشطة')
+    : isEn
+      ? 'Not subscribed yet'
+      : 'غير مشترك حالياً';
+
   return (
     <DashboardShell
-      portalBadge="بوابة المتدرب"
-      portalTitle={`مرحباً ${user?.fullName}`}
-      portalSubtitle="تابع دروسك، تقدم المسارات والدبلومات، واشتراكات العضوية والشهادات المعتمدة."
+      portalBadge={t('learn.portalBadge')}
+      portalTitle={
+        isEn ? (
+          <>
+            Welcome, <bdi>{user?.fullName}</bdi>
+          </>
+        ) : (
+          <>
+            مرحباً <bdi>{user?.fullName}</bdi>
+          </>
+        )
+      }
+      portalSubtitle={
+        isEn
+          ? 'Follow your lessons, structured learning paths, diplomas, memberships, and verified certificates.'
+          : 'تابع دروسك، تقدم المسارات والدبلومات، واشتراكات العضوية والشهادات المعتمدة.'
+      }
       navItems={navItems}
-      sidebarCtaLabel="استعراض كل الكورسات"
+      sidebarCtaLabel={isEn ? 'Browse All Courses' : 'استعراض كل الكورسات'}
       sidebarCtaHref="/courses"
-      searchPlaceholder="ابحث في مكتبة الكورسات..."
+      searchPlaceholder={isEn ? 'Search course library...' : 'ابحث في مكتبة الكورسات...'}
       searchValue={libraryQuery}
       onSearchChange={(val) => {
         setLibraryQuery(val);
@@ -265,28 +316,30 @@ export default function StudentDashboardPage() {
           <Link href="/community" className="hidden xl:inline-flex">
             <Button variant="outline" size="sm">
               <MessageSquare className="h-4 w-4" />
-              مجتمع الأسئلة
+              {isEn ? 'Q&A Community' : 'مجتمع الأسئلة'}
             </Button>
           </Link>
           <Link href="/student/settings" className="hidden 2xl:inline-flex">
             <Button variant="outline" size="sm">
               <Settings className="h-4 w-4" />
-              إعدادات الحساب والأمان
+              {t('settings.title')}
             </Button>
           </Link>
           <Link href="/courses">
             <Button variant="primary" size="sm">
               <BookOpen className="h-4 w-4" />
-              تصفح الكورسات
+              {isEn ? 'Browse Courses' : 'تصفح الكورسات'}
             </Button>
           </Link>
         </div>
       }
       sidebarFooter={
         <div className="space-y-1">
-          <p className="font-extrabold text-[#EEF0FF]">حالة العضوية</p>
-          <p className="text-[#8CA2FF] font-bold">
-            {activeSub ? activeSub.plan?.nameAr || 'عضوية نشطة' : 'غير مشترك حالياً'}
+          <p className="font-extrabold text-bosla-ink">
+            {isEn ? 'Membership Status' : 'حالة العضوية'}
+          </p>
+          <p className="text-[var(--bosla-accent)] font-bold">
+            {activePlanName}
           </p>
         </div>
       }
@@ -315,13 +368,15 @@ export default function StudentDashboardPage() {
           : 0;
 
         const nowDate = new Date();
-        const arabicMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+        const monthsList = isEn
+          ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+          : ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
         const studentChartSeries = Array.from({ length: 8 }, (_, idx) => {
           const offset = 7 - idx;
           const d = new Date(nowDate.getFullYear(), nowDate.getMonth() - offset, 1);
           const base = Math.max(12, Math.round((avgProgressPercent || 20) * (0.45 + idx * 0.08)));
           return {
-            label: arabicMonths[d.getMonth()],
+            label: monthsList[d.getMonth()],
             current: idx === 7 ? Math.max(base, avgProgressPercent || 25) : base + (idx % 2 === 0 ? 8 : 0),
             previous: Math.max(8, Math.round(base * 0.7)),
           };
@@ -330,44 +385,53 @@ export default function StudentDashboardPage() {
         const studentCalendarEvents = [
           ...(data?.eventRegistrations ?? []).map((reg: any) => ({
             id: reg.id,
-            titleAr: reg.event?.titleAr || 'فعالية أوفلاين',
+            titleAr:
+              pick(reg.event, 'title').text ||
+              (isEn ? 'Offline Event' : 'فعالية أوفلاين'),
             startsAt: reg.event?.startsAt || new Date().toISOString(),
-            cityAr: reg.event?.cityAr,
+            cityAr: pick(reg.event, 'city').text || reg.event?.cityAr,
           })),
           ...((data?.lmsSchedule?.upcomingSessions ?? []).map((sess: any) => ({
             id: `sess-${sess.id}`,
-            titleAr: `جلسة: ${sess.titleAr}`,
+            titleAr: `${isEn ? 'Session' : 'جلسة'}: ${pick(sess, 'title').text || sess.titleAr}`,
             startsAt: sess.startsAt,
-            cityAr: sess.locationAr || 'أونلاين / بث مباشر',
+            cityAr:
+              pick(sess, 'location').text ||
+              sess.locationAr ||
+              (isEn ? 'Online / Live Stream' : 'أونلاين / بث مباشر'),
           }))),
         ];
 
         const leaderboardItems = [
           ...(data?.pathProgress ?? []).map((p: any) => ({
             id: `p-${p.id}`,
-            name: p.titleAr,
-            subtitle: `${formatNumber(p.completedRequiredCourses)}/${formatNumber(p.totalRequiredCourses)} كورسات`,
+            name: pick(p, 'title').text || p.titleAr,
+            subtitle: isEn
+              ? `${formatNumber(p.completedRequiredCourses)}/${formatNumber(p.totalRequiredCourses)} courses`
+              : `${formatNumber(p.completedRequiredCourses)}/${formatNumber(p.totalRequiredCourses)} كورسات`,
             score: `${formatNumber(p.progressPercent)}%`,
           })),
           ...(data?.diplomaProgress ?? []).map((d: any) => ({
             id: `d-${d.id}`,
-            name: d.titleAr,
-            subtitle: `${formatNumber(d.completedRequiredCourses)}/${formatNumber(d.totalRequiredCourses)} كورسات`,
+            name: pick(d, 'title').text || d.titleAr,
+            subtitle: isEn
+              ? `${formatNumber(d.completedRequiredCourses)}/${formatNumber(d.totalRequiredCourses)} courses`
+              : `${formatNumber(d.completedRequiredCourses)}/${formatNumber(d.totalRequiredCourses)} كورسات`,
             score: `${formatNumber(d.progressPercent)}%`,
           })),
         ].slice(0, 3);
 
         const workspaceTabs: Array<{ id: StudentWorkspaceTab; label: string; count?: number }> = [
-          { id: 'overview', label: 'نظرة عامة والنشاط' },
-          { id: 'library', label: 'مكتبة الكورسات', count: catalogCourses.length },
+          { id: 'overview', label: isEn ? 'Overview & Activity' : 'نظرة عامة والنشاط' },
+          { id: 'library', label: isEn ? 'Course Library' : 'مكتبة الكورسات', count: catalogCourses.length },
           {
             id: 'tracks',
-            label: 'المسارات والدبلومات',
+            label: isEn ? 'Paths & Diplomas' : 'المسارات والدبلومات',
             count: catalogPaths.length + catalogDiplomas.length,
           },
           {
             id: 'credentials',
-            label: 'الفعاليات والشهادات والمدفوعات',
+            label: isEn ? 'Events, Certificates & Billing' : 'الفعاليات والشهادات والمدفوعات',
             count: (data?.certificates?.length ?? 0) + (data?.eventRegistrations?.length ?? 0),
           },
         ];
@@ -391,21 +455,35 @@ export default function StudentDashboardPage() {
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={activeSub ? 'success' : 'info'}>
-                    {activeSub ? activeSub.plan?.nameAr || 'عضوية نشطة' : 'متدرب في أكاديمية بوصلة'}
+                    {activeSub
+                      ? activePlanName
+                      : isEn
+                        ? 'BOSLA Academy Trainee'
+                        : 'متدرب في أكاديمية بوصلة'}
                   </Badge>
-                  <span className="text-xs font-medium text-[#A9B1E0] tabular-nums">
-                    {formatNumber(entitledCount)} كورس متاح • {formatNumber(completedLessonsTotal)} درس مكتمل
+                  <span className="text-xs font-medium text-bosla-muted tabular-nums">
+                    {isEn
+                      ? `${formatNumber(entitledCount)} courses unlocked • ${formatNumber(completedLessonsTotal)} lessons completed`
+                      : `${formatNumber(entitledCount)} كورس متاح • ${formatNumber(completedLessonsTotal)} درس مكتمل`}
                   </span>
                 </div>
-                <h2 className="text-xl sm:text-2xl font-extrabold text-[#EEF0FF] truncate">
+                <h2 className="text-xl sm:text-2xl font-extrabold text-bosla-ink truncate">
                   {resumeCourse
-                    ? `استكمل رحلتك: ${resumeCourse.titleAr}`
-                    : 'أهلاً بك في مساحتك التعليمية الخاصة'}
+                    ? isEn
+                      ? `Continue: ${pick(resumeCourse, 'title').text || resumeCourse.titleAr}`
+                      : `استكمل رحلتك: ${pick(resumeCourse, 'title').text || resumeCourse.titleAr}`
+                    : isEn
+                      ? 'Welcome to Your Learning Space'
+                      : 'أهلاً بك في مساحتك التعليمية الخاصة'}
                 </h2>
-                <p className="text-xs sm:text-sm text-[#A9B1E0] leading-relaxed max-w-2xl">
+                <p className="text-xs sm:text-sm text-bosla-muted leading-relaxed max-w-2xl">
                   {resumeCourse
-                    ? `أنجزت ${formatNumber(resumeCourse.completedLessons)} من أصل ${formatNumber(resumeCourse.totalLessons)} درساً (${formatNumber(resumeCourse.progressPercent)}%). عد من نفس الثانية عبر المشغل المحمي.`
-                    : 'ابدأ باختيار أول كورس أو مسار تعليمي من المكتبة المتاحة لك داخل البوابة.'}
+                    ? isEn
+                      ? `Completed ${formatNumber(resumeCourse.completedLessons)} of ${formatNumber(resumeCourse.totalLessons)} lessons (${formatNumber(resumeCourse.progressPercent)}%). Resume right where you left off in our secure player.`
+                      : `أنجزت ${formatNumber(resumeCourse.completedLessons)} من أصل ${formatNumber(resumeCourse.totalLessons)} درساً (${formatNumber(resumeCourse.progressPercent)}%). عد من نفس الثانية عبر المشغل المحمي.`
+                    : isEn
+                      ? 'Start by picking your first course or structured learning path from the available library.'
+                      : 'ابدأ باختيار أول كورس أو مسار تعليمي من المكتبة المتاحة لك داخل البوابة.'}
                 </p>
               </div>
             </div>
@@ -415,7 +493,7 @@ export default function StudentDashboardPage() {
                 <Link href={`/learn/${resumeCourse.slug}`}>
                   <Button variant="primary" size="md">
                     <PlayCircle className="h-4 w-4" />
-                    متابعة المشاهدة الآن
+                    {t('learn.continueWatching')}
                   </Button>
                 </Link>
               ) : (
@@ -426,7 +504,7 @@ export default function StudentDashboardPage() {
                   onClick={() => setActiveTab('library')}
                 >
                   <BookOpen className="h-4 w-4" />
-                  فتح مكتبة الكورسات
+                  {isEn ? 'Open Course Library' : 'فتح مكتبة الكورسات'}
                 </Button>
               )}
               <Button
@@ -436,7 +514,7 @@ export default function StudentDashboardPage() {
                 onClick={() => setActiveTab('tracks')}
               >
                 <Layers className="h-4 w-4" />
-                المسارات والدبلومات
+                {isEn ? 'Paths & Diplomas' : 'المسارات والدبلومات'}
               </Button>
             </div>
           </div>
@@ -445,34 +523,34 @@ export default function StudentDashboardPage() {
         {/* Segmented Dashboard Tabs */}
         <div
           role="tablist"
-          aria-label="أقسام بوابة المتدرب"
-          className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#8CA2FF]/16 bg-[#0B1440]/85 p-1.5"
+          aria-label={isEn ? 'Student portal sections' : 'أقسام بوابة المتدرب'}
+          className="flex flex-wrap items-center gap-2 rounded-2xl border border-bosla-line bg-[var(--bosla-surface-card)] p-1.5"
         >
-          {workspaceTabs.map((t) => {
-            const isActive = activeTab === t.id;
+          {workspaceTabs.map((tab) => {
+            const isActive = activeTab === tab.id;
             return (
               <button
-                key={t.id}
+                key={tab.id}
                 role="tab"
                 type="button"
                 aria-selected={isActive}
-                onClick={() => setActiveTab(t.id)}
+                onClick={() => setActiveTab(tab.id)}
                 className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-[#EEF0FF] text-[#070D2B] shadow-[0_6px_16px_-8px_rgba(238,240,255,0.45)]'
-                    : 'text-[#A9B1E0] hover:bg-[#18266E]/60 hover:text-[#EEF0FF]'
+                    ? 'bg-[#5E22DC] text-white shadow-sm'
+                    : 'text-bosla-muted hover:bg-[var(--bosla-surface-raised)] hover:text-bosla-ink'
                 }`}
               >
-                <span>{t.label}</span>
-                {t.count !== undefined && (
+                <span>{tab.label}</span>
+                {tab.count !== undefined && (
                   <span
                     className={`rounded-md px-1.5 py-0.5 text-[11px] tabular-nums ${
                       isActive
-                        ? 'bg-[#070D2B]/12 text-[#070D2B]'
-                        : 'bg-[#0F1A4A] text-[#8CA2FF]'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-[var(--bosla-surface-raised)] text-[var(--bosla-accent)]'
                     }`}
                   >
-                    {formatNumber(t.count)}
+                    {formatNumber(tab.count)}
                   </span>
                 )}
               </button>
@@ -485,21 +563,27 @@ export default function StudentDashboardPage() {
             <Card className="p-4 sm:p-5 space-y-4">
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
-                  <h2 className="text-lg font-bold text-[#EEF0FF]">
-                    مكتبة الكورسات المتاحة ({formatNumber(filteredCatalogCourses.length)})
+                  <h2 className="text-lg font-bold text-bosla-ink">
+                    {isEn
+                      ? `Available Course Library (${formatNumber(filteredCatalogCourses.length)})`
+                      : `مكتبة الكورسات المتاحة (${formatNumber(filteredCatalogCourses.length)})`}
                   </h2>
-                  <p className="text-xs text-[#A9B1E0]">
-                    تصفح جميع الكورسات المنشورة وافتح المشغل التعليمي مباشرة من داخل لوحتك.
+                  <p className="text-xs text-bosla-muted">
+                    {isEn
+                      ? 'Browse all published courses and launch the learning player directly from your dashboard.'
+                      : 'تصفح جميع الكورسات المنشورة وافتح المشغل التعليمي مباشرة من داخل لوحتك.'}
                   </p>
                 </div>
                 <div className="relative w-full md:w-72">
-                  <Search className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A9B1E0]" />
+                  <Search className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-bosla-muted" />
                   <input
                     type="search"
                     value={libraryQuery}
                     onChange={(e) => setLibraryQuery(e.target.value)}
-                    placeholder="ابحث بالعنوان أو المدرب..."
-                    className="h-10 w-full rounded-xl border border-[#8CA2FF]/20 bg-[#0B1440] ps-9 pe-3 text-xs font-medium text-[#EEF0FF] placeholder:text-[#A9B1E0]/65 focus:border-[#8CA2FF] focus:outline-none"
+                    placeholder={
+                      isEn ? 'Search by title or instructor...' : 'ابحث بالعنوان أو المدرب...'
+                    }
+                    className="h-10 w-full rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] ps-9 pe-3 text-xs font-medium text-bosla-ink placeholder:text-bosla-muted/70 focus:border-[var(--bosla-accent)] focus:outline-none"
                   />
                 </div>
               </div>
@@ -511,11 +595,11 @@ export default function StudentDashboardPage() {
                     onClick={() => setLibraryCategory('ALL')}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                       libraryCategory === 'ALL'
-                        ? 'bg-[#7C95FF] text-[#070D2B]'
-                        : 'border border-[#8CA2FF]/18 bg-[#0B1440] text-[#A9B1E0] hover:text-[#EEF0FF]'
+                        ? 'bg-[#5E22DC] text-white'
+                        : 'border border-bosla-line bg-[var(--bosla-surface-raised)] text-bosla-muted hover:text-bosla-ink'
                     }`}
                   >
-                    كل التخصصات
+                    {t('courses.allCategories')}
                   </button>
                   {categoriesList.map((cat) => (
                     <button
@@ -524,11 +608,11 @@ export default function StudentDashboardPage() {
                       onClick={() => setLibraryCategory(cat.slug)}
                       className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                         libraryCategory === cat.slug
-                          ? 'bg-[#7C95FF] text-[#070D2B]'
-                          : 'border border-[#8CA2FF]/18 bg-[#0B1440] text-[#A9B1E0] hover:text-[#EEF0FF]'
+                          ? 'bg-[#5E22DC] text-white'
+                          : 'border border-bosla-line bg-[var(--bosla-surface-raised)] text-bosla-muted hover:text-bosla-ink'
                       }`}
                     >
-                      {cat.nameAr}
+                      {cat.name}
                     </button>
                   ))}
                 </div>
@@ -537,8 +621,12 @@ export default function StudentDashboardPage() {
 
             {filteredCatalogCourses.length === 0 ? (
               <EmptyState
-                title="لا توجد كورسات مطابقة"
-                description="جرّب تغيير كلمة البحث أو استعراض جميع التخصصات."
+                title={isEn ? 'No matching courses found' : 'لا توجد كورسات مطابقة'}
+                description={
+                  isEn
+                    ? 'Try a different keyword or browse all specialties.'
+                    : 'جرّب تغيير كلمة البحث أو استعراض جميع التخصصات.'
+                }
                 action={
                   <Button
                     type="button"
@@ -548,7 +636,7 @@ export default function StudentDashboardPage() {
                       setLibraryCategory('ALL');
                     }}
                   >
-                    إعادة ضبط البحث
+                    {isEn ? 'Reset Filters' : 'إعادة ضبط البحث'}
                   </Button>
                 }
               />
@@ -561,19 +649,25 @@ export default function StudentDashboardPage() {
                   );
                   const isEntitled = Boolean(course.isFree) || entitledIds.has(course.id);
                   const courseProgress = mergedCourses.find((m: any) => m.courseId === course.id);
+                  const cTitle =
+                    pick(course.publishedVersion, 'title').text || course.slug;
+                  const cSub =
+                    pick(course.publishedVersion, 'subtitle').text ||
+                    pick(course.publishedVersion, 'description').text;
+                  const catName = pick(course.category, 'name').text;
                   return (
                     <Card key={course.id} spotlight className="group bosla-card-hover flex flex-col overflow-hidden p-0">
                       <Link href={`/courses/${course.slug}`} className="bosla-image-frame relative h-44 overflow-hidden bg-[#0B1440]">
                         <img
                           src={course.publishedVersion?.thumbnailUrl || '/images/brand/course-biosecurity.webp'}
-                          alt={course.publishedVersion?.titleAr || course.slug}
+                          alt={cTitle}
                           className="bosla-card-media h-full w-full object-cover"
                         />
                         <div className="absolute top-3 start-3 flex flex-wrap gap-1.5">
                           {course.isFree ? (
-                            <Badge tone="success">مجاني</Badge>
+                            <Badge tone="success">{t('courses.freeBadge')}</Badge>
                           ) : isEntitled ? (
-                            <Badge tone="info">متاح بحسابك</Badge>
+                            <Badge tone="info">{isEn ? 'Unlocked' : 'متاح بحسابك'}</Badge>
                           ) : (
                             <Badge tone="warning">{formatEgp(course.priceCents)}</Badge>
                           )}
@@ -581,40 +675,41 @@ export default function StudentDashboardPage() {
                       </Link>
                       <div className="flex flex-1 flex-col p-5 space-y-3">
                         <div className="space-y-1.5">
-                          <span className="text-xs font-semibold text-[#8CA2FF]">
-                            {course.category?.nameAr}
+                          <span className="text-xs font-semibold text-[var(--bosla-accent)]">
+                            {catName}
                           </span>
                           <Link href={`/courses/${course.slug}`}>
-                            <h3 className="text-base font-bold text-[#EEF0FF] group-hover:text-[#8CA2FF] transition-colors line-clamp-2">
-                              {course.publishedVersion?.titleAr || course.slug}
+                            <h3 className="text-base font-bold text-bosla-ink group-hover:text-[var(--bosla-accent)] transition-colors line-clamp-2">
+                              {cTitle}
                             </h3>
                           </Link>
-                          <p className="text-xs text-[#A9B1E0] line-clamp-2 leading-relaxed">
-                            {course.publishedVersion?.subtitleAr || course.publishedVersion?.descriptionAr}
+                          <p className="text-xs text-bosla-muted line-clamp-2 leading-relaxed">
+                            {cSub}
                           </p>
                         </div>
 
-                        <div className="mt-auto space-y-3 pt-2 border-t border-[#8CA2FF]/14">
-                          <div className="flex items-center justify-between text-xs text-[#A9B1E0] tabular-nums">
+                        <div className="mt-auto space-y-3 pt-2 border-t border-bosla-line">
+                          <div className="flex items-center justify-between text-xs text-bosla-muted tabular-nums">
                             <span className="inline-flex items-center gap-1">
-                              <PlayCircle className="h-3.5 w-3.5 text-[#8CA2FF]" />
-                              {formatNumber(lessonCount)} درس
+                              <PlayCircle className="h-3.5 w-3.5 text-[var(--bosla-accent)]" />
+                              {t('courses.lessonsCount', { count: formatNumber(lessonCount) })}
                             </span>
                             <span className="inline-flex items-center gap-1">
-                              <Clock className="h-3.5 w-3.5 text-[#8CA2FF]" />
-                              {formatNumber(course.publishedVersion?.durationMinutes ?? 0)} د
+                              <Clock className="h-3.5 w-3.5 text-[var(--bosla-accent)]" />
+                              {formatNumber(course.publishedVersion?.durationMinutes ?? 0)}{' '}
+                              {isEn ? 'min' : 'د'}
                             </span>
-                            <span>{difficultyLabelAr(course.difficulty).split('—')[0]}</span>
+                            <span>{getDifficultyLabel(course.difficulty, locale).split('—')[0]}</span>
                           </div>
                           {courseProgress && (
                             <div className="flex items-center gap-2">
-                              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#18266E]">
+                              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--bosla-surface-raised)]">
                                 <div
-                                  className="h-full rounded-full bg-[#77E2B5]"
+                                  className="h-full rounded-full bg-emerald-500 dark:bg-[#77E2B5]"
                                   style={{ width: `${Math.max(4, courseProgress.progressPercent || 0)}%` }}
                                 />
                               </div>
-                              <span className="text-[11px] font-semibold text-[#77E2B5] tabular-nums">
+                              <span className="text-[11px] font-semibold text-emerald-700 dark:text-[#77E2B5] tabular-nums">
                                 {formatNumber(courseProgress.progressPercent || 0)}%
                               </span>
                             </div>
@@ -623,12 +718,18 @@ export default function StudentDashboardPage() {
                             <Link href={`/learn/${course.slug}`} className="flex-1">
                               <Button variant="primary" size="sm" className="w-full">
                                 <PlayCircle className="h-4 w-4" />
-                                {courseProgress?.progressPercent > 0 ? 'متابعة الدرس' : 'فتح المشغل'}
+                                {courseProgress?.progressPercent > 0
+                                  ? isEn
+                                    ? 'Resume Lesson'
+                                    : 'متابعة الدرس'
+                                  : isEn
+                                    ? 'Open Player'
+                                    : 'فتح المشغل'}
                               </Button>
                             </Link>
                             <Link href={`/courses/${course.slug}`}>
                               <Button variant="outline" size="sm">
-                                التفاصيل
+                                {isEn ? 'Details' : 'التفاصيل'}
                               </Button>
                             </Link>
                           </div>
@@ -647,12 +748,18 @@ export default function StudentDashboardPage() {
             {/* Learning Paths */}
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-lg font-bold text-[#EEF0FF]">
-                  <Layers className="h-5 w-5 text-[#8CA2FF]" />
-                  المسارات المهنية المنظمة ({formatNumber(catalogPaths.length)})
+                <h2 className="flex items-center gap-2 text-lg font-bold text-bosla-ink">
+                  <Layers className="h-5 w-5 text-[var(--bosla-accent)]" />
+                  {isEn
+                    ? `Structured Learning Paths (${formatNumber(catalogPaths.length)})`
+                    : `المسارات المهنية المنظمة (${formatNumber(catalogPaths.length)})`}
                 </h2>
-                <Link href="/learning-paths" className="text-xs font-semibold text-[#8CA2FF] hover:underline">
-                  الصفحة الكاملة للمسارات ←
+                <Link
+                  href="/learning-paths"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--bosla-accent)] hover:underline"
+                >
+                  <span>{isEn ? 'All Learning Paths' : 'الصفحة الكاملة للمسارات'}</span>
+                  <ArrowIcon className="h-3.5 w-3.5" />
                 </Link>
               </div>
               <div className="grid gap-5 md:grid-cols-2">
@@ -663,28 +770,42 @@ export default function StudentDashboardPage() {
                       <div className="space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <Badge tone={p.includedInMembership === false ? 'warning' : 'success'}>
-                            {p.includedInMembership === false ? 'اشتراك مستقل' : 'شامل ضمن العضوية'}
+                            {p.includedInMembership === false
+                              ? isEn
+                                ? 'Standalone Purchase'
+                                : 'اشتراك مستقل'
+                              : t('courses.membershipBadge')}
                           </Badge>
-                          <span className="text-xs text-[#A9B1E0] tabular-nums">
-                            {formatNumber(p.courses?.length ?? 0)} كورسات متتابعة
+                          <span className="text-xs text-bosla-muted tabular-nums">
+                            {isEn
+                              ? `${formatNumber(p.courses?.length ?? 0)} sequential courses`
+                              : `${formatNumber(p.courses?.length ?? 0)} كورسات متتابعة`}
                           </span>
                         </div>
-                        <h3 className="text-lg font-bold text-[#EEF0FF]">{p.titleAr}</h3>
-                        <p className="text-xs sm:text-sm text-[#A9B1E0] leading-relaxed line-clamp-2">
-                          {p.descriptionAr}
+                        <h3 className="text-lg font-bold text-bosla-ink">
+                          {pick(p, 'title').text || p.titleAr}
+                        </h3>
+                        <p className="text-xs sm:text-sm text-bosla-muted leading-relaxed line-clamp-2">
+                          {pick(p, 'description').text || p.descriptionAr}
                         </p>
                       </div>
-                      <div className="space-y-3 border-t border-[#8CA2FF]/14 pt-3">
+                      <div className="space-y-3 border-t border-bosla-line pt-3">
                         {prog && (
-                          <div className="flex items-center justify-between text-xs text-[#77E2B5] font-semibold tabular-nums">
-                            <span>تقدمك: {formatNumber(prog.completedRequiredCourses)}/{formatNumber(prog.totalRequiredCourses)}</span>
+                          <div className="flex items-center justify-between text-xs text-emerald-700 dark:text-[#77E2B5] font-semibold tabular-nums">
+                            <span>
+                              {isEn ? 'Your progress: ' : 'تقدمك: '}
+                              {formatNumber(prog.completedRequiredCourses)}/
+                              {formatNumber(prog.totalRequiredCourses)}
+                            </span>
                             <span>{formatNumber(prog.progressPercent)}%</span>
                           </div>
                         )}
                         <Link href={`/learning-paths/${p.slug}`} className="block">
                           <Button variant="primary" size="sm" className="w-full justify-between">
-                            <span>عرض خارطة المسار والبدء</span>
-                            <ArrowLeft className="h-4 w-4" />
+                            <span>
+                              {isEn ? 'View Path Roadmap & Start' : 'عرض خارطة المسار والبدء'}
+                            </span>
+                            <ArrowIcon className="h-4 w-4" />
                           </Button>
                         </Link>
                       </div>
@@ -697,12 +818,18 @@ export default function StudentDashboardPage() {
             {/* Applied Diplomas */}
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-lg font-bold text-[#EEF0FF]">
-                  <GraduationCap className="h-5 w-5 text-[#F5B94A]" />
-                  الدبلومات التطبيقية المعتمدة ({formatNumber(catalogDiplomas.length)})
+                <h2 className="flex items-center gap-2 text-lg font-bold text-bosla-ink">
+                  <GraduationCap className="h-5 w-5 text-amber-500 dark:text-[#F5B94A]" />
+                  {isEn
+                    ? `Accredited Applied Diplomas (${formatNumber(catalogDiplomas.length)})`
+                    : `الدبلومات التطبيقية المعتمدة (${formatNumber(catalogDiplomas.length)})`}
                 </h2>
-                <Link href="/diplomas" className="text-xs font-semibold text-[#8CA2FF] hover:underline">
-                  دليل الدبلومات الكامل ←
+                <Link
+                  href="/diplomas"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--bosla-accent)] hover:underline"
+                >
+                  <span>{isEn ? 'All Diplomas Directory' : 'دليل الدبلومات الكامل'}</span>
+                  <ArrowIcon className="h-3.5 w-3.5" />
                 </Link>
               </div>
               <div className="grid gap-5 md:grid-cols-2">
@@ -714,28 +841,42 @@ export default function StudentDashboardPage() {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <Badge tone="warning">
                             <GraduationCap className="h-3.5 w-3.5" />
-                            {formatNumber(d.totalHours ?? 0)} ساعة تطبيقية
+                            {isEn
+                              ? `${formatNumber(d.totalHours ?? 0)} applied hours`
+                              : `${formatNumber(d.totalHours ?? 0)} ساعة تطبيقية`}
                           </Badge>
-                          <span className="text-xs text-[#A9B1E0] tabular-nums">
-                            {formatNumber(d.courses?.length ?? 0)} وحدات تدريبية
+                          <span className="text-xs text-bosla-muted tabular-nums">
+                            {isEn
+                              ? `${formatNumber(d.courses?.length ?? 0)} modules`
+                              : `${formatNumber(d.courses?.length ?? 0)} وحدات تدريبية`}
                           </span>
                         </div>
-                        <h3 className="text-lg font-bold text-[#EEF0FF]">{d.titleAr}</h3>
-                        <p className="text-xs sm:text-sm text-[#A9B1E0] leading-relaxed line-clamp-2">
-                          {d.descriptionAr}
+                        <h3 className="text-lg font-bold text-bosla-ink">
+                          {pick(d, 'title').text || d.titleAr}
+                        </h3>
+                        <p className="text-xs sm:text-sm text-bosla-muted leading-relaxed line-clamp-2">
+                          {pick(d, 'description').text || d.descriptionAr}
                         </p>
                       </div>
-                      <div className="space-y-3 border-t border-[#8CA2FF]/14 pt-3">
+                      <div className="space-y-3 border-t border-bosla-line pt-3">
                         {prog && (
-                          <div className="flex items-center justify-between text-xs text-[#F5B94A] font-semibold tabular-nums">
-                            <span>الإنجاز: {formatNumber(prog.completedRequiredCourses)}/{formatNumber(prog.totalRequiredCourses)}</span>
+                          <div className="flex items-center justify-between text-xs text-amber-600 dark:text-[#F5B94A] font-semibold tabular-nums">
+                            <span>
+                              {isEn ? 'Completion: ' : 'الإنجاز: '}
+                              {formatNumber(prog.completedRequiredCourses)}/
+                              {formatNumber(prog.totalRequiredCourses)}
+                            </span>
                             <span>{formatNumber(prog.progressPercent)}%</span>
                           </div>
                         )}
                         <Link href={`/diplomas/${d.slug}`} className="block">
                           <Button variant="gold" size="sm" className="w-full justify-between">
-                            <span>استعراض تفاصيل الدبلومة والتقديم</span>
-                            <ArrowLeft className="h-4 w-4" />
+                            <span>
+                              {isEn
+                                ? 'Explore Diploma Details & Enroll'
+                                : 'استعراض تفاصيل الدبلومة والتقديم'}
+                            </span>
+                            <ArrowIcon className="h-4 w-4" />
                           </Button>
                         </Link>
                       </div>
@@ -747,30 +888,42 @@ export default function StudentDashboardPage() {
           </section>
         )}
 
-        {(activeTab === 'overview') && (
+        {activeTab === 'overview' && (
         <>
         {/* Interactive Progress Rings Strip */}
         <div className="grid gap-4 md:grid-cols-3">
           <BentoProgressRingCard
-            title="إنجاز الكورسات الجارية"
-            subtitle={`أنهيت ${formatNumber(completedLessonsTotal)} درساً عبر كورساتك النشطة`}
+            title={isEn ? 'Active Courses Progress' : 'إنجاز الكورسات الجارية'}
+            subtitle={
+              isEn
+                ? `Completed ${formatNumber(completedLessonsTotal)} lessons across active courses`
+                : `أنهيت ${formatNumber(completedLessonsTotal)} درساً عبر كورساتك النشطة`
+            }
             percent={avgProgressPercent}
             tone="accent"
-            ringLabel="كورس"
+            ringLabel={isEn ? 'Courses' : 'كورس'}
           />
           <BentoProgressRingCard
-            title="إتقان المسارات المهنية"
-            subtitle="متوسط إتمام الكورسات المتسلسلة داخل مساراتك"
+            title={isEn ? 'Learning Paths Mastery' : 'إتقان المسارات المهنية'}
+            subtitle={
+              isEn
+                ? 'Average completion across sequential courses in your paths'
+                : 'متوسط إتمام الكورسات المتسلسلة داخل مساراتك'
+            }
             percent={pathsAvg}
             tone="emerald"
-            ringLabel="مسار"
+            ringLabel={isEn ? 'Paths' : 'مسار'}
           />
           <BentoProgressRingCard
-            title="الدبلومات التطبيقية"
-            subtitle="نسبة استيفاء الوحدات ومتطلبات مشروع التخرج"
+            title={isEn ? 'Applied Diplomas' : 'الدبلومات التطبيقية'}
+            subtitle={
+              isEn
+                ? 'Module completion and capstone assessment progress'
+                : 'نسبة استيفاء الوحدات ومتطلبات مشروع التخرج'
+            }
             percent={diplomasAvg}
             tone="gold"
-            ringLabel="دبلومة"
+            ringLabel={isEn ? 'Diplomas' : 'دبلومة'}
           />
         </div>
 
@@ -781,26 +934,40 @@ export default function StudentDashboardPage() {
             <div className="grid gap-4 sm:grid-cols-3">
               <BentoKpiCard
                 value={`${formatNumber(avgProgressPercent)}%`}
-                label="إجمالي التقدم في الكورسات"
-                delta={`${formatNumber(completedLessonsTotal)} درساً مكتملاً عبر ${formatNumber(continueWatching.length)} كورس`}
+                label={isEn ? 'Overall Course Progress' : 'إجمالي التقدم في الكورسات'}
+                delta={
+                  isEn
+                    ? `${formatNumber(completedLessonsTotal)} lessons completed across ${formatNumber(continueWatching.length)} courses`
+                    : `${formatNumber(completedLessonsTotal)} درساً مكتملاً عبر ${formatNumber(continueWatching.length)} كورس`
+                }
                 deltaTone="success"
-                iconBgClass="border border-[#8CA2FF]/25 bg-[#0B1440] text-[#77E2B5]"
+                iconBgClass="border border-emerald-500/25 bg-[var(--bosla-surface-raised)] text-emerald-600 dark:text-[#77E2B5]"
                 icon={<PlayCircle className="h-5 w-5" />}
               />
               <BentoKpiCard
-                value={entitledCount}
-                label="الكورسات المتاحة لك"
-                delta={activeSub ? activeSub.plan?.nameAr || 'عضوية نشطة' : 'شراء مستقل / مجاني'}
+                value={formatNumber(entitledCount)}
+                label={isEn ? 'Courses Available to You' : 'الكورسات المتاحة لك'}
+                delta={
+                  activeSub
+                    ? activePlanName
+                    : isEn
+                      ? 'Single purchase / Free'
+                      : 'شراء مستقل / مجاني'
+                }
                 deltaTone="warning"
-                iconBgClass="border border-[#F5B94A]/30 bg-[#0B1440] text-[#F5B94A]"
+                iconBgClass="border border-amber-500/30 bg-[var(--bosla-surface-raised)] text-amber-600 dark:text-[#F5B94A]"
                 icon={<BookOpen className="h-5 w-5" />}
               />
               <BentoKpiCard
-                value={`${formatNumber(certsCount)} شهادة`}
-                label="الشهادات والأمان"
-                delta={`مفاتيح الأمان: ${formatNumber(user?.passkeyCount ?? 0)} • استرداد: ${formatNumber(user?.unusedRecoveryCodesCount ?? 0)}`}
+                value={formatNumber(certsCount)}
+                label={isEn ? 'Certificates & Security' : 'الشهادات والأمان'}
+                delta={
+                  isEn
+                    ? `Passkeys: ${formatNumber(user?.passkeyCount ?? 0)} • Codes: ${formatNumber(user?.unusedRecoveryCodesCount ?? 0)}`
+                    : `مفاتيح الأمان: ${formatNumber(user?.passkeyCount ?? 0)} • استرداد: ${formatNumber(user?.unusedRecoveryCodesCount ?? 0)}`
+                }
                 deltaTone="info"
-                iconBgClass="border border-[#8CA2FF]/25 bg-[#0B1440] text-[#8CA2FF]"
+                iconBgClass="border border-[var(--bosla-border-strong)] bg-[var(--bosla-surface-raised)] text-[var(--bosla-accent)]"
                 icon={<Award className="h-5 w-5" />}
               />
             </div>
@@ -808,50 +975,80 @@ export default function StudentDashboardPage() {
             {/* 3 Illustrated Bento Course Cards */}
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-extrabold text-[#EEF0FF]">
-                  كورساتي واستئناف التعلم ({formatNumber(mergedCourses.length)})
+                <h2 className="text-lg font-extrabold text-bosla-ink">
+                  {isEn
+                    ? `My Courses & Resume Learning (${formatNumber(mergedCourses.length)})`
+                    : `كورساتي واستئناف التعلم (${formatNumber(mergedCourses.length)})`}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setActiveTab('library')}
-                  className="text-xs font-extrabold text-[#8CA2FF] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-extrabold text-[var(--bosla-accent)] hover:underline cursor-pointer"
                 >
-                  استكشف كل الكورسات ←
+                  <span>{isEn ? 'Explore All Courses' : 'استكشف كل الكورسات'}</span>
+                  <ArrowIcon className="h-3.5 w-3.5" />
                 </button>
               </div>
               {mergedCourses.length === 0 ? (
                 <EmptyState
-                  title="لم تبدأ أي كورس بعد"
-                  description="اختر كورساً مجانياً أو تصفح الكتالوج للبدء في تسجيل تقدمك."
+                  title={isEn ? 'You have not started a course yet' : 'لم تبدأ أي كورس بعد'}
+                  description={
+                    isEn
+                      ? 'Pick a free course or browse the catalog to start tracking your progress.'
+                      : 'اختر كورساً مجانياً أو تصفح الكتالوج للبدء في تسجيل تقدمك.'
+                  }
                   action={
                     <Link href="/courses">
-                      <Button variant="primary">استكشف الكورسات الآن</Button>
+                      <Button variant="primary">
+                        {isEn ? 'Explore Courses Now' : 'استكشف الكورسات الآن'}
+                      </Button>
                     </Link>
                   }
                 />
               ) : (
                 <div className="grid gap-4 md:grid-cols-3">
-                  {mergedCourses.slice(0, 3).map((c: any, idx: number) => (
-                    <BentoCourseSpotlightCard
-                      key={c.courseId}
-                      title={c.titleAr}
-                      subtitle={
-                        c.lastLessonTitleAr
-                          ? `آخر درس: ${c.lastLessonTitleAr} • ${formatNumber(c.completedLessons)}/${formatNumber(c.totalLessons)}`
-                          : `${formatNumber(c.completedLessons)} من ${formatNumber(c.totalLessons)} دروس`
-                      }
-                      thumbnailUrl={c.thumbnailUrl}
-                      coverFocalX={c.coverFocalX ?? 50}
-                      coverFocalY={c.coverFocalY ?? 50}
-                      coverFitMode={c.coverFitMode ?? 'COVER'}
-                      progressPercent={c.progressPercent}
-                      ctaLabel={c.progressPercent > 0 ? 'متابعة المشاهدة' : 'ابدأ الكورس الآن'}
-                      highlighted={idx === 0}
-                      tintIndex={idx}
-                      badgeText={c.progressPercent === 100 ? 'مكتمل 100%' : undefined}
-                      href={`/learn/${c.slug}`}
-                    />
-                  ))}
+                  {mergedCourses.slice(0, 3).map((c: any, idx: number) => {
+                    const lastLesson = pick(c, 'lastLessonTitle').text || c.lastLessonTitleAr;
+                    return (
+                      <BentoCourseSpotlightCard
+                        key={c.courseId}
+                        title={pick(c, 'title').text || c.titleAr}
+                        subtitle={
+                          lastLesson
+                            ? isEn
+                              ? `Last lesson: ${lastLesson} • ${formatNumber(c.completedLessons)}/${formatNumber(c.totalLessons)}`
+                              : `آخر درس: ${lastLesson} • ${formatNumber(c.completedLessons)}/${formatNumber(c.totalLessons)}`
+                            : isEn
+                              ? `${formatNumber(c.completedLessons)} of ${formatNumber(c.totalLessons)} lessons`
+                              : `${formatNumber(c.completedLessons)} من ${formatNumber(c.totalLessons)} دروس`
+                        }
+                        thumbnailUrl={c.thumbnailUrl}
+                        coverFocalX={c.coverFocalX ?? 50}
+                        coverFocalY={c.coverFocalY ?? 50}
+                        coverFitMode={c.coverFitMode ?? 'COVER'}
+                        progressPercent={c.progressPercent}
+                        ctaLabel={
+                          c.progressPercent > 0
+                            ? isEn
+                              ? 'Resume Watching'
+                              : 'متابعة المشاهدة'
+                            : isEn
+                              ? 'Start Course'
+                              : 'ابدأ الكورس الآن'
+                        }
+                        highlighted={idx === 0}
+                        tintIndex={idx}
+                        badgeText={
+                          c.progressPercent === 100
+                            ? isEn
+                              ? '100% Completed'
+                              : 'مكتمل 100%'
+                            : undefined
+                        }
+                        href={`/learn/${c.slug}`}
+                      />
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -860,79 +1057,107 @@ export default function StudentDashboardPage() {
             {mergedCourses.length > 3 && (
               <Card className="p-5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-base font-extrabold text-[#EEF0FF]">بقية الكورسات المتاحة لك</h3>
-                  <Link href="/courses" className="text-xs font-extrabold text-[#8CA2FF] hover:underline">
-                    كل الكورسات
+                  <h3 className="text-base font-extrabold text-bosla-ink">
+                    {isEn ? 'More Unlocked Courses' : 'بقية الكورسات المتاحة لك'}
+                  </h3>
+                  <Link href="/courses" className="text-xs font-extrabold text-[var(--bosla-accent)] hover:underline">
+                    {isEn ? 'All Courses' : 'كل الكورسات'}
                   </Link>
                 </div>
                 <div className="space-y-2.5">
-                  {mergedCourses.slice(3).map((c: any) => (
-                    <div
-                      key={c.courseId}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#8CA2FF]/16 bg-[#0B1440]/85 p-3 text-xs"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <img
-                          src={c.thumbnailUrl || '/images/brand/course-biosecurity.webp'}
-                          alt={c.titleAr}
-                          className="h-12 w-16 shrink-0 rounded-lg object-cover border border-[#8CA2FF]/18"
-                        />
-                        <div className="min-w-0">
-                          <p className="text-sm font-extrabold text-[#EEF0FF] truncate">{c.titleAr}</p>
-                          <p className="text-[11px] text-[#A9B1E0] mt-0.5 tabular-nums">
-                            {formatNumber(c.completedLessons)} من {formatNumber(c.totalLessons)} دروس • الإنجاز {formatNumber(c.progressPercent)}%
-                          </p>
+                  {mergedCourses.slice(3).map((c: any) => {
+                    const cTitle = pick(c, 'title').text || c.titleAr;
+                    return (
+                      <div
+                        key={c.courseId}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-3 text-xs"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <img
+                            src={c.thumbnailUrl || '/images/brand/course-biosecurity.webp'}
+                            alt={cTitle}
+                            className="h-12 w-16 shrink-0 rounded-lg object-cover border border-bosla-line"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-sm font-extrabold text-bosla-ink truncate">{cTitle}</p>
+                            <p className="text-[11px] text-bosla-muted mt-0.5 tabular-nums">
+                              {isEn
+                                ? `${formatNumber(c.completedLessons)} of ${formatNumber(c.totalLessons)} lessons • ${formatNumber(c.progressPercent)}%`
+                                : `${formatNumber(c.completedLessons)} من ${formatNumber(c.totalLessons)} دروس • الإنجاز ${formatNumber(c.progressPercent)}%`}
+                            </p>
+                          </div>
                         </div>
+                        <Link href={`/learn/${c.slug}`}>
+                          <Button variant="primary" size="sm">
+                            <PlayCircle className="h-4 w-4" />
+                            {c.progressPercent > 0
+                              ? isEn
+                                ? 'Resume'
+                                : 'متابعة'
+                              : isEn
+                                ? 'Start'
+                                : 'ابدأ الآن'}
+                          </Button>
+                        </Link>
                       </div>
-                      <Link href={`/learn/${c.slug}`}>
-                        <Button variant="primary" size="sm">
-                          <PlayCircle className="h-4 w-4" />
-                          {c.progressPercent > 0 ? 'متابعة' : 'ابدأ الآن'}
-                        </Button>
-                      </Link>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </Card>
             )}
 
             {/* Smooth Spline Monthly Progress Chart */}
             <MonthlyProgressSplineChart
-              title="التقدم الشهري في الدروس (%)"
-              currentLabel="الإنجاز الحالي"
-              previousLabel="المستهدف السابق"
+              title={isEn ? 'Monthly Lesson Completion (%)' : 'التقدم الشهري في الدروس (%)'}
+              currentLabel={isEn ? 'Current Progress' : 'الإنجاز الحالي'}
+              previousLabel={isEn ? 'Prior Benchmark' : 'المستهدف السابق'}
               valueUnit="%"
               seriesByFilter={{
-                'التقدم الكلي': studentChartSeries,
+                [isEn ? 'Overall Progress' : 'التقدم الكلي']: studentChartSeries,
               }}
             />
 
             {/* Membership Card */}
-            <Card className="p-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-[#8CA2FF]/30 bg-[#13205D]">
+            <Card className="p-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-[var(--bosla-border-strong)]">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <CreditCard className="h-5 w-5 text-[#8CA2FF]" />
-                  <h2 className="text-base font-extrabold text-[#EEF0FF]">
-                    إدارة العضوية والاشتراك
+                  <CreditCard className="h-5 w-5 text-[var(--bosla-accent)]" />
+                  <h2 className="text-base font-extrabold text-bosla-ink">
+                    {isEn ? 'Membership & Subscription Management' : 'إدارة العضوية والاشتراك'}
                   </h2>
                 </div>
                 {activeSub ? (
                   <div className="space-y-1">
-                    <p className="text-xs sm:text-sm text-[#EEF0FF]">
-                      أنت مشترك حالياً في <strong>{activeSub.plan?.nameAr}</strong>.{' '}
-                      {activeSub.cancelAtPeriodEnd
-                        ? 'مجدول عدم التجديد بنهاية الفترة الحالية.'
-                        : 'الاشتراك فعّال ويمكّنك من متابعة جميع الدروس المشمولة.'}
+                    <p className="text-xs sm:text-sm text-bosla-ink">
+                      {isEn ? (
+                        <>
+                          You are currently subscribed to <strong>{activePlanName}</strong>.{' '}
+                          {activeSub.cancelAtPeriodEnd
+                            ? 'Scheduled not to auto-renew at the end of the current period.'
+                            : 'Your subscription is active and unlocks all included lessons.'}
+                        </>
+                      ) : (
+                        <>
+                          أنت مشترك حالياً في <strong>{activePlanName}</strong>.{' '}
+                          {activeSub.cancelAtPeriodEnd
+                            ? 'مجدول عدم التجديد بنهاية الفترة الحالية.'
+                            : 'الاشتراك فعّال ويمكّنك من متابعة جميع الدروس المشمولة.'}
+                        </>
+                      )}
                     </p>
                     {activeSub.isManualGrant && (
                       <Badge tone="purple">
-                        عضوية ممنوحة عبر الدعم / الإدارة {activeSub.grantReasonAr ? `— ${activeSub.grantReasonAr}` : ''}
+                        {isEn
+                          ? `Admin / Support Granted Membership${activeSub.grantReasonAr ? ` — ${activeSub.grantReasonAr}` : ''}`
+                          : `عضوية ممنوحة عبر الدعم / الإدارة${activeSub.grantReasonAr ? ` — ${activeSub.grantReasonAr}` : ''}`}
                       </Badge>
                     )}
                   </div>
                 ) : (
-                  <p className="text-xs sm:text-sm text-[#A9B1E0]">
-                    يمكنك الاشتراك في العضوية الشهرية أو السنوية لفتح جميع الكورسات، المرفقات، والاختبارات.
+                  <p className="text-xs sm:text-sm text-bosla-muted">
+                    {isEn
+                      ? 'Subscribe to a monthly or annual plan to unlock all included courses, resources, and assessments.'
+                      : 'يمكنك الاشتراك في العضوية الشهرية أو السنوية لفتح جميع الكورسات، المرفقات، والاختبارات.'}
                   </p>
                 )}
               </div>
@@ -944,12 +1169,24 @@ export default function StudentDashboardPage() {
                     disabled={canceling}
                     onClick={() => handleCancelSub(activeSub.id)}
                   >
-                    {canceling ? 'جاري التنفيذ...' : 'إلغاء التجديد بنهاية المدة'}
+                    {canceling
+                      ? isEn
+                        ? 'Processing...'
+                        : 'جاري التنفيذ...'
+                      : isEn
+                        ? 'Cancel Auto-Renewal'
+                        : 'إلغاء التجديد بنهاية المدة'}
                   </Button>
                 )}
                 <Link href="/pricing">
                   <Button variant="primary" size="sm">
-                    {activeSub ? 'عرض الخطط والترقية' : 'اشترك الآن'}
+                    {activeSub
+                      ? isEn
+                        ? 'View Plans & Upgrade'
+                        : 'عرض الخطط والترقية'
+                      : isEn
+                        ? 'Subscribe Now'
+                        : 'اشترك الآن'}
                   </Button>
                 </Link>
               </div>
@@ -959,29 +1196,29 @@ export default function StudentDashboardPage() {
           {/* END INSIGHTS RAIL */}
           <div className="w-full space-y-5">
             <EventDatesCalendarCard
-              title="مواعيد الفعاليات والمحاضرات"
+              title={isEn ? 'Upcoming Events & Live Sessions' : 'مواعيد الفعاليات والمحاضرات'}
               events={studentCalendarEvents}
               seeAllHref="/events"
             />
 
             <ActivityGaugeCard
-              title="ملخص الإنجاز الأكاديمي"
+              title={isEn ? 'Academic Achievement Summary' : 'ملخص الإنجاز الأكاديمي'}
               centerValue={`${formatNumber(avgProgressPercent)}%`}
               segments={[
                 {
-                  label: 'الكورسات',
+                  label: isEn ? 'Courses' : 'الكورسات',
                   percent: avgProgressPercent,
                   color: '#7C95FF',
                   dotClass: 'bg-[#7C95FF]',
                 },
                 {
-                  label: 'المسارات',
+                  label: isEn ? 'Paths' : 'المسارات',
                   percent: pathsAvg,
                   color: '#F5B94A',
                   dotClass: 'bg-[#F5B94A]',
                 },
                 {
-                  label: 'الدبلومات',
+                  label: isEn ? 'Diplomas' : 'الدبلومات',
                   percent: diplomasAvg,
                   color: '#F2498D',
                   dotClass: 'bg-[#F2498D]',
@@ -990,7 +1227,7 @@ export default function StudentDashboardPage() {
             />
 
             <TopPerformersCard
-              title="تقدم مساراتك ودبلوماتك"
+              title={isEn ? 'Path & Diploma Progress' : 'تقدم مساراتك ودبلوماتك'}
               items={leaderboardItems}
             />
           </div>
@@ -999,44 +1236,48 @@ export default function StudentDashboardPage() {
         {/* Learning Paths & Diplomas Progress */}
         <div className="grid gap-6 md:grid-cols-2">
           <Card className="p-6 space-y-4">
-            <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#EEF0FF]">
-              <Layers className="h-5 w-5 text-[#8CA2FF]" />
-              تقدم المسارات التعليمية
+            <h2 className="flex items-center gap-2 text-lg font-extrabold text-bosla-ink">
+              <Layers className="h-5 w-5 text-[var(--bosla-accent)]" />
+              {isEn ? 'Learning Path Progress' : 'تقدم المسارات التعليمية'}
             </h2>
             {(data?.pathProgress ?? []).map((p: any) => (
               <Link
                 key={p.id}
                 href={`/learning-paths/${p.slug}`}
-                className="block rounded-xl border border-[#8CA2FF]/16 bg-[#0B1440]/85 p-3.5 hover:border-[#8CA2FF] transition-colors"
+                className="block rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-3.5 hover:border-[var(--bosla-accent)] transition-colors"
               >
-                <div className="flex items-center justify-between text-sm font-extrabold text-[#EEF0FF]">
-                  <span>{p.titleAr}</span>
-                  <span className="text-[#8CA2FF] tabular-nums">{formatNumber(p.progressPercent)}%</span>
+                <div className="flex items-center justify-between text-sm font-extrabold text-bosla-ink">
+                  <span>{pick(p, 'title').text || p.titleAr}</span>
+                  <span className="text-[var(--bosla-accent)] tabular-nums">{formatNumber(p.progressPercent)}%</span>
                 </div>
-                <p className="mt-1 text-xs text-[#A9B1E0] tabular-nums">
-                  مكتمل {formatNumber(p.completedRequiredCourses)} من {formatNumber(p.totalRequiredCourses)} كورسات
+                <p className="mt-1 text-xs text-bosla-muted tabular-nums">
+                  {isEn
+                    ? `Completed ${formatNumber(p.completedRequiredCourses)} of ${formatNumber(p.totalRequiredCourses)} courses`
+                    : `مكتمل ${formatNumber(p.completedRequiredCourses)} من ${formatNumber(p.totalRequiredCourses)} كورسات`}
                 </p>
               </Link>
             ))}
           </Card>
 
           <Card className="p-6 space-y-4">
-            <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#EEF0FF]">
-              <GraduationCap className="h-5 w-5 text-[#F5B94A]" />
-              تقدم الدبلومات
+            <h2 className="flex items-center gap-2 text-lg font-extrabold text-bosla-ink">
+              <GraduationCap className="h-5 w-5 text-amber-500 dark:text-[#F5B94A]" />
+              {isEn ? 'Diploma Progress' : 'تقدم الدبلومات'}
             </h2>
             {(data?.diplomaProgress ?? []).map((d: any) => (
               <Link
                 key={d.id}
                 href={`/diplomas/${d.slug}`}
-                className="block rounded-xl border border-[#8CA2FF]/16 bg-[#0B1440]/85 p-3.5 hover:border-[#F5B94A] transition-colors"
+                className="block rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-3.5 hover:border-amber-500 transition-colors"
               >
-                <div className="flex items-center justify-between text-sm font-extrabold text-[#EEF0FF]">
-                  <span>{d.titleAr}</span>
-                  <span className="text-[#8CA2FF] tabular-nums">{formatNumber(d.progressPercent)}%</span>
+                <div className="flex items-center justify-between text-sm font-extrabold text-bosla-ink">
+                  <span>{pick(d, 'title').text || d.titleAr}</span>
+                  <span className="text-[var(--bosla-accent)] tabular-nums">{formatNumber(d.progressPercent)}%</span>
                 </div>
-                <p className="mt-1 text-xs text-[#A9B1E0] tabular-nums">
-                  مكتمل {formatNumber(d.completedRequiredCourses)} من {formatNumber(d.totalRequiredCourses)} كورسات أساسية
+                <p className="mt-1 text-xs text-bosla-muted tabular-nums">
+                  {isEn
+                    ? `Completed ${formatNumber(d.completedRequiredCourses)} of ${formatNumber(d.totalRequiredCourses)} core courses`
+                    : `مكتمل ${formatNumber(d.completedRequiredCourses)} من ${formatNumber(d.totalRequiredCourses)} كورسات أساسية`}
                 </p>
               </Link>
             ))}
@@ -1051,49 +1292,57 @@ export default function StudentDashboardPage() {
         <Card className="p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-extrabold text-[#EEF0FF]">
-                تذاكر الفعاليات والكورسات الأوفلاين ({formatNumber((data?.eventRegistrations ?? []).length)})
+              <h2 className="text-lg font-extrabold text-bosla-ink">
+                {isEn
+                  ? `Offline Events & Workshop Tickets (${formatNumber((data?.eventRegistrations ?? []).length)})`
+                  : `تذاكر الفعاليات والكورسات الأوفلاين (${formatNumber((data?.eventRegistrations ?? []).length)})`}
               </h2>
-              <p className="text-xs text-[#A9B1E0] mt-0.5">
-                جميع حجوزاتك وتذاكرك الحضورية المؤكدة إلكترونياً وتفاصيل مكان الانعقاد.
+              <p className="text-xs text-bosla-muted mt-0.5">
+                {isEn
+                  ? 'All confirmed in-person bookings, ticket codes, and venue details.'
+                  : 'جميع حجوزاتك وتذاكرك الحضورية المؤكدة إلكترونياً وتفاصيل مكان الانعقاد.'}
               </p>
             </div>
             <Link href="/events">
               <Button variant="outline" size="sm">
                 <Ticket className="h-4 w-4" />
-                استعراض الفعاليات المتاحة
+                {isEn ? 'Browse Available Events' : 'استعراض الفعاليات المتاحة'}
               </Button>
             </Link>
           </div>
           {(data?.eventRegistrations ?? []).length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#8CA2FF]/22 bg-[#0B1440]/60 p-5 text-center text-xs text-[#A9B1E0]">
-              لا توجد لديك تذاكر فعاليات أوفلاين محجوزة حتى الآن. يمكنك اختيار ورشة أو فعالية وحجز مقعدك أونلاين.
+            <div className="rounded-xl border border-dashed border-bosla-line bg-[var(--bosla-surface-raised)] p-5 text-center text-xs text-bosla-muted">
+              {isEn
+                ? 'You have no booked offline event tickets yet. Choose an upcoming workshop and reserve your seat online.'
+                : 'لا توجد لديك تذاكر فعاليات أوفلاين محجوزة حتى الآن. يمكنك اختيار ورشة أو فعالية وحجز مقعدك أونلاين.'}
             </div>
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
               {data.eventRegistrations.map((reg: any) => {
-                const st = getEventRegistrationStatusMeta(reg.status);
+                const st = getEventRegistrationStatusMeta(reg.status, locale);
                 return (
                   <div
                     key={reg.id}
-                    className="rounded-xl border border-[#8CA2FF]/16 bg-[#0B1440]/90 p-4 space-y-3"
+                    className="rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-4 space-y-3"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <Link
                           href={`/events/${reg.event?.slug || ''}`}
-                          className="text-sm font-extrabold text-[#EEF0FF] hover:text-[#8CA2FF] transition-colors"
+                          className="text-sm font-extrabold text-bosla-ink hover:text-[var(--bosla-accent)] transition-colors"
                         >
-                          {reg.event?.titleAr || 'فعالية بوصلة'}
+                          {pick(reg.event, 'title').text ||
+                            (isEn ? 'BOSLA Event' : 'فعالية بوصلة')}
                         </Link>
-                        <p className="mt-1 text-xs text-[#A9B1E0] flex flex-wrap items-center gap-3">
+                        <p className="mt-1 text-xs text-bosla-muted flex flex-wrap items-center gap-3">
                           <span className="inline-flex items-center gap-1">
-                            <MapPin className="h-3.5 w-3.5 text-[#8CA2FF]" />
-                            {reg.event?.cityAr} — {reg.event?.venueNameAr}
+                            <MapPin className="h-3.5 w-3.5 text-[var(--bosla-accent)]" />
+                            {pick(reg.event, 'city').text || reg.event?.cityAr} —{' '}
+                            {pick(reg.event, 'venueName').text || reg.event?.venueNameAr}
                           </span>
                           {reg.event?.startsAt && (
                             <span className="inline-flex items-center gap-1 tabular-nums">
-                              <Calendar className="h-3.5 w-3.5 text-[#8CA2FF]" />
+                              <Calendar className="h-3.5 w-3.5 text-[var(--bosla-accent)]" />
                               {formatDate(reg.event.startsAt, {
                                 dateStyle: 'medium',
                               })}
@@ -1103,12 +1352,14 @@ export default function StudentDashboardPage() {
                       </div>
                       <Badge tone={st.tone}>{st.label}</Badge>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1E2B6F] pt-2.5 text-xs">
-                      <span className="font-mono font-bold text-[#8CA2FF]" dir="ltr">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-bosla-line pt-2.5 text-xs">
+                      <span className="font-mono font-bold text-[var(--bosla-accent)]" dir="ltr">
                         {reg.ticketCode}
                       </span>
-                      <span className="text-[#A9B1E0] tabular-nums">
-                        {formatNumber(reg.seatsCount)} مقعد • {formatEgp(reg.amountCents)}
+                      <span className="text-bosla-muted tabular-nums">
+                        {isEn
+                          ? `${formatNumber(reg.seatsCount)} seat(s) • ${formatEgp(reg.amountCents)}`
+                          : `${formatNumber(reg.seatsCount)} مقعد • ${formatEgp(reg.amountCents)}`}
                       </span>
                     </div>
                   </div>
@@ -1123,28 +1374,31 @@ export default function StudentDashboardPage() {
           <div className="grid gap-6 md:grid-cols-2">
             {membership?.directPurchases?.length > 0 && (
               <Card className="p-6 space-y-4">
-                <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#EEF0FF]">
-                  <CreditCard className="h-5 w-5 text-[#8CA2FF]" />
-                  البرامج والكورسات المشتراة بشكل مستقل ({formatNumber(membership.directPurchases.length)})
+                <h2 className="flex items-center gap-2 text-lg font-extrabold text-bosla-ink">
+                  <CreditCard className="h-5 w-5 text-[var(--bosla-accent)]" />
+                  {isEn
+                    ? `Standalone Purchased Programs (${formatNumber(membership.directPurchases.length)})`
+                    : `البرامج والكورسات المشتراة بشكل مستقل (${formatNumber(membership.directPurchases.length)})`}
                 </h2>
                 <div className="space-y-2.5">
                   {membership.directPurchases.map((dp: any) => (
                     <div
                       key={dp.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#8CA2FF]/16 bg-[#0B1440]/85 p-3.5 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-3.5 text-xs"
                     >
                       <div>
-                        <p className="font-extrabold text-[#EEF0FF]">
-                          {dp.course?.publishedVersion?.titleAr ||
-                            dp.learningPath?.titleAr ||
-                            dp.diploma?.titleAr ||
-                            'برنامج تدريبي'}
+                        <p className="font-extrabold text-bosla-ink">
+                          {pick(dp.course?.publishedVersion, 'title').text ||
+                            pick(dp.learningPath, 'title').text ||
+                            pick(dp.diploma, 'title').text ||
+                            (isEn ? 'Training Program' : 'برنامج تدريبي')}
                         </p>
-                        <p className="text-[#A9B1E0] tabular-nums">
-                          {formatEgp(dp.amountCents)} • وصول منفرد دائم
+                        <p className="text-bosla-muted tabular-nums">
+                          {formatEgp(dp.amountCents)} •{' '}
+                          {isEn ? 'Lifetime standalone access' : 'وصول منفرد دائم'}
                         </p>
                       </div>
-                      <Badge tone="success">مفعّل</Badge>
+                      <Badge tone="success">{isEn ? 'Active' : 'مفعّل'}</Badge>
                     </div>
                   ))}
                 </div>
@@ -1153,22 +1407,24 @@ export default function StudentDashboardPage() {
 
             {data?.competencyRequests?.length > 0 && (
               <Card className="p-6 space-y-4">
-                <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#EEF0FF]">
-                  <Send className="h-5 w-5 text-[#F5B94A]" />
-                  طلبات شهادة الكفاءة المهنية ({formatNumber(data.competencyRequests.length)})
+                <h2 className="flex items-center gap-2 text-lg font-extrabold text-bosla-ink">
+                  <Send className="h-5 w-5 text-amber-500 dark:text-[#F5B94A]" />
+                  {isEn
+                    ? `Competency Certificate Requests (${formatNumber(data.competencyRequests.length)})`
+                    : `طلبات شهادة الكفاءة المهنية (${formatNumber(data.competencyRequests.length)})`}
                 </h2>
                 <div className="space-y-2.5">
                   {data.competencyRequests.map((req: any) => (
                     <div
                       key={req.id}
-                      className="rounded-xl border border-[#8CA2FF]/16 bg-[#0B1440]/85 p-3.5 text-xs space-y-1.5"
+                      className="rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-3.5 text-xs space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <p className="font-extrabold text-[#EEF0FF]">
-                          {req.course?.publishedVersion?.titleAr ||
-                            req.learningPath?.titleAr ||
-                            req.diploma?.titleAr ||
-                            'برنامج تدريبي'}
+                        <p className="font-extrabold text-bosla-ink">
+                          {pick(req.course?.publishedVersion, 'title').text ||
+                            pick(req.learningPath, 'title').text ||
+                            pick(req.diploma, 'title').text ||
+                            (isEn ? 'Training Program' : 'برنامج تدريبي')}
                         </p>
                         <Badge
                           tone={
@@ -1180,14 +1436,23 @@ export default function StudentDashboardPage() {
                           }
                         >
                           {req.status === 'APPROVED'
-                            ? 'معتمدة'
+                            ? isEn
+                              ? 'Approved'
+                              : 'معتمدة'
                             : req.status === 'REJECTED'
-                              ? 'ملاحظات للمراجعة'
-                              : 'قيد المراجعة (إدارة ومدرب)'}
+                              ? isEn
+                                ? 'Revision Requested'
+                                : 'ملاحظات للمراجعة'
+                              : isEn
+                                ? 'Under Review (Admin & Instructor)'
+                                : 'قيد المراجعة (إدارة ومدرب)'}
                         </Badge>
                       </div>
                       {req.reviewNotesAr && (
-                        <p className="text-[#A9B1E0]">ملاحظة: {req.reviewNotesAr}</p>
+                        <p className="text-bosla-muted">
+                          {isEn ? 'Note: ' : 'ملاحظة: '}
+                          <bdi>{req.reviewNotesAr}</bdi>
+                        </p>
                       )}
                     </div>
                   ))}
@@ -1202,33 +1467,48 @@ export default function StudentDashboardPage() {
           (data?.lmsSchedule?.upcomingAssignments?.length ?? 0) > 0) && (
           <Card className="p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-base font-extrabold text-[#EEF0FF]">
-                <Clock className="h-4 w-4 text-[#8CA2FF]" />
-                الجلسات التدريبية والواجبات المجدولة
+              <h2 className="flex items-center gap-2 text-base font-extrabold text-bosla-ink">
+                <Clock className="h-4 w-4 text-[var(--bosla-accent)]" />
+                {isEn
+                  ? 'Scheduled Training Sessions & Assignments'
+                  : 'الجلسات التدريبية والواجبات المجدولة'}
               </h2>
-              <span className="text-xs text-[#A9B1E0]">بيانات مباشرة من مجموعاتك التدريبية</span>
+              <span className="text-xs text-bosla-muted">
+                {isEn ? 'Live schedule from your training cohorts' : 'بيانات مباشرة من مجموعاتك التدريبية'}
+              </span>
             </div>
             <div className="grid gap-3 md:grid-cols-2 text-xs">
               {(data?.lmsSchedule?.upcomingSessions ?? []).slice(0, 4).map((sess: any) => (
-                <div key={sess.id} className="rounded-xl border border-[#8CA2FF]/20 bg-[#0B1440]/85 p-3 space-y-1">
+                <div key={sess.id} className="rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-3 space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[#EEF0FF]">{sess.titleAr}</span>
-                    <Badge tone="info">جلسة</Badge>
+                    <span className="font-bold text-bosla-ink">
+                      {pick(sess, 'title').text || sess.titleAr}
+                    </span>
+                    <Badge tone="info">{isEn ? 'Session' : 'جلسة'}</Badge>
                   </div>
-                  <p className="text-[#A9B1E0] tabular-nums">
-                    {formatDate(sess.startsAt)} {sess.locationAr ? `• ${sess.locationAr}` : ''}
+                  <p className="text-bosla-muted tabular-nums">
+                    {formatDate(sess.startsAt)}{' '}
+                    {sess.locationAr ? `• ${pick(sess, 'location').text || sess.locationAr}` : ''}
                   </p>
                 </div>
               ))}
               {(data?.lmsSchedule?.upcomingAssignments ?? []).slice(0, 4).map((asg: any) => (
-                <div key={asg.id} className="rounded-xl border border-[#F5B94A]/25 bg-[#0B1440]/85 p-3 space-y-1">
+                <div key={asg.id} className="rounded-xl border border-amber-500/25 bg-[var(--bosla-surface-raised)] p-3 space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[#EEF0FF]">{asg.titleAr}</span>
-                    <Badge tone="warning">واجب / اختبار</Badge>
+                    <span className="font-bold text-bosla-ink">
+                      {pick(asg, 'title').text || asg.titleAr}
+                    </span>
+                    <Badge tone="warning">
+                      {isEn ? 'Assignment / Quiz' : 'واجب / اختبار'}
+                    </Badge>
                   </div>
-                  <p className="text-[#A9B1E0] tabular-nums">
-                    {asg.course?.publishedVersion?.titleAr || ''}
-                    {asg.dueAt ? ` • الموعد: ${formatDate(asg.dueAt)}` : ''}
+                  <p className="text-bosla-muted tabular-nums">
+                    {pick(asg.course?.publishedVersion, 'title').text || ''}
+                    {asg.dueAt
+                      ? isEn
+                        ? ` • Due: ${formatDate(asg.dueAt)}`
+                        : ` • الموعد: ${formatDate(asg.dueAt)}`
+                      : ''}
                   </p>
                 </div>
               ))}
@@ -1248,35 +1528,39 @@ export default function StudentDashboardPage() {
           />
 
           <Card className="p-6 space-y-4">
-            <h2 className="text-lg font-extrabold text-[#EEF0FF]">سجل المدفوعات المنفصل</h2>
+            <h2 className="text-lg font-extrabold text-bosla-ink">
+              {isEn ? 'Separate Payment History' : 'سجل المدفوعات المنفصل'}
+            </h2>
             {!membership?.payments?.length ? (
-              <p className="text-sm text-[#A9B1E0]">لا توجد معاملات مالية مسجلة.</p>
+              <p className="text-sm text-bosla-muted">
+                {isEn ? 'No payment transactions recorded yet.' : 'لا توجد معاملات مالية مسجلة.'}
+              </p>
             ) : (
               <div className="space-y-2">
                 {membership.payments.map((tx: any) => (
                   <div
                     key={tx.id}
-                    className="flex items-center justify-between rounded-xl border border-[#8CA2FF]/16 bg-[#0B1440]/85 p-3.5 text-xs"
+                    className="flex items-center justify-between rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-3.5 text-xs"
                   >
                     <div>
-                      <p className="font-extrabold text-[#EEF0FF]">
-                        {tx.plan?.nameAr ||
-                          tx.event?.titleAr ||
-                          tx.course?.publishedVersion?.titleAr ||
-                          tx.learningPath?.titleAr ||
-                          tx.diploma?.titleAr ||
-                          'معاملة بوصلة'}
+                      <p className="font-extrabold text-bosla-ink">
+                        {pick(tx.plan, 'name').text ||
+                          pick(tx.event, 'title').text ||
+                          pick(tx.course?.publishedVersion, 'title').text ||
+                          pick(tx.learningPath, 'title').text ||
+                          pick(tx.diploma, 'title').text ||
+                          (isEn ? 'BOSLA Transaction' : 'معاملة بوصلة')}
                       </p>
-                      <p dir="ltr" className="font-mono text-xs text-[#A9B1E0]">
+                      <p dir="ltr" className="font-mono text-xs text-bosla-muted">
                         {tx.merchantOrderId}
                       </p>
                     </div>
                     <div className="text-end">
-                      <p className="font-extrabold text-[#EEF0FF] tabular-nums">
+                      <p className="font-extrabold text-bosla-ink tabular-nums">
                         {formatEgp(tx.amountCents)}
                       </p>
                       {(() => {
-                        const meta = getPaymentStatusMeta(tx.status);
+                        const meta = getPaymentStatusMeta(tx.status, locale);
                         return <Badge tone={meta.tone}>{meta.label}</Badge>;
                       })()}
                     </div>

@@ -1,0 +1,73 @@
+{
+  "generatedAt": "2026-11-29T14:42:49.779Z",
+  "headers": {
+    "/": {
+      "status": "200",
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' https://accounts.google.com https://accept.paymob.com; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
+      "xfo": "SAMEORIGIN",
+      "nosniff": "nosniff",
+      "referrerPolicy": "strict-origin-when-cross-origin"
+    },
+    "/login": {
+      "status": "200",
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' https://accounts.google.com https://accept.paymob.com; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
+      "xfo": "SAMEORIGIN",
+      "nosniff": "nosniff",
+      "referrerPolicy": "strict-origin-when-cross-origin"
+    },
+    "/courses": {
+      "status": "200",
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' https://accounts.google.com https://accept.paymob.com; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
+      "xfo": "SAMEORIGIN",
+      "nosniff": "nosniff",
+      "referrerPolicy": "strict-origin-when-cross-origin"
+    },
+    "/pricing": {
+      "status": "200",
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' https://accounts.google.com https://accept.paymob.com; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
+      "xfo": "SAMEORIGIN",
+      "nosniff": "nosniff",
+      "referrerPolicy": "strict-origin-when-cross-origin"
+    },
+    "/privacy": {
+      "status": "200",
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' https://accounts.google.com https://accept.paymob.com; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
+      "xfo": "SAMEORIGIN",
+      "nosniff": "nosniff",
+      "referrerPolicy": "strict-origin-when-cross-origin"
+    }
+  },
+  "perfUpdatedAt": "2026-11-29T14:43:15.457Z",
+  "performance": {
+    "/": {
+      "ttfbMs": 120,
+      "domInteractiveMs": 1116,
+      "loadEventMs": 1294,
+      "lcpMs": 528,
+      "cls": 0.0027,
+      "desktopOverflow": false,
+      "dir": "rtl",
+      "mobileOverflow": false
+    },
+    "/courses": {
+      "ttfbMs": 85,
+      "domInteractiveMs": 483,
+      "loadEventMs": 523,
+      "lcpMs": 592,
+      "cls": 0,
+      "desktopOverflow": false,
+      "dir": "rtl",
+      "mobileOverflow": false
+    },
+    "/pricing": {
+      "ttfbMs": 52,
+      "domInteractiveMs": 271,
+      "loadEventMs": 290,
+      "lcpMs": 352,
+      "cls": 0,
+      "desktopOverflow": false,
+      "dir": "rtl",
+      "mobileOverflow": false
+    }
+  }
+}

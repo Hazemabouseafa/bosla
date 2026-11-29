@@ -1,7 +1,10 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
+  ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -13,33 +16,131 @@ import {
   PlayCircle,
   Star,
 } from 'lucide-react';
-import { difficultyLabelAr, formatEgp, formatNumber, serverApiGet } from '@/lib/api';
+import {
+  formatLocaleEgp,
+  formatLocaleNumber,
+  resolveLocalizedField,
+  resolveLocalizedStringList,
+} from '@bosla/shared';
+import { serverApiGet } from '@/lib/api';
+import { getDifficultyLabel } from '@/lib/labels';
+import { buildLocalizedPageMetadata, getRequestI18n } from '@/i18n/server';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { SmartLearningCta } from '@/components/learning/SmartLearningCta';
-import { Badge, Card } from '@/components/ui/primitives';
+import { AlertBanner, Badge, Card } from '@/components/ui/primitives';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const [{ locale }, course] = await Promise.all([
+    getRequestI18n(),
+    serverApiGet<any>(`/catalog/courses/${encodeURIComponent(slug)}`).catch(() => null),
+  ]);
+
+  if (!course) {
+    return buildLocalizedPageMetadata({
+      locale,
+      pathname: `/courses/${slug}`,
+      titleAr: 'الكورس غير موجود | بوصلة',
+      titleEn: 'Course Not Found | BOSLA',
+      descriptionAr: 'الكورس المطلوب غير متوفر حالياً.',
+      descriptionEn: 'The requested course is not currently available.',
+    });
+  }
+
+  const version = course.publishedVersion;
+  return buildLocalizedPageMetadata({
+    locale,
+    pathname: `/courses/${course.slug}`,
+    titleAr: `${version?.titleAr || course.slug} | بوصلة`,
+    titleEn: `${resolveLocalizedField(version?.titleAr || course.slug, version?.titleEn, 'en').value} | BOSLA Academy`,
+    descriptionAr:
+      version?.subtitleAr ||
+      (version?.descriptionAr || '').slice(0, 160) ||
+      'دورة تطبيقية متخصصة من أكاديمية بوصلة.',
+    descriptionEn:
+      version?.subtitleEn ||
+      resolveLocalizedField(
+        version?.descriptionAr || '',
+        version?.descriptionEn,
+        'en',
+      ).value.slice(0, 160) ||
+      'Applied technical training course from BOSLA Academy.',
+  });
+}
 
 export default async function CourseDetailPage({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
-  const { slug } = await params;
+  const [{ slug }, { locale, isEn, t }] = await Promise.all([
+    params,
+    getRequestI18n(['public']),
+  ]);
   const course = await serverApiGet<any>(`/catalog/courses/${encodeURIComponent(slug)}`);
   if (!course) {
     notFound();
   }
 
+  const ArrowIcon = isEn ? ArrowRight : ArrowLeft;
   const version = course.publishedVersion;
   const sections: any[] = version?.sections ?? [];
   const totalLessons = sections.reduce((acc, s) => acc + s.lessons.length, 0);
-  const objectives: string[] = Array.isArray(version?.learningObjectives)
-    ? version.learningObjectives
-    : [];
-  const requirements: string[] = Array.isArray(version?.requirements)
-    ? version.requirements
-    : [];
+  const objectives = resolveLocalizedStringList(
+    version?.learningObjectives,
+    version?.learningObjectivesEn,
+    locale,
+  ).items;
+  const requirements = resolveLocalizedStringList(
+    version?.requirements,
+    version?.requirementsEn,
+    locale,
+  ).items;
+
+  const courseTitle = resolveLocalizedField(
+    version?.titleAr || course.slug,
+    version?.titleEn,
+    locale,
+  ).value;
+  const courseSubtitleOrDesc = resolveLocalizedField(
+    version?.subtitleAr || version?.descriptionAr || '',
+    version?.subtitleEn || version?.descriptionEn,
+    locale,
+  ).value;
+  const courseDesc = resolveLocalizedField(
+    version?.descriptionAr || '',
+    version?.descriptionEn,
+    locale,
+  ).value;
+  const categoryName = resolveLocalizedField(
+    course.category?.nameAr || '',
+    course.category?.nameEn,
+    locale,
+  ).value;
+  const instructorHeadline = resolveLocalizedField(
+    course.instructor?.headlineAr || (isEn ? 'BOSLA Academy Expert' : 'خبير أكاديمية بوصلة'),
+    course.instructor?.headlineEn,
+    locale,
+  ).value;
+  const instructorBioOrHeadline = resolveLocalizedField(
+    course.instructor?.bioAr || course.instructor?.headlineAr || '',
+    course.instructor?.bioEn || course.instructor?.headlineEn,
+    locale,
+  ).value;
+
+  const hasIncompleteEnCurriculum =
+    isEn &&
+    sections.some(
+      (sec) =>
+        !sec.titleEn ||
+        (sec.lessons ?? []).some((lesson: any) => !lesson.titleEn),
+    );
 
   return (
     <PublicPageLayout>
@@ -53,39 +154,48 @@ export default async function CourseDetailPage({
           <div className="lg:col-span-7 space-y-4">
             <div className="hero-seq-1 flex flex-wrap items-center gap-2">
               <span className="text-xs sm:text-sm font-semibold text-[#8CA2FF]">
-                {course.category?.nameAr}
+                {categoryName}
               </span>
               {course.isFree ? (
-                <Badge tone="success">كورس مجاني بالكامل</Badge>
+                <Badge tone="success">
+                  {isEn ? '100% Free Course' : 'كورس مجاني بالكامل'}
+                </Badge>
               ) : (
                 <>
                   <Badge tone={course.includedInMembership === false ? 'warning' : 'info'}>
                     {course.includedInMembership === false
-                      ? 'خارج العضوية / اشتراك منفرد'
-                      : 'مشمول ضمن العضوية'}
+                      ? isEn
+                        ? 'Standalone / Outside Membership'
+                        : 'خارج العضوية / اشتراك منفرد'
+                      : t('courses.membershipBadge')}
                   </Badge>
                   {course.allowIndividualPurchase !== false && Number(course.priceCents) > 0 && (
-                    <Badge tone="purple">شراء منفرد: {formatEgp(course.priceCents)}</Badge>
+                    <Badge tone="purple">
+                      {isEn ? 'Single purchase: ' : 'شراء منفرد: '}
+                      {formatLocaleEgp(course.priceCents, locale)}
+                    </Badge>
                   )}
                 </>
               )}
             </div>
             <h1 className="hero-seq-2 text-3xl font-extrabold leading-[1.38] text-[#EEF0FF] sm:text-4xl">
-              {version?.titleAr || course.slug}
+              {courseTitle}
             </h1>
             <p className="hero-seq-3 text-base leading-[1.8] text-[#A9B1E0]">
-              {version?.subtitleAr || version?.descriptionAr}
+              {courseSubtitleOrDesc}
             </p>
             <div className="hero-seq-3 flex flex-wrap items-center gap-5 pt-1 text-sm font-semibold text-[#EEF0FF] tabular-nums">
               <span className="inline-flex items-center gap-1.5">
                 <PlayCircle className="h-4 w-4 text-[#8CA2FF]" />
-                {formatNumber(totalLessons)} درس تطبيقي
+                {t('courses.lessonsCount', { count: formatLocaleNumber(totalLessons, locale) })}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="h-4 w-4 text-[#8CA2FF]" />
-                {formatNumber(version?.durationMinutes ?? 0)} دقيقة
+                {t('courses.durationMinutes', {
+                  count: formatLocaleNumber(version?.durationMinutes ?? 0, locale),
+                })}
               </span>
-              <span>{difficultyLabelAr(course.difficulty)}</span>
+              <span>{getDifficultyLabel(course.difficulty, locale)}</span>
             </div>
 
             <div className="hero-seq-4">
@@ -94,6 +204,7 @@ export default async function CourseDetailPage({
                 targetId={course.id}
                 slug={course.slug}
                 titleAr={version?.titleAr || course.slug}
+                titleEn={version?.titleEn}
                 thumbnailUrl={version?.thumbnailUrl}
                 isFree={Boolean(course.isFree)}
                 priceCents={Number(course.priceCents ?? 0)}
@@ -113,7 +224,7 @@ export default async function CourseDetailPage({
               <div className="bosla-image-frame aspect-[16/9] overflow-hidden rounded-2xl bg-[#0B1440]">
                 <img
                   src={version?.thumbnailUrl || '/images/brand/course-biosecurity.webp'}
-                  alt={version?.titleAr || course.slug}
+                  alt={courseTitle}
                   style={{
                     objectPosition: `${version?.coverFocalX ?? 50}% ${version?.coverFocalY ?? 50}%`,
                   }}
@@ -133,7 +244,7 @@ export default async function CourseDetailPage({
                     {course.instructor?.fullName}
                   </p>
                   <p className="text-xs sm:text-sm text-[#8CA2FF] truncate">
-                    {course.instructor?.headlineAr || 'خبير أكاديمية بوصلة'}
+                    {instructorHeadline}
                   </p>
                 </div>
               </div>
@@ -145,19 +256,25 @@ export default async function CourseDetailPage({
       {/* Main Content */}
       <section className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-12">
         <div className="lg:col-span-8 space-y-6">
+          {hasIncompleteEnCurriculum && (
+            <AlertBanner tone="info">
+              {t('courses.courseTranslationNotice')}
+            </AlertBanner>
+          )}
+
           <Card spotlight className="p-6 sm:p-7">
             <h2 className="text-xl font-extrabold text-[#EEF0FF] mb-3">
-              عن هذا الكورس
+              {isEn ? 'About This Course' : 'عن هذا الكورس'}
             </h2>
             <p className="text-sm sm:text-base leading-[1.8] text-[#A9B1E0] whitespace-pre-line">
-              {version?.descriptionAr}
+              {courseDesc}
             </p>
           </Card>
 
           {objectives.length > 0 && (
             <Card spotlight className="p-6 sm:p-7">
               <h2 className="text-xl font-extrabold text-[#EEF0FF] mb-4">
-                ماذا ستتعلم في هذا الكورس؟
+                {t('courses.objectivesHeading')}
               </h2>
               <ul className="grid gap-3 sm:grid-cols-2">
                 {objectives.map((obj, idx) => (
@@ -174,10 +291,16 @@ export default async function CourseDetailPage({
           <Card className="p-6 sm:p-7">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-extrabold text-[#EEF0FF] tabular-nums">
-                المنهج الدراسي والمحاور ({formatNumber(sections.length)} أقسام)
+                {isEn
+                  ? `${t('courses.curriculumHeading')} (${formatLocaleNumber(sections.length, locale)} modules)`
+                  : `المنهج الدراسي والمحاور (${formatLocaleNumber(sections.length, locale)} أقسام)`}
               </h2>
-              <Link href={`/learn/${course.slug}`} className="text-xs font-extrabold text-[#8CA2FF] hover:underline">
-                بدء المشاهدة ←
+              <Link
+                href={`/learn/${course.slug}`}
+                className="inline-flex items-center gap-1 text-xs font-extrabold text-[#8CA2FF] hover:underline"
+              >
+                <span>{isEn ? 'Start Watching' : 'بدء المشاهدة'}</span>
+                <ArrowIcon className="h-3.5 w-3.5" />
               </Link>
             </div>
             <div className="space-y-3.5">
@@ -191,11 +314,14 @@ export default async function CourseDetailPage({
                     <div className="flex items-center gap-2.5 min-w-0">
                       <ChevronDown className="bosla-chevron h-4 w-4 text-[#8CA2FF] shrink-0" />
                       <h3 className="text-sm font-extrabold text-[#EEF0FF] truncate tabular-nums">
-                        {formatNumber(sIdx + 1)}. {sec.titleAr}
+                        {formatLocaleNumber(sIdx + 1, locale)}.{' '}
+                        {resolveLocalizedField(sec.titleAr, sec.titleEn, locale).value}
                       </h3>
                     </div>
                     <span className="shrink-0 text-xs font-semibold text-[#A9B1E0] tabular-nums">
-                      {formatNumber(sec.lessons.length)} دروس
+                      {t('courses.lessonsCount', {
+                        count: formatLocaleNumber(sec.lessons.length, locale),
+                      })}
                     </span>
                   </summary>
                   <div className="divide-y divide-[#8CA2FF]/14 border-t border-[#8CA2FF]/14 bg-[#0F1A4A]/80">
@@ -210,25 +336,35 @@ export default async function CourseDetailPage({
                           ) : (
                             <Lock className="h-4 w-4 text-[#A9B1E0] shrink-0" />
                           )}
-                          <span className="font-semibold text-[#EEF0FF]">{lesson.titleAr}</span>
+                          <span className="font-semibold text-[#EEF0FF]">
+                            {resolveLocalizedField(lesson.titleAr, lesson.titleEn, locale).value}
+                          </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-xs text-[#A9B1E0] tabular-nums">
                           {lesson.quizId && (
                             <Badge tone="purple">
                               <FileQuestion className="h-3 w-3" />
-                              اختبار
+                              {isEn ? 'Quiz' : 'اختبار'}
                             </Badge>
                           )}
                           {lesson.attachments?.length > 0 && (
                             <Badge tone="info">
                               <FileDown className="h-3 w-3" />
-                              {formatNumber(lesson.attachments.length)} مرفق
+                              {isEn
+                                ? `${formatLocaleNumber(lesson.attachments.length, locale)} file(s)`
+                                : `${formatLocaleNumber(lesson.attachments.length, locale)} مرفق`}
                             </Badge>
                           )}
                           {lesson.isFreePreview && (
-                            <Badge tone="success">معاينة مجانية</Badge>
+                            <Badge tone="success">{t('courses.freePreviewTag')}</Badge>
                           )}
-                          <span>{formatNumber(Math.max(1, Math.round((lesson.durationSeconds ?? 0) / 60)))} د</span>
+                          <span>
+                            {formatLocaleNumber(
+                              Math.max(1, Math.round((lesson.durationSeconds ?? 0) / 60)),
+                              locale,
+                            )}{' '}
+                            {isEn ? 'min' : 'د'}
+                          </span>
                         </div>
                       </div>
                     ))}
@@ -242,7 +378,9 @@ export default async function CourseDetailPage({
           {course.reviews?.length > 0 && (
             <Card className="p-6 sm:p-7">
               <h2 className="text-xl font-extrabold text-[#EEF0FF] mb-4 tabular-nums">
-                آراء وتقييمات المتدربين (مرتبطة بالكورس والمدرب) ({formatNumber(course.reviews.length)})
+                {isEn
+                  ? `Trainee Ratings & Reviews (${formatLocaleNumber(course.reviews.length, locale)})`
+                  : `آراء وتقييمات المتدربين (مرتبطة بالكورس والمدرب) (${formatLocaleNumber(course.reviews.length, locale)})`}
               </h2>
               <div className="space-y-4">
                 {course.reviews.map((rev: any) => (
@@ -254,26 +392,31 @@ export default async function CourseDetailPage({
                         </p>
                         {rev.instructor?.fullName && (
                           <span className="text-xs font-semibold text-[#8CA2FF]">
-                            تقييم المدرب: {rev.instructor.fullName}
+                            {isEn ? 'Instructor review: ' : 'تقييم المدرب: '}
+                            {rev.instructor.fullName}
                           </span>
                         )}
                       </div>
                       <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-[#C084FC] tabular-nums">
                         <span className="inline-flex items-center gap-1">
-                          الكورس:
+                          {isEn ? 'Course:' : 'الكورس:'}
                           {Array.from({ length: rev.rating }).map((_, idx) => (
                             <Star key={idx} className="h-3.5 w-3.5 fill-current" />
                           ))}
                         </span>
                         {rev.instructorRating && (
                           <span className="text-[#77E2B5]">
-                            المدرب: {formatNumber(rev.instructorRating)}/5
+                            {isEn ? 'Instructor: ' : 'المدرب: '}
+                            {formatLocaleNumber(rev.instructorRating, locale)}/
+                            {formatLocaleNumber(5, locale)}
                           </span>
                         )}
                       </div>
                     </div>
                     {rev.commentAr && (
-                      <p className="text-sm text-[#A9B1E0]">{rev.commentAr}</p>
+                      <p className="text-sm text-[#A9B1E0]">
+                        <bdi>{rev.commentAr}</bdi>
+                      </p>
                     )}
                   </div>
                 ))}
@@ -287,7 +430,9 @@ export default async function CourseDetailPage({
           {course.instructorAssignments?.length > 0 && (
             <Card spotlight className="p-6 space-y-3">
               <h3 className="text-base font-extrabold text-[#EEF0FF] tabular-nums">
-                فريق التدريب المعتمد للبرنامج ({formatNumber(course.instructorAssignments.length)})
+                {isEn
+                  ? `Certified Training Team (${formatLocaleNumber(course.instructorAssignments.length, locale)})`
+                  : `فريق التدريب المعتمد للبرنامج (${formatLocaleNumber(course.instructorAssignments.length, locale)})`}
               </h3>
               <div className="space-y-2.5">
                 {course.instructorAssignments.map((a: any) => (
@@ -304,7 +449,9 @@ export default async function CourseDetailPage({
                       <p className="text-sm font-extrabold text-[#EEF0FF] truncate">
                         {a.instructor?.fullName}
                       </p>
-                      <p className="text-xs text-[#8CA2FF] truncate">{a.roleTitleAr}</p>
+                      <p className="text-xs text-[#8CA2FF] truncate">
+                        {resolveLocalizedField(a.roleTitleAr || '', a.roleTitleEn, locale).value}
+                      </p>
                     </div>
                   </div>
                 ))}
@@ -314,7 +461,7 @@ export default async function CourseDetailPage({
           {requirements.length > 0 && (
             <Card className="p-6">
               <h3 className="text-base font-extrabold text-[#EEF0FF] mb-3">
-                المتطلبات المسبقة
+                {t('courses.requirementsHeading')}
               </h3>
               <ul className="space-y-2 text-sm text-[#A9B1E0]">
                 {requirements.map((req, idx) => (
@@ -330,7 +477,7 @@ export default async function CourseDetailPage({
           {(course.learningPathLinks?.length > 0 || course.diplomaLinks?.length > 0) && (
             <Card spotlight className="p-6 space-y-3">
               <h3 className="text-base font-extrabold text-[#EEF0FF]">
-                هذا الكورس جزء من:
+                {isEn ? 'This course is part of:' : 'هذا الكورس جزء من:'}
               </h3>
               {course.learningPathLinks?.map((linkItem: any) => (
                 <Link
@@ -340,7 +487,14 @@ export default async function CourseDetailPage({
                 >
                   <Layers className="h-4 w-4 text-[#8CA2FF] shrink-0" />
                   <span className="text-sm font-bold text-[#EEF0FF]">
-                    مسار: {linkItem.learningPath.titleAr}
+                    {isEn ? 'Path: ' : 'مسار: '}
+                    {
+                      resolveLocalizedField(
+                        linkItem.learningPath.titleAr,
+                        linkItem.learningPath.titleEn,
+                        locale,
+                      ).value
+                    }
                   </span>
                 </Link>
               ))}
@@ -352,7 +506,14 @@ export default async function CourseDetailPage({
                 >
                   <GraduationCap className="h-4 w-4 text-[#C084FC] shrink-0" />
                   <span className="text-sm font-bold text-[#EEF0FF]">
-                    دبلومة: {linkItem.diploma.titleAr}
+                    {isEn ? 'Diploma: ' : 'دبلومة: '}
+                    {
+                      resolveLocalizedField(
+                        linkItem.diploma.titleAr,
+                        linkItem.diploma.titleEn,
+                        locale,
+                      ).value
+                    }
                   </span>
                 </Link>
               ))}
@@ -360,12 +521,14 @@ export default async function CourseDetailPage({
           )}
 
           <Card className="p-6 bg-[#0B1440]/95 text-[#EEF0FF] border-[#8CA2FF]/18 space-y-3">
-            <h3 className="text-base font-extrabold text-[#EEF0FF]">عن المدرب</h3>
+            <h3 className="text-base font-extrabold text-[#EEF0FF]">
+              {isEn ? 'About the Instructor' : 'عن المدرب'}
+            </h3>
             <p className="text-sm font-bold text-[#8CA2FF]">
               {course.instructor?.fullName}
             </p>
             <p className="text-sm leading-[1.8] text-[#A9B1E0]">
-              {course.instructor?.bioAr || course.instructor?.headlineAr}
+              {instructorBioOrHeadline}
             </p>
           </Card>
         </aside>

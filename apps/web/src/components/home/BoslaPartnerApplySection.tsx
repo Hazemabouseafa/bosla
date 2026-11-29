@@ -5,26 +5,55 @@ import { Building2, CheckCircle2, Handshake, Send } from 'lucide-react';
 import { PARTNER_INTEREST_TYPES, partnerApplicationSchema } from '@bosla/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 
 const PARTNER_INTEREST_OPTIONS: Array<{
   value: (typeof PARTNER_INTEREST_TYPES)[number];
-  label: string;
+  ar: string;
+  en: string;
 }> = [
-  { value: 'CORPORATE_TRAINING', label: 'تأهيل وتدريب فرق الشركة والمزارع' },
-  { value: 'CURRICULUM_SPONSORSHIP', label: 'رعاية كورس أو برنامج تخصصي' },
-  { value: 'FIELD_INTERNSHIP', label: 'استضافة وتدريب ميداني للخريجين' },
-  { value: 'EVENT_PARTNERSHIP', label: 'شراكة فعاليات وملتقيات علمية' },
-  { value: 'RESEARCH_COOP', label: 'تعاون تقني وبحثي مشترك' },
+  {
+    value: 'CORPORATE_TRAINING',
+    ar: 'تأهيل وتدريب فرق الشركة والمزارع',
+    en: 'Corporate Team & Farm Staff Training',
+  },
+  {
+    value: 'CURRICULUM_SPONSORSHIP',
+    ar: 'رعاية كورس أو برنامج تخصصي',
+    en: 'Course or Track Sponsorship',
+  },
+  {
+    value: 'FIELD_INTERNSHIP',
+    ar: 'استضافة وتدريب ميداني للخريجين',
+    en: 'Field Internships for Graduates',
+  },
+  {
+    value: 'EVENT_PARTNERSHIP',
+    ar: 'شراكة فعاليات وملتقيات علمية',
+    en: 'Scientific Workshops & Event Partnerships',
+  },
+  {
+    value: 'RESEARCH_COOP',
+    ar: 'تعاون تقني وبحثي مشترك',
+    en: 'Applied R&D Collaboration',
+  },
 ];
 
 export function BoslaPartnerApplySection({
-  titleAr = 'انضم كشريك',
-  subtitleAr = 'نرحب بشراكات شركات الأدوية البيطرية ومصانع الأعلاف ومزارع الإنتاج الحيواني والداجني لبناء برامج تأهيل متخصصة، رعاية مسارات تطبيقية، أو تنسيق فرص تدريب ميداني للخريجين.',
+  titleAr,
+  subtitleAr,
 }: {
   titleAr?: string;
   subtitleAr?: string;
 }) {
   const { pushToast } = useAuth();
+  const { isEn, t, formatApiError } = useI18n();
+  const resolvedTitle = titleAr?.trim() || t('partnerApply.title');
+  const resolvedSubtitle =
+    subtitleAr?.trim() ||
+    (isEn
+      ? 'We partner with veterinary pharmaceuticals, feed mills, livestock farms, and agribusiness leaders on structured training and field internships.'
+      : 'نرحب بشراكات شركات الأدوية البيطرية ومصانع الأعلاف ومزارع الإنتاج الحيواني والداجني لبناء برامج تأهيل متخصصة، رعاية مسارات تطبيقية، أو تنسيق فرص تدريب ميداني للخريجين.');
 
   const [fullName, setFullName] = useState('');
   const [organizationName, setOrganizationName] = useState('');
@@ -56,7 +85,11 @@ export function BoslaPartnerApplySection({
 
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0];
-      setErrorMsg(firstIssue?.message || 'يرجى التحقق من البيانات المدخلة');
+      setErrorMsg(
+        isEn
+          ? 'Please double-check the required partnership fields.'
+          : firstIssue?.message || 'يرجى التحقق من البيانات المدخلة',
+      );
       return;
     }
 
@@ -80,10 +113,11 @@ export function BoslaPartnerApplySection({
         },
       );
       if (!res?.ok) {
-        throw new Error('تعذر تسجيل الطلب على الخادم');
+        throw new Error(isEn ? 'Unable to submit request' : 'تعذر تسجيل الطلب على الخادم');
       }
-      const msg =
-        res.messageAr || 'تم استلام طلب الشراكة بنجاح وسيتم مراجعته من إدارة أكاديمية بوصلة';
+      const msg = isEn
+        ? 'Your partnership request has been received. Our team will review it shortly.'
+        : res.messageAr || 'تم استلام طلب الشراكة بنجاح وسيتم مراجعته من إدارة أكاديمية بوصلة';
       setSuccessMsg(msg);
       setFullName('');
       setOrganizationName('');
@@ -92,12 +126,8 @@ export function BoslaPartnerApplySection({
       setNotes('');
       setWebsiteHoneypot('');
       pushToast(msg, 'success');
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error && err.message
-          ? err.message
-          : 'تعذر إرسال طلب الشراكة حالياً، يرجى المحاولة لاحقاً';
-      setErrorMsg(message);
+    } catch (err: any) {
+      setErrorMsg(formatApiError(err?.code, err?.message));
     } finally {
       setBusy(false);
     }
@@ -118,31 +148,43 @@ export function BoslaPartnerApplySection({
           <div className="space-y-3">
             <div className="inline-flex items-center gap-2 text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
               <Handshake className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" strokeWidth={1.8} aria-hidden="true" />
-              <span>التعاون المؤسسي والرعاية</span>
+              <span>{isEn ? 'Institutional Collaboration' : 'التعاون المؤسسي والرعاية'}</span>
             </div>
             <h2
               id="partner-apply-heading"
               className="text-[clamp(1.8rem,3.1vw,2.6rem)] font-black leading-[1.28] text-[var(--bosla-color-white)] bosla-display-font"
             >
-              {titleAr}
+              {resolvedTitle}
             </h2>
             <p className="text-sm sm:text-base leading-[1.8] font-medium text-[var(--bosla-color-ink-muted)]">
-              {subtitleAr}
+              {resolvedSubtitle}
             </p>
           </div>
 
           <ul className="space-y-3 border-t border-[var(--bosla-home-divider)] pt-5 text-sm font-bold text-[var(--bosla-color-ink)]">
             <li className="flex items-start gap-2.5">
               <span className="mt-2 h-2 w-2 rounded-full bg-[var(--bosla-color-purple-royal)] shrink-0" aria-hidden="true" />
-              <span>برامج تأهيل فني وتجاري مخصصة لفرق البيطريين ومهندسي الإنتاج والمبيعات</span>
+              <span>
+                {isEn
+                  ? 'Custom technical & commercial training tracks for veterinarians, farm engineers, and sales teams'
+                  : 'برامج تأهيل فني وتجاري مخصصة لفرق البيطريين ومهندسي الإنتاج والمبيعات'}
+              </span>
             </li>
             <li className="flex items-start gap-2.5">
               <span className="mt-2 h-2 w-2 rounded-full bg-[var(--bosla-color-purple-royal)] shrink-0" aria-hidden="true" />
-              <span>رعاية محتوى تطبيقي أو ورش عمل أوفلاين متخصصة في القطاع</span>
+              <span>
+                {isEn
+                  ? 'Applied curriculum sponsorship and industry-focused field workshops'
+                  : 'رعاية محتوى تطبيقي أو ورش عمل أوفلاين متخصصة في القطاع'}
+              </span>
             </li>
             <li className="flex items-start gap-2.5">
               <span className="mt-2 h-2 w-2 rounded-full bg-[var(--bosla-color-purple-royal)] shrink-0" aria-hidden="true" />
-              <span>ربط الكوادر المؤهلة بفرص التدريب العملي داخل منشآت الشركاء</span>
+              <span>
+                {isEn
+                  ? 'Connecting qualified graduates with practical internships inside partner facilities'
+                  : 'ربط الكوادر المؤهلة بفرص التدريب العملي داخل منشآت الشركاء'}
+              </span>
             </li>
           </ul>
         </div>
@@ -156,10 +198,12 @@ export function BoslaPartnerApplySection({
             <div className="flex items-center justify-between gap-3 border-b border-[var(--bosla-home-divider)] pb-4">
               <div>
                 <h3 className="text-lg font-extrabold text-[var(--bosla-color-white)] bosla-display-font">
-                  تقديم طلب شراكة
+                  {t('partnerApply.title')}
                 </h3>
                 <p className="text-xs sm:text-sm font-medium text-[var(--bosla-color-ink-muted)] mt-0.5">
-                  أدخل بيانات المسؤول والمؤسسة ومجال التعاون المطلوب
+                  {isEn
+                    ? 'Enter your contact and organization details and desired collaboration area'
+                    : 'أدخل بيانات المسؤول والمؤسسة ومجال التعاون المطلوب'}
                 </p>
               </div>
               <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[image:var(--bosla-gradient-purple)] text-[var(--bosla-color-white)] shrink-0">
@@ -187,7 +231,7 @@ export function BoslaPartnerApplySection({
             )}
 
             <div className="visually-hidden" aria-hidden="true">
-              <label htmlFor="partner-website-trap">الموقع الإلكتروني</label>
+              <label htmlFor="partner-website-trap">Website</label>
               <input
                 id="partner-website-trap"
                 type="text"
@@ -201,7 +245,7 @@ export function BoslaPartnerApplySection({
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label htmlFor="partner-full-name" className="block text-sm font-extrabold text-[var(--bosla-color-ink)]">
-                  الاسم الكامل *
+                  {isEn ? 'Full Name *' : 'الاسم الكامل *'}
                 </label>
                 <input
                   id="partner-full-name"
@@ -211,14 +255,14 @@ export function BoslaPartnerApplySection({
                   autoComplete="name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="الاسم الثلاثي"
+                  placeholder={isEn ? 'Your full name' : 'الاسم الثلاثي'}
                   className="w-full min-h-[46px] rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] px-3.5 text-sm text-[var(--bosla-color-ink)] placeholder:text-[var(--bosla-color-ink-muted)]/65 focus:border-[var(--bosla-color-purple-ink)] focus:bg-[var(--bosla-navy-primary)] focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label htmlFor="partner-org-name" className="block text-sm font-extrabold text-[var(--bosla-color-ink)]">
-                  اسم الشركة أو المؤسسة *
+                  {isEn ? 'Organization / Company Name *' : 'اسم الشركة أو المؤسسة *'}
                 </label>
                 <input
                   id="partner-org-name"
@@ -228,7 +272,7 @@ export function BoslaPartnerApplySection({
                   autoComplete="organization"
                   value={organizationName}
                   onChange={(e) => setOrganizationName(e.target.value)}
-                  placeholder="اسم الشركة، المزرعة، أو المعمل"
+                  placeholder={isEn ? 'Company, farm, or lab name' : 'اسم الشركة، المزرعة، أو المعمل'}
                   className="w-full min-h-[46px] rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] px-3.5 text-sm text-[var(--bosla-color-ink)] placeholder:text-[var(--bosla-color-ink-muted)]/65 focus:border-[var(--bosla-color-purple-ink)] focus:bg-[var(--bosla-navy-primary)] focus:outline-none"
                 />
               </div>
@@ -237,7 +281,7 @@ export function BoslaPartnerApplySection({
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label htmlFor="partner-phone" className="block text-sm font-extrabold text-[var(--bosla-color-ink)]">
-                  رقم الهاتف (أو أدخل البريد)
+                  {isEn ? 'Phone Number (or Email)' : 'رقم الهاتف (أو أدخل البريد)'}
                 </label>
                 <input
                   id="partner-phone"
@@ -253,7 +297,7 @@ export function BoslaPartnerApplySection({
 
               <div className="space-y-1.5">
                 <label htmlFor="partner-email" className="block text-sm font-extrabold text-[var(--bosla-color-ink)]">
-                  البريد الإلكتروني الرسمي
+                  {isEn ? 'Official Email' : 'البريد الإلكتروني الرسمي'}
                 </label>
                 <input
                   id="partner-email"
@@ -270,7 +314,7 @@ export function BoslaPartnerApplySection({
 
             <div className="space-y-1.5">
               <label htmlFor="partner-interest" className="block text-sm font-extrabold text-[var(--bosla-color-ink)]">
-                مجال الشراكة المطلوب *
+                {isEn ? 'Partnership Area *' : 'مجال الشراكة المطلوب *'}
               </label>
               <select
                 id="partner-interest"
@@ -282,7 +326,7 @@ export function BoslaPartnerApplySection({
               >
                 {PARTNER_INTEREST_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                    {isEn ? opt.en : opt.ar}
                   </option>
                 ))}
               </select>
@@ -290,14 +334,18 @@ export function BoslaPartnerApplySection({
 
             <div className="space-y-1.5">
               <label htmlFor="partner-notes" className="block text-sm font-extrabold text-[var(--bosla-color-ink)]">
-                نبذة أو تفاصيل إضافية (اختياري)
+                {isEn ? 'Additional Details (Optional)' : 'نبذة أو تفاصيل إضافية (اختياري)'}
               </label>
               <textarea
                 id="partner-notes"
                 rows={3}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="حجم الفريق المستهدف، القطاع، أو المقترح المبدئي للتعاون"
+                placeholder={
+                  isEn
+                    ? 'Target team size, sector, or initial collaboration proposal'
+                    : 'حجم الفريق المستهدف، القطاع، أو المقترح المبدئي للتعاون'
+                }
                 className="w-full min-h-[96px] rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] p-3.5 text-sm text-[var(--bosla-color-ink)] placeholder:text-[var(--bosla-color-ink-muted)]/65 focus:border-[var(--bosla-color-purple-ink)] focus:bg-[var(--bosla-navy-primary)] focus:outline-none"
               />
             </div>
@@ -308,7 +356,7 @@ export function BoslaPartnerApplySection({
               className="inline-flex min-h-[46px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[var(--bosla-color-purple-royal)] px-7 text-sm font-extrabold text-[var(--bosla-color-white)] transition-colors hover:bg-[var(--bosla-color-purple-support)] disabled:opacity-60 cursor-pointer shadow-sm"
             >
               <Send className="h-4 w-4 rtl:-scale-x-100" strokeWidth={1.8} aria-hidden="true" />
-              <span>{busy ? 'جاري إرسال طلب الشراكة...' : 'إرسال طلب الشراكة'}</span>
+              <span>{busy ? t('common.saving') : t('partnerApply.submitBtn')}</span>
             </button>
           </form>
         </div>

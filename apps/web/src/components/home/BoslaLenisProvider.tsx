@@ -12,6 +12,7 @@ interface LenisControlContextValue {
     options?: { clearance?: number; immediate?: boolean; duration?: number },
   ) => void;
   setScrollLocked: (locked: boolean) => void;
+  refresh: () => void;
 }
 
 const LenisControlContext = createContext<LenisControlContextValue | null>(null);
@@ -154,8 +155,17 @@ export function BoslaLenisProvider({
     [motionPaused],
   );
 
+  const refresh = useCallback(() => {
+    lenisRef.current?.resize();
+    try {
+      ScrollTrigger.refresh(true);
+    } catch {
+      ScrollTrigger.refresh();
+    }
+  }, []);
+
   return (
-    <LenisControlContext.Provider value={{ scrollToElement, setScrollLocked }}>
+    <LenisControlContext.Provider value={{ scrollToElement, setScrollLocked, refresh }}>
       {children}
     </LenisControlContext.Provider>
   );

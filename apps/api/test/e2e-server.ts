@@ -172,7 +172,7 @@ async function main() {
   const nextBin = path.join(repoRoot, 'node_modules/next/dist/bin/next');
   const nextChild: ChildProcess = spawn(
     process.execPath,
-    [nextBin, 'start', '-p', String(webPort), '-H', 'localhost'],
+    [nextBin, 'start', '-p', String(webPort)],
     {
       cwd: path.join(repoRoot, 'apps/web'),
       env: {

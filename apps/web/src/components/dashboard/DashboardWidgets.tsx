@@ -10,9 +10,9 @@ import {
   Star,
   TrendingUp,
 } from 'lucide-react';
-import { formatDate, formatNumber } from '@/lib/api';
 import { ProgressRingSvg } from '@/components/svg/ProgressRingSvg';
 import { Badge, Button } from '@/components/ui/primitives';
+import { useI18n } from '@/i18n/I18nProvider';
 
 /**
  * KPI Metric Card:
@@ -24,7 +24,7 @@ export function BentoKpiCard({
   delta,
   deltaTone = 'success',
   icon,
-  iconBgClass = 'border border-[#8CA2FF]/20 bg-[#0B1440] text-[#8CA2FF]',
+  iconBgClass = 'border border-bosla-line bg-bosla-deep text-bosla-tealText',
 }: {
   value: string | number;
   label: string;
@@ -33,14 +33,15 @@ export function BentoKpiCard({
   icon: React.ReactNode;
   iconBgClass?: string;
 }) {
+  const { formatNumber } = useI18n();
   const deltaColor =
     deltaTone === 'success'
-      ? 'text-[#77E2B5]'
+      ? 'text-bosla-success'
       : deltaTone === 'warning'
-        ? 'text-[#F5B94A]'
+        ? 'text-bosla-warning'
         : deltaTone === 'danger'
-          ? 'text-[#FF9CAA]'
-          : 'text-[#8CA2FF]';
+          ? 'text-bosla-danger'
+          : 'text-bosla-tealText';
 
   return (
     <div
@@ -48,11 +49,11 @@ export function BentoKpiCard({
       className="bosla-liquid-glass bosla-card-hover flex items-center justify-between gap-3 rounded-2xl p-4 sm:p-5"
     >
       <div className="min-w-0 space-y-1">
-        <p className="text-2xl sm:text-[28px] leading-tight font-semibold text-[#EEF0FF] tabular-nums truncate">
+        <p className="text-xl sm:text-2xl leading-tight font-semibold text-bosla-ink tabular-nums">
           {typeof value === 'number' ? formatNumber(value) : value}
         </p>
-        <p className="text-xs sm:text-[13px] font-medium text-[#A9B1E0] truncate">{label}</p>
-        {delta && <p className={`text-xs font-medium tabular-nums ${deltaColor} truncate`}>{delta}</p>}
+        <p className="text-xs sm:text-[13px] font-medium text-bosla-muted leading-snug line-clamp-2">{label}</p>
+        {delta && <p className={`text-xs font-medium tabular-nums ${deltaColor} line-clamp-1`}>{delta}</p>}
       </div>
       <span
         className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${iconBgClass}`}
@@ -95,6 +96,7 @@ export function BentoCourseSpotlightCard({
   onClick?: () => void;
   badgeText?: string;
 }) {
+  const { formatNumber } = useI18n();
   const pct = Math.max(0, Math.min(100, Math.round(progressPercent || 0)));
   const safeX = Number.isFinite(Number(coverFocalX)) ? Math.max(0, Math.min(100, Number(coverFocalX))) : 50;
   const safeY = Number.isFinite(Number(coverFocalY)) ? Math.max(0, Math.min(100, Number(coverFocalY))) : 50;
@@ -134,23 +136,23 @@ export function BentoCourseSpotlightCard({
             </div>
           )}
           {badgeText && (
-            <span className="absolute top-2 start-2 rounded-lg border border-[#8CA2FF]/25 bg-[#070D2B]/90 px-2 py-0.5 text-[11px] font-semibold text-[#EEF0FF] backdrop-blur-sm">
+            <span className="absolute top-2 start-2 rounded-lg border border-bosla-line bg-bosla-surface/90 px-2 py-0.5 text-[11px] font-semibold text-bosla-ink backdrop-blur-sm">
               {badgeText}
             </span>
           )}
         </div>
 
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold text-[#EEF0FF] line-clamp-1">{title}</h3>
-          {subtitle && <p className="text-xs text-[#A9B1E0] truncate">{subtitle}</p>}
+          <h3 className="text-sm font-semibold text-bosla-ink line-clamp-1">{title}</h3>
+          {subtitle && <p className="text-xs text-bosla-muted truncate">{subtitle}</p>}
           <div className="flex items-center gap-2.5">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#18266E]">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-bosla-deep">
               <div
-                className="h-full rounded-full bg-[#77E2B5] transition-[width] duration-300"
+                className="h-full rounded-full bg-bosla-success transition-[width] duration-300"
                 style={{ width: `${Math.max(4, pct)}%` }}
               />
             </div>
-            <span className="text-xs font-medium text-[#A9B1E0] tabular-nums">{formatNumber(pct)}%</span>
+            <span className="text-xs font-medium text-bosla-muted tabular-nums">{formatNumber(pct)}%</span>
           </div>
         </div>
       </div>
@@ -184,12 +186,12 @@ export function BentoProgressRingCard({
       className="bosla-liquid-glass flex items-center justify-between gap-4 rounded-2xl p-4 sm:p-5"
     >
       <div className="min-w-0 space-y-1.5">
-        <p className="text-sm font-semibold text-[#EEF0FF] truncate">{title}</p>
+        <p className="text-sm font-semibold text-bosla-ink truncate">{title}</p>
         {subtitle && (
-          <p className="text-xs text-[#A9B1E0] leading-relaxed line-clamp-2">{subtitle}</p>
+          <p className="text-xs text-bosla-muted leading-relaxed line-clamp-2">{subtitle}</p>
         )}
         {footerLabel && (
-          <p className="text-xs font-semibold text-[#8CA2FF] tabular-nums">{footerLabel}</p>
+          <p className="text-xs font-semibold text-bosla-tealText tabular-nums">{footerLabel}</p>
         )}
       </div>
       <ProgressRingSvg percent={percent} size={78} strokeWidth={7} tone={tone} label={ringLabel} />
@@ -208,9 +210,9 @@ export interface MonthlyChartPoint {
  * (Indigo current series + Coral-Pink previous series + floating peak badge)
  */
 export function MonthlyProgressSplineChart({
-  title = 'النمو والتقدم الشهري',
-  currentLabel = 'الحالي',
-  previousLabel = 'السابق',
+  title,
+  currentLabel,
+  previousLabel,
   valueUnit = '',
   seriesByFilter,
 }: {
@@ -220,8 +222,12 @@ export function MonthlyProgressSplineChart({
   valueUnit?: string;
   seriesByFilter: Record<string, MonthlyChartPoint[]>;
 }) {
+  const { isEn, formatNumber } = useI18n();
+  const resolvedTitle = title ?? (isEn ? 'Monthly Growth & Progress' : 'النمو والتقدم الشهري');
+  const resolvedCurrentLabel = currentLabel ?? (isEn ? 'Current' : 'الحالي');
+  const resolvedPreviousLabel = previousLabel ?? (isEn ? 'Previous' : 'السابق');
   const filterKeys = Object.keys(seriesByFilter);
-  const [selectedFilter, setSelectedFilter] = useState(filterKeys[0] || 'الكل');
+  const [selectedFilter, setSelectedFilter] = useState(filterKeys[0] || (isEn ? 'All' : 'الكل'));
   const points = useMemo(
     () => seriesByFilter[selectedFilter] ?? seriesByFilter[filterKeys[0]] ?? [],
     [seriesByFilter, selectedFilter, filterKeys],
@@ -302,27 +308,27 @@ export function MonthlyProgressSplineChart({
   return (
     <div className="min-w-0 w-full overflow-hidden bosla-liquid-glass rounded-xl p-4 sm:p-5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-base font-semibold text-[#EEF0FF] flex items-center gap-2">
-          <TrendingUp className="h-4 w-4 text-[#8CA2FF]" />
-          {title}
+        <h3 className="text-base font-semibold text-bosla-ink flex items-center gap-2">
+          <TrendingUp className="h-4 w-4 text-bosla-tealText" />
+          {resolvedTitle}
         </h3>
 
         <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span className="inline-flex items-center gap-1.5 font-medium text-[#EEF0FF]">
+          <span className="inline-flex items-center gap-1.5 font-medium text-bosla-ink">
             <span className="h-2.5 w-2.5 rounded-sm bg-[#7C95FF]" />
-            {currentLabel}
+            {resolvedCurrentLabel}
           </span>
-          <span className="inline-flex items-center gap-1.5 font-medium text-[#A9B1E0]">
+          <span className="inline-flex items-center gap-1.5 font-medium text-bosla-muted">
             <span className="h-2.5 w-2.5 rounded-sm bg-[#F5B94A]" />
-            {previousLabel}
+            {resolvedPreviousLabel}
           </span>
 
           {filterKeys.length > 0 && (
             <select
-              aria-label="تصفية المخطط الشهري"
+              aria-label={isEn ? 'Filter monthly chart' : 'تصفية المخطط الشهري'}
               value={selectedFilter}
               onChange={(e) => setSelectedFilter(e.target.value)}
-              className="rounded-lg border border-[#8CA2FF]/25 bg-[#081034] px-3 py-1 text-xs font-medium text-[#EEF0FF] focus:border-[#8CA2FF] focus:outline-none cursor-pointer"
+              className="rounded-lg border border-bosla-line bg-bosla-surface px-3 py-1 text-xs font-medium text-bosla-ink focus:border-bosla-borderActive focus:outline-none cursor-pointer"
             >
               {filterKeys.map((k) => (
                 <option key={k} value={k}>
@@ -335,7 +341,7 @@ export function MonthlyProgressSplineChart({
       </div>
 
       <div className="w-full overflow-hidden">
-        <svg viewBox={`0 0 ${W} ${H}`} className="block w-full h-auto" role="img" aria-label={title}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="block w-full h-auto" role="img" aria-label={resolvedTitle}>
           <defs>
             <linearGradient id="boslaCurrentFill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#7C95FF" stopOpacity="0.38" />
@@ -367,7 +373,7 @@ export function MonthlyProgressSplineChart({
                   x={PAD_L - 8}
                   y={y + 4}
                   textAnchor="end"
-                  fill="#A9B1E0"
+                  fill="var(--bosla-text-secondary, #A9B1E0)"
                   fontSize="10"
                   fontWeight="600"
                 >
@@ -431,15 +437,15 @@ export function MonthlyProgressSplineChart({
                       width={pillW}
                       height="22"
                       rx="4"
-                      fill="#0B1440"
-                      stroke="#7C95FF"
+                      fill="var(--bosla-bg-surface, #0B1440)"
+                      stroke="var(--bosla-primary, #7C95FF)"
                       strokeWidth="1"
                     />
                     <text
                       x={pillX + pillW / 2}
                       y={pillY + 14.5}
                       textAnchor="middle"
-                      fill="#EEF0FF"
+                      fill="var(--bosla-text-primary, #EEF0FF)"
                       fontSize="10.5"
                       fontWeight="700"
                     >
@@ -473,7 +479,7 @@ export function MonthlyProgressSplineChart({
                   x={c.x}
                   y={H - 8}
                   textAnchor="middle"
-                  fill={i === activeIdx ? '#EEF0FF' : '#A9B1E0'}
+                  fill={i === activeIdx ? 'var(--bosla-text-primary, #EEF0FF)' : 'var(--bosla-text-secondary, #A9B1E0)'}
                   fontSize="10"
                   fontWeight={i === activeIdx ? '800' : '600'}
                 >
@@ -493,16 +499,33 @@ export function MonthlyProgressSplineChart({
  * Highlights live scheduled events/sessions in glowing indigo pills.
  */
 export function EventDatesCalendarCard({
-  title = 'مواعيد الفعاليات والجلسات',
+  title,
   events,
   seeAllHref = '/events',
   onSeeAllClick,
 }: {
   title?: string;
-  events: Array<{ id: string; titleAr: string; startsAt: string | Date; cityAr?: string }>;
+  events: Array<{
+    id: string;
+    titleAr: string;
+    titleEn?: string | null;
+    startsAt: string | Date;
+    cityAr?: string | null;
+    cityEn?: string | null;
+  }>;
   seeAllHref?: string;
   onSeeAllClick?: () => void;
 }) {
+  const { isEn, pick, formatDate, formatNumber } = useI18n();
+  const resolvedTitle =
+    title ?? (isEn ? 'Upcoming Events & Live Sessions' : 'مواعيد الفعاليات والجلسات');
+  const seeAllLabel = isEn ? 'View All' : 'عرض الكل';
+  const PrevIcon = isEn ? ChevronLeft : ChevronRight;
+  const NextIcon = isEn ? ChevronRight : ChevronLeft;
+  const weekdayLabels = isEn
+    ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
+    : ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+
   const initialDate = useMemo(() => {
     if (events.length > 0 && events[0].startsAt) {
       const d = new Date(events[0].startsAt);
@@ -521,12 +544,16 @@ export function EventDatesCalendarCard({
   const prevMonthDays = new Date(year, month, 0).getDate();
 
   const eventDaysMap = useMemo(() => {
-    const map = new Map<number, Array<{ id: string; titleAr: string; cityAr?: string }>>();
+    const map = new Map<number, Array<{ id: string; title: string; city?: string }>>();
     for (const ev of events) {
       const d = new Date(ev.startsAt);
       if (!Number.isNaN(d.getTime()) && d.getFullYear() === year && d.getMonth() === month) {
         const list = map.get(d.getDate()) ?? [];
-        list.push({ id: ev.id, titleAr: ev.titleAr, cityAr: ev.cityAr });
+        list.push({
+          id: ev.id,
+          title: pick(ev, 'title').text,
+          city: pick(ev, 'city').text || undefined,
+        });
         map.set(d.getDate(), list);
       }
     }
@@ -534,11 +561,17 @@ export function EventDatesCalendarCard({
     if (map.size === 0) {
       const today = new Date();
       if (today.getFullYear() === year && today.getMonth() === month) {
-        map.set(today.getDate(), [{ id: 'today', titleAr: 'يوم العمل النشط', cityAr: 'مباشر' }]);
+        map.set(today.getDate(), [
+          {
+            id: 'today',
+            title: isEn ? 'Active Study Day' : 'يوم العمل النشط',
+            city: isEn ? 'Live' : 'مباشر',
+          },
+        ]);
       }
     }
     return map;
-  }, [events, year, month]);
+  }, [events, year, month, pick, isEn]);
 
   const [selectedDay, setSelectedDay] = useState<number | null>(() => {
     const firstKey = Array.from(eventDaysMap.keys())[0];
@@ -562,48 +595,51 @@ export function EventDatesCalendarCard({
   return (
     <div className="min-w-0 w-full overflow-hidden bosla-liquid-glass rounded-xl p-4 sm:p-5 space-y-3.5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-[#EEF0FF] flex items-center gap-1.5">
-          <CalendarIcon className="h-4 w-4 text-[#8CA2FF]" />
-          {title}
+        <h3 className="text-sm font-semibold text-bosla-ink flex items-center gap-1.5 min-w-0">
+          <CalendarIcon className="h-4 w-4 shrink-0 text-bosla-tealText" />
+          <span className="truncate">{resolvedTitle}</span>
         </h3>
         {onSeeAllClick ? (
           <button
             type="button"
             onClick={onSeeAllClick}
-            className="text-xs font-medium text-[#A9B1E0] hover:text-[#EEF0FF] cursor-pointer"
+            className="shrink-0 whitespace-nowrap text-xs font-medium text-bosla-muted hover:text-bosla-ink cursor-pointer"
           >
-            عرض الكل
+            {seeAllLabel}
           </button>
         ) : (
-          <Link href={seeAllHref} className="text-xs font-medium text-[#A9B1E0] hover:text-[#EEF0FF]">
-            عرض الكل
+          <Link
+            href={seeAllHref}
+            className="shrink-0 whitespace-nowrap text-xs font-medium text-bosla-muted hover:text-bosla-ink"
+          >
+            {seeAllLabel}
           </Link>
         )}
       </div>
 
-      <div className="flex items-center justify-between rounded-lg border border-[#22307A] bg-[#0B1440] px-2.5 py-1.5">
+      <div className="flex items-center justify-between rounded-lg border border-bosla-line bg-bosla-deep px-2.5 py-1.5">
         <button
           type="button"
           onClick={() => setViewMonth(new Date(year, month - 1, 1))}
-          aria-label="الشهر السابق"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#A9B1E0] hover:bg-[#18266E] hover:text-[#EEF0FF] cursor-pointer"
+          aria-label={isEn ? 'Previous month' : 'الشهر السابق'}
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-bosla-muted hover:bg-bosla-surfaceHover hover:text-bosla-ink cursor-pointer"
         >
-          <ChevronRight className="h-4 w-4" />
+          <PrevIcon className="h-4 w-4" />
         </button>
-        <span className="text-xs font-semibold text-[#EEF0FF] tabular-nums">{monthLabel}</span>
+        <span className="text-xs font-semibold text-bosla-ink tabular-nums">{monthLabel}</span>
         <button
           type="button"
           onClick={() => setViewMonth(new Date(year, month + 1, 1))}
-          aria-label="الشهر التالي"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#A9B1E0] hover:bg-[#18266E] hover:text-[#EEF0FF] cursor-pointer"
+          aria-label={isEn ? 'Next month' : 'الشهر التالي'}
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-bosla-muted hover:bg-bosla-surfaceHover hover:text-bosla-ink cursor-pointer"
         >
-          <ChevronLeft className="h-4 w-4" />
+          <NextIcon className="h-4 w-4" />
         </button>
       </div>
 
       <div className="grid grid-cols-7 gap-1 text-center text-[11px] tabular-nums">
-        {['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'].map((wd) => (
-          <span key={wd} className="py-1 font-medium text-[#A9B1E0]">
+        {weekdayLabels.map((wd) => (
+          <span key={wd} className="py-1 font-medium text-bosla-muted">
             {wd}
           </span>
         ))}
@@ -618,26 +654,28 @@ export function EventDatesCalendarCard({
               onClick={() => cell.currentMonth && setSelectedDay(cell.day)}
               className={`h-8 rounded-md text-xs font-medium transition-colors ${
                 !cell.currentMonth
-                  ? 'text-[#7D88BD] cursor-default'
+                  ? 'text-bosla-muted/45 cursor-default'
                   : hasEvent || isSelected
-                    ? 'bg-[#7C95FF] text-[#070D2B] font-semibold cursor-pointer'
-                    : 'text-[#EEF0FF] hover:bg-[#18266E] cursor-pointer'
+                    ? 'bg-bosla-primary text-bosla-ctaInk font-semibold cursor-pointer'
+                    : 'text-bosla-ink hover:bg-bosla-surfaceHover cursor-pointer'
               }`}
             >
-              {cell.day}
+              {formatNumber(cell.day)}
             </button>
           );
         })}
       </div>
 
       {activeDayEvents.length > 0 && (
-        <div className="rounded-xl border border-[#22307A] bg-[#0B1440] p-2.5 text-xs space-y-1">
+        <div className="rounded-xl border border-bosla-line bg-bosla-deep p-2.5 text-xs space-y-1">
           {activeDayEvents.slice(0, 2).map((ev) => (
             <div key={ev.id} className="flex items-center justify-between gap-2">
-              <span className="font-bold text-[#EEF0FF] truncate">{ev.titleAr}</span>
-              {ev.cityAr && (
+              <span className="font-bold text-bosla-ink truncate">
+                <bdi>{ev.title}</bdi>
+              </span>
+              {ev.city && (
                 <Badge tone="info" className="shrink-0 !text-[10px]">
-                  {ev.cityAr}
+                  <bdi>{ev.city}</bdi>
                 </Badge>
               )}
             </div>
@@ -653,7 +691,7 @@ export function EventDatesCalendarCard({
  * Mirrors "Today's Activity" with 3 color segments & centered bold metric.
  */
 export function ActivityGaugeCard({
-  title = 'النشاط اليومي وتوزيع المنصة',
+  title,
   centerValue,
   segments,
 }: {
@@ -661,6 +699,8 @@ export function ActivityGaugeCard({
   centerValue: string;
   segments: Array<{ label: string; percent: number; color: string; dotClass: string }>;
 }) {
+  const { isEn, formatNumber } = useI18n();
+  const resolvedTitle = title ?? (isEn ? 'Daily Activity & Distribution' : 'النشاط اليومي وتوزيع المنصة');
   // Semi-circle path circumference (radius = 74, semi-circle length = PI * 74 ≈ 232.48)
   const r = 74;
   const semiLen = Math.PI * r;
@@ -684,15 +724,15 @@ export function ActivityGaugeCard({
   return (
     <div className="min-w-0 w-full overflow-hidden bosla-liquid-glass rounded-xl p-4 sm:p-5 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-[#EEF0FF]">{title}</h3>
+        <h3 className="text-sm font-semibold text-bosla-ink">{resolvedTitle}</h3>
       </div>
 
       <div className="relative flex flex-col items-center pt-1">
-        <svg viewBox="0 0 200 112" className="w-44 sm:w-48 max-w-full h-auto overflow-visible" aria-label={title}>
+        <svg viewBox="0 0 200 112" className="w-44 sm:w-48 max-w-full h-auto overflow-visible" aria-label={resolvedTitle}>
           <path
             d="M 26 98 A 74 74 0 0 1 174 98"
             fill="none"
-            stroke="#1C2864"
+            stroke="var(--bosla-border-subtle, #1C2864)"
             strokeWidth="15"
             strokeLinecap="round"
           />
@@ -711,18 +751,18 @@ export function ActivityGaugeCard({
           ))}
         </svg>
         <div className="absolute bottom-2 text-center">
-          <p className="text-2xl font-bold text-[#EEF0FF] tabular-nums">{centerValue}</p>
+          <p className="text-2xl font-bold text-bosla-ink tabular-nums">{centerValue}</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-1.5 border-t border-[#8CA2FF]/16 pt-3 text-center">
+      <div className="grid grid-cols-3 gap-1.5 border-t border-bosla-line pt-3 text-center">
         {segments.map((seg) => (
           <div key={seg.label} className="space-y-1 min-w-0">
-            <div className="flex items-center justify-center gap-1 text-[10.5px] sm:text-[11px] leading-tight text-[#A9B1E0] font-semibold">
+            <div className="flex items-center justify-center gap-1 text-[10.5px] sm:text-[11px] leading-tight text-bosla-muted font-semibold">
               <span className={`h-2 w-2 rounded-full shrink-0 ${seg.dotClass}`} />
               <span>{seg.label}</span>
             </div>
-            <p className="text-xs font-bold text-[#EEF0FF] tabular-nums">{formatNumber(seg.percent)}%</p>
+            <p className="text-xs font-bold text-bosla-ink tabular-nums">{formatNumber(seg.percent)}%</p>
           </div>
         ))}
       </div>
@@ -731,25 +771,29 @@ export function ActivityGaugeCard({
 }
 
 /**
- * Ranked Top Performers Card (White rank circles 1-3 + avatar initials + score)
+ * Ranked Top Performers Card
  */
 export function TopPerformersCard({
-  title = 'أعلى البرامج والخبراء أداءً',
+  title,
   items,
 }: {
   title?: string;
   items: Array<{ id: string; name: string; subtitle: string; score: string }>;
 }) {
+  const { isEn, formatNumber } = useI18n();
+  const resolvedTitle = title ?? (isEn ? 'Top Programs & Instructors' : 'أعلى البرامج والخبراء أداءً');
   return (
     <div className="min-w-0 w-full overflow-hidden bosla-liquid-glass rounded-xl p-4 sm:p-5 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-[#EEF0FF]">{title}</h3>
-        <Star className="h-4 w-4 text-[#F5B94A]" strokeWidth={1.6} />
+        <h3 className="text-sm font-semibold text-bosla-ink">{resolvedTitle}</h3>
+        <Star className="h-4 w-4 text-bosla-warning" strokeWidth={1.6} />
       </div>
 
-      <div className="divide-y divide-[#8CA2FF]/12 border-t border-[#8CA2FF]/12">
+      <div className="divide-y divide-bosla-line border-t border-bosla-line">
         {items.length === 0 ? (
-          <p className="py-3 text-xs text-[#A9B1E0]">ستظهر البيانات فور تسجيل التفاعلات.</p>
+          <p className="py-3 text-xs text-bosla-muted">
+            {isEn ? 'Insights will appear once activity is recorded.' : 'ستظهر البيانات فور تسجيل التفاعلات.'}
+          </p>
         ) : (
           items.map((item, idx) => (
             <div
@@ -757,15 +801,15 @@ export function TopPerformersCard({
               className="flex items-center justify-between gap-2.5 py-2.5 text-xs"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[#8CA2FF]/20 bg-[#081034] text-[11px] font-semibold text-[#F5B94A] tabular-nums">
+                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-bosla-line bg-bosla-deep text-[11px] font-semibold text-bosla-warning tabular-nums">
                   {formatNumber(idx + 1)}
                 </span>
                 <div className="min-w-0">
-                  <p className="font-semibold text-[#EEF0FF] truncate">{item.name}</p>
-                  <p className="text-[11px] text-[#A9B1E0] truncate">{item.subtitle}</p>
+                  <p className="font-semibold text-bosla-ink truncate">{item.name}</p>
+                  <p className="text-[11px] text-bosla-muted truncate">{item.subtitle}</p>
                 </div>
               </div>
-              <span className="shrink-0 font-semibold text-[#8CA2FF] tabular-nums">
+              <span className="shrink-0 font-semibold text-bosla-tealText tabular-nums">
                 {item.score}
               </span>
             </div>

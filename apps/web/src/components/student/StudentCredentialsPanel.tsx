@@ -3,8 +3,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Award, FileText, Printer, Send, ShieldCheck, XCircle } from 'lucide-react';
-import { apiFetch, formatDate } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import {
   AlertBanner,
   Badge,
@@ -15,16 +16,44 @@ import {
   inputClassName,
 } from '@/components/ui/primitives';
 
-const REC_STATUS_META: Record<
-  string,
-  { label: string; tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger' }
-> = {
-  PENDING: { label: 'بانتظار كتابة واعتماد المدرب', tone: 'warning' },
-  DRAFT_INSTRUCTOR: { label: 'المدرب يكتب المسودة', tone: 'info' },
-  APPROVED: { label: 'معتمد وصادر', tone: 'success' },
-  REJECTED: { label: 'مرفوض من المدرب', tone: 'danger' },
-  REVOKED: { label: 'مسحوب / ملغى', tone: 'danger' },
-};
+function getRecStatusMeta(
+  status: string,
+  isEn: boolean,
+): { label: string; tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger' } {
+  const map: Record<
+    string,
+    { labelAr: string; labelEn: string; tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger' }
+  > = {
+    PENDING: {
+      labelAr: 'بانتظار كتابة واعتماد المدرب',
+      labelEn: 'Awaiting Instructor Draft & Approval',
+      tone: 'warning',
+    },
+    DRAFT_INSTRUCTOR: {
+      labelAr: 'المدرب يكتب المسودة',
+      labelEn: 'Instructor Writing Draft',
+      tone: 'info',
+    },
+    APPROVED: {
+      labelAr: 'معتمد وصادر',
+      labelEn: 'Approved & Issued',
+      tone: 'success',
+    },
+    REJECTED: {
+      labelAr: 'مرفوض من المدرب',
+      labelEn: 'Declined by Instructor',
+      tone: 'danger',
+    },
+    REVOKED: {
+      labelAr: 'مسحوب / ملغى',
+      labelEn: 'Revoked',
+      tone: 'danger',
+    },
+  };
+  const found = map[status];
+  if (!found) return { label: status, tone: 'neutral' };
+  return { label: isEn ? found.labelEn : found.labelAr, tone: found.tone };
+}
 
 export function StudentCredentialsPanel({
   certificates,
@@ -42,6 +71,7 @@ export function StudentCredentialsPanel({
   onReload?: () => void;
 }) {
   const { pushToast } = useAuth();
+  const { isEn, pick, formatDate, formatNumber, formatApiError } = useI18n();
   const [recommendations, setRecommendations] = useState<any[]>([]);
   const [recLoading, setRecLoading] = useState(true);
   const [targetKey, setTargetKey] = useState('');
@@ -79,9 +109,11 @@ export function StudentCredentialsPanel({
     const cId = ec.courseId || ec.id;
     if (cId && !seen.has(`COURSE:${cId}`)) {
       seen.add(`COURSE:${cId}`);
+      const cTitle =
+        pick(ec, 'title').text || pick(ec.publishedVersion, 'title').text || cId;
       requestOptions.push({
         value: `COURSE:${cId}`,
-        label: `كورس: ${ec.titleAr || ec.publishedVersion?.titleAr || cId}`,
+        label: `${isEn ? 'Course' : 'كورس'}: ${cTitle}`,
         targetType: 'COURSE',
         targetId: cId,
       });
@@ -92,7 +124,7 @@ export function StudentCredentialsPanel({
       seen.add(`LEARNING_PATH:${pp.id}`);
       requestOptions.push({
         value: `LEARNING_PATH:${pp.id}`,
-        label: `مسار: ${pp.titleAr || pp.id}`,
+        label: `${isEn ? 'Path' : 'مسار'}: ${pick(pp, 'title').text || pp.id}`,
         targetType: 'LEARNING_PATH',
         targetId: pp.id,
       });
@@ -104,7 +136,7 @@ export function StudentCredentialsPanel({
         seen.add(`COURSE:${c.id}`);
         requestOptions.push({
           value: `COURSE:${c.id}`,
-          label: `كورس: ${c.publishedVersion?.titleAr || c.slug}`,
+          label: `${isEn ? 'Course' : 'كورس'}: ${pick(c.publishedVersion, 'title').text || c.slug}`,
           targetType: 'COURSE',
           targetId: c.id,
         });
@@ -115,7 +147,7 @@ export function StudentCredentialsPanel({
         seen.add(`LEARNING_PATH:${p.id}`);
         requestOptions.push({
           value: `LEARNING_PATH:${p.id}`,
-          label: `مسار: ${p.titleAr}`,
+          label: `${isEn ? 'Path' : 'مسار'}: ${pick(p, 'title').text || p.titleAr}`,
           targetType: 'LEARNING_PATH',
           targetId: p.id,
         });
@@ -127,13 +159,20 @@ export function StudentCredentialsPanel({
     e.preventDefault();
     const chosen = requestOptions.find((o) => o.value === targetKey) || requestOptions[0];
     if (!chosen) {
-      pushToast('اختر برنامجاً أو كورساً أولاً لتقديم طلب التوصية', 'error');
+      pushToast(
+        isEn
+          ? 'Choose a program or course first to request a recommendation letter'
+          : 'اختر برنامجاً أو كورساً أولاً لتقديم طلب التوصية',
+        'error',
+      );
       return;
     }
     const goal =
       studentGoalAr.trim().length >= 10
         ? studentGoalAr.trim()
-        : `أرغب في الحصول على خطاب توصية مهنية لإثبات إتمام ${chosen.label} والتقديم في قطاع العمل.`;
+        : isEn
+          ? `I would like an official professional recommendation letter confirming completion of ${chosen.label} for career applications.`
+          : `أرغب في الحصول على خطاب توصية مهنية لإثبات إتمام ${chosen.label} والتقديم في قطاع العمل.`;
 
     setSubmittingRec(true);
     try {
@@ -146,12 +185,23 @@ export function StudentCredentialsPanel({
           studentGoalAr: goal,
         }),
       });
-      pushToast('تم إرسال طلب خطاب التوصية إلى المدرب المختص بنجاح', 'success');
+      pushToast(
+        isEn
+          ? 'Recommendation request sent to the assigned instructor'
+          : 'تم إرسال طلب خطاب التوصية إلى المدرب المختص بنجاح',
+        'success',
+      );
       setStudentGoalAr('');
       await loadRecommendations();
       onReload?.();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إرسال طلب التوصية', 'error');
+      pushToast(
+        formatApiError(
+          err?.code,
+          err?.message || (isEn ? 'Failed to submit request' : 'تعذر إرسال طلب التوصية'),
+        ),
+        'error',
+      );
     } finally {
       setSubmittingRec(false);
     }
@@ -165,7 +215,14 @@ export function StudentCredentialsPanel({
       );
       setPrintCertDetail(detail);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحميل تفاصيل الشهادة للطباعة', 'error');
+      pushToast(
+        formatApiError(
+          err?.code,
+          err?.message ||
+            (isEn ? 'Unable to load certificate details for printing' : 'تعذر تحميل تفاصيل الشهادة للطباعة'),
+        ),
+        'error',
+      );
     } finally {
       setLoadingCertDetail(false);
     }
@@ -176,23 +233,29 @@ export function StudentCredentialsPanel({
       {/* Issued Certificates */}
       <Card className="p-6 space-y-4">
         <h2 className="flex items-center gap-2 text-lg font-extrabold text-bosla-ink">
-          <Award className="h-5 w-5 text-[#77E2B5]" />
-          شهادات الحضور والإتمام المعتمدة ({certificates.length})
+          <Award className="h-5 w-5 text-emerald-600 dark:text-[#77E2B5]" />
+          {isEn
+            ? `Verified Completion & Attendance Certificates (${formatNumber(certificates.length)})`
+            : `شهادات الحضور والإتمام المعتمدة (${formatNumber(certificates.length)})`}
         </h2>
         {certificates.length === 0 ? (
           <p className="text-sm text-bosla-muted">
-            تُصدر شهادة الحضور والإتمام تلقائياً فور إنهاء 100% من دروس الكورس أو المسار التعليمي.
+            {isEn
+              ? 'Completion certificates are issued automatically upon reaching 100% completion of course or learning path lessons.'
+              : 'تُصدر شهادة الحضور والإتمام تلقائياً فور إنهاء 100% من دروس الكورس أو المسار التعليمي.'}
           </p>
         ) : (
           <div className="space-y-2.5">
             {certificates.map((cert: any) => (
               <div
                 key={cert.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#77E2B5]/35 bg-[#0B1440]/85 p-3.5"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/35 bg-[var(--bosla-surface-raised)] p-3.5"
               >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-extrabold text-[#EEF0FF]">{cert.titleAr}</p>
+                    <p className="text-sm font-extrabold text-bosla-ink">
+                      {pick(cert, 'title').text || cert.titleAr}
+                    </p>
                     <Badge
                       tone={
                         cert.kind === 'ACCREDITED_PROGRAM'
@@ -203,15 +266,23 @@ export function StudentCredentialsPanel({
                       }
                     >
                       {cert.kind === 'ACCREDITED_PROGRAM'
-                        ? 'شهادة دبلومة / برنامج معتمد'
+                        ? isEn
+                          ? 'Accredited Diploma / Program'
+                          : 'شهادة دبلومة / برنامج معتمد'
                         : cert.kind === 'COMPETENCY'
-                          ? 'شهادة التدريب المهني والكفاءة'
+                          ? isEn
+                            ? 'Professional Competency Certificate'
+                            : 'شهادة التدريب المهني والكفاءة'
                           : cert.learningPathId
-                            ? 'شهادة حضور مسار تعليمي'
-                            : 'شهادة حضور وإتمام كورس'}
+                            ? isEn
+                              ? 'Learning Path Attendance Certificate'
+                              : 'شهادة حضور مسار تعليمي'
+                            : isEn
+                              ? 'Course Completion Certificate'
+                              : 'شهادة حضور وإتمام كورس'}
                     </Badge>
                   </div>
-                  <p dir="ltr" className="font-mono text-xs text-[#8CA2FF] text-end sm:text-start">
+                  <p dir="ltr" className="font-mono text-xs text-[var(--bosla-accent)] text-end sm:text-start">
                     {cert.certificateCode}
                   </p>
                 </div>
@@ -224,11 +295,11 @@ export function StudentCredentialsPanel({
                     onClick={() => void openPrintableCertificate(cert.id)}
                   >
                     <Printer className="h-3.5 w-3.5" />
-                    عرض / طباعة PDF
+                    {isEn ? 'View / Print PDF' : 'عرض / طباعة PDF'}
                   </Button>
                   <Link href={`/certificates/${encodeURIComponent(cert.certificateCode)}`}>
                     <Button variant="outline" size="sm">
-                      صفحة التحقق
+                      {isEn ? 'Verification Record' : 'صفحة التحقق'}
                     </Button>
                   </Link>
                 </div>
@@ -242,22 +313,28 @@ export function StudentCredentialsPanel({
       <Card className="p-6 space-y-5">
         <div>
           <h2 className="flex items-center gap-2 text-lg font-extrabold text-bosla-ink">
-            <FileText className="h-5 w-5 text-[#F5B94A]" />
-            خطابات التوصية المعتمدة من المدربين ({recommendations.length})
+            <FileText className="h-5 w-5 text-amber-500 dark:text-[#F5B94A]" />
+            {isEn
+              ? `Instructor-Endorsed Recommendation Letters (${formatNumber(recommendations.length)})`
+              : `خطابات التوصية المعتمدة من المدربين (${formatNumber(recommendations.length)})`}
           </h2>
           <p className="text-xs text-bosla-muted mt-1">
-            اطلب خطاب توصية شخصي بعد إنهاء برنامجك؛ يقوم المدرب نفسه بصياغة الخطاب واعتماده ولا يصدر أي خطاب آلياً.
+            {isEn
+              ? 'Request a personalized recommendation letter after completing your program; your instructor reviews, writes, and endorses each letter manually.'
+              : 'اطلب خطاب توصية شخصي بعد إنهاء برنامجك؛ يقوم المدرب نفسه بصياغة الخطاب واعتماده ولا يصدر أي خطاب آلياً.'}
           </p>
         </div>
 
         <form onSubmit={handleRequestRecommendation} className="grid gap-3 md:grid-cols-[1fr_1fr_auto] items-end rounded-xl border border-bosla-line p-4">
-          <Field label="الكورس أو المسار المرتبط">
+          <Field label={isEn ? 'Related Course or Path' : 'الكورس أو المسار المرتبط'}>
             <select
               className={inputClassName}
               value={targetKey || requestOptions[0]?.value || ''}
               onChange={(e) => setTargetKey(e.target.value)}
             >
-              {requestOptions.length === 0 && <option value="">لا توجد برامج متاحة</option>}
+              {requestOptions.length === 0 && (
+                <option value="">{isEn ? 'No programs available' : 'لا توجد برامج متاحة'}</option>
+              )}
               {requestOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
@@ -265,28 +342,50 @@ export function StudentCredentialsPanel({
               ))}
             </select>
           </Field>
-          <Field label="الهدف المهني / ملاحظاتك للمدرب (10 أحرف فأكثر)">
+          <Field
+            label={
+              isEn
+                ? 'Career Goal / Notes for Instructor (min 10 chars)'
+                : 'الهدف المهني / ملاحظاتك للمدرب (10 أحرف فأكثر)'
+            }
+          >
             <input
               className={inputClassName}
-              placeholder="مثال: أرغب بالتقديم لوظيفة إشراف مزارع دواجن..."
+              placeholder={
+                isEn
+                  ? 'e.g. Applying for poultry farm supervision role...'
+                  : 'مثال: أرغب بالتقديم لوظيفة إشراف مزارع دواجن...'
+              }
               value={studentGoalAr}
               onChange={(e) => setStudentGoalAr(e.target.value)}
             />
           </Field>
           <Button type="submit" variant="primary" size="sm" disabled={submittingRec || requestOptions.length === 0}>
             <Send className="h-3.5 w-3.5" />
-            {submittingRec ? 'جاري الإرسال...' : 'طلب خطاب توصية'}
+            {submittingRec
+              ? isEn
+                ? 'Sending...'
+                : 'جاري الإرسال...'
+              : isEn
+                ? 'Request Letter'
+                : 'طلب خطاب توصية'}
           </Button>
         </form>
 
         {recLoading ? (
-          <p className="text-xs text-bosla-muted">جاري تحميل خطابات التوصية...</p>
+          <p className="text-xs text-bosla-muted">
+            {isEn ? 'Loading recommendation letters...' : 'جاري تحميل خطابات التوصية...'}
+          </p>
         ) : recommendations.length === 0 ? (
-          <p className="text-xs text-bosla-muted">لم تطلب أي خطاب توصية حتى الآن.</p>
+          <p className="text-xs text-bosla-muted">
+            {isEn
+              ? 'You have not requested any recommendation letters yet.'
+              : 'لم تطلب أي خطاب توصية حتى الآن.'}
+          </p>
         ) : (
           <div className="space-y-2.5">
             {recommendations.map((rec) => {
-              const st = REC_STATUS_META[rec.status] || { label: rec.status, tone: 'neutral' as const };
+              const st = getRecStatusMeta(rec.status, isEn);
               return (
                 <div
                   key={rec.id}
@@ -295,30 +394,36 @@ export function StudentCredentialsPanel({
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-extrabold text-bosla-ink text-sm">
-                        {rec.course?.publishedVersion?.titleAr || rec.learningPath?.titleAr || 'برنامج بوصلة'}
+                        {pick(rec.course?.publishedVersion, 'title').text ||
+                          pick(rec.learningPath, 'title').text ||
+                          (isEn ? 'BOSLA Program' : 'برنامج بوصلة')}
                       </span>
                       <Badge tone={st.tone}>{st.label}</Badge>
                     </div>
                     <p className="text-bosla-muted">
-                      المدرب: {rec.instructor?.fullName} • تاريخ الطلب: {formatDate(rec.requestedAt || rec.createdAt)}
+                      {isEn ? 'Instructor: ' : 'المدرب: '}
+                      {rec.instructor?.fullName} • {isEn ? 'Requested: ' : 'تاريخ الطلب: '}
+                      {formatDate(rec.requestedAt || rec.createdAt)}
                       {rec.verificationCode && (
                         <>
                           {' • '}
-                          <code dir="ltr" className="text-[#8CA2FF] font-mono">
+                          <code dir="ltr" className="text-[var(--bosla-accent)] font-mono">
                             {rec.verificationCode}
                           </code>
                         </>
                       )}
                     </p>
                     {rec.status === 'REJECTED' && rec.rejectionReasonAr && (
-                      <p className="text-rose-300 font-semibold flex items-center gap-1">
+                      <p className="text-rose-600 dark:text-rose-300 font-semibold flex items-center gap-1">
                         <XCircle className="h-3.5 w-3.5" />
-                        سبب الرفض: {rec.rejectionReasonAr}
+                        {isEn ? 'Decline reason: ' : 'سبب الرفض: '}
+                        <bdi>{rec.rejectionReasonAr}</bdi>
                       </p>
                     )}
                     {rec.status === 'REVOKED' && rec.revokeReasonAr && (
-                      <p className="text-rose-300 font-semibold">
-                        سبب الإبطال: {rec.revokeReasonAr}
+                      <p className="text-rose-600 dark:text-rose-300 font-semibold">
+                        {isEn ? 'Revocation reason: ' : 'سبب الإبطال: '}
+                        <bdi>{rec.revokeReasonAr}</bdi>
                       </p>
                     )}
                   </div>
@@ -326,11 +431,11 @@ export function StudentCredentialsPanel({
                     <div className="flex items-center gap-2">
                       <Button variant="primary" size="sm" onClick={() => setPrintRec(rec)}>
                         <Printer className="h-3.5 w-3.5" />
-                        عرض وطباعة PDF
+                        {isEn ? 'View & Print PDF' : 'عرض وطباعة PDF'}
                       </Button>
                       <Link href={`/certificates/verify?code=${encodeURIComponent(rec.verificationCode)}`}>
                         <Button variant="outline" size="sm">
-                          تحقق عام
+                          {isEn ? 'Public Verify' : 'تحقق عام'}
                         </Button>
                       </Link>
                     </div>
@@ -346,7 +451,11 @@ export function StudentCredentialsPanel({
       <NativeModal
         open={Boolean(printCertDetail)}
         onClose={() => setPrintCertDetail(null)}
-        title="معاينة وطباعة الشهادة (PDF)"
+        title={
+          isEn
+            ? 'Preview & Print Certificate (PDF)'
+            : 'معاينة وطباعة الشهادة (PDF)'
+        }
       >
         {printCertDetail && (() => {
           const cert = printCertDetail.certificate ?? printCertDetail;
@@ -358,12 +467,19 @@ export function StudentCredentialsPanel({
             fontSize: `${layout[k]?.fontSizePx ?? layout[k]?.fontSize ?? defSize}px`,
             color: layout[k]?.color || '#0B1440',
           });
+          const certTitle = pick(cert, 'title').text || cert.titleAr;
+          const certRecipient = pick(cert, 'recipientName').text || cert.recipientNameAr;
 
           return (
             <div className="space-y-4">
               {(printCertDetail.isPreviewOnly || !tpl?.templateImageUrl) && (
-                <AlertBanner tone="warning" title="نموذج معاينة مؤقت">
-                  لم ترفع الإدارة صورة التصميم الرسمي المعتمد لهذا القالب بعد — يمكنك معاينة البيانات أو طباعتها كإثبات مؤقت لحين اعتماد القالب النهائي.
+                <AlertBanner
+                  tone="warning"
+                  title={isEn ? 'Temporary Preview Sheet' : 'نموذج معاينة مؤقت'}
+                >
+                  {isEn
+                    ? 'The administration has not uploaded an official custom certificate artwork for this template yet — you can still inspect and print your verified completion record.'
+                    : 'لم ترفع الإدارة صورة التصميم الرسمي المعتمد لهذا القالب بعد — يمكنك معاينة البيانات أو طباعتها كإثبات مؤقت لحين اعتماد القالب النهائي.'}
                 </AlertBanner>
               )}
 
@@ -372,7 +488,7 @@ export function StudentCredentialsPanel({
                   <div className="relative aspect-[1.414/1] w-full">
                     <img
                       src={tpl.templateImageUrl}
-                      alt={cert.titleAr}
+                      alt={certTitle}
                       className="h-full w-full object-cover"
                     />
                     {layout.recipientName?.visible !== false && (
@@ -380,7 +496,7 @@ export function StudentCredentialsPanel({
                         style={pos('recipientName', 50, 45, 24)}
                         className="absolute -translate-x-1/2 -translate-y-1/2 font-black text-center whitespace-nowrap"
                       >
-                        {cert.recipientNameAr}
+                        {certRecipient}
                       </span>
                     )}
                     {layout.programTitle?.visible !== false && (
@@ -388,7 +504,7 @@ export function StudentCredentialsPanel({
                         style={pos('programTitle', 50, 57, 17)}
                         className="absolute -translate-x-1/2 -translate-y-1/2 font-bold text-center whitespace-nowrap"
                       >
-                        {cert.titleAr}
+                        {certTitle}
                       </span>
                     )}
                     {layout.issueDate?.visible !== false && (
@@ -412,20 +528,37 @@ export function StudentCredentialsPanel({
                 ) : (
                   <div className="relative p-8 text-center space-y-4 border-[8px] border-[#1536B5]/20 min-h-[340px] flex flex-col justify-center">
                     <span className="pointer-events-none select-none absolute inset-0 flex items-center justify-center text-2xl font-black text-[#1536B5]/10 -rotate-12">
-                      نموذج معاينة مؤقت — أكاديمية بوصلة
+                      {isEn
+                        ? 'PREVIEW SHEET — BOSLA ACADEMY'
+                        : 'نموذج معاينة مؤقت — أكاديمية بوصلة'}
                     </span>
                     <p className="text-xs font-extrabold tracking-wide text-[#4A1FB0]">
                       أكاديمية بوصلة للتدريب التطبيقي • BOSLA ACADEMY
                     </p>
                     <h3 className="text-2xl font-black text-[#0A2A8A]">
-                      {cert.learningPathId ? 'شهادة إتمام وحضور مسار تدريبي' : 'شهادة إتمام وحضور كورس'}
+                      {cert.learningPathId
+                        ? isEn
+                          ? 'Learning Path Completion Certificate'
+                          : 'شهادة إتمام وحضور مسار تدريبي'
+                        : isEn
+                          ? 'Course Completion Certificate'
+                          : 'شهادة إتمام وحضور كورس'}
                     </h3>
-                    <p className="text-sm text-slate-600">تشهد الأكاديمية بأن المتدرب/ة</p>
-                    <p className="text-2xl font-black text-[#1536B5]">{cert.recipientNameAr}</p>
-                    <p className="text-sm text-slate-600">قد أتمّ المتطلبات الكاملة للبرنامج التدريبي</p>
-                    <p className="text-lg font-extrabold text-[#2F1675]">{cert.titleAr}</p>
+                    <p className="text-sm text-slate-600">
+                      {isEn ? 'This is to certify that' : 'تشهد الأكاديمية بأن المتدرب/ة'}
+                    </p>
+                    <p className="text-2xl font-black text-[#1536B5]">{certRecipient}</p>
+                    <p className="text-sm text-slate-600">
+                      {isEn
+                        ? 'has successfully completed all requirements of'
+                        : 'قد أتمّ المتطلبات الكاملة للبرنامج التدريبي'}
+                    </p>
+                    <p className="text-lg font-extrabold text-[#2F1675]">{certTitle}</p>
                     <div className="flex items-center justify-between border-t border-slate-200 pt-4 text-xs text-slate-600">
-                      <span>تاريخ الإصدار: {formatDate(cert.issuedAt)}</span>
+                      <span>
+                        {isEn ? 'Issue Date: ' : 'تاريخ الإصدار: '}
+                        {formatDate(cert.issuedAt)}
+                      </span>
                       <span dir="ltr" className="font-mono font-bold">
                         {cert.certificateCode}
                       </span>
@@ -437,10 +570,10 @@ export function StudentCredentialsPanel({
               <div className="flex flex-wrap justify-end gap-2 no-print">
                 <Button variant="primary" size="sm" onClick={() => window.print()}>
                   <Printer className="h-4 w-4" />
-                  طباعة / حفظ كـ PDF
+                  {isEn ? 'Print / Save as PDF' : 'طباعة / حفظ كـ PDF'}
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => setPrintCertDetail(null)}>
-                  إغلاق
+                  {isEn ? 'Close' : 'إغلاق'}
                 </Button>
               </div>
             </div>
@@ -452,7 +585,11 @@ export function StudentCredentialsPanel({
       <NativeModal
         open={Boolean(printRec)}
         onClose={() => setPrintRec(null)}
-        title="خطاب توصية مهنية معتمد — جاهز للطباعة (PDF)"
+        title={
+          isEn
+            ? 'Verified Recommendation Letter — Ready to Print (PDF)'
+            : 'خطاب توصية مهنية معتمد — جاهز للطباعة (PDF)'
+        }
       >
         {printRec && (
           <div className="space-y-4">
@@ -461,11 +598,17 @@ export function StudentCredentialsPanel({
                 <div>
                   <p className="text-xs font-extrabold text-[#4A1FB0]">أكاديمية بوصلة • BOSLA ACADEMY</p>
                   <h3 className="text-xl font-black text-[#0A2A8A]">
-                    {printRec.letterTitleAr || 'خطاب توصية مهنية'}
+                    <bdi>
+                      {printRec.letterTitleAr ||
+                        (isEn ? 'Professional Recommendation Letter' : 'خطاب توصية مهنية')}
+                    </bdi>
                   </h3>
                 </div>
                 <div className="text-end text-xs text-slate-600">
-                  <p>تاريخ الاعتماد: {formatDate(printRec.approvedAt || printRec.requestedAt)}</p>
+                  <p>
+                    {isEn ? 'Approved Date: ' : 'تاريخ الاعتماد: '}
+                    {formatDate(printRec.approvedAt || printRec.requestedAt)}
+                  </p>
                   <p dir="ltr" className="font-mono font-bold text-[#1536B5]">
                     {printRec.verificationCode}
                   </p>
@@ -473,20 +616,30 @@ export function StudentCredentialsPanel({
               </div>
 
               <div className="text-sm leading-loose whitespace-pre-line text-slate-800">
-                {printRec.letterBodyAr}
+                <bdi>{printRec.letterBodyAr}</bdi>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2 border-t border-slate-200 pt-4 text-xs text-slate-700">
                 <div>
-                  <p className="font-bold text-slate-500">مُصدر التوصية (المدرب):</p>
+                  <p className="font-bold text-slate-500">
+                    {isEn ? 'Issued By (Instructor):' : 'مُصدر التوصية (المدرب):'}
+                  </p>
                   <p className="font-extrabold text-[#0A2A8A]">{printRec.instructor?.fullName}</p>
-                  {printRec.instructor?.headlineAr && <p>{printRec.instructor.headlineAr}</p>}
+                  {printRec.instructor?.headlineAr && (
+                    <p>
+                      {pick(printRec.instructor, 'headline').text || printRec.instructor.headlineAr}
+                    </p>
+                  )}
                 </div>
                 <div className="sm:text-end">
-                  <p className="font-bold text-slate-500">التحقق الإلكتروني:</p>
+                  <p className="font-bold text-slate-500">
+                    {isEn ? 'Online Verification:' : 'التحقق الإلكتروني:'}
+                  </p>
                   <p className="flex items-center sm:justify-end gap-1 text-emerald-700 font-bold">
                     <ShieldCheck className="h-4 w-4" />
-                    موثّق برمز {printRec.verificationCode} عبر bosla.academy/certificates/verify
+                    {isEn
+                      ? `Verified code ${printRec.verificationCode} via bosla.academy/certificates/verify`
+                      : `موثّق برمز ${printRec.verificationCode} عبر bosla.academy/certificates/verify`}
                   </p>
                 </div>
               </div>
@@ -495,10 +648,10 @@ export function StudentCredentialsPanel({
             <div className="flex flex-wrap justify-end gap-2 no-print">
               <Button variant="primary" size="sm" onClick={() => window.print()}>
                 <Printer className="h-4 w-4" />
-                طباعة / حفظ كـ PDF
+                {isEn ? 'Print / Save as PDF' : 'طباعة / حفظ كـ PDF'}
               </Button>
               <Button variant="outline" size="sm" onClick={() => setPrintRec(null)}>
-                إغلاق
+                {isEn ? 'Close' : 'إغلاق'}
               </Button>
             </div>
           </div>

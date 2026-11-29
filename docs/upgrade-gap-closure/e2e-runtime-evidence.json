@@ -1,0 +1,30 @@
+{
+  "executedAt": "2026-11-29T14:32:34.205Z",
+  "tests": {
+    "lifecycleConflictGsap": {
+      "passed": true,
+      "secId": "text_block_uwsufzt",
+      "titleV1": "دورة حياة القسم 3016",
+      "titleV2": "إصدار ثانٍ قبل الاسترجاع 3016"
+    },
+    "arEnIndependence": {
+      "passed": true,
+      "customEnHero": "EN Independent Headline 8946",
+      "enSecId": "text_block_vhfgbdx"
+    },
+    "allPagesInlineAndTheme": {
+      "passed": true
+    },
+    "cacheIsolationAndSeo": {
+      "passed": true,
+      "checkedRoutes": [
+        "/cart",
+        "/certificates/verify",
+        "/community",
+        "/login",
+        "/register",
+        "/r/TEST2026"
+      ]
+    }
+  }
+}

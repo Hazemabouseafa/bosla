@@ -23,14 +23,32 @@ async function loginWithPhone(page: Page, phone: string, password: string) {
   await page.goto('/login');
   await page.fill('#login-phone', phone);
   await page.fill('#login-pass', password);
-  await page.getByRole('button', { name: 'دخول برقم الموبايل وكلمة المرور' }).click();
+  await page.getByRole('button', { name: 'دخول', exact: true }).click();
+}
+
+async function clickAdminNavLink(page: Page, groupPattern: RegExp, linkPattern: RegExp) {
+  await page.locator('aside nav button[aria-expanded]').first().waitFor({ state: 'visible', timeout: 15_000 });
+  const link = page.getByRole('link', { name: linkPattern }).first();
+  if (!(await link.isVisible().catch(() => false))) {
+    const groupBtn = page.locator('aside nav button[aria-expanded]').filter({ hasText: groupPattern }).first();
+    if (await groupBtn.count()) {
+      await groupBtn.click();
+    }
+  }
+  await link.waitFor({ state: 'visible', timeout: 10_000 });
+  await link.click();
 }
 
 async function logoutFromHeader(page: Page) {
   const logoutBtn = page.getByRole('button', { name: /خروج/ }).first();
   if (await logoutBtn.isVisible().catch(() => false)) {
-    await logoutBtn.click();
-    await page.waitForTimeout(400);
+    await Promise.all([
+      page
+        .waitForResponse((res) => res.url().includes('/api/v1/auth/logout'), { timeout: 8_000 })
+        .catch(() => null),
+      logoutBtn.click(),
+    ]);
+    await page.waitForLoadState('domcontentloaded').catch(() => {});
   } else {
     // Fallback via cookie/CSRF-safe logout through browser fetch
     await page.evaluate(async () => {
@@ -168,7 +186,7 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
 
     try {
       await page.goto('/register');
-      await expect(page.getByText('انضم إلى أكاديمية بوصلة')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'إنشاء حساب', exact: true })).toBeVisible();
       await page.fill('#reg-name', 'د. سارة حسام E2E');
       await page.fill('#reg-phone', uniquePhone);
       await page.fill('#reg-pass', initialPass);
@@ -177,7 +195,7 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
       const checkboxes = page.locator('form input[type="checkbox"]');
       await checkboxes.nth(0).check();
       await checkboxes.nth(1).check();
-      await page.getByRole('button', { name: /إنشاء الحساب/ }).click();
+      await page.getByRole('button', { name: 'إنشاء حساب', exact: true }).click();
 
       // Must land on Mandatory Passkey Enrollment (NO OTP)
       await expect(page).toHaveURL(/\/security\/passkey-setup/);
@@ -244,90 +262,90 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
 
     await page.goto('/instructor/videos');
     const videoTitle = 'فيديو التهوية E2E HLS';
-    await page.fill('#vid-title', videoTitle);
-    await page.setInputFiles('#vid-file', sampleMp4Path);
-    await page.getByRole('button', { name: /بدء الرفع المجزأ/ }).click();
-    await expect(page.getByText(/الفيديو مسجل برقم:/)).toBeVisible();
+    await page.getByTestId('video-chunk-file-input').setInputFiles(sampleMp4Path);
+    await page.getByLabel('عنوان الفيديو 1').fill(videoTitle);
+    await page.getByTestId('start-video-upload-btn').click();
+    await expect(page.getByTestId('status-ready-for-playback')).toBeVisible({ timeout: 45_000 });
 
-    // Poll UI refresh button until local FFmpeg worker marks asset READY
+    // Poll UI refresh button until local FFmpeg worker marks asset READY in library
     await expect(async () => {
       await page.getByRole('button', { name: 'تحديث حالة المعالجة' }).click();
-      await expect(page.getByText('جاهز للعرض').first()).toBeVisible();
-    }).toPass({ timeout: 45_000, intervals: [1500] });
+      await expect(page.locator('div.rounded-2xl', { hasText: videoTitle }).first()).toContainText('جاهز للعرض');
+    }).toPass({ timeout: 25_000, intervals: [1500] });
 
-    // STEP B: Instructor creates a new course, attaches video + PDF + quiz, saves draft, submits
+    // STEP B: Instructor creates a new course via 4-Step Wizard, attaches video + PDF + quiz, submits
     await page.goto('/instructor');
-    await page.getByRole('button', { name: /إنشاء كورس جديد|إضافة كورس/ }).first().click();
+    await page.getByTestId('instructor-new-course-wizard-btn').click();
 
     const courseSlug = `e2e-hls-course-${Date.now()}`;
     const courseTitle = 'كورس البث الذاتي والشهادات E2E';
-    await page.fill('#nc-title', courseTitle);
-    await page.fill('#nc-slug', courseSlug);
-    await page.fill(
-      '#nc-desc',
-      'كورس متكامل يختبر البث المتكيف HLS والمرفقات والاختبارات وإصدار الشهادات عبر بوابة بوصلة.',
-    );
-    await page.getByRole('button', { name: 'إنشاء وفتح محرر الكورس' }).click();
-    await expect(page).toHaveURL(/\/instructor\/courses\//);
+    await page.getByTestId('wizard-input-title').fill(courseTitle);
+    await page.locator('details summary', { hasText: 'إعدادات متقدمة' }).click();
+    await page.getByTestId('wizard-input-slug').fill(courseSlug);
+    await page
+      .getByTestId('wizard-input-description')
+      .fill(
+        'كورس متكامل يختبر البث المتكيف HLS والمرفقات والاختبارات وإصدار الشهادات عبر بوابة بوصلة.',
+      );
+    await page.getByTestId('wizard-next-to-step-2').click();
+    await page.waitForURL(/\/instructor\/courses\/.+\?step=2/);
+    await expect(page.getByTestId('wizard-step-2-panel')).toBeVisible();
 
-    // Create interactive quiz in modal
-    await page.getByRole('button', { name: 'اختبار جديد' }).click();
-    await page.fill('#qz-t', 'اختبار نهاية الكورس E2E');
-    await page.fill('#qz-pct', '70');
-    await page.fill('#qz-q', 'ما هي صيغة البث المستخدمة في أكاديمية بوصلة؟');
-    await page.fill('#qz-a', 'بث HLS متكيف محلي عبر FFmpeg');
-    await page.fill('#qz-b', 'رابط عام غير محمي');
-    await page.getByRole('button', { name: 'حفظ الاختبار' }).click();
-    await expect(page.getByText(/تم إنشاء الاختبار بنجاح/)).toBeVisible();
+    await page
+      .getByTestId('wizard-input-thumbnail-url')
+      .fill('/images/brand/course-biosecurity.webp');
+    await page.getByTestId('wizard-next-to-step-3').click();
+    await expect(page.getByTestId('wizard-step-3-panel')).toBeVisible();
 
-    // Add 1 section with 2 lessons: VIDEO (our READY HLS video) + QUIZ
-    await page.getByRole('button', { name: 'إضافة قسم' }).click();
-    await page.getByRole('button', { name: 'إضافة درس' }).first().click();
-    await page.getByRole('button', { name: 'إضافة درس' }).first().click();
-
-    // Select uploaded READY video in first video dropdown
+    // Lesson 1: VIDEO linked to uploaded READY video + PDF attachment
+    await page.getByTestId('wizard-new-lesson-title').fill('الدرس الأول: أساسيات التهوية');
     const videoOptionValue = await page
-      .locator('select option', { hasText: videoTitle })
+      .getByTestId('wizard-new-lesson-video')
+      .locator('option', { hasText: videoTitle })
       .first()
       .getAttribute('value');
     expect(videoOptionValue).toBeTruthy();
-    await page
-      .locator('select')
-      .filter({ has: page.locator(`option[value="${videoOptionValue}"]`) })
-      .first()
-      .selectOption(videoOptionValue!);
+    await page.getByTestId('wizard-new-lesson-video').selectOption(videoOptionValue!);
+    await page.getByTestId('wizard-add-lesson-btn').click();
+    await expect(page.getByText('الدرس الأول: أساسيات التهوية').first()).toBeVisible();
 
-    // Lesson 2: change type to QUIZ and assign created quiz
-    const typeSelects = page.locator('select').filter({ has: page.locator('option[value="QUIZ"]') });
-    await typeSelects.nth(1).selectOption('QUIZ');
-    const quizOptionValue = await page
-      .locator('select option', { hasText: 'اختبار نهاية الكورس E2E' })
-      .first()
-      .getAttribute('value');
-    expect(quizOptionValue).toBeTruthy();
-    await page
-      .locator('select')
-      .filter({ has: page.locator(`option[value="${quizOptionValue}"]`) })
-      .first()
-      .selectOption(quizOptionValue!);
+    // Attach PDF to Lesson 1
+    await page.getByRole('button', { name: /المرفقات \(0\)/ }).first().click();
+    await page.getByPlaceholder('مثال: جدول التحصينات PDF').fill('جدول التحصينات E2E PDF');
+    await page.locator('input[type="file"]').last().setInputFiles(samplePdfPath);
+    await page.getByRole('button', { name: 'رفع المرفق' }).click();
+    await expect(page.getByRole('button', { name: /المرفقات \(1\)/ }).first()).toBeVisible({ timeout: 10_000 });
 
-    // Save draft so lesson IDs exist -> attach PDF to Lesson 1 -> Submit for Admin review
-    await page.getByRole('button', { name: /حفظ المسودة/ }).click();
-    await expect(page.getByText(/تم حفظ المسودة بنجاح/)).toBeVisible();
+    // Lesson 2: Create interactive Quiz inline and add as QUIZ lesson
+    await page.getByTestId('wizard-new-lesson-type').selectOption('QUIZ');
+    const openQuizBtn = page.getByTestId('wizard-open-quiz-creator-btn');
+    if (!(await page.getByTestId('wizard-inline-quiz-creator').isVisible().catch(() => false))) {
+      await openQuizBtn.click();
+    }
+    await page.getByTestId('wizard-quiz-title').fill('اختبار نهاية الكورس E2E');
+    await page.getByTestId('wizard-quiz-pass-percent').fill('70');
+    await page.getByTestId('wizard-quiz-question').fill('ما هي صيغة البث المستخدمة في أكاديمية بوصلة؟');
+    await page.getByTestId('wizard-quiz-opt-a').fill('بث HLS متكيف محلي عبر FFmpeg');
+    await page.getByTestId('wizard-quiz-opt-b').fill('رابط عام غير محمي');
+    await page.getByTestId('wizard-quiz-save-btn').click();
+    await expect(page.getByText(/تم إنشاء الاختبار/).first()).toBeVisible();
 
-    const attachInput = page.locator('input[type="file"]').first();
-    await attachInput.setInputFiles(samplePdfPath);
-    await expect(page.locator('span', { hasText: 'e2e-checklist.pdf' }).first()).toBeVisible();
+    await page.getByTestId('wizard-new-lesson-title').fill('درس جديد 2');
+    await page.getByTestId('wizard-add-lesson-btn').click();
+    await expect(page.getByText('درس جديد 2').first()).toBeVisible();
 
-    await page.getByRole('button', { name: 'إرسال للمراجعة الإدارية' }).click();
-    await expect(page.getByText(/تم إرسال الكورس للإدارة/)).toBeVisible();
+    await page.getByTestId('wizard-next-to-step-4').click();
+    await expect(page.getByTestId('wizard-step-4-panel')).toBeVisible();
+    await page.getByTestId('wizard-primary-publish-or-submit-btn').click();
+    await expect(page.getByText(/تم إرسال الكورس/).first()).toBeVisible();
 
     // STEP C: Admin approves & publishes course, then includes it in Monthly Membership Plan
     await logoutFromHeader(page);
     await loginWithPhone(page, '01000000001', 'BoslaAdmin#2026');
     await expect(page).toHaveURL(/\/admin/);
 
-    await page.getByRole('button', { name: /مراجعة الكورسات/ }).click();
+    await page.getByRole('link', { name: /إدارة ومراجعة الكورسات/ }).first().click();
+    await expect(page).toHaveURL(/\/admin\/courses/);
     const editorialCard = page
       .locator('div.rounded-2xl', { hasText: courseTitle })
       .filter({ has: page.getByRole('button', { name: 'اعتماد الكورس' }) })
@@ -338,23 +356,37 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     await editorialCard.getByRole('button', { name: 'نشر فوري للطلاب' }).click();
     await expect(page.getByText(/تم نشر الكورس للطلاب بنجاح/)).toBeVisible();
 
-    // Verify Admin direct course creation + immediate publish
+    // Verify Admin direct course creation + immediate publish via AdminCreateCourseModal Wizard
     await page.getByRole('button', { name: /إضافة كورس جديد/ }).first().click();
+    const wizardModal = page.getByRole('dialog', { name: 'إنشاء كورس جديد (4 خطوات)' });
+    await expect(wizardModal).toBeVisible();
     const quickCourseTitle = `كورس إدارة سريع ${Date.now()}`;
-    await page.fill('#ac-title', quickCourseTitle);
-    await page.fill('#ac-desc', 'كورس إداري تجريبي تم إنشاؤه مباشرة من لوحة تحكم مدير المنصة.');
-    await page.getByRole('button', { name: /إنشاء ونشر فوراً للطلاب/ }).click();
-    await expect(page.getByText('تم إنشاء الكورس ونشره للطلاب بنجاح!')).toBeVisible();
+    await wizardModal.getByTestId('wizard-input-title').fill(quickCourseTitle);
+    await wizardModal
+      .getByTestId('wizard-input-description')
+      .fill('كورس إداري تجريبي تم إنشاؤه مباشرة من لوحة تحكم مدير المنصة.');
+    await wizardModal.getByTestId('wizard-next-to-step-2').click();
+    await wizardModal
+      .getByTestId('wizard-input-thumbnail-url')
+      .fill('/images/brand/course-biosecurity.webp');
+    await wizardModal.getByTestId('wizard-next-to-step-3').click();
+    await wizardModal.getByTestId('wizard-new-lesson-type').selectOption('ARTICLE');
+    await wizardModal.getByTestId('wizard-new-lesson-title').fill('الدرس الإداري الأول');
+    await wizardModal.getByTestId('wizard-add-lesson-btn').click();
+    await expect(wizardModal.getByText('الدرس الإداري الأول').first()).toBeVisible();
+    await wizardModal.getByTestId('wizard-next-to-step-4').click();
+    await wizardModal.getByTestId('wizard-primary-publish-or-submit-btn').click();
+    await expect(page.getByText(/تم اعتماد ونشر الكورس مباشرة/).first()).toBeVisible();
 
-    // Edit newly created course inline (NO popup) & verify local image + video upload controls
+    // Edit newly created course via Wizard modal & verify local cover image upload
     const quickCard = page
       .locator('div.rounded-2xl', { hasText: quickCourseTitle })
       .filter({ has: page.getByRole('button', { name: 'تعديل البيانات' }) })
       .first();
     await quickCard.getByRole('button', { name: 'تعديل البيانات' }).click();
-    await expect(page.locator('dialog[open]')).toHaveCount(0);
-    await expect(page.getByText('صور الكورس (رفع مباشر من جهازك)')).toBeVisible();
-    await expect(page.getByText('فيديوهات الكورس (رفع من جهازك مباشرة)')).toBeVisible();
+    const editModal = page.getByTestId('admin-edit-course-panel');
+    await expect(editModal).toBeVisible();
+    await editModal.getByTestId('wizard-step-tab-2').click();
     const miniPng = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
       'base64',
@@ -362,26 +394,28 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     const imgUploadPromise = page.waitForResponse(
       (res) => res.url().includes('/instructor/media/images') && res.ok(),
     );
-    await page.setInputFiles('#ec-image-file', {
+    await editModal.getByTestId('wizard-cover-file-input').setInputFiles({
       name: 'admin-cover.png',
       mimeType: 'image/png',
       buffer: miniPng,
     });
     await imgUploadPromise;
-    await expect(page.getByText('مرفوعة من جهازك')).toBeVisible();
-    await page.getByRole('button', { name: 'حفظ التعديلات' }).first().click();
-    await expect(page.getByText('تم تحديث بيانات وصورة الكورس بنجاح')).toBeVisible();
-    await page.getByRole('button', { name: 'العودة إلى الكورسات' }).click();
+    await expect(page.getByText('تم رفع صورة غلاف الكورس بنجاح').first()).toBeVisible();
+    await editModal.getByTestId('wizard-save-draft-btn').click();
+    await page.waitForTimeout(400);
+    await editModal.getByRole('button', { name: 'إغلاق' }).click();
 
-    // Verify Admin Full Control: duplicate course, Media Asset Library, and User 360 inline workspace
+    // Verify Admin Full Control: duplicate course, Media Asset Library, Learning Path, and User 360
     await quickCard.getByRole('button', { name: 'نسخ', exact: true }).click();
     await expect(page.getByText('تم نسخ الكورس كمسودة جديدة بنجاح')).toBeVisible();
-    await page.getByRole('button', { name: 'مكتبة الوسائط والأصول' }).first().click();
-    await expect(page.getByText('مكتبة الصور المرفوعة من الجهاز')).toBeVisible();
-    await expect(page.getByText(/cover-/).first()).toBeVisible();
+    await page.getByRole('link', { name: /مكتبة الوسائط والأصول/ }).first().click();
+    await expect(page).toHaveURL(/\/admin\/media/);
+    await expect(page.getByText(/مكتبة الصور المرفوعة من الجهاز/)).toBeVisible();
+    await expect(page.locator('img[src*="/api/v1/media/images/cover-"]').first()).toBeVisible();
 
     // Verify Learning Path creation with device cover image upload
-    await page.getByRole('button', { name: /المسارات والدبلومات/ }).first().click();
+    await page.getByRole('link', { name: /المسارات والدبلومات/ }).first().click();
+    await expect(page).toHaveURL(/\/admin\/programs/);
     await page.getByRole('button', { name: /إنشاء مسار تعلم/ }).first().click();
     const quickPathTitle = `مسار إدارة بالصورة ${Date.now()}`;
     await page.fill('#ap-title', quickPathTitle);
@@ -398,19 +432,23 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     await page.locator('dialog[open] button[type="submit"]').click();
     await expect(page.locator('dialog[open]')).toHaveCount(0);
     await expect(page.getByText(quickPathTitle)).toBeVisible();
-    await expect(page.locator(`img[alt="غلاف ${quickPathTitle}"]`)).toHaveAttribute(
+    await expect(
+      page.locator(`img[alt="${quickPathTitle}"], img[alt="غلاف ${quickPathTitle}"]`),
+    ).toHaveAttribute(
       'src',
       /\/api\/v1\/media\/images\/cover-/,
     );
 
-    await page.getByRole('button', { name: /المستخدمون والمدربون/ }).first().click();
+    await clickAdminNavLink(page, /المستخدمون والمدربون والدعم/, /المستخدمون والصلاحيات/);
+    await expect(page).toHaveURL(/\/admin\/users/);
     await page.getByRole('button', { name: /إدارة 360/ }).first().click();
     await expect(page.locator('dialog[open]')).toHaveCount(0);
     await expect(page.getByText('الهوية والأمان وكلمة المرور')).toBeVisible();
     await page.getByRole('button', { name: /العودة لقائمة المستخدمين/ }).click();
 
     // Include newly published course in Monthly membership plan
-    await page.getByRole('button', { name: 'العضويات والاشتراكات' }).click();
+    await clickAdminNavLink(page, /العضويات والمبيعات والمالية/, /العضويات والاشتراكات/);
+    await expect(page).toHaveURL(/\/admin\/memberships/);
     await page.getByRole('button', { name: 'تعديل السعر والمحتوى المشمول' }).first().click();
     const courseCheckbox = page
       .locator('dialog label', { hasText: courseTitle })
@@ -445,11 +483,11 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
       const checkboxes = page.locator('form input[type="checkbox"]');
       await checkboxes.nth(0).check();
       await checkboxes.nth(1).check();
-      await page.getByRole('button', { name: /إنشاء الحساب/ }).click();
+      await page.getByRole('button', { name: 'إنشاء حساب', exact: true }).click();
       await expect(page).toHaveURL(/\/security\/passkey-setup/);
 
       await page.getByRole('button', { name: 'تفعيل الحساب وتأكيد الأمان الآن' }).click();
-      await expect(page.getByText('تم تفعيل حسابك بنجاح!')).toBeVisible();
+      await expect(page.getByText(/تم تفعيل حسابك بنجاح/).first()).toBeVisible();
       await page.locator('input[type="checkbox"]').last().check();
       await page.getByRole('button', { name: 'الدخول إلى لوحة التعلم' }).click();
       await expect(page).toHaveURL(/\/student/);
@@ -475,7 +513,8 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
       const playlistRes = await masterPlaylistResponse;
       expect(playlistRes.ok()).toBe(true);
 
-      await expect(page.getByText('مشاهدة محمية وعالية الجودة')).toBeVisible();
+      await expect(page.getByTestId('bosla-video-watermark')).toBeVisible();
+      await expect(page.getByTestId('player-speed-select')).toBeVisible();
       const progressPromise = page.waitForResponse(
         (res) => res.url().includes('/progress') && res.ok(),
       );
@@ -513,11 +552,12 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
       ),
     );
 
-    // 1. Admin logs in and creates an Offline Event inline in /admin with standalone EGP price + device cover upload
+    // 1. Admin logs in and creates an Offline Event inline in /admin/events with standalone EGP price + device cover upload
     await loginWithPhone(page, '01000000001', 'BoslaAdmin#2026');
     await expect(page).toHaveURL(/\/admin/);
 
-    await page.getByRole('button', { name: /الفعاليات الأوفلاين/ }).first().click();
+    await clickAdminNavLink(page, /التدريب والفعاليات والمجتمعات/, /الفعاليات الأوفلاين والحضور/);
+    await expect(page).toHaveURL(/\/admin\/events/);
     await expect(page.locator('body')).not.toContainText(/paymob|باي موب|بايموب/i);
     await page.getByRole('button', { name: /إضافة فعالية أو كورس أوفلاين/ }).first().click();
     await expect(page.locator('dialog[open]')).toHaveCount(0);
@@ -589,7 +629,9 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     await loginWithPhone(page, '01000000001', 'BoslaAdmin#2026');
     await expect(page).toHaveURL(/\/admin/);
 
-    await page.getByRole('button', { name: /أقسام الموقع والظهور/ }).first().click();
+    await clickAdminNavLink(page, /الموقع والمحتوى والتسويق/, /تخصيص الموقع \(Live Editor\)/);
+    await expect(page).toHaveURL(/\/admin\/live-editor/);
+    await page.getByRole('button', { name: /إظهار وإخفاء الأقسام العامة/ }).first().click();
     const toggleDiplomas = page.locator('#toggle-section-diplomas');
     await expect(toggleDiplomas).toBeVisible();
 
@@ -604,19 +646,18 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     await toggleDiplomas.click();
     await expect(toggleDiplomas).toHaveAttribute('aria-pressed', 'false');
 
-    // Verify homepage hides the diplomas section
+    // Verify homepage hides diploma links when diplomas visibility is disabled
     await page.goto('/');
-    await expect(page.getByText('الدبلومات التطبيقية المعتمدة حتى 140 ساعة')).toHaveCount(0);
+    await expect(page.locator('#courses-showcase a[href^="/diplomas/"]')).toHaveCount(0);
 
-    // Re-enable diplomas section in /admin so site returns to full state
-    await page.goto('/admin');
-    await page.getByRole('button', { name: /أقسام الموقع والظهور/ }).first().click();
+    // Re-enable diplomas section in /admin/live-editor so site returns to full state
+    await page.goto('/admin/live-editor?area=sections');
     await expect(page.locator('#toggle-section-diplomas')).toHaveAttribute('aria-pressed', 'false');
     await page.locator('#toggle-section-diplomas').click();
     await expect(page.locator('#toggle-section-diplomas')).toHaveAttribute('aria-pressed', 'true');
 
     await page.goto('/');
-    await expect(page.getByText('الدبلومات التطبيقية المعتمدة حتى 140 ساعة')).toBeVisible();
+    await expect(page.locator('#courses-showcase a[href^="/diplomas/"]').first()).toBeVisible();
   });
 
   test('6. Excluded course standalone direct checkout, Quora /community Q&A, 100% attendance + competency cert approval, dual review & admin finance split', async ({
@@ -626,85 +667,52 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     const courseSlug = `e2e-standalone-${tag}`;
     const courseTitle = `برنامج الأمان البيولوجي الفردي E2E ${tag}`;
 
-    // 1. Admin creates standalone excluded course via UI and sets multi-instructor split in Finance tab
+    // 1. Admin creates standalone excluded course via Wizard UI and sets multi-instructor split in Finance page
     await loginWithPhone(page, '01000000001', 'BoslaAdmin#2026');
     await expect(page).toHaveURL(/\/admin/);
 
+    await page.getByRole('link', { name: /إدارة ومراجعة الكورسات/ }).first().click();
+    await expect(page).toHaveURL(/\/admin\/courses/);
     await page.getByRole('button', { name: /إضافة كورس جديد/ }).first().click();
-    await page.waitForSelector('dialog[open]');
-    const instOptVal = await page
-      .locator('#ac-instructor option', { hasText: 'د/ الحسيني داود' })
+    const wizardModal = page.getByRole('dialog', { name: 'إنشاء كورس جديد (4 خطوات)' });
+    await expect(wizardModal).toBeVisible();
+
+    const instOptVal = await wizardModal
+      .getByTestId('wizard-select-instructor')
+      .locator('option', { hasText: 'د/ الحسيني داود' })
       .first()
       .getAttribute('value');
     expect(instOptVal).toBeTruthy();
-    await page.selectOption('#ac-instructor', instOptVal!);
-    await page.fill('#ac-title', courseTitle);
-    await page.fill('#ac-slug', courseSlug);
-    await page.fill(
-      '#ac-desc',
-      'برنامج تطبيقي غير مشمول بالاشتراك الشهري ومتاح للشراء المنفرد مع شهادة حضور وشهادة كفاءة.',
-    );
-    await page.fill('#ac-price', '550');
-    await page
-      .locator('dialog[open] label', { hasText: 'شامل ضمن الاشتراك الشهري والسنوي' })
+    await wizardModal.getByTestId('wizard-select-instructor').selectOption(instOptVal!);
+    await wizardModal.getByTestId('wizard-input-title').fill(courseTitle);
+    await wizardModal.locator('details summary', { hasText: 'إعدادات متقدمة' }).click();
+    await wizardModal.getByTestId('wizard-input-slug').fill(courseSlug);
+    await wizardModal
+      .getByTestId('wizard-input-description')
+      .fill(
+        'برنامج تطبيقي غير مشمول بالاشتراك الشهري ومتاح للشراء المنفرد مع شهادة حضور وشهادة كفاءة.',
+      );
+    await wizardModal.getByTestId('wizard-next-to-step-2').click();
+    await wizardModal
+      .getByTestId('wizard-input-thumbnail-url')
+      .fill('/images/brand/course-biosecurity.webp');
+    await wizardModal.getByTestId('wizard-next-to-step-3').click();
+    await wizardModal.getByTestId('wizard-new-lesson-type').selectOption('ARTICLE');
+    await wizardModal.getByTestId('wizard-new-lesson-title').fill('بروتوكول التطهير الكامل E2E');
+    await wizardModal.getByTestId('wizard-add-lesson-btn').click();
+    await expect(wizardModal.getByText('بروتوكول التطهير الكامل E2E').first()).toBeVisible();
+    await wizardModal.getByTestId('wizard-next-to-step-4').click();
+    await wizardModal.getByTestId('wizard-input-price-egp').fill('550');
+    await wizardModal
+      .locator('label', { hasText: 'مشمول ضمن باقات العضوية الشهرية والسنوية' })
       .locator('input[type="checkbox"]')
       .uncheck();
-    await page.getByRole('button', { name: 'إنشاء وفتح محرر الدروس' }).click();
-    await expect(page).toHaveURL(/\/instructor\/courses\//);
+    await wizardModal.getByTestId('wizard-primary-publish-or-submit-btn').click();
+    await expect(page.getByText(/تم اعتماد ونشر الكورس مباشرة/).first()).toBeVisible();
 
-    // Admin adds 1 ARTICLE lesson via authenticated API and publishes course cleanly
-    await expect(async () => {
-      const ok = await page.evaluate(async (slugToFind) => {
-        const me = await fetch('/api/v1/auth/me', { credentials: 'include' }).then((r) => r.json());
-        const courses = await fetch('/api/v1/admin/courses', { credentials: 'include' }).then((r) =>
-          r.json(),
-        );
-        const found = courses.find((c: any) => c.slug === slugToFind);
-        if (!found || !me?.csrfToken) return false;
-
-        const dr = await fetch(`/api/v1/instructor/courses/${found.id}/draft`, {
-          method: 'PATCH',
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-Token': me.csrfToken,
-          },
-          body: JSON.stringify({
-            sections: [
-              {
-                titleAr: 'الوحدة التطبيقية الأساسية',
-                sortOrder: 0,
-                lessons: [
-                  {
-                    stableKey: `e2e-lesson-${Date.now()}`,
-                    titleAr: 'بروتوكول التطهير الكامل E2E',
-                    type: 'ARTICLE',
-                    isFreePreview: false,
-                    durationSeconds: 180,
-                    sortOrder: 0,
-                    articleContentAr:
-                      'دليل تطبيقي خطوة بخطوة لتطبيق معايير الأمن البيولوجي وحساب الجرعات القياسية.',
-                  },
-                ],
-              },
-            ],
-          }),
-        });
-        if (!dr.ok) return false;
-
-        const pub = await fetch(`/api/v1/admin/courses/${found.id}/publish`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'X-CSRF-Token': me.csrfToken },
-        });
-        return pub.ok;
-      }, courseSlug);
-      expect(ok).toBe(true);
-    }).toPass({ timeout: 15_000 });
-
-    // Configure multi-instructor revenue % in Admin Finance tab
-    await page.goto('/admin');
-    await page.getByRole('button', { name: /المالية والمدربون والكفاءة/ }).first().click();
+    // Configure multi-instructor revenue % in Admin Finance page
+    await clickAdminNavLink(page, /العضويات والمبيعات والمالية/, /المالية والطلبات والتسويات/);
+    await expect(page).toHaveURL(/\/admin\/finance/);
     await expect(page.locator('#fin-target-id')).toBeVisible();
     const optionVal = await page
       .locator('#fin-target-id option', { hasText: courseTitle })
@@ -774,8 +782,9 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     await logoutFromHeader(page);
     await loginWithPhone(page, '01000000101', 'BoslaInstructor#2026');
     await expect(page).toHaveURL(/\/instructor/);
+    await page.getByRole('button', { name: /كشف الحساب وشهادات الكفاءة/ }).first().click();
     await expect(page.getByText('كشف الحساب المالي المستقل للمدرب')).toBeVisible();
-    await expect(page.getByText('تقييمات المتدربين المرتبطة بك وبالبرامج')).toBeVisible();
+    await expect(page.getByText(/تقييمات المتدربين المرتبطة بك وبالبرامج/)).toBeVisible();
     await page.getByRole('button', { name: 'اعتماد شهادة الكفاءة' }).first().click();
     await expect(page.getByText('تم الاعتماد').first()).toBeVisible();
 
@@ -793,12 +802,19 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     const tag = Date.now().toString().slice(-5);
     const taskTitle = `تجهيز حقيبة الأمان الحيوي التدريبية E2E ${tag}`;
 
-    // 1. Admin / Super Admin logs in and opens Instructor Chat & Tasks tab
+    // 1. Admin / Super Admin logs in and opens Instructor Chat & Tasks route
     await loginWithPhone(page, '01000000001', 'BoslaAdmin#2026');
     await expect(page).toHaveURL(/\/admin/);
 
-    await page.getByRole('button', { name: /التواصل ومهام المدربين/ }).first().click();
+    await clickAdminNavLink(page, /المستخدمون والمدربون والدعم/, /التواصل ومهام المدربين/);
+    await expect(page).toHaveURL(/\/admin\/instructors\/tasks/);
     await expect(page.getByTestId('admin-instructor-collab-panel')).toBeVisible();
+
+    const targetInstructorItem = page
+      .locator('button[data-testid^="instructor-roster-item-"]', { hasText: 'د/ الحسيني داود' })
+      .first();
+    await expect(targetInstructorItem).toBeVisible();
+    await targetInstructorItem.click();
 
     // 2. Assign a new task to the selected instructor
     await page.getByTestId('open-assign-task-modal-btn').click();
@@ -817,11 +833,12 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     await page.getByTestId('admin-chat-send-btn').click();
     await expect(page.getByTestId('admin-instructor-chat-messages')).toContainText(adminMsg);
 
-    // 4. Instructor logs in, views assigned task & chat message, updates status & replies
+    // 4. Instructor logs in, opens Collab tab, views assigned task & chat message, replies
     await logoutFromHeader(page);
     await loginWithPhone(page, '01000000101', 'BoslaInstructor#2026');
     await expect(page).toHaveURL(/\/instructor/);
 
+    await page.getByRole('button', { name: /المهام والتواصل مع الإدارة/ }).first().click();
     await expect(page.getByTestId('instructor-collab-panel')).toBeVisible();
     await expect(page.getByTestId('instructor-tasks-list')).toContainText(taskTitle);
     await expect(page.getByTestId('instructor-chat-messages')).toContainText(adminMsg);

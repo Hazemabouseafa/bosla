@@ -21,9 +21,10 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
-import { apiFetch, formatDate, formatDateTime, formatNumber } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv-export';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import { BentoKpiCard } from '@/components/dashboard/DashboardWidgets';
 import {
   AlertBanner,
@@ -37,28 +38,64 @@ import {
 
 type CrmViewMode = 'kanban' | 'table' | 'followups' | 'campaigns';
 
-const LEAD_TYPE_LABELS: Record<string, string> = {
-  INDIVIDUAL: 'فرد / متدرب',
-  CORPORATE_B2B: 'شركة / مؤسسة B2B',
-  SPONSOR: 'راعي / شريك',
-  WAITLIST: 'قائمة انتظار',
-};
+function getLeadTypeLabel(type: string, isEn: boolean): string {
+  const labels: Record<string, { ar: string; en: string }> = {
+    INDIVIDUAL: { ar: 'فرد / متدرب', en: 'Individual / Trainee' },
+    CORPORATE_B2B: { ar: 'شركة / مؤسسة B2B', en: 'Corporate / B2B' },
+    SPONSOR: { ar: 'راعي / شريك', en: 'Sponsor / Partner' },
+    WAITLIST: { ar: 'قائمة انتظار', en: 'Waitlist' },
+  };
+  const entry = labels[type];
+  if (!entry) return type;
+  return isEn ? entry.en : entry.ar;
+}
 
-const PRIORITY_META: Record<string, { label: string; tone: 'danger' | 'warning' | 'neutral' }> = {
-  HIGH: { label: 'مرتفعة', tone: 'danger' },
-  MEDIUM: { label: 'متوسطة', tone: 'warning' },
-  LOW: { label: 'عادية', tone: 'neutral' },
-};
+function getPriorityMeta(
+  priority: string,
+  isEn: boolean,
+): { label: string; tone: 'danger' | 'warning' | 'neutral' } {
+  const map: Record<string, { ar: string; en: string; tone: 'danger' | 'warning' | 'neutral' }> = {
+    HIGH: { ar: 'مرتفعة', en: 'High', tone: 'danger' },
+    MEDIUM: { ar: 'متوسطة', en: 'Medium', tone: 'warning' },
+    LOW: { ar: 'عادية', en: 'Low', tone: 'neutral' },
+  };
+  const entry = map[priority] || map.MEDIUM;
+  return { label: isEn ? entry.en : entry.ar, tone: entry.tone };
+}
 
-const ACTIVITY_TYPE_LABELS: Record<string, string> = {
-  CALL: 'اتصال هاتفي',
-  NOTE: 'ملاحظة متابعة',
-  FOLLOW_UP: 'تذكير متابعة مجدول',
-  STAGE_CHANGE: 'تحديث مرحلة المسار',
-};
+function getActivityTypeLabel(type: string, isEn: boolean): string {
+  const map: Record<string, { ar: string; en: string }> = {
+    CALL: { ar: 'اتصال هاتفي', en: 'Phone Call' },
+    NOTE: { ar: 'ملاحظة متابعة', en: 'Follow-up Note' },
+    FOLLOW_UP: { ar: 'تذكير متابعة مجدول', en: 'Scheduled Follow-up' },
+    STAGE_CHANGE: { ar: 'تحديث مرحلة المسار', en: 'Pipeline Stage Update' },
+  };
+  const entry = map[type];
+  if (!entry) return type;
+  return isEn ? entry.en : entry.ar;
+}
+
+function getPipelineStageLabel(
+  stageKey: string,
+  nameAr: string | undefined,
+  isEn: boolean,
+  nameEn?: string,
+): string {
+  const STAGE_EN_LABELS: Record<string, string> = {
+    NEW: 'New Lead',
+    CONTACTED: 'Contacted',
+    QUALIFIED: 'Qualified',
+    PROPOSAL: 'Proposal / Follow-up',
+    WON: 'Enrolled (Won)',
+    LOST: 'Not Interested',
+  };
+  if (isEn) return nameEn || STAGE_EN_LABELS[stageKey] || nameAr || stageKey;
+  return nameAr || stageKey;
+}
 
 export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] }) {
   const { pushToast } = useAuth();
+  const { isEn, formatNumber, formatDate, formatDateTime } = useI18n();
   const [viewMode, setViewMode] = useState<CrmViewMode>('kanban');
   const [busy, setBusy] = useState(false);
 
@@ -139,7 +176,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
         if (refreshed) setSelectedLead(refreshed);
       }
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحميل منظومة الـ CRM', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to load CRM workspace' : 'تعذر تحميل منظومة الـ CRM'), 'error');
     }
   }, [
     stageFilter,
@@ -149,6 +186,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
     searchTerm,
     selectedLead,
     pushToast,
+    isEn,
   ]);
 
   useEffect(() => {
@@ -162,12 +200,16 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
   const kpis = crmData?.kpis || {};
 
   const stageNameMap = useMemo(() => {
-    const m: Record<string, { nameAr: string; colorHex: string }> = {};
+    const m: Record<string, { nameAr: string; label: string; colorHex: string }> = {};
     for (const s of stages) {
-      m[s.key] = { nameAr: s.nameAr, colorHex: s.colorHex };
+      m[s.key] = {
+        nameAr: s.nameAr,
+        label: getPipelineStageLabel(s.key, s.nameAr, isEn, s.nameEn),
+        colorHex: s.colorHex,
+      };
     }
     return m;
-  }, [stages]);
+  }, [stages, isEn]);
 
   const openCreateLeadModal = (defaultStage = 'NEW') => {
     setEditingLeadId(null);
@@ -243,7 +285,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
-        pushToast('تم تحديث بيانات العميل المحتمل بنجاح', 'success');
+        pushToast(isEn ? 'Lead details updated successfully' : 'تم تحديث بيانات العميل المحتمل بنجاح', 'success');
         setLeadModalOpen(false);
       } else {
         const res = await apiFetch<any>('/crm/leads', {
@@ -252,17 +294,25 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
         });
         if (res.duplicateDetected) {
           setDuplicateAlert(
-            `تنبيه: تم حفظ العميل ولكن رقم الهاتف أو البريد مطابق لسجل سابق (${res.existingLeadName || res.existingLeadId})`,
+            isEn
+              ? `Notice: Lead saved, but phone or email matches an existing record (${res.existingLeadName || res.existingLeadId})`
+              : `تنبيه: تم حفظ العميل ولكن رقم الهاتف أو البريد مطابق لسجل سابق (${res.existingLeadName || res.existingLeadId})`,
           );
-          pushToast('تم التسجيل مع رصد تكرار لرقم الهاتف أو البريد', 'info');
+          pushToast(
+            isEn ? 'Saved with duplicate phone or email warning' : 'تم التسجيل مع رصد تكرار لرقم الهاتف أو البريد',
+            'info',
+          );
         } else {
-          pushToast('تمت إضافة العميل المحتمل إلى مسار المبيعات بنجاح', 'success');
+          pushToast(
+            isEn ? 'Lead added to sales pipeline successfully' : 'تمت إضافة العميل المحتمل إلى مسار المبيعات بنجاح',
+            'success',
+          );
           setLeadModalOpen(false);
         }
       }
       await loadCrm();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ بيانات العميل المحتمل', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to save lead details' : 'تعذر حفظ بيانات العميل المحتمل'), 'error');
     } finally {
       setBusy(false);
     }
@@ -275,27 +325,40 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
         method: 'PATCH',
         body: JSON.stringify({ pipelineStageKey: nextStageKey }),
       });
-      pushToast(`تم نقل العميل إلى مرحلة: ${stageNameMap[nextStageKey]?.nameAr || nextStageKey}`, 'success');
+      pushToast(
+        isEn
+          ? `Lead moved to stage: ${stageNameMap[nextStageKey]?.label || nextStageKey}`
+          : `تم نقل العميل إلى مرحلة: ${stageNameMap[nextStageKey]?.nameAr || nextStageKey}`,
+        'success',
+      );
       await loadCrm();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث المرحلة', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to update stage' : 'تعذر تحديث المرحلة'), 'error');
     } finally {
       setBusy(false);
     }
   };
 
   const handleDeleteLead = async (leadId: string, fullName: string) => {
-    if (!window.confirm(`هل أنت متأكد من حذف سجل العميل "${fullName}" نهائياً؟`)) return;
+    if (
+      !window.confirm(
+        isEn
+          ? `Are you sure you want to permanently delete lead "${fullName}"?`
+          : `هل أنت متأكد من حذف سجل العميل "${fullName}" نهائياً؟`,
+      )
+    ) {
+      return;
+    }
     setBusy(true);
     try {
       await apiFetch(`/crm/leads/${encodeURIComponent(leadId)}`, {
         method: 'DELETE',
       });
-      pushToast('تم حذف سجل العميل المحتمل', 'info');
+      pushToast(isEn ? 'Lead record deleted' : 'تم حذف سجل العميل المحتمل', 'info');
       if (selectedLead?.id === leadId) setSelectedLead(null);
       await loadCrm();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حذف السجل', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to delete record' : 'تعذر حذف السجل'), 'error');
     } finally {
       setBusy(false);
     }
@@ -315,11 +378,11 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
           pipelineStageKey: activityForm.pipelineStageKey || undefined,
         }),
       });
-      pushToast('تم توثيق النشاط في سجل العميل', 'success');
+      pushToast(isEn ? 'Activity logged in lead timeline' : 'تم توثيق النشاط في سجل العميل', 'success');
       setActivityForm({ activityType: 'CALL', summaryAr: '', dueAt: '', pipelineStageKey: '' });
       await loadCrm();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تسجيل النشاط', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to log activity' : 'تعذر تسجيل النشاط'), 'error');
     } finally {
       setBusy(false);
     }
@@ -331,10 +394,10 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
       await apiFetch(`/crm/activities/${encodeURIComponent(activityId)}/complete`, {
         method: 'PATCH',
       });
-      pushToast('تم إغلاق المتابعة كمنجزة ✓', 'success');
+      pushToast(isEn ? 'Follow-up marked as completed ✓' : 'تم إغلاق المتابعة كمنجزة ✓', 'success');
       await loadCrm();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث المتابعة', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to update follow-up' : 'تعذر تحديث المتابعة'), 'error');
     } finally {
       setBusy(false);
     }
@@ -389,18 +452,18 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
-        pushToast('تم تحديث بيانات الحملة التسويقية', 'success');
+        pushToast(isEn ? 'Marketing campaign updated' : 'تم تحديث بيانات الحملة التسويقية', 'success');
       } else {
         await apiFetch('/crm/campaigns', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        pushToast('تم إطلاق الحملة التسويقية بنجاح', 'success');
+        pushToast(isEn ? 'Marketing campaign launched successfully' : 'تم إطلاق الحملة التسويقية بنجاح', 'success');
       }
       setCampaignModalOpen(false);
       await loadCrm();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ الحملة', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to save campaign' : 'تعذر حفظ الحملة'), 'error');
     } finally {
       setBusy(false);
     }
@@ -409,34 +472,56 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
   const handleExportLeadsCsv = () => {
     downloadCsv(
       'bosla-crm-leads',
-      [
-        'الاسم',
-        'الهاتف',
-        'البريد',
-        'الشركة',
-        'النوع',
-        'المرحلة',
-        'الأولوية',
-        'التقييم',
-        'الكورس المهتم به',
-        'الحملة',
-        'المسؤول',
-        'موافقة تسويقية',
-        'تاريخ التسجيل',
-      ],
+      isEn
+        ? [
+            'Name',
+            'Phone',
+            'Email',
+            'Company',
+            'Type',
+            'Stage',
+            'Priority',
+            'Score',
+            'Interested Course',
+            'Campaign',
+            'Assigned To',
+            'Marketing Consent',
+            'Created At',
+          ]
+        : [
+            'الاسم',
+            'الهاتف',
+            'البريد',
+            'الشركة',
+            'النوع',
+            'المرحلة',
+            'الأولوية',
+            'التقييم',
+            'الكورس المهتم به',
+            'الحملة',
+            'المسؤول',
+            'موافقة تسويقية',
+            'تاريخ التسجيل',
+          ],
       leads.map((l) => [
         l.fullName,
         l.phoneE164,
         l.email || '',
         l.companyName || '',
-        LEAD_TYPE_LABELS[l.type] || l.type,
-        stageNameMap[l.pipelineStageKey]?.nameAr || l.pipelineStageKey,
-        PRIORITY_META[l.priority]?.label || l.priority,
+        getLeadTypeLabel(l.type, isEn),
+        stageNameMap[l.pipelineStageKey]?.label || l.pipelineStageKey,
+        getPriorityMeta(l.priority, isEn).label,
         String(l.leadScore ?? ''),
-        l.interestedCourse?.publishedVersion?.titleAr || l.interestedCourse?.slug || l.interest || '',
+        isEn
+          ? l.interestedCourse?.publishedVersion?.titleEn ||
+            l.interestedCourse?.publishedVersion?.titleAr ||
+            l.interestedCourse?.slug ||
+            l.interest ||
+            ''
+          : l.interestedCourse?.publishedVersion?.titleAr || l.interestedCourse?.slug || l.interest || '',
         l.campaign?.nameAr || '',
         l.assignedTo?.fullName || '',
-        l.consentMarketing ? 'نعم' : 'لا',
+        l.consentMarketing ? (isEn ? 'Yes' : 'نعم') : (isEn ? 'No' : 'لا'),
         formatDate(l.createdAt),
       ]),
     );
@@ -448,28 +533,48 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <BentoKpiCard
           value={kpis.totalLeads ?? leads.length}
-          label="إجمالي العملاء المحتملين (CRM)"
-          delta={`موافقة تسويقية: ${kpis.consentedCount ?? 0} • أولوية مرتفعة: ${kpis.highPriorityCount ?? 0}`}
+          label={isEn ? 'Total CRM Leads' : 'إجمالي العملاء المحتملين (CRM)'}
+          delta={
+            isEn
+              ? `Marketing consent: ${formatNumber(kpis.consentedCount ?? 0)} • High priority: ${formatNumber(kpis.highPriorityCount ?? 0)}`
+              : `موافقة تسويقية: ${kpis.consentedCount ?? 0} • أولوية مرتفعة: ${kpis.highPriorityCount ?? 0}`
+          }
           icon={<Users className="h-5 w-5" />}
         />
         <BentoKpiCard
           value={kpis.qualifiedAndProposalCount ?? 0}
-          label="الفرص المؤهلة وعروض الأسعار"
-          delta={`عملاء جدد قيد الفرز: ${kpis.newLeadsCount ?? 0}`}
+          label={isEn ? 'Qualified & Proposals' : 'الفرص المؤهلة وعروض الأسعار'}
+          delta={
+            isEn
+              ? `New leads in triage: ${formatNumber(kpis.newLeadsCount ?? 0)}`
+              : `عملاء جدد قيد الفرز: ${kpis.newLeadsCount ?? 0}`
+          }
           deltaTone="info"
           icon={<Target className="h-5 w-5" />}
         />
         <BentoKpiCard
-          value={`${kpis.wonCount ?? 0} (${kpis.conversionRatePercent ?? 0}%)`}
-          label="عملاء تم تسجيلهم (معدل التحويل)"
-          delta={`غير مهتم حالياً: ${kpis.lostCount ?? 0}`}
+          value={
+            isEn
+              ? `${formatNumber(kpis.wonCount ?? 0)} (${formatNumber(kpis.conversionRatePercent ?? 0)}%)`
+              : `${kpis.wonCount ?? 0} (${kpis.conversionRatePercent ?? 0}%)`
+          }
+          label={isEn ? 'Enrolled Leads (Conversion Rate)' : 'عملاء تم تسجيلهم (معدل التحويل)'}
+          delta={
+            isEn
+              ? `Not interested: ${formatNumber(kpis.lostCount ?? 0)}`
+              : `غير مهتم حالياً: ${kpis.lostCount ?? 0}`
+          }
           deltaTone="success"
           icon={<UserCheck className="h-5 w-5" />}
         />
         <BentoKpiCard
           value={kpis.overdueFollowUpsCount ?? 0}
-          label="متابعات مستحقة أو متأخرة"
-          delta={`متابعات قادمة مجدولة: ${kpis.upcomingFollowUpsCount ?? 0}`}
+          label={isEn ? 'Due or Overdue Follow-ups' : 'متابعات مستحقة أو متأخرة'}
+          delta={
+            isEn
+              ? `Upcoming scheduled: ${formatNumber(kpis.upcomingFollowUpsCount ?? 0)}`
+              : `متابعات قادمة مجدولة: ${kpis.upcomingFollowUpsCount ?? 0}`
+          }
           deltaTone={(kpis.overdueFollowUpsCount ?? 0) > 0 ? 'danger' : 'success'}
           icon={<CalendarClock className="h-5 w-5" />}
         />
@@ -489,7 +594,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
               }`}
             >
               <Kanban className="h-4 w-4" />
-              لوحة المراحل البيعية (Kanban)
+              {isEn ? 'Sales Pipeline (Kanban)' : 'لوحة المراحل البيعية (Kanban)'}
             </button>
             <button
               type="button"
@@ -501,7 +606,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
               }`}
             >
               <Table2 className="h-4 w-4" />
-              الجدول التفصيلي ({leads.length})
+              {isEn ? `Detailed Table (${formatNumber(leads.length)})` : `الجدول التفصيلي (${leads.length})`}
             </button>
             <button
               type="button"
@@ -513,7 +618,9 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
               }`}
             >
               <CalendarClock className="h-4 w-4" />
-              المتابعات والتذكيرات ({(crmData?.overdueFollowUps?.length || 0) + (crmData?.upcomingFollowUps?.length || 0)})
+              {isEn
+                ? `Follow-ups & Reminders (${formatNumber((crmData?.overdueFollowUps?.length || 0) + (crmData?.upcomingFollowUps?.length || 0))})`
+                : `المتابعات والتذكيرات (${(crmData?.overdueFollowUps?.length || 0) + (crmData?.upcomingFollowUps?.length || 0)})`}
             </button>
             <button
               type="button"
@@ -525,24 +632,31 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
               }`}
             >
               <Megaphone className="h-4 w-4" />
-              الحملات التسويقية (CAC & ROAS) ({campaigns.length})
+              {isEn
+                ? `Marketing Campaigns (CAC & ROAS) (${formatNumber(campaigns.length)})`
+                : `الحملات التسويقية (CAC & ROAS) (${campaigns.length})`}
             </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="primary" onClick={() => openCreateLeadModal('NEW')}>
               <Plus className="h-4 w-4" />
-              إضافة عميل محتمل جديد
+              {isEn ? 'Add New Lead' : 'إضافة عميل محتمل جديد'}
             </Button>
             <Button size="sm" variant="outline" onClick={openCreateCampaignModal}>
               <Megaphone className="h-4 w-4" />
-              إطلاق حملة تسويقية
+              {isEn ? 'Launch Campaign' : 'إطلاق حملة تسويقية'}
             </Button>
             <Button size="sm" variant="outline" onClick={handleExportLeadsCsv}>
               <Download className="h-4 w-4" />
-              تصدير CSV
+              {isEn ? 'Export CSV' : 'تصدير CSV'}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => void loadCrm()}>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={isEn ? 'Refresh CRM' : 'تحديث'}
+              onClick={() => void loadCrm()}
+            >
               <RefreshCw className="h-4 w-4" />
             </Button>
           </div>
@@ -557,7 +671,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                 type="search"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="ابحث بالاسم، الهاتف، البريد، الشركة..."
+                placeholder={isEn ? 'Search by name, phone, email, company...' : 'ابحث بالاسم، الهاتف، البريد، الشركة...'}
                 className={`${inputClassName} ps-9`}
               />
             </div>
@@ -566,12 +680,12 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
               className={inputClassName}
               value={stageFilter}
               onChange={(e) => setStageFilter(e.target.value)}
-              aria-label="تصفية حسب المرحلة"
+              aria-label={isEn ? 'Filter by stage' : 'تصفية حسب المرحلة'}
             >
-              <option value="">كل مراحل المسار</option>
+              <option value="">{isEn ? 'All Pipeline Stages' : 'كل مراحل المسار'}</option>
               {stages.map((s) => (
                 <option key={s.key} value={s.key}>
-                  {s.nameAr} ({kpis.byStage?.[s.key] ?? 0})
+                  {getPipelineStageLabel(s.key, s.nameAr, isEn, s.nameEn)} ({formatNumber(kpis.byStage?.[s.key] ?? 0)})
                 </option>
               ))}
             </select>
@@ -580,37 +694,39 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
               className={inputClassName}
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value)}
-              aria-label="تصفية حسب الأولوية"
+              aria-label={isEn ? 'Filter by priority' : 'تصفية حسب الأولوية'}
             >
-              <option value="">كل الأولويات</option>
-              <option value="HIGH">أولوية مرتفعة</option>
-              <option value="MEDIUM">أولوية متوسطة</option>
-              <option value="LOW">أولوية عادية</option>
+              <option value="">{isEn ? 'All Priorities' : 'كل الأولويات'}</option>
+              <option value="HIGH">{isEn ? 'High Priority' : 'أولوية مرتفعة'}</option>
+              <option value="MEDIUM">{isEn ? 'Medium Priority' : 'أولوية متوسطة'}</option>
+              <option value="LOW">{isEn ? 'Low Priority' : 'أولوية عادية'}</option>
             </select>
 
             <select
               className={inputClassName}
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              aria-label="تصفية حسب النوع"
+              aria-label={isEn ? 'Filter by type' : 'تصفية حسب النوع'}
             >
-              <option value="">كل التصنيفات</option>
-              <option value="INDIVIDUAL">فرد / متدرب</option>
-              <option value="CORPORATE_B2B">شركة / مؤسسة B2B</option>
-              <option value="SPONSOR">راعي / شريك</option>
-              <option value="WAITLIST">قائمة انتظار</option>
+              <option value="">{isEn ? 'All Types' : 'كل التصنيفات'}</option>
+              <option value="INDIVIDUAL">{isEn ? 'Individual / Trainee' : 'فرد / متدرب'}</option>
+              <option value="CORPORATE_B2B">{isEn ? 'Corporate / B2B' : 'شركة / مؤسسة B2B'}</option>
+              <option value="SPONSOR">{isEn ? 'Sponsor / Partner' : 'راعي / شريك'}</option>
+              <option value="WAITLIST">{isEn ? 'Waitlist' : 'قائمة انتظار'}</option>
             </select>
 
             <select
               className={inputClassName}
               value={courseFilter}
               onChange={(e) => setCourseFilter(e.target.value)}
-              aria-label="تصفية حسب الكورس"
+              aria-label={isEn ? 'Filter by course' : 'تصفية حسب الكورس'}
             >
-              <option value="">كل الكورسات</option>
+              <option value="">{isEn ? 'All Courses' : 'كل الكورسات'}</option>
               {courses.map((c: any) => (
                 <option key={c.id} value={c.id}>
-                  {c.titleAr || c.publishedVersion?.titleAr || c.slug}
+                  {isEn
+                    ? c.titleEn || c.publishedVersion?.titleEn || c.titleAr || c.publishedVersion?.titleAr || c.slug
+                    : c.titleAr || c.publishedVersion?.titleAr || c.slug}
                 </option>
               ))}
             </select>
@@ -623,6 +739,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6 items-start">
           {stages.map((st) => {
             const stageLeads = leads.filter((l) => l.pipelineStageKey === st.key);
+            const stageLabel = getPipelineStageLabel(st.key, st.nameAr, isEn, st.nameEn);
             return (
               <div
                 key={st.key}
@@ -634,14 +751,18 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                       className="h-3 w-3 rounded-full shrink-0"
                       style={{ backgroundColor: st.colorHex || '#6C4DF6' }}
                     />
-                    <h4 className="text-xs font-extrabold text-[#EEF0FF]">{st.nameAr}</h4>
+                    <h4 className="text-xs font-extrabold text-[#EEF0FF]">{stageLabel}</h4>
                   </div>
                   <div className="flex items-center gap-1">
-                    <Badge tone="info">{stageLeads.length}</Badge>
+                    <Badge tone="info">{formatNumber(stageLeads.length)}</Badge>
                     <button
                       type="button"
                       onClick={() => openCreateLeadModal(st.key)}
-                      title={`إضافة عميل في مرحلة ${st.nameAr}`}
+                      title={
+                        isEn
+                          ? `Add lead to ${stageLabel}`
+                          : `إضافة عميل في مرحلة ${st.nameAr}`
+                      }
                       className="rounded-lg p-1 text-[#8CA2FF] hover:bg-[#18266E]"
                     >
                       <Plus className="h-3.5 w-3.5" />
@@ -650,11 +771,13 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                 </div>
 
                 {stageLeads.length === 0 ? (
-                  <p className="py-8 text-center text-xs text-[#7D88BD]">لا يوجد عملاء في هذه المرحلة</p>
+                  <p className="py-8 text-center text-xs text-[#7D88BD]">
+                    {isEn ? 'No leads in this stage' : 'لا يوجد عملاء في هذه المرحلة'}
+                  </p>
                 ) : (
                   <div className="space-y-2.5">
                     {stageLeads.map((ld) => {
-                      const pMeta = PRIORITY_META[ld.priority] || PRIORITY_META.MEDIUM;
+                      const pMeta = getPriorityMeta(ld.priority, isEn);
                       return (
                         <div
                           key={ld.id}
@@ -688,26 +811,32 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                             </a>
                             {ld.leadScore !== null && ld.leadScore !== undefined && (
                               <span className="rounded-md bg-[#18266E] px-1.5 py-0.5 text-[10px] font-extrabold text-[#8CA2FF]">
-                                تقييم {ld.leadScore}%
+                                {isEn ? `Score ${formatNumber(ld.leadScore)}%` : `تقييم ${ld.leadScore}%`}
                               </span>
                             )}
                           </div>
 
                           {(ld.interestedCourse || ld.interest) && (
                             <p className="text-[11px] text-[#EEF0FF] bg-[#0B1440] rounded-lg px-2 py-1 truncate">
-                              🎯 {ld.interestedCourse?.publishedVersion?.titleAr || ld.interest}
+                              🎯{' '}
+                              {isEn
+                                ? ld.interestedCourse?.publishedVersion?.titleEn ||
+                                  ld.interestedCourse?.publishedVersion?.titleAr ||
+                                  ld.interest
+                                : ld.interestedCourse?.publishedVersion?.titleAr || ld.interest}
                             </p>
                           )}
 
                           {ld.isDuplicatePhone && (
                             <div className="flex items-center gap-1 text-[11px] text-amber-300 font-bold">
-                              <AlertTriangle className="h-3 w-3" /> رقم مكرر في السجلات
+                              <AlertTriangle className="h-3 w-3" />{' '}
+                              {isEn ? 'Duplicate phone in records' : 'رقم مكرر في السجلات'}
                             </div>
                           )}
 
                           <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-[#22307A]/70">
                             <select
-                              aria-label={`نقل مرحلة ${ld.fullName}`}
+                              aria-label={isEn ? `Move stage for ${ld.fullName}` : `نقل مرحلة ${ld.fullName}`}
                               value={ld.pipelineStageKey}
                               disabled={busy}
                               onChange={(e) => void handleQuickStageChange(ld.id, e.target.value)}
@@ -715,7 +844,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                             >
                               {stages.map((s) => (
                                 <option key={s.key} value={s.key}>
-                                  {s.nameAr}
+                                  {getPipelineStageLabel(s.key, s.nameAr, isEn, s.nameEn)}
                                 </option>
                               ))}
                             </select>
@@ -726,12 +855,14 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                                 onClick={() => setSelectedLead(ld)}
                                 className="rounded-lg border border-[#22307A] bg-[#18266E] px-2 py-1 text-[11px] font-extrabold text-[#EEF0FF] hover:border-[#8CA2FF]"
                               >
-                                متابعة ({ld.activities?.length || 0})
+                                {isEn
+                                  ? `Follow-up (${formatNumber(ld.activities?.length || 0)})`
+                                  : `متابعة (${ld.activities?.length || 0})`}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => openEditLeadModal(ld)}
-                                title="تعديل بيانات العميل"
+                                title={isEn ? 'Edit lead details' : 'تعديل بيانات العميل'}
                                 className="rounded-lg p-1 text-[#A9B1E0] hover:text-[#EEF0FF]"
                               >
                                 <Edit3 className="h-3.5 w-3.5" />
@@ -756,18 +887,18 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
             <table className="w-full min-w-[820px] text-sm text-start">
               <thead>
                 <tr>
-                  <th className="py-3 px-4 text-start">العميل والشركة</th>
-                  <th className="py-3 px-4 text-start">الهاتف / البريد</th>
-                  <th className="py-3 px-4 text-start">النوع والاهتمام</th>
-                  <th className="py-3 px-4 text-start">المرحلة البيعية</th>
-                  <th className="py-3 px-4 text-start">الأولوية والتقييم</th>
-                  <th className="py-3 px-4 text-start">المسؤول / الحملة</th>
-                  <th className="py-3 px-4 text-start">إجراءات</th>
+                  <th className="py-3 px-4 text-start">{isEn ? 'Lead & Company' : 'العميل والشركة'}</th>
+                  <th className="py-3 px-4 text-start">{isEn ? 'Phone / Email' : 'الهاتف / البريد'}</th>
+                  <th className="py-3 px-4 text-start">{isEn ? 'Type & Interest' : 'النوع والاهتمام'}</th>
+                  <th className="py-3 px-4 text-start">{isEn ? 'Sales Stage' : 'المرحلة البيعية'}</th>
+                  <th className="py-3 px-4 text-start">{isEn ? 'Priority & Score' : 'الأولوية والتقييم'}</th>
+                  <th className="py-3 px-4 text-start">{isEn ? 'Owner / Campaign' : 'المسؤول / الحملة'}</th>
+                  <th className="py-3 px-4 text-start">{isEn ? 'Actions' : 'إجراءات'}</th>
                 </tr>
               </thead>
             <tbody className="divide-y divide-[#22307A]/60">
               {leads.map((ld) => {
-                const pMeta = PRIORITY_META[ld.priority] || PRIORITY_META.MEDIUM;
+                const pMeta = getPriorityMeta(ld.priority, isEn);
                 return (
                   <tr key={ld.id} className="hover:bg-[#18266E]/35">
                     <td className="py-3 px-4">
@@ -785,9 +916,14 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                       {ld.email && <p className="text-[#A9B1E0]">{ld.email}</p>}
                     </td>
                     <td className="py-3 px-4 text-xs">
-                      <Badge tone="neutral">{LEAD_TYPE_LABELS[ld.type] || ld.type}</Badge>
+                      <Badge tone="neutral">{getLeadTypeLabel(ld.type, isEn)}</Badge>
                       <p className="text-[#A9B1E0] mt-1">
-                        {ld.interestedCourse?.publishedVersion?.titleAr || ld.interest || '—'}
+                        {isEn
+                          ? ld.interestedCourse?.publishedVersion?.titleEn ||
+                            ld.interestedCourse?.publishedVersion?.titleAr ||
+                            ld.interest ||
+                            '—'
+                          : ld.interestedCourse?.publishedVersion?.titleAr || ld.interest || '—'}
                       </p>
                     </td>
                     <td className="py-3 px-4">
@@ -799,7 +935,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                       >
                         {stages.map((s) => (
                           <option key={s.key} value={s.key}>
-                            {s.nameAr}
+                            {getPipelineStageLabel(s.key, s.nameAr, isEn, s.nameEn)}
                           </option>
                         ))}
                       </select>
@@ -808,18 +944,22 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                       <div className="flex items-center gap-1.5">
                         <Badge tone={pMeta.tone}>{pMeta.label}</Badge>
                         {ld.leadScore !== null && (
-                          <span className="text-xs font-extrabold text-[#8CA2FF]">{ld.leadScore}%</span>
+                          <span className="text-xs font-extrabold text-[#8CA2FF]">{formatNumber(ld.leadScore)}%</span>
                         )}
                       </div>
                     </td>
                     <td className="py-3 px-4 text-xs text-[#A9B1E0]">
-                      <p className="text-[#EEF0FF] font-bold">{ld.assignedTo?.fullName || 'غير مسند'}</p>
+                      <p className="text-[#EEF0FF] font-bold">
+                        {ld.assignedTo?.fullName || (isEn ? 'Unassigned' : 'غير مسند')}
+                      </p>
                       {ld.campaign && <p className="text-[#8CA2FF]">{ld.campaign.nameAr}</p>}
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Button size="sm" variant="primary" onClick={() => setSelectedLead(ld)}>
-                          متابعة ({ld.activities?.length || 0})
+                          {isEn
+                            ? `Follow-up (${formatNumber(ld.activities?.length || 0)})`
+                            : `متابعة (${ld.activities?.length || 0})`}
                         </Button>
                         <Button size="sm" variant="outline" onClick={() => openEditLeadModal(ld)}>
                           <Edit3 className="h-3.5 w-3.5" />
@@ -848,10 +988,16 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
           <Card className="p-5 space-y-4 border-rose-500/40">
             <h3 className="text-base font-extrabold text-rose-300 flex items-center gap-2">
               <CalendarClock className="h-5 w-5" />
-              متابعات مستحقة أو متأخرة ({crmData?.overdueFollowUps?.length || 0})
+              {isEn
+                ? `Due or Overdue Follow-ups (${formatNumber(crmData?.overdueFollowUps?.length || 0)})`
+                : `متابعات مستحقة أو متأخرة (${crmData?.overdueFollowUps?.length || 0})`}
             </h3>
             {(crmData?.overdueFollowUps || []).length === 0 ? (
-              <p className="text-sm text-[#A9B1E0]">لا توجد متابعات متأخرة حالياً، أداء منتظم.</p>
+              <p className="text-sm text-[#A9B1E0]">
+                {isEn
+                  ? 'No overdue follow-ups right now. Great consistency!'
+                  : 'لا توجد متابعات متأخرة حالياً، أداء منتظم.'}
+              </p>
             ) : (
               <div className="space-y-3">
                 {crmData.overdueFollowUps.map((act: any) => (
@@ -868,7 +1014,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                       </p>
                       <p className="text-[#EEF0FF]">{act.summaryAr}</p>
                       <p className="text-rose-300 font-semibold tabular-nums">
-                        موعد الاستحقاق: {act.dueAt ? formatDateTime(act.dueAt) : '—'}
+                        {isEn ? 'Due:' : 'موعد الاستحقاق:'} {act.dueAt ? formatDateTime(act.dueAt) : '—'}
                       </p>
                     </div>
                     <Button
@@ -877,7 +1023,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                       disabled={busy}
                       onClick={() => void handleCompleteFollowUp(act.id)}
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" /> تم الإنجاز
+                      <CheckCircle2 className="h-3.5 w-3.5" /> {isEn ? 'Mark Done' : 'تم الإنجاز'}
                     </Button>
                   </div>
                 ))}
@@ -888,10 +1034,16 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
           <Card className="p-5 space-y-4">
             <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
               <CalendarClock className="h-5 w-5 text-[#8CA2FF]" />
-              متابعات قادمة مجدولة ({crmData?.upcomingFollowUps?.length || 0})
+              {isEn
+                ? `Upcoming Scheduled Follow-ups (${formatNumber(crmData?.upcomingFollowUps?.length || 0)})`
+                : `متابعات قادمة مجدولة (${crmData?.upcomingFollowUps?.length || 0})`}
             </h3>
             {(crmData?.upcomingFollowUps || []).length === 0 ? (
-              <p className="text-sm text-[#A9B1E0]">لا توجد متابعات قادمة مجدولة حالياً.</p>
+              <p className="text-sm text-[#A9B1E0]">
+                {isEn
+                  ? 'No upcoming follow-ups scheduled right now.'
+                  : 'لا توجد متابعات قادمة مجدولة حالياً.'}
+              </p>
             ) : (
               <div className="space-y-3">
                 {crmData.upcomingFollowUps.map((act: any) => (
@@ -908,7 +1060,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                       </p>
                       <p className="text-[#EEF0FF]">{act.summaryAr}</p>
                       <p className="text-[#8CA2FF] font-semibold tabular-nums">
-                        الموعد: {act.dueAt ? formatDateTime(act.dueAt) : '—'}
+                        {isEn ? 'Scheduled:' : 'الموعد:'} {act.dueAt ? formatDateTime(act.dueAt) : '—'}
                       </p>
                     </div>
                     <Button
@@ -917,7 +1069,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                       disabled={busy}
                       onClick={() => void handleCompleteFollowUp(act.id)}
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" /> إتمام مبكر
+                      <CheckCircle2 className="h-3.5 w-3.5" /> {isEn ? 'Complete Early' : 'إتمام مبكر'}
                     </Button>
                   </div>
                 ))}
@@ -939,40 +1091,47 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                     <h4 className="text-base font-extrabold text-[#EEF0FF] mt-1.5">{cp.nameAr}</h4>
                   </div>
                   <Button size="sm" variant="outline" onClick={() => openEditCampaignModal(cp)}>
-                    <Edit3 className="h-3.5 w-3.5" /> تعديل
+                    <Edit3 className="h-3.5 w-3.5" /> {isEn ? 'Edit' : 'تعديل'}
                   </Button>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-xs">
                   <div>
-                    <p className="text-[#A9B1E0]">الميزانية / الإنفاق</p>
+                    <p className="text-[#A9B1E0]">{isEn ? 'Budget / Spend' : 'الميزانية / الإنفاق'}</p>
                     <p className="font-semibold tabular-nums text-[#EEF0FF]">
-                      {formatNumber(cp.spendEgp)} / {formatNumber(cp.budgetEgp)} ج.م
+                      {formatNumber(cp.spendEgp)} / {formatNumber(cp.budgetEgp)} {isEn ? 'EGP' : 'ج.م'}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[#A9B1E0]">الإيراد المنسوب</p>
+                    <p className="text-[#A9B1E0]">{isEn ? 'Attributed Revenue' : 'الإيراد المنسوب'}</p>
                     <p className="font-semibold tabular-nums text-emerald-300">
-                      {formatNumber(cp.attributedRevenueEgp)} ج.م
+                      {formatNumber(cp.attributedRevenueEgp)} {isEn ? 'EGP' : 'ج.م'}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[#A9B1E0]">العملاء / المسجلون (WON)</p>
+                    <p className="text-[#A9B1E0]">{isEn ? 'Leads / Enrolled (WON)' : 'العملاء / المسجلون (WON)'}</p>
                     <p className="font-semibold tabular-nums text-[#EEF0FF]">
-                      {formatNumber(cp.totalLeads)} عميل / {formatNumber(cp.wonLeads)} مسجل ({formatNumber(cp.conversionRatePercent)}%)
+                      {isEn
+                        ? `${formatNumber(cp.totalLeads)} leads / ${formatNumber(cp.wonLeads)} won (${formatNumber(cp.conversionRatePercent)}%)`
+                        : `${formatNumber(cp.totalLeads)} عميل / ${formatNumber(cp.wonLeads)} مسجل (${formatNumber(cp.conversionRatePercent)}%)`}
                     </p>
                   </div>
                   <div>
                     <p className="text-[#A9B1E0]">CAC / ROAS</p>
                     <p className="font-semibold tabular-nums text-[#8CA2FF]">
-                      <bdi>CAC</bdi>: {cp.cacEgp ? `${formatNumber(cp.cacEgp)} ج.م` : '—'} | <bdi>ROAS</bdi>: {cp.roas ? `${formatNumber(cp.roas)}x` : '—'}
+                      <bdi>CAC</bdi>: {cp.cacEgp ? `${formatNumber(cp.cacEgp)} ${isEn ? 'EGP' : 'ج.م'}` : '—'} | <bdi>ROAS</bdi>: {cp.roas ? `${formatNumber(cp.roas)}x` : '—'}
                     </p>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between text-xs text-[#A9B1E0]">
-                  <span>الكوبون المرتبط: {cp.couponCode ? <bdi>{cp.couponCode}</bdi> : 'بدون كوبون'}</span>
-                  <span className="tabular-nums">البداية: {formatDate(cp.startDate)}</span>
+                  <span>
+                    {isEn ? 'Linked Coupon:' : 'الكوبون المرتبط:'}{' '}
+                    {cp.couponCode ? <bdi>{cp.couponCode}</bdi> : isEn ? 'No coupon' : 'بدون كوبون'}
+                  </span>
+                  <span className="tabular-nums">
+                    {isEn ? 'Start:' : 'البداية:'} {formatDate(cp.startDate)}
+                  </span>
                 </div>
               </Card>
             ))}
@@ -984,26 +1143,34 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
       <NativeModal
         open={leadModalOpen}
         onClose={() => setLeadModalOpen(false)}
-        title={editingLeadId ? 'تعديل بيانات العميل المحتمل (CRM)' : 'إضافة عميل محتمل جديد إلى المسار البيعي'}
+        title={
+          editingLeadId
+            ? isEn
+              ? 'Edit Lead Details (CRM)'
+              : 'تعديل بيانات العميل المحتمل (CRM)'
+            : isEn
+              ? 'Add New Lead to Sales Pipeline'
+              : 'إضافة عميل محتمل جديد إلى المسار البيعي'
+        }
       >
         <form onSubmit={handleSaveLead} className="space-y-4">
           {duplicateAlert && (
-            <AlertBanner tone="warning" title="تنبيه كشف التكرار">
+            <AlertBanner tone="warning" title={isEn ? 'Duplicate Detection Alert' : 'تنبيه كشف التكرار'}>
               {duplicateAlert}
             </AlertBanner>
           )}
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="اسم العميل الكامل" required>
+            <Field label={isEn ? 'Full Name' : 'اسم العميل الكامل'} required>
               <input
                 className={inputClassName}
                 required
                 value={leadForm.fullName}
                 onChange={(e) => setLeadForm({ ...leadForm, fullName: e.target.value })}
-                placeholder="مثال: د. محمد عبد الرحمن"
+                placeholder={isEn ? 'e.g., Dr. Mohamed Abdelrahman' : 'مثال: د. محمد عبد الرحمن'}
               />
             </Field>
-            <Field label="رقم الهاتف المحمول" required>
+            <Field label={isEn ? 'Mobile Phone Number' : 'رقم الهاتف المحمول'} required>
               <input
                 dir="ltr"
                 className={inputClassName}
@@ -1013,7 +1180,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                 placeholder="01012345678"
               />
             </Field>
-            <Field label="البريد الإلكتروني (اختياري)">
+            <Field label={isEn ? 'Email (optional)' : 'البريد الإلكتروني (اختياري)'}>
               <input
                 dir="ltr"
                 type="email"
@@ -1023,30 +1190,30 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                 placeholder="client@example.com"
               />
             </Field>
-            <Field label="اسم الشركة / المزرعة / الجهة (اختياري)">
+            <Field label={isEn ? 'Company / Farm / Organization (optional)' : 'اسم الشركة / المزرعة / الجهة (اختياري)'}>
               <input
                 className={inputClassName}
                 value={leadForm.companyName}
                 onChange={(e) => setLeadForm({ ...leadForm, companyName: e.target.value })}
-                placeholder="شركة الوادي للدواجن"
+                placeholder={isEn ? 'Al-Wadi Poultry Co.' : 'شركة الوادي للدواجن'}
               />
             </Field>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="تصنيف العميل">
+            <Field label={isEn ? 'Lead Category' : 'تصنيف العميل'}>
               <select
                 className={inputClassName}
                 value={leadForm.type}
                 onChange={(e) => setLeadForm({ ...leadForm, type: e.target.value })}
               >
-                <option value="INDIVIDUAL">فرد / متدرب</option>
-                <option value="CORPORATE_B2B">شركة / مؤسسة B2B</option>
-                <option value="SPONSOR">راعي / شريك</option>
-                <option value="WAITLIST">قائمة انتظار</option>
+                <option value="INDIVIDUAL">{isEn ? 'Individual / Trainee' : 'فرد / متدرب'}</option>
+                <option value="CORPORATE_B2B">{isEn ? 'Corporate / B2B' : 'شركة / مؤسسة B2B'}</option>
+                <option value="SPONSOR">{isEn ? 'Sponsor / Partner' : 'راعي / شريك'}</option>
+                <option value="WAITLIST">{isEn ? 'Waitlist' : 'قائمة انتظار'}</option>
               </select>
             </Field>
-            <Field label="المرحلة في المسار">
+            <Field label={isEn ? 'Pipeline Stage' : 'المرحلة في المسار'}>
               <select
                 className={inputClassName}
                 value={leadForm.pipelineStageKey}
@@ -1054,46 +1221,48 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
               >
                 {stages.map((s) => (
                   <option key={s.key} value={s.key}>
-                    {s.nameAr}
+                    {getPipelineStageLabel(s.key, s.nameAr, isEn, s.nameEn)}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="الأولوية">
+            <Field label={isEn ? 'Priority' : 'الأولوية'}>
               <select
                 className={inputClassName}
                 value={leadForm.priority}
                 onChange={(e) => setLeadForm({ ...leadForm, priority: e.target.value })}
               >
-                <option value="HIGH">مرتفعة</option>
-                <option value="MEDIUM">متوسطة</option>
-                <option value="LOW">عادية</option>
+                <option value="HIGH">{isEn ? 'High' : 'مرتفعة'}</option>
+                <option value="MEDIUM">{isEn ? 'Medium' : 'متوسطة'}</option>
+                <option value="LOW">{isEn ? 'Low' : 'عادية'}</option>
               </select>
             </Field>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="الكورس المهتم به">
+            <Field label={isEn ? 'Interested Course' : 'الكورس المهتم به'}>
               <select
                 className={inputClassName}
                 value={leadForm.interestedCourseId}
                 onChange={(e) => setLeadForm({ ...leadForm, interestedCourseId: e.target.value })}
               >
-                <option value="">— اختر كورساً —</option>
+                <option value="">{isEn ? '— Select a course —' : '— اختر كورساً —'}</option>
                 {courses.map((c: any) => (
                   <option key={c.id} value={c.id}>
-                    {c.titleAr || c.publishedVersion?.titleAr || c.slug}
+                    {isEn
+                      ? c.titleEn || c.publishedVersion?.titleEn || c.titleAr || c.publishedVersion?.titleAr || c.slug
+                      : c.titleAr || c.publishedVersion?.titleAr || c.slug}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="الحملة التسويقية">
+            <Field label={isEn ? 'Marketing Campaign' : 'الحملة التسويقية'}>
               <select
                 className={inputClassName}
                 value={leadForm.campaignId}
                 onChange={(e) => setLeadForm({ ...leadForm, campaignId: e.target.value })}
               >
-                <option value="">— بدون حملة —</option>
+                <option value="">{isEn ? '— No campaign —' : '— بدون حملة —'}</option>
                 {campaigns.map((cp) => (
                   <option key={cp.id} value={cp.id}>
                     {cp.nameAr}
@@ -1101,13 +1270,13 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                 ))}
               </select>
             </Field>
-            <Field label="مسؤول المتابعة">
+            <Field label={isEn ? 'Assigned Owner' : 'مسؤول المتابعة'}>
               <select
                 className={inputClassName}
                 value={leadForm.assignedToId}
                 onChange={(e) => setLeadForm({ ...leadForm, assignedToId: e.target.value })}
               >
-                <option value="">— تلقائي / غير محدد —</option>
+                <option value="">{isEn ? '— Auto / Unassigned —' : '— تلقائي / غير محدد —'}</option>
                 {staffMembers.map((st) => (
                   <option key={st.id} value={st.id}>
                     {st.fullName}
@@ -1118,15 +1287,19 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="اهتمام إضافي / مسمى وظيفي">
+            <Field label={isEn ? 'Additional Interest / Job Title' : 'اهتمام إضافي / مسمى وظيفي'}>
               <input
                 className={inputClassName}
                 value={leadForm.interest}
                 onChange={(e) => setLeadForm({ ...leadForm, interest: e.target.value })}
-                placeholder="مثال: دبلومة تغذية الدواجن لمجموعة مهندسين"
+                placeholder={
+                  isEn
+                    ? 'e.g., Poultry Nutrition Diploma for engineering team'
+                    : 'مثال: دبلومة تغذية الدواجن لمجموعة مهندسين'
+                }
               />
             </Field>
-            <Field label="درجة التأهيل (Lead Score 0-100)">
+            <Field label={isEn ? 'Lead Score (0-100)' : 'درجة التأهيل (Lead Score 0-100)'}>
               <input
                 type="number"
                 min="0"
@@ -1138,13 +1311,17 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
             </Field>
           </div>
 
-          <Field label="ملاحظات وتفاصيل العميل">
+          <Field label={isEn ? 'Lead Notes & Details' : 'ملاحظات وتفاصيل العميل'}>
             <textarea
               rows={2}
               className={inputClassName}
               value={leadForm.notes}
               onChange={(e) => setLeadForm({ ...leadForm, notes: e.target.value })}
-              placeholder="أي ملاحظات أولية حول احتياج العميل أو الميزانية..."
+              placeholder={
+                isEn
+                  ? 'Initial notes about lead needs or budget...'
+                  : 'أي ملاحظات أولية حول احتياج العميل أو الميزانية...'
+              }
             />
           </Field>
 
@@ -1154,15 +1331,27 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
               checked={leadForm.consentMarketing}
               onChange={(e) => setLeadForm({ ...leadForm, consentMarketing: e.target.checked })}
             />
-            موافقة العميل على استلام عروض وإشعارات الأكاديمية التسويقية
+            {isEn
+              ? 'Lead consents to receiving academy marketing offers and notifications'
+              : 'موافقة العميل على استلام عروض وإشعارات الأكاديمية التسويقية'}
           </label>
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setLeadModalOpen(false)}>
-              إلغاء
+              {isEn ? 'Cancel' : 'إلغاء'}
             </Button>
             <Button type="submit" variant="primary" disabled={busy}>
-              {busy ? 'جاري الحفظ...' : editingLeadId ? 'حفظ التعديلات' : 'إضافة العميل للمسار'}
+              {busy
+                ? isEn
+                  ? 'Saving...'
+                  : 'جاري الحفظ...'
+                : editingLeadId
+                  ? isEn
+                    ? 'Save Changes'
+                    : 'حفظ التعديلات'
+                  : isEn
+                    ? 'Add Lead to Pipeline'
+                    : 'إضافة العميل للمسار'}
             </Button>
           </div>
         </form>
@@ -1172,7 +1361,15 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
       <NativeModal
         open={Boolean(selectedLead)}
         onClose={() => setSelectedLead(null)}
-        title={selectedLead ? `ملف العميل والأنشطة 360° — ${selectedLead.fullName}` : 'ملف العميل'}
+        title={
+          selectedLead
+            ? isEn
+              ? `360° Lead Profile & Timeline — ${selectedLead.fullName}`
+              : `ملف العميل والأنشطة 360° — ${selectedLead.fullName}`
+            : isEn
+              ? 'Lead Profile'
+              : 'ملف العميل'
+        }
       >
         {selectedLead && (
           <div className="space-y-5 text-sm">
@@ -1181,16 +1378,17 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-extrabold text-base text-[#EEF0FF]">{selectedLead.fullName}</span>
                   <Badge tone="info">
-                    {stageNameMap[selectedLead.pipelineStageKey]?.nameAr || selectedLead.pipelineStageKey}
+                    {stageNameMap[selectedLead.pipelineStageKey]?.label || selectedLead.pipelineStageKey}
                   </Badge>
-                  <Badge tone={PRIORITY_META[selectedLead.priority]?.tone || 'warning'}>
-                    {PRIORITY_META[selectedLead.priority]?.label || selectedLead.priority}
+                  <Badge tone={getPriorityMeta(selectedLead.priority, isEn).tone}>
+                    {getPriorityMeta(selectedLead.priority, isEn).label}
                   </Badge>
                 </div>
                 <p className="text-xs text-[#A9B1E0]">
-                  الهاتف: <span dir="ltr" className="font-mono text-[#8CA2FF]">{selectedLead.phoneE164}</span>
-                  {selectedLead.email ? ` • البريد: ${selectedLead.email}` : ''}
-                  {selectedLead.companyName ? ` • الجهة: ${selectedLead.companyName}` : ''}
+                  {isEn ? 'Phone:' : 'الهاتف:'}{' '}
+                  <span dir="ltr" className="font-mono text-[#8CA2FF]">{selectedLead.phoneE164}</span>
+                  {selectedLead.email ? `${isEn ? ' • Email: ' : ' • البريد: '}${selectedLead.email}` : ''}
+                  {selectedLead.companyName ? `${isEn ? ' • Organization: ' : ' • الجهة: '}${selectedLead.companyName}` : ''}
                 </p>
                 {selectedLead.notes && <p className="text-xs text-[#EEF0FF] pt-1">📝 {selectedLead.notes}</p>}
               </div>
@@ -1203,7 +1401,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                   openEditLeadModal(ld);
                 }}
               >
-                <Edit3 className="h-3.5 w-3.5" /> تعديل البيانات
+                <Edit3 className="h-3.5 w-3.5" /> {isEn ? 'Edit Details' : 'تعديل البيانات'}
               </Button>
             </div>
 
@@ -1211,36 +1409,38 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
             <form onSubmit={handleAddActivity} className="rounded-xl border border-[#22307A] bg-[#0F1A4A] p-4 space-y-3">
               <h4 className="text-xs font-extrabold text-[#8CA2FF] flex items-center gap-1.5">
                 <MessageSquarePlus className="h-4 w-4" />
-                تسجيل اتصال هاتفي / ملاحظة / جدولة متابعة
+                {isEn
+                  ? 'Log Phone Call / Note / Schedule Follow-up'
+                  : 'تسجيل اتصال هاتفي / ملاحظة / جدولة متابعة'}
               </h4>
               <div className="grid gap-3 sm:grid-cols-3">
-                <Field label="نوع النشاط">
+                <Field label={isEn ? 'Activity Type' : 'نوع النشاط'}>
                   <select
                     className={inputClassName}
                     value={activityForm.activityType}
                     onChange={(e) => setActivityForm({ ...activityForm, activityType: e.target.value })}
                   >
-                    <option value="CALL">اتصال هاتفي (CALL)</option>
-                    <option value="NOTE">ملاحظة متابعة (NOTE)</option>
-                    <option value="FOLLOW_UP">جدولة موعد متابعة (FOLLOW_UP)</option>
-                    <option value="STAGE_CHANGE">تحديث مرحلة (STAGE_CHANGE)</option>
+                    <option value="CALL">{isEn ? 'Phone Call (CALL)' : 'اتصال هاتفي (CALL)'}</option>
+                    <option value="NOTE">{isEn ? 'Follow-up Note (NOTE)' : 'ملاحظة متابعة (NOTE)'}</option>
+                    <option value="FOLLOW_UP">{isEn ? 'Schedule Follow-up (FOLLOW_UP)' : 'جدولة موعد متابعة (FOLLOW_UP)'}</option>
+                    <option value="STAGE_CHANGE">{isEn ? 'Stage Update (STAGE_CHANGE)' : 'تحديث مرحلة (STAGE_CHANGE)'}</option>
                   </select>
                 </Field>
-                <Field label="تحديث المرحلة (اختياري)">
+                <Field label={isEn ? 'Update Stage (optional)' : 'تحديث المرحلة (اختياري)'}>
                   <select
                     className={inputClassName}
                     value={activityForm.pipelineStageKey}
                     onChange={(e) => setActivityForm({ ...activityForm, pipelineStageKey: e.target.value })}
                   >
-                    <option value="">— الإبقاء على المرحلة الحالية —</option>
+                    <option value="">{isEn ? '— Keep current stage —' : '— الإبقاء على المرحلة الحالية —'}</option>
                     {stages.map((s) => (
                       <option key={s.key} value={s.key}>
-                        {s.nameAr}
+                        {getPipelineStageLabel(s.key, s.nameAr, isEn, s.nameEn)}
                       </option>
                     ))}
                   </select>
                 </Field>
-                <Field label="موعد المتابعة القادمة (اختياري)">
+                <Field label={isEn ? 'Next Follow-up Date (optional)' : 'موعد المتابعة القادمة (اختياري)'}>
                   <input
                     type="datetime-local"
                     className={inputClassName}
@@ -1249,28 +1449,36 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                   />
                 </Field>
               </div>
-              <Field label="ملخص الاتصال أو الملاحظة" required>
+              <Field label={isEn ? 'Call or Note Summary' : 'ملخص الاتصال أو الملاحظة'} required>
                 <textarea
                   rows={2}
                   required
                   className={inputClassName}
                   value={activityForm.summaryAr}
                   onChange={(e) => setActivityForm({ ...activityForm, summaryAr: e.target.value })}
-                  placeholder="اكتب نتيجة المكالمة أو تفاصيل العرض المرسل للعميل..."
+                  placeholder={
+                    isEn
+                      ? 'Write call outcome or proposal details sent to the lead...'
+                      : 'اكتب نتيجة المكالمة أو تفاصيل العرض المرسل للعميل...'
+                  }
                 />
               </Field>
               <Button type="submit" size="sm" variant="primary" disabled={busy}>
-                <PhoneCall className="h-3.5 w-3.5" /> حفظ النشاط في السجل
+                <PhoneCall className="h-3.5 w-3.5" /> {isEn ? 'Save Activity to Log' : 'حفظ النشاط في السجل'}
               </Button>
             </form>
 
             {/* Chronological Activity History */}
             <div className="space-y-2.5 max-h-72 overflow-y-auto">
               <h4 className="text-xs font-extrabold text-[#EEF0FF]">
-                السجل الزمني للأنشطة والمتابعات ({selectedLead.activities?.length || 0})
+                {isEn
+                  ? `Chronological Activity & Follow-up Log (${formatNumber(selectedLead.activities?.length || 0)})`
+                  : `السجل الزمني للأنشطة والمتابعات (${selectedLead.activities?.length || 0})`}
               </h4>
               {(selectedLead.activities || []).length === 0 ? (
-                <p className="text-xs text-[#A9B1E0]">لا توجد أنشطة مسجلة بعد.</p>
+                <p className="text-xs text-[#A9B1E0]">
+                  {isEn ? 'No activities recorded yet.' : 'لا توجد أنشطة مسجلة بعد.'}
+                </p>
               ) : (
                 selectedLead.activities.map((act: any) => (
                   <div
@@ -1280,9 +1488,11 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Badge tone={act.activityType === 'FOLLOW_UP' ? 'warning' : 'info'}>
-                          {ACTIVITY_TYPE_LABELS[act.activityType] || act.activityType}
+                          {getActivityTypeLabel(act.activityType, isEn)}
                         </Badge>
-                        <span className="font-bold text-[#8CA2FF]">{act.actor?.fullName || 'النظام'}</span>
+                        <span className="font-bold text-[#8CA2FF]">
+                          {act.actor?.fullName || (isEn ? 'System' : 'النظام')}
+                        </span>
                       </div>
                       <span className="text-[#A9B1E0] tabular-nums">
                         {formatDateTime(act.createdAt)}
@@ -1292,10 +1502,10 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                     {act.dueAt && (
                       <div className="flex items-center justify-between pt-1">
                         <span className="text-amber-300 font-semibold tabular-nums">
-                          موعد المتابعة: {formatDateTime(act.dueAt)}
+                          {isEn ? 'Follow-up Due:' : 'موعد المتابعة:'} {formatDateTime(act.dueAt)}
                         </span>
                         {act.completedAt ? (
-                          <Badge tone="success">تم الإنجاز ✓</Badge>
+                          <Badge tone="success">{isEn ? 'Completed ✓' : 'تم الإنجاز ✓'}</Badge>
                         ) : (
                           <Button
                             size="sm"
@@ -1303,7 +1513,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                             disabled={busy}
                             onClick={() => void handleCompleteFollowUp(act.id)}
                           >
-                            تحديد كمنجز ✓
+                            {isEn ? 'Mark Done ✓' : 'تحديد كمنجز ✓'}
                           </Button>
                         )}
                       </div>
@@ -1320,29 +1530,39 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
       <NativeModal
         open={campaignModalOpen}
         onClose={() => setCampaignModalOpen(false)}
-        title={editingCampaignId ? 'تعديل الحملة التسويقية والإنفاق' : 'إطلاق حملة تسويقية داخلية جديدة'}
+        title={
+          editingCampaignId
+            ? isEn
+              ? 'Edit Marketing Campaign & Spend'
+              : 'تعديل الحملة التسويقية والإنفاق'
+            : isEn
+              ? 'Launch New Internal Marketing Campaign'
+              : 'إطلاق حملة تسويقية داخلية جديدة'
+        }
       >
         <form onSubmit={handleSaveCampaign} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="اسم الحملة التسويقية" required>
+            <Field label={isEn ? 'Campaign Name' : 'اسم الحملة التسويقية'} required>
               <input
                 className={inputClassName}
                 required
                 value={campaignForm.nameAr}
                 onChange={(e) => setCampaignForm({ ...campaignForm, nameAr: e.target.value })}
-                placeholder="مثال: حملة دبلومة الدواجن — الربع الأول"
+                placeholder={
+                  isEn ? 'e.g., Poultry Diploma Campaign — Q1' : 'مثال: حملة دبلومة الدواجن — الربع الأول'
+                }
               />
             </Field>
-            <Field label="القناة التسويقية" required>
+            <Field label={isEn ? 'Marketing Channel' : 'القناة التسويقية'} required>
               <input
                 className={inputClassName}
                 required
                 value={campaignForm.channel}
                 onChange={(e) => setCampaignForm({ ...campaignForm, channel: e.target.value })}
-                placeholder="Facebook / LinkedIn / المؤتمرات"
+                placeholder={isEn ? 'Facebook / LinkedIn / Conferences' : 'Facebook / LinkedIn / المؤتمرات'}
               />
             </Field>
-            <Field label="الميزانية المرصودة (ج.م)">
+            <Field label={isEn ? 'Allocated Budget (EGP)' : 'الميزانية المرصودة (ج.م)'}>
               <input
                 type="number"
                 min="0"
@@ -1352,7 +1572,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                 onChange={(e) => setCampaignForm({ ...campaignForm, budgetEgp: e.target.value })}
               />
             </Field>
-            <Field label="الإنفاق الفعلي حتى الآن (ج.م)">
+            <Field label={isEn ? 'Actual Spend to Date (EGP)' : 'الإنفاق الفعلي حتى الآن (ج.م)'}>
               <input
                 type="number"
                 min="0"
@@ -1362,13 +1582,13 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                 onChange={(e) => setCampaignForm({ ...campaignForm, spendEgp: e.target.value })}
               />
             </Field>
-            <Field label="ربط بكوبون خصم (لحساب ROAS تلقائياً)">
+            <Field label={isEn ? 'Link Discount Coupon (auto-computes ROAS)' : 'ربط بكوبون خصم (لحساب ROAS تلقائياً)'}>
               <select
                 className={inputClassName}
                 value={campaignForm.couponId}
                 onChange={(e) => setCampaignForm({ ...campaignForm, couponId: e.target.value })}
               >
-                <option value="">— بدون كوبون —</option>
+                <option value="">{isEn ? '— No coupon —' : '— بدون كوبون —'}</option>
                 {coupons.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.code}
@@ -1376,7 +1596,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                 ))}
               </select>
             </Field>
-            <Field label="تاريخ البداية">
+            <Field label={isEn ? 'Start Date' : 'تاريخ البداية'}>
               <input
                 type="date"
                 className={inputClassName}
@@ -1385,7 +1605,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
               />
             </Field>
           </div>
-          <Field label="ملاحظات الحملة">
+          <Field label={isEn ? 'Campaign Notes' : 'ملاحظات الحملة'}>
             <textarea
               rows={2}
               className={inputClassName}
@@ -1395,10 +1615,10 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
           </Field>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setCampaignModalOpen(false)}>
-              إلغاء
+              {isEn ? 'Cancel' : 'إلغاء'}
             </Button>
             <Button type="submit" variant="primary" disabled={busy}>
-              {busy ? 'جاري الحفظ...' : 'حفظ الحملة'}
+              {busy ? (isEn ? 'Saving...' : 'جاري الحفظ...') : isEn ? 'Save Campaign' : 'حفظ الحملة'}
             </Button>
           </div>
         </form>

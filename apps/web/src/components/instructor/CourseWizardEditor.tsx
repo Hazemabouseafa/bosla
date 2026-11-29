@@ -32,10 +32,10 @@ import {
   API_BASE_URL,
   difficultyLabelAr,
   ensureCsrfToken,
-  formatEgp,
-  formatNumber,
+  uploadCourseImage,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import {
   VideoChunkUploader,
   type UploadedVideoReadyMeta,
@@ -53,6 +53,53 @@ import {
 
 export type WizardStepNumber = 1 | 2 | 3 | 4;
 type AutoSaveState = 'IDLE' | 'SAVING' | 'SAVED' | 'ERROR';
+
+function formatWizardIssueLabel(labelAr: string, isEn: boolean): string {
+  if (!isEn) return labelAr;
+  if (labelAr.includes('عنوان الكورس قصير')) {
+    return 'Course title is too short (must be at least 3 characters)';
+  }
+  if (labelAr.includes('وصف الكورس مطلوب')) {
+    return 'Course description is required (at least 10 characters to describe learning outcomes)';
+  }
+  if (labelAr.includes('صورة غلاف رئيسية')) {
+    return 'Select or upload a primary cover image for the course card';
+  }
+  if (labelAr.includes('بدون عنوان واضح')) {
+    return 'A lesson in the curriculum is missing a clear title';
+  }
+  if (labelAr.includes('أضف درساً واحداً على الأقل')) {
+    return 'Add at least one lesson to the course curriculum before publishing';
+  }
+  const quoted = labelAr.match(/"([^"]+)"/)?.[1];
+  if (labelAr.includes('لم يُربط بملف فيديو')) {
+    return quoted
+      ? `Video lesson "${quoted}" is not linked to an uploaded video file`
+      : 'A video lesson is not linked to an uploaded video file';
+  }
+  if (labelAr.includes('فشل تجهيز الفيديو')) {
+    return quoted
+      ? `Video processing failed for lesson "${quoted}" — please re-transcode or replace it`
+      : 'Video processing failed for a lesson — please re-transcode or replace it';
+  }
+  if (labelAr.includes('ما زال قيد التجهيز')) {
+    return quoted
+      ? `Video for lesson "${quoted}" is still processing for adaptive streaming`
+      : 'A lesson video is still processing for adaptive streaming';
+  }
+  if (labelAr.includes('لم يُحدد له اختبار')) {
+    return quoted
+      ? `Quiz lesson "${quoted}" does not have a quiz assigned`
+      : 'A quiz lesson does not have a quiz assigned';
+  }
+  if (labelAr.includes('متاحاً ضمن العضوية')) {
+    return 'A paid course must be included in membership or available for individual purchase';
+  }
+  if (labelAr.includes('أكبر من صفر')) {
+    return 'Enter an individual purchase price greater than 0 EGP or switch the course to free';
+  }
+  return labelAr;
+}
 
 export interface CourseWizardEditorProps {
   mode: 'admin' | 'instructor';
@@ -74,12 +121,14 @@ export function CourseWizardEditor({
   onClose,
 }: CourseWizardEditorProps) {
   const { user, pushToast } = useAuth();
+  const { isEn, formatNumber, formatEgp, formatTime, pick } = useI18n();
 
   const [courseId, setCourseId] = useState<string | null>(initialCourseId);
   const [course, setCourse] = useState<any | null>(null);
   const [categories, setCategories] = useState<any[]>(propCategories ?? []);
   const [instructors, setInstructors] = useState<any[]>(propInstructors ?? []);
   const [videos, setVideos] = useState<any[]>([]);
+  const [quizzes, setQuizzes] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(Boolean(initialCourseId));
 
   // 4-step wizard state
@@ -124,9 +173,19 @@ export function CourseWizardEditor({
   const [newSectionTitle, setNewSectionTitle] = useState('');
   const [activeSectionIdForLesson, setActiveSectionIdForLesson] = useState<string>('');
   const [newLessonTitle, setNewLessonTitle] = useState('');
-  const [newLessonType, setNewLessonType] = useState<'VIDEO' | 'ARTICLE'>('VIDEO');
+  const [newLessonType, setNewLessonType] = useState<'VIDEO' | 'ARTICLE' | 'QUIZ'>('VIDEO');
   const [newLessonDurationMin, setNewLessonDurationMin] = useState(10);
   const [newLessonVideoId, setNewLessonVideoId] = useState('');
+  const [newLessonQuizId, setNewLessonQuizId] = useState('');
+  const [showInlineQuizCreator, setShowInlineQuizCreator] = useState(false);
+  const [quizTitleAr, setQuizTitleAr] = useState('');
+  const [quizPassingPercent, setQuizPassingPercent] = useState('70');
+  const [quizQuestionTextAr, setQuizQuestionTextAr] = useState('');
+  const [quizOptionA, setQuizOptionA] = useState('');
+  const [quizOptionB, setQuizOptionB] = useState('');
+  const [quizOptionC, setQuizOptionC] = useState('');
+  const [quizCorrectOptionId, setQuizCorrectOptionId] = useState<'a' | 'b' | 'c'>('a');
+  const [quizCreatingBusy, setQuizCreatingBusy] = useState(false);
   const [newLessonFreePreview, setNewLessonFreePreview] = useState(false);
   const [showBatchUploader, setShowBatchUploader] = useState(false);
   const [draggedLesson, setDraggedLesson] = useState<{
@@ -204,6 +263,7 @@ export function CourseWizardEditor({
       try {
         const promises: Promise<any>[] = [
           apiFetch<any>('/instructor/videos').catch(() => ({ items: [] })),
+          apiFetch<any[]>('/instructor/quizzes').catch(() => []),
         ];
         if (categories.length === 0) {
           promises.push(apiFetch<any[]>('/catalog/categories').catch(() => []));
@@ -219,8 +279,9 @@ export function CourseWizardEditor({
           promises.push(apiFetch<any>(`/instructor/courses/${idToLoad}`));
         }
 
-        const [vRes, catsRes, instRes, courseRes] = await Promise.all(promises);
+        const [vRes, quizzesRes, catsRes, instRes, courseRes] = await Promise.all(promises);
         setVideos(Array.isArray(vRes) ? vRes : vRes?.items ?? []);
+        setQuizzes(Array.isArray(quizzesRes) ? quizzesRes : []);
         if (Array.isArray(catsRes) && catsRes.length > 0) {
           setCategories(catsRes);
           setCategoryId((prev) => prev || catsRes[0]?.id || '');
@@ -233,12 +294,16 @@ export function CourseWizardEditor({
           hydrateFromCourse(courseRes);
         }
       } catch (err: any) {
-        pushToast(err?.message || 'تعذر تحميل بيانات معالج الكورس', 'error');
+        pushToast(
+          err?.message ||
+            (isEn ? 'Failed to load course wizard data' : 'تعذر تحميل بيانات معالج الكورس'),
+          'error',
+        );
       } finally {
         setLoading(false);
       }
     },
-    [categories, courseId, hydrateFromCourse, instructors, mode, pushToast],
+    [categories, courseId, hydrateFromCourse, instructors, mode, pushToast, isEn],
   );
 
   useEffect(() => {
@@ -333,16 +398,24 @@ export function CourseWizardEditor({
         // Need minimum fields to create initial draft on server
         const nextErrors: Record<string, string> = {};
         if (payload.titleAr.length < 3) {
-          nextErrors.titleAr = 'يرجى إدخال عنوان الكورس (3 أحرف على الأقل).';
+          nextErrors.titleAr = isEn
+            ? 'Please enter a course title (at least 3 characters).'
+            : 'يرجى إدخال عنوان الكورس (3 أحرف على الأقل).';
         }
         if (payload.descriptionAr.length < 20) {
-          nextErrors.descriptionAr = 'يرجى إدخال وصف واضح للكورس (20 حرفاً على الأقل).';
+          nextErrors.descriptionAr = isEn
+            ? 'Please enter a clear course description (at least 20 characters).'
+            : 'يرجى إدخال وصف واضح للكورس (20 حرفاً على الأقل).';
         }
         if (!payload.categoryId) {
-          nextErrors.categoryId = 'يرجى اختيار تصنيف الكورس.';
+          nextErrors.categoryId = isEn
+            ? 'Please select a course category.'
+            : 'يرجى اختيار تصنيف الكورس.';
         }
         if (mode === 'admin' && !instructorId && instructors.length > 0) {
-          nextErrors.instructorId = 'يرجى اختيار المدرب المسؤول عن الكورس.';
+          nextErrors.instructorId = isEn
+            ? 'Please select the assigned instructor.'
+            : 'يرجى اختيار المدرب المسؤول عن الكورس.';
         }
         if (Object.keys(nextErrors).length > 0) {
           setFieldErrors(nextErrors);
@@ -370,17 +443,26 @@ export function CourseWizardEditor({
           setCourse(created);
           dirtyRef.current = false;
           setAutoSaveState('SAVED');
-          setLastSavedAt(new Date().toLocaleTimeString('ar-EG'));
+          setLastSavedAt(new Date().toISOString());
           onCourseCreated?.(newId);
           if (!opts?.silent) {
-            pushToast('تم إنشاء مسودة الكورس وحفظها تلقائياً', 'success');
+            pushToast(
+              isEn
+                ? 'Course draft created and saved automatically'
+                : 'تم إنشاء مسودة الكورس وحفظها تلقائياً',
+              'success',
+            );
           }
           await loadWizardData(newId);
           return newId;
         } catch (err: any) {
           setAutoSaveState('ERROR');
           if (!opts?.silent) {
-            pushToast(err?.message || 'تعذر حفظ مسودة الكورس', 'error');
+            pushToast(
+              err?.message ||
+                (isEn ? 'Failed to save course draft' : 'تعذر حفظ مسودة الكورس'),
+              'error',
+            );
           }
           return null;
         } finally {
@@ -406,15 +488,22 @@ export function CourseWizardEditor({
         setCourse(updated);
         dirtyRef.current = false;
         setAutoSaveState('SAVED');
-        setLastSavedAt(new Date().toLocaleTimeString('ar-EG'));
+        setLastSavedAt(new Date().toISOString());
         if (!opts?.silent) {
-          pushToast('تم حفظ التعديلات في المسودة', 'success');
+          pushToast(
+            isEn ? 'Draft changes saved' : 'تم حفظ التعديلات في المسودة',
+            'success',
+          );
         }
         return courseId;
       } catch (err: any) {
         setAutoSaveState('ERROR');
         if (!opts?.silent) {
-          pushToast(err?.message || 'تعذر حفظ المسودة — أعد المحاولة', 'error');
+          pushToast(
+            err?.message ||
+              (isEn ? 'Failed to save draft — please try again' : 'تعذر حفظ المسودة — أعد المحاولة'),
+            'error',
+          );
         }
         return null;
       }
@@ -430,6 +519,7 @@ export function CourseWizardEditor({
       pushToast,
       storageBackupKey,
       user?.id,
+      isEn,
     ],
   );
 
@@ -472,30 +562,17 @@ export function CourseWizardEditor({
     if (!file) return;
     setCoverUploading(true);
     try {
-      const csrf = await ensureCsrfToken();
-      const formData = new FormData();
-      formData.append('file', file);
-      const res = await fetch(`${API_BASE_URL}/instructor/media/covers`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
-        },
-        body: formData,
-      });
-      if (!res.ok) {
-        const errBody = await res.json().catch(() => null);
-        throw new Error(errBody?.error?.message || 'تعذر رفع صورة الغلاف');
-      }
-      const json = await res.json();
-      const url = json?.data?.url ?? json?.url;
-      if (url) {
-        setThumbnailUrl(url);
+      const uploaded = await uploadCourseImage(file);
+      if (uploaded?.url) {
+        setThumbnailUrl(uploaded.url);
         markDirty();
-        pushToast('تم رفع صورة غلاف الكورس بنجاح', 'success');
+        pushToast(
+          isEn ? 'Course cover image uploaded successfully' : 'تم رفع صورة غلاف الكورس بنجاح',
+          'success',
+        );
       }
     } catch (err: any) {
-      pushToast(err?.message || 'فشل رفع صورة الغلاف', 'error');
+      pushToast(err?.message || (isEn ? 'Failed to upload cover image' : 'فشل رفع صورة الغلاف'), 'error');
     } finally {
       setCoverUploading(false);
     }
@@ -527,7 +604,7 @@ export function CourseWizardEditor({
     const updated = await apiFetch<any>(`/instructor/courses/${activeCourseId}/sections`, {
       method: 'POST',
       body: JSON.stringify({
-        titleAr: 'القسم الأول: المحتوى الأساسي للكورس',
+        titleAr: isEn ? 'Section 1: Core Course Content' : 'القسم الأول: المحتوى الأساسي للكورس',
         sortOrder: 0,
       }),
     });
@@ -540,7 +617,7 @@ export function CourseWizardEditor({
       setActiveSectionIdForLesson(createdSecId);
     }
     return createdSecId;
-  }, [activeSectionIdForLesson, courseId, performServerSave, sections]);
+  }, [activeSectionIdForLesson, courseId, performServerSave, sections, isEn]);
 
   const handleAddSection = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -565,15 +642,93 @@ export function CourseWizardEditor({
         setActiveSectionIdForLesson(latestSec.id);
       }
       setNewSectionTitle('');
-      pushToast('تمت إضافة القسم بنجاح', 'success');
+      pushToast(isEn ? 'Section added successfully' : 'تمت إضافة القسم بنجاح', 'success');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إضافة القسم', 'error');
+      pushToast(err?.message || (isEn ? 'Failed to add section' : 'تعذر إضافة القسم'), 'error');
+    }
+  };
+
+  const handleCreateInlineQuiz = async () => {
+    if (quizCreatingBusy) return;
+    if (
+      quizTitleAr.trim().length < 2 ||
+      quizQuestionTextAr.trim().length < 3 ||
+      !quizOptionA.trim() ||
+      !quizOptionB.trim()
+    ) {
+      pushToast(
+        isEn
+          ? 'Enter the quiz title, question text, and at least two options'
+          : 'أدخل عنوان الاختبار ونص السؤال وخيارين على الأقل',
+        'error',
+      );
+      return;
+    }
+    setQuizCreatingBusy(true);
+    try {
+      const options = [
+        { id: 'a', textAr: quizOptionA.trim() },
+        { id: 'b', textAr: quizOptionB.trim() },
+        ...(quizOptionC.trim() ? [{ id: 'c', textAr: quizOptionC.trim() }] : []),
+      ];
+      const safeCorrect = options.some((o) => o.id === quizCorrectOptionId)
+        ? quizCorrectOptionId
+        : 'a';
+      const created = await apiFetch<any>('/instructor/quizzes', {
+        method: 'POST',
+        body: JSON.stringify({
+          titleAr: quizTitleAr.trim(),
+          passingScorePercent: Math.min(100, Math.max(1, Number(quizPassingPercent || 70))),
+          answerDisclosurePolicy: 'AFTER_PASS_OR_MAX_ATTEMPTS',
+          questions: [
+            {
+              questionTextAr: quizQuestionTextAr.trim(),
+              options,
+              correctOptionId: safeCorrect,
+              points: 1,
+              sortOrder: 0,
+            },
+          ],
+        }),
+      });
+      setQuizzes((prev) => [created, ...prev]);
+      if (created?.id) {
+        setNewLessonQuizId(created.id);
+      }
+      setShowInlineQuizCreator(false);
+      setQuizTitleAr('');
+      setQuizQuestionTextAr('');
+      setQuizOptionA('');
+      setQuizOptionB('');
+      setQuizOptionC('');
+      pushToast(
+        isEn
+          ? 'Assessment quiz created and selected for the lesson'
+          : 'تم إنشاء الاختبار التقييمي وتحديده للدرس بنجاح',
+        'success',
+      );
+    } catch (err: any) {
+      pushToast(
+        err?.message || (isEn ? 'Failed to create assessment quiz' : 'تعذر إنشاء الاختبار التقييمي'),
+        'error',
+      );
+    } finally {
+      setQuizCreatingBusy(false);
     }
   };
 
   const handleAddLesson = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newLessonTitle.trim()) return;
+    if (newLessonType === 'QUIZ' && !newLessonQuizId) {
+      pushToast(
+        isEn
+          ? 'Select an assessment quiz or create a new one first'
+          : 'اختر اختباراً تقييمياً أو أنشئ اختباراً جديداً أولاً',
+        'error',
+      );
+      return;
+    }
     const secId = await ensureActiveSectionId();
     if (!secId || !courseId) return;
 
@@ -593,17 +748,22 @@ export function CourseWizardEditor({
             type: newLessonType,
             durationSeconds: durationSec,
             isFreePreview: isFree ? true : newLessonFreePreview,
-            videoAssetId: newLessonVideoId || null,
+            videoAssetId: newLessonType === 'VIDEO' ? (newLessonVideoId || null) : null,
+            quizId: newLessonType === 'QUIZ' ? (newLessonQuizId || null) : null,
           }),
         },
       );
       setCourse(updated);
       setNewLessonTitle('');
       setNewLessonVideoId('');
+      setNewLessonQuizId('');
       setNewLessonFreePreview(false);
-      pushToast('تمت إضافة الدرس إلى القسم بنجاح', 'success');
+      pushToast(
+        isEn ? 'Lesson added to section successfully' : 'تمت إضافة الدرس إلى القسم بنجاح',
+        'success',
+      );
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إضافة الدرس', 'error');
+      pushToast(err?.message || (isEn ? 'Failed to add lesson' : 'تعذر إضافة الدرس'), 'error');
     }
   };
 
@@ -620,7 +780,7 @@ export function CourseWizardEditor({
           {
             method: 'POST',
             body: JSON.stringify({
-              titleAr: meta.titleAr || 'درس فيديو جديد',
+              titleAr: meta.titleAr || (isEn ? 'New Video Lesson' : 'درس فيديو جديد'),
               type: 'VIDEO',
               durationSeconds: meta.durationSeconds > 0 ? meta.durationSeconds : 120,
               isFreePreview: isFree ? true : false, // Default locked for paid courses
@@ -632,16 +792,26 @@ export function CourseWizardEditor({
         const vRes = await apiFetch<any>('/instructor/videos').catch(() => []);
         setVideos(Array.isArray(vRes) ? vRes : vRes?.items ?? []);
         pushToast(
-          `تم إنشاء درس "${meta.titleAr}" تلقائياً وربطه بالفيديو الجاهز (${formatNumber(
-            meta.durationSeconds,
-          )} ثانية)`,
+          isEn
+            ? `Lesson "${meta.titleAr}" created automatically and linked to ready video (${formatNumber(
+                meta.durationSeconds,
+              )} sec)`
+            : `تم إنشاء درس "${meta.titleAr}" تلقائياً وربطه بالفيديو الجاهز (${formatNumber(
+                meta.durationSeconds,
+              )} ثانية)`,
           'success',
         );
       } catch (err: any) {
-        pushToast(err?.message || 'تعذر إنشاء الدرس تلقائياً بعد رفع الفيديو', 'error');
+        pushToast(
+          err?.message ||
+            (isEn
+              ? 'Failed to auto-create lesson after video upload'
+              : 'تعذر إنشاء الدرس تلقائياً بعد رفع الفيديو'),
+          'error',
+        );
       }
     },
-    [courseId, ensureActiveSectionId, isFree, pushToast],
+    [courseId, ensureActiveSectionId, isFree, pushToast, isEn, formatNumber],
   );
 
   const handleToggleLessonFreePreview = async (lesson: any) => {
@@ -662,14 +832,23 @@ export function CourseWizardEditor({
         },
       );
       setCourse(updated);
+      const lessonTitle = pick(lesson, 'title').text || lesson.titleAr;
       pushToast(
         nextVal
-          ? `تم فتح الدرس "${lesson.titleAr}" كمعاينة مجانية للجميع`
-          : `تم قفل الدرس "${lesson.titleAr}" للمشتركين فقط`,
+          ? isEn
+            ? `Lesson "${lessonTitle}" unlocked as a free preview for everyone`
+            : `تم فتح الدرس "${lessonTitle}" كمعاينة مجانية للجميع`
+          : isEn
+          ? `Lesson "${lessonTitle}" locked for subscribers only`
+          : `تم قفل الدرس "${lessonTitle}" للمشتركين فقط`,
         'info',
       );
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث حالة المعاينة المجانية', 'error');
+      pushToast(
+        err?.message ||
+          (isEn ? 'Failed to update free preview status' : 'تعذر تحديث حالة المعاينة المجانية'),
+        'error',
+      );
     }
   };
 
@@ -689,13 +868,25 @@ export function CourseWizardEditor({
       setCourse(updated);
       const msg =
         bulkMode === 'LOCK_ALL'
-          ? 'تم قفل جميع الدروس للمشتركين فقط'
+          ? isEn
+            ? 'All lessons locked for subscribers only'
+            : 'تم قفل جميع الدروس للمشتركين فقط'
           : bulkMode === 'UNLOCK_FIRST_LESSON'
-          ? 'تم فتح أول درس فقط كمعاينة مجانية وقفل باقي الدروس'
+          ? isEn
+            ? 'First lesson unlocked as free preview and remaining lessons locked'
+            : 'تم فتح أول درس فقط كمعاينة مجانية وقفل باقي الدروس'
+          : isEn
+          ? 'All lessons unlocked as free preview'
           : 'تم فتح جميع الدروس كمعاينة مجانية';
       pushToast(msg, 'success');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تطبيق التعديل الجماعي لإتاحة الدروس', 'error');
+      pushToast(
+        err?.message ||
+          (isEn
+            ? 'Failed to apply bulk lesson availability update'
+            : 'تعذر تطبيق التعديل الجماعي لإتاحة الدروس'),
+        'error',
+      );
     } finally {
       setBulkBusy(false);
     }
@@ -724,7 +915,10 @@ export function CourseWizardEditor({
       );
       setCourse(updated);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إعادة ترتيب الدروس', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Failed to reorder lessons' : 'تعذر إعادة ترتيب الدروس'),
+        'error',
+      );
     }
   };
 
@@ -751,7 +945,10 @@ export function CourseWizardEditor({
       );
       setCourse(updated);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ ترتيب الدروس', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Failed to save lesson order' : 'تعذر حفظ ترتيب الدروس'),
+        'error',
+      );
     }
   };
 
@@ -763,9 +960,9 @@ export function CourseWizardEditor({
         { method: 'DELETE' },
       );
       setCourse(updated);
-      pushToast('تم حذف الدرس', 'info');
+      pushToast(isEn ? 'Lesson deleted' : 'تم حذف الدرس', 'info');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حذف الدرس', 'error');
+      pushToast(err?.message || (isEn ? 'Failed to delete lesson' : 'تعذر حذف الدرس'), 'error');
     }
   };
 
@@ -777,9 +974,9 @@ export function CourseWizardEditor({
         { method: 'DELETE' },
       );
       setCourse(updated);
-      pushToast('تم حذف القسم', 'info');
+      pushToast(isEn ? 'Section deleted' : 'تم حذف القسم', 'info');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حذف القسم', 'error');
+      pushToast(err?.message || (isEn ? 'Failed to delete section' : 'تعذر حذف القسم'), 'error');
     }
   };
 
@@ -789,25 +986,41 @@ export function CourseWizardEditor({
     setAttBusy(true);
     try {
       const csrf = await ensureCsrfToken();
-      const fd = new FormData();
-      fd.append('titleAr', attTitle.trim());
-      fd.append('file', attFile);
       const res = await fetch(
-        `${API_BASE_URL}/instructor/courses/${courseId}/lessons/${attachmentDrawerLesson.id}/attachments/upload`,
+        `${API_BASE_URL}/instructor/lessons/${encodeURIComponent(attachmentDrawerLesson.id)}/attachments`,
         {
           method: 'POST',
           credentials: 'include',
-          headers: { ...(csrf ? { 'X-CSRF-Token': csrf } : {}) },
-          body: fd,
+          headers: {
+            'Content-Type': attFile.type || 'application/octet-stream',
+            'X-File-Name': encodeURIComponent(attFile.name),
+            'X-Title-Ar': encodeURIComponent(attTitle.trim()),
+            ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
+          },
+          body: attFile,
         },
       );
-      if (!res.ok) throw new Error('تعذر رفع المرفق');
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => null);
+        throw new Error(
+          errBody?.message ||
+            errBody?.error?.message ||
+            (isEn ? 'Failed to upload attachment' : 'تعذر رفع المرفق'),
+        );
+      }
       setAttTitle('');
       setAttFile(null);
+      setAttachmentDrawerLesson(null);
       await loadWizardData(courseId);
-      pushToast('تم رفع المرفق وربطه بالدرس', 'success');
+      pushToast(
+        isEn ? 'Attachment uploaded and linked to lesson' : 'تم رفع المرفق وربطه بالدرس',
+        'success',
+      );
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر رفع المرفق', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Failed to upload attachment' : 'تعذر رفع المرفق'),
+        'error',
+      );
     } finally {
       setAttBusy(false);
     }
@@ -848,6 +1061,7 @@ export function CourseWizardEditor({
           titleAr: l.titleAr,
           type: l.type,
           videoAssetId: l.videoAssetId,
+          quizId: l.quizId,
           isFreePreview: Boolean(l.isFreePreview),
           attachments: l.attachments ?? [],
         })),
@@ -899,7 +1113,9 @@ export function CourseWizardEditor({
 
       if (!completeness.readyToPublish) {
         pushToast(
-          'يرجى استكمال المتطلبات الناقصة الموضحة في قائمة المراجعة قبل النشر.',
+          isEn
+            ? 'Please complete the missing requirements shown in the checklist before publishing.'
+            : 'يرجى استكمال المتطلبات الناقصة الموضحة في قائمة المراجعة قبل النشر.',
           'error',
         );
         setPublishingBusy(false);
@@ -910,19 +1126,33 @@ export function CourseWizardEditor({
         const res = await apiFetch<any>(`/admin/courses/${activeId}/publish`, {
           method: 'POST',
         });
-        pushToast('تم اعتماد ونشر الكورس مباشرة في الأكاديمية!', 'success');
+        pushToast(
+          isEn
+            ? 'Course approved and published directly to the academy!'
+            : 'تم اعتماد ونشر الكورس مباشرة في الأكاديمية!',
+          'success',
+        );
         await loadWizardData(activeId);
         onCoursePublishedOrSubmitted?.(res);
       } else {
         const res = await apiFetch<any>(`/instructor/courses/${activeId}/submit`, {
           method: 'POST',
         });
-        pushToast('تم إرسال الكورس إلى الإدارة للمراجعة والاعتماد بنجاح', 'success');
+        pushToast(
+          isEn
+            ? 'Course submitted to administration for review and approval'
+            : 'تم إرسال الكورس إلى الإدارة للمراجعة والاعتماد بنجاح',
+          'success',
+        );
         await loadWizardData(activeId);
         onCoursePublishedOrSubmitted?.(res);
       }
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إتمام عملية النشر أو الإرسال', 'error');
+      pushToast(
+        err?.message ||
+          (isEn ? 'Failed to complete publish or submission' : 'تعذر إتمام عملية النشر أو الإرسال'),
+        'error',
+      );
     } finally {
       setPublishingBusy(false);
     }
@@ -943,7 +1173,7 @@ export function CourseWizardEditor({
       <Card className="p-8 text-center">
         <Loader2 className="mx-auto h-7 w-7 animate-spin text-indigo-400" />
         <p className="mt-2 text-sm font-semibold text-slate-300">
-          جارٍ تحميل معالج إعداد الكورس...
+          {isEn ? 'Loading course setup wizard...' : 'جارٍ تحميل معالج إعداد الكورس...'}
         </p>
       </Card>
     );
@@ -953,10 +1183,26 @@ export function CourseWizardEditor({
   const lockedLessonsCount = Math.max(0, allLessons.length - freeLessonsCount);
 
   const STEPS: Array<{ num: WizardStepNumber; title: string; subtitle: string }> = [
-    { num: 1, title: '1. معلومات الكورس', subtitle: 'العنوان والوصف والتصنيف' },
-    { num: 2, title: '2. واجهة الكورس', subtitle: 'الغلاف والفيديو التعريفي' },
-    { num: 3, title: '3. المحتوى والدروس', subtitle: 'الأقسام والفيديوهات والمعاينة' },
-    { num: 4, title: '4. السعر والمراجعة', subtitle: 'التسعير والمعاينة والنشر' },
+    {
+      num: 1,
+      title: isEn ? '1. Course Info' : '1. معلومات الكورس',
+      subtitle: isEn ? 'Title, description & category' : 'العنوان والوصف والتصنيف',
+    },
+    {
+      num: 2,
+      title: isEn ? '2. Presentation' : '2. واجهة الكورس',
+      subtitle: isEn ? 'Cover image & intro video' : 'الغلاف والفيديو التعريفي',
+    },
+    {
+      num: 3,
+      title: isEn ? '3. Curriculum & Lessons' : '3. المحتوى والدروس',
+      subtitle: isEn ? 'Sections, videos & previews' : 'الأقسام والفيديوهات والمعاينة',
+    },
+    {
+      num: 4,
+      title: isEn ? '4. Pricing & Review' : '4. السعر والمراجعة',
+      subtitle: isEn ? 'Pricing, preview & publish' : 'التسعير والمعاينة والنشر',
+    },
   ];
 
   return (
@@ -967,7 +1213,13 @@ export function CourseWizardEditor({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="purple">
-                {mode === 'admin' ? 'معالج الكورسات (المدير)' : 'معالج الكورسات (المدرب)'}
+                {mode === 'admin'
+                  ? isEn
+                    ? 'Course Wizard (Admin)'
+                    : 'معالج الكورسات (المدير)'
+                  : isEn
+                  ? 'Course Wizard (Instructor)'
+                  : 'معالج الكورسات (المدرب)'}
               </Badge>
               {course?.status && (
                 <Badge
@@ -981,19 +1233,27 @@ export function CourseWizardEditor({
                   }
                 >
                   {course.status === 'PUBLISHED'
-                    ? 'منشور'
+                    ? isEn
+                      ? 'Published'
+                      : 'منشور'
                     : course.status === 'IN_REVIEW' ||
                       course?.draftVersion?.status === 'SUBMITTED_FOR_REVIEW'
-                    ? 'قيد المراجعة الإدارية'
+                    ? isEn
+                      ? 'Under Admin Review'
+                      : 'قيد المراجعة الإدارية'
+                    : isEn
+                    ? 'Draft'
                     : 'مسودة'}
                 </Badge>
               )}
               <span className="text-xs font-semibold text-slate-400 tabular-nums">
-                نسبة الاكتمال: {formatNumber(completeness.completionPercent)}%
+                {isEn ? 'Completion:' : 'نسبة الاكتمال:'}{' '}
+                {formatNumber(completeness.completionPercent)}%
               </span>
             </div>
             <h2 className="mt-1 text-lg sm:text-xl font-extrabold text-slate-100">
-              {titleAr.trim() || 'إنشاء كورس جديد خطوة بخطوة'}
+              {titleAr.trim() ||
+                (isEn ? 'Create a New Course Step by Step' : 'إنشاء كورس جديد خطوة بخطوة')}
             </h2>
           </div>
 
@@ -1006,14 +1266,17 @@ export function CourseWizardEditor({
               {autoSaveState === 'SAVING' && (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-400" />
-                  <span className="text-indigo-300">جارٍ الحفظ...</span>
+                  <span className="text-indigo-300">
+                    {isEn ? 'Saving...' : 'جارٍ الحفظ...'}
+                  </span>
                 </>
               )}
               {autoSaveState === 'SAVED' && (
                 <>
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
                   <span className="text-emerald-300">
-                    تم الحفظ {lastSavedAt ? `(${lastSavedAt})` : ''}
+                    {isEn ? 'Saved' : 'تم الحفظ'}{' '}
+                    {lastSavedAt ? `(${formatTime(lastSavedAt)})` : ''}
                   </span>
                 </>
               )}
@@ -1024,11 +1287,13 @@ export function CourseWizardEditor({
                   className="inline-flex items-center gap-1 text-rose-400 hover:underline"
                 >
                   <AlertTriangle className="h-3.5 w-3.5" />
-                  <span>تعذر الحفظ — إعادة المحاولة</span>
+                  <span>{isEn ? 'Save failed — Retry' : 'تعذر الحفظ — إعادة المحاولة'}</span>
                 </button>
               )}
               {autoSaveState === 'IDLE' && (
-                <span className="text-slate-400">حفظ تلقائي للمسودة</span>
+                <span className="text-slate-400">
+                  {isEn ? 'Auto-save enabled' : 'حفظ تلقائي للمسودة'}
+                </span>
               )}
             </div>
 
@@ -1041,12 +1306,12 @@ export function CourseWizardEditor({
               onClick={() => void performServerSave()}
             >
               <Save className="h-3.5 w-3.5" />
-              حفظ المسودة الآن
+              {isEn ? 'Save Draft Now' : 'حفظ المسودة الآن'}
             </Button>
 
             {onClose && (
               <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-                إغلاق
+                {isEn ? 'Close' : 'إغلاق'}
               </Button>
             )}
           </div>
@@ -1055,7 +1320,7 @@ export function CourseWizardEditor({
         {/* 4-Step Stepper Navigation */}
         <div
           role="tablist"
-          aria-label="خطوات إعداد الكورس"
+          aria-label={isEn ? 'Course setup steps' : 'خطوات إعداد الكورس'}
           className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4"
         >
           {STEPS.map((s) => {
@@ -1071,10 +1336,10 @@ export function CourseWizardEditor({
                 aria-selected={isActive}
                 data-testid={`wizard-step-tab-${s.num}`}
                 onClick={() => void handleNextStep(s.num)}
-                className={`flex flex-col items-start rounded-xl border p-3 text-right transition-colors ${
+                className={`flex flex-col items-start rounded-xl border p-3 text-start transition-colors ${
                   isActive
-                    ? 'border-indigo-400 bg-indigo-950/80 text-white shadow-sm'
-                    : 'border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700 hover:bg-slate-900'
+                    ? 'border-[#5E22DC] bg-[#5E22DC] text-white shadow-sm'
+                    : 'border-bosla-line bg-[var(--bosla-surface-raised)] text-bosla-ink hover:border-[var(--bosla-accent)]'
                 }`}
               >
                 <div className="flex w-full items-center justify-between gap-1">
@@ -1083,7 +1348,13 @@ export function CourseWizardEditor({
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
                   ) : null}
                 </div>
-                <span className="mt-0.5 text-[11px] text-slate-400">{s.subtitle}</span>
+                <span
+                  className={`mt-0.5 text-[11px] ${
+                    isActive ? 'text-white/85' : 'text-bosla-muted'
+                  }`}
+                >
+                  {s.subtitle}
+                </span>
               </button>
             );
           })}
@@ -1095,19 +1366,25 @@ export function CourseWizardEditor({
         <Card className="p-6 space-y-5" data-testid="wizard-step-1-panel">
           <div className="border-b border-slate-800 pb-3">
             <h3 className="text-base font-extrabold text-slate-100">
-              الخطوة 1: المعلومات الأساسية للكورس
+              {isEn ? 'Step 1: Basic Course Information' : 'الخطوة 1: المعلومات الأساسية للكورس'}
             </h3>
             <p className="text-xs text-slate-400">
-              أدخل العنوان والوصف والتصنيف فقط للبدء. الحقول الإضافية المتقدمة اختيارية ومطوية لتسهيل الإعداد.
+              {isEn
+                ? 'Enter the title, description, and category to get started. Advanced optional fields are collapsed below for a streamlined setup.'
+                : 'أدخل العنوان والوصف والتصنيف فقط للبدء. الحقول الإضافية المتقدمة اختيارية ومطوية لتسهيل الإعداد.'}
             </p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Field
-                label="عنوان الكورس بالعربية *"
+                label={isEn ? 'Course Title (Arabic) *' : 'عنوان الكورس بالعربية *'}
                 error={fieldErrors.titleAr}
-                hint="مثال: الأمن الحيوي المتقدم في مزارع الدواجن التجارية"
+                hint={
+                  isEn
+                    ? 'Example: Advanced Biosecurity in Commercial Poultry Farms'
+                    : 'مثال: الأمن الحيوي المتقدم في مزارع الدواجن التجارية'
+                }
               >
                 <input
                   id="wizard-field-titleAr"
@@ -1117,13 +1394,17 @@ export function CourseWizardEditor({
                     setTitleAr(e.target.value);
                     markDirty();
                   }}
-                  placeholder="أدخل عنواناً واضحاً يصف موضوع الكورس..."
+                  placeholder={
+                    isEn
+                      ? 'Enter a clear title describing the course topic...'
+                      : 'أدخل عنواناً واضحاً يصف موضوع الكورس...'
+                  }
                   className={inputClassName}
                 />
               </Field>
             </div>
 
-            <Field label="التصنيف العلمي *" error={fieldErrors.categoryId}>
+            <Field label={isEn ? 'Category *' : 'التصنيف العلمي *'} error={fieldErrors.categoryId}>
               <select
                 id="wizard-field-categoryId"
                 data-testid="wizard-select-category"
@@ -1136,13 +1417,13 @@ export function CourseWizardEditor({
               >
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.nameAr}
+                    {pick(c, 'name').text || c.nameAr}
                   </option>
                 ))}
               </select>
             </Field>
 
-            <Field label="المستوى العلمي *">
+            <Field label={isEn ? 'Difficulty Level *' : 'المستوى العلمي *'}>
               <select
                 data-testid="wizard-select-difficulty"
                 value={difficulty}
@@ -1152,15 +1433,18 @@ export function CourseWizardEditor({
                 }}
                 className={selectClassName}
               >
-                <option value="BEGINNER">مبتدئ</option>
-                <option value="INTERMEDIATE">متوسط</option>
-                <option value="ADVANCED">متقدم</option>
+                <option value="BEGINNER">{isEn ? 'Beginner' : 'مبتدئ'}</option>
+                <option value="INTERMEDIATE">{isEn ? 'Intermediate' : 'متوسط'}</option>
+                <option value="ADVANCED">{isEn ? 'Advanced' : 'متقدم'}</option>
               </select>
             </Field>
 
             {mode === 'admin' && instructors.length > 0 && (
               <div className="sm:col-span-2">
-                <Field label="المدرب المسؤول عن الكورس *" error={fieldErrors.instructorId}>
+                <Field
+                  label={isEn ? 'Assigned Instructor *' : 'المدرب المسؤول عن الكورس *'}
+                  error={fieldErrors.instructorId}
+                >
                   <select
                     data-testid="wizard-select-instructor"
                     value={instructorId}
@@ -1172,7 +1456,11 @@ export function CourseWizardEditor({
                   >
                     {instructors.map((inst) => (
                       <option key={inst.id} value={inst.id}>
-                        {inst.fullName} ({inst.email || inst.headlineAr || 'مدرب'})
+                        {inst.fullName} (
+                        {inst.email ||
+                          pick(inst, 'headline').text ||
+                          (isEn ? 'Instructor' : 'مدرب')}
+                        )
                       </option>
                     ))}
                   </select>
@@ -1182,9 +1470,13 @@ export function CourseWizardEditor({
 
             <div className="sm:col-span-2">
               <Field
-                label="الوصف الكامل للكورس *"
+                label={isEn ? 'Full Course Description *' : 'الوصف الكامل للكورس *'}
                 error={fieldErrors.descriptionAr}
-                hint="اشرح بإيجاز ما سيتعلمه الدارس وكيف سيطبقه عملياً (20 حرفاً على الأقل)."
+                hint={
+                  isEn
+                    ? 'Briefly explain what learners will learn and how they will apply it in practice (at least 20 characters).'
+                    : 'اشرح بإيجاز ما سيتعلمه الدارس وكيف سيطبقه عملياً (20 حرفاً على الأقل).'
+                }
               >
                 <textarea
                   id="wizard-field-descriptionAr"
@@ -1195,7 +1487,7 @@ export function CourseWizardEditor({
                     setDescriptionAr(e.target.value);
                     markDirty();
                   }}
-                  placeholder="يتناول هذا الكورس..."
+                  placeholder={isEn ? 'This course covers...' : 'يتناول هذا الكورس...'}
                   className={textareaClassName}
                 />
               </Field>
@@ -1205,26 +1497,47 @@ export function CourseWizardEditor({
           {/* Progressive Disclosure for Advanced Optional Settings */}
           <details className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4">
             <summary className="cursor-pointer text-xs font-extrabold text-indigo-300">
-              إعدادات متقدمة اختيارية (العنوان الفرعي، الرابط المخصص، مخرجات التعلم، نظام الشهادة)
+              {isEn
+                ? 'Optional Advanced Settings (Subtitle, Custom Slug, Learning Outcomes, Certificate Mode)'
+                : 'إعدادات متقدمة اختيارية (العنوان الفرعي، الرابط المخصص، مخرجات التعلم، نظام الشهادة)'}
             </summary>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Field label="العنوان الفرعي المختصر (اختياري)">
+              <Field
+                label={
+                  isEn
+                    ? 'Short Subtitle (Optional)'
+                    : 'العنوان الفرعي المختصر (اختياري)'
+                }
+              >
                 <input
                   value={subtitleAr}
                   onChange={(e) => {
                     setSubtitleAr(e.target.value);
                     markDirty();
                   }}
-                  placeholder="دليل تطبيقي للمهندسين والأطباء البيطريين"
+                  placeholder={
+                    isEn
+                      ? 'A practical guide for engineers and veterinarians'
+                      : 'دليل تطبيقي للمهندسين والأطباء البيطريين'
+                  }
                   className={inputClassName}
                 />
               </Field>
 
               <Field
-                label="الرابط المخصص Slug (اختياري — يُولّد تلقائياً عند تركه فارغاً)"
-                hint="أحرف إنجليزية صغيرة وأرقام وشرطات فقط (مثال: poultry-biosecurity)"
+                label={
+                  isEn
+                    ? 'Custom Slug (Optional — auto-generated if left empty)'
+                    : 'الرابط المخصص Slug (اختياري — يُولّد تلقائياً عند تركه فارغاً)'
+                }
+                hint={
+                  isEn
+                    ? 'Lowercase English letters, numbers, and hyphens only (e.g. poultry-biosecurity)'
+                    : 'أحرف إنجليزية صغيرة وأرقام وشرطات فقط (مثال: poultry-biosecurity)'
+                }
               >
                 <input
+                  data-testid="wizard-input-slug"
                   dir="ltr"
                   value={slug}
                   onChange={(e) => {
@@ -1237,7 +1550,13 @@ export function CourseWizardEditor({
               </Field>
 
               <div className="sm:col-span-2">
-                <Field label="نظام إصدار الشهادة عند إتمام الكورس">
+                <Field
+                  label={
+                    isEn
+                      ? 'Certificate Issuance Mode'
+                      : 'نظام إصدار الشهادة عند إتمام الكورس'
+                  }
+                >
                   <select
                     value={certificateMode}
                     onChange={(e) => {
@@ -1247,16 +1566,26 @@ export function CourseWizardEditor({
                     className={selectClassName}
                   >
                     <option value="AUTOMATIC_ON_COMPLETION">
-                      شهادة إتمام تلقائية فور إنهاء الدروس والاختبارات
+                      {isEn
+                        ? 'Automatic completion certificate upon finishing lessons and quizzes'
+                        : 'شهادة إتمام تلقائية فور إنهاء الدروس والاختبارات'}
                     </option>
                     <option value="COMPETENCY_REQUEST_REQUIRED">
-                      شهادة كفاءة مهنية (تتطلب مراجعة واعتماد الإدارة/المدرب)
+                      {isEn
+                        ? 'Professional competency certificate (requires admin/instructor review and approval)'
+                        : 'شهادة كفاءة مهنية (تتطلب مراجعة واعتماد الإدارة/المدرب)'}
                     </option>
                   </select>
                 </Field>
               </div>
 
-              <Field label="مخرجات التعلم (سطر لكل مهارة يكتسبها الدارس — اختياري)">
+              <Field
+                label={
+                  isEn
+                    ? 'Learning Outcomes (one skill per line — optional)'
+                    : 'مخرجات التعلم (سطر لكل مهارة يكتسبها الدارس — اختياري)'
+                }
+              >
                 <textarea
                   rows={3}
                   value={objectivesText}
@@ -1264,12 +1593,22 @@ export function CourseWizardEditor({
                     setObjectivesText(e.target.value);
                     markDirty();
                   }}
-                  placeholder="تصميم خطة تطهير العنابر&#10;إدارة التحصينات الميدانية"
+                  placeholder={
+                    isEn
+                      ? 'Design a poultry house disinfection plan\nManage field vaccination schedules'
+                      : 'تصميم خطة تطهير العنابر\nإدارة التحصينات الميدانية'
+                  }
                   className={textareaClassName}
                 />
               </Field>
 
-              <Field label="متطلبات سابقة لحضور الكورس (سطر لكل متطلب — اختياري)">
+              <Field
+                label={
+                  isEn
+                    ? 'Prerequisites (one requirement per line — optional)'
+                    : 'متطلبات سابقة لحضور الكورس (سطر لكل متطلب — اختياري)'
+                }
+              >
                 <textarea
                   rows={3}
                   value={requirementsText}
@@ -1277,7 +1616,9 @@ export function CourseWizardEditor({
                     setRequirementsText(e.target.value);
                     markDirty();
                   }}
-                  placeholder="أساسيات الإنتاج الحيواني"
+                  placeholder={
+                    isEn ? 'Fundamentals of animal production' : 'أساسيات الإنتاج الحيواني'
+                  }
                   className={textareaClassName}
                 />
               </Field>
@@ -1292,8 +1633,14 @@ export function CourseWizardEditor({
               disabled={creatingDraft}
               onClick={() => void handleNextStep(2)}
             >
-              <span>حفظ والمتابعة إلى واجهة الكورس</span>
-              <ChevronLeft className="h-4 w-4" />
+              <span>
+                {isEn ? 'Save & Continue to Presentation' : 'حفظ والمتابعة إلى واجهة الكورس'}
+              </span>
+              {isEn ? (
+                <ChevronRight className="h-4 w-4" />
+              ) : (
+                <ChevronLeft className="h-4 w-4" />
+              )}
             </Button>
           </div>
         </Card>
@@ -1304,10 +1651,14 @@ export function CourseWizardEditor({
         <Card className="p-6 space-y-6" data-testid="wizard-step-2-panel">
           <div className="border-b border-slate-800 pb-3">
             <h3 className="text-base font-extrabold text-slate-100">
-              الخطوة 2: واجهة الكورس (صورة الغلاف والفيديو التعريفي)
+              {isEn
+                ? 'Step 2: Course Presentation (Cover Image & Intro Video)'
+                : 'الخطوة 2: واجهة الكورس (صورة الغلاف والفيديو التعريفي)'}
             </h3>
             <p className="text-xs text-slate-400">
-              ارفع صورة غلاف الكورس مع معاينة فورية لبطاقة الكورس، وحدد الفيديو التعريفي للكورس بشكل منفصل عن فيديوهات الدروس.
+              {isEn
+                ? 'Upload your course cover image with a live card preview, and set the course intro video separately from lesson videos.'
+                : 'ارفع صورة غلاف الكورس مع معاينة فورية لبطاقة الكورس، وحدد الفيديو التعريفي للكورس بشكل منفصل عن فيديوهات الدروس.'}
             </p>
           </div>
 
@@ -1318,11 +1669,15 @@ export function CourseWizardEditor({
                 <div className="flex items-center gap-2.5">
                   <ImageIcon className="h-5 w-5 text-indigo-400" />
                   <h4 className="text-sm font-extrabold text-slate-100">
-                    صورة غلاف الكورس وصورة البطاقة *
+                    {isEn
+                      ? 'Course Cover & Card Thumbnail *'
+                      : 'صورة غلاف الكورس وصورة البطاقة *'}
                   </h4>
                 </div>
                 <p className="text-xs text-slate-400">
-                  اسحب الصورة وأفلتها هنا أو اختر ملف صورة (PNG / JPG / WebP — يفضل نسبة 16:9).
+                  {isEn
+                    ? 'Drag and drop an image here or choose an image file (PNG / JPG / WebP — 16:9 ratio recommended).'
+                    : 'اسحب الصورة وأفلتها هنا أو اختر ملف صورة (PNG / JPG / WebP — يفضل نسبة 16:9).'}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -1330,9 +1685,15 @@ export function CourseWizardEditor({
                     <Upload className="h-3.5 w-3.5" />
                     <span>
                       {coverUploading
-                        ? 'جارٍ رفع الصورة...'
+                        ? isEn
+                          ? 'Uploading image...'
+                          : 'جارٍ رفع الصورة...'
                         : thumbnailUrl
-                        ? 'استبدال صورة الغلاف'
+                        ? isEn
+                          ? 'Replace Cover Image'
+                          : 'استبدال صورة الغلاف'
+                        : isEn
+                        ? 'Upload Cover Image'
                         : 'رفع صورة الغلاف من جهازك'}
                     </span>
                     <input
@@ -1356,12 +1717,18 @@ export function CourseWizardEditor({
                       }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      حذف الصورة
+                      {isEn ? 'Remove Image' : 'حذف الصورة'}
                     </Button>
                   )}
                 </div>
 
-                <Field label="أو أدخل رابط صورة الغلاف مباشرة">
+                <Field
+                  label={
+                    isEn
+                      ? 'Or enter cover image URL directly'
+                      : 'أو أدخل رابط صورة الغلاف مباشرة'
+                  }
+                >
                   <input
                     id="wizard-field-thumbnailUrl"
                     data-testid="wizard-input-thumbnail-url"
@@ -1381,7 +1748,11 @@ export function CourseWizardEditor({
                     <div className="aspect-[16/9] w-full max-w-sm overflow-hidden rounded-lg border border-slate-800 bg-[#0B1440]">
                       <img
                         src={thumbnailUrl}
-                        alt="معاينة نقطة ارتكاز غلاف الكورس"
+                        alt={
+                          isEn
+                            ? 'Course cover focal point preview'
+                            : 'معاينة نقطة ارتكاز غلاف الكورس'
+                        }
                         style={{ objectPosition: `${coverFocalX}% ${coverFocalY}%` }}
                         className={`h-full w-full ${
                           coverFitMode === 'CONTAIN' ? 'object-contain p-1.5' : 'object-cover'
@@ -1390,7 +1761,10 @@ export function CourseWizardEditor({
                     </div>
                     <div className="grid gap-3 sm:grid-cols-3 text-xs">
                       <label className="space-y-1 text-slate-300">
-                        <span>الارتكاز الأفقي ({coverFocalX}%)</span>
+                        <span>
+                          {isEn ? 'Horizontal Focus' : 'الارتكاز الأفقي'} (
+                          {formatNumber(coverFocalX)}%)
+                        </span>
                         <input
                           type="range"
                           min={0}
@@ -1404,7 +1778,10 @@ export function CourseWizardEditor({
                         />
                       </label>
                       <label className="space-y-1 text-slate-300">
-                        <span>الارتكاز الرأسي ({coverFocalY}%)</span>
+                        <span>
+                          {isEn ? 'Vertical Focus' : 'الارتكاز الرأسي'} (
+                          {formatNumber(coverFocalY)}%)
+                        </span>
                         <input
                           type="range"
                           min={0}
@@ -1418,7 +1795,7 @@ export function CourseWizardEditor({
                         />
                       </label>
                       <label className="space-y-1 text-slate-300">
-                        <span>نمط العرض بالبطاقة</span>
+                        <span>{isEn ? 'Card Fit Mode' : 'نمط العرض بالبطاقة'}</span>
                         <select
                           value={coverFitMode}
                           onChange={(e) => {
@@ -1427,8 +1804,12 @@ export function CourseWizardEditor({
                           }}
                           className={selectClassName}
                         >
-                          <option value="COVER">ملء الإطار مع القص الذكي</option>
-                          <option value="CONTAIN">إظهار الصورة كاملة دون قص</option>
+                          <option value="COVER">
+                            {isEn ? 'Fill frame (Smart crop)' : 'ملء الإطار مع القص الذكي'}
+                          </option>
+                          <option value="CONTAIN">
+                            {isEn ? 'Fit full image (No crop)' : 'إظهار الصورة كاملة دون قص'}
+                          </option>
                         </select>
                       </label>
                     </div>
@@ -1441,10 +1822,14 @@ export function CourseWizardEditor({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h4 className="text-sm font-extrabold text-slate-100">
-                      الفيديو التعريفي للكورس (Intro Video — اختياري ومنفصل عن الدروس)
+                      {isEn
+                        ? 'Course Intro Video (Optional — separate from lessons)'
+                        : 'الفيديو التعريفي للكورس (Intro Video — اختياري ومنفصل عن الدروس)'}
                     </h4>
                     <p className="text-xs text-slate-400">
-                      يظهر في صفحة تعريف الكورس للزوار قبل الاشتراك، ولا يُحتسب ضمن دروس الكورس المقفلة.
+                      {isEn
+                        ? 'Shown on the course landing page to visitors before subscribing, and not counted among locked course lessons.'
+                        : 'يظهر في صفحة تعريف الكورس للزوار قبل الاشتراك، ولا يُحتسب ضمن دروس الكورس المقفلة.'}
                     </p>
                   </div>
                   <Button
@@ -1454,7 +1839,13 @@ export function CourseWizardEditor({
                     onClick={() => setShowIntroUploader((v) => !v)}
                   >
                     <FileVideo className="h-3.5 w-3.5" />
-                    {showIntroUploader ? 'إخفاء رافع الفيديو التعريفي' : 'رفع فيديو تعريفي جديد'}
+                    {showIntroUploader
+                      ? isEn
+                        ? 'Hide Intro Uploader'
+                        : 'إخفاء رافع الفيديو التعريفي'
+                      : isEn
+                      ? 'Upload New Intro Video'
+                      : 'رفع فيديو تعريفي جديد'}
                   </Button>
                 </div>
 
@@ -1475,7 +1866,13 @@ export function CourseWizardEditor({
                 )}
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="اختر الفيديو التعريفي من مكتبة الفيديوهات الجاهزة">
+                  <Field
+                    label={
+                      isEn
+                        ? 'Select intro video from ready library'
+                        : 'اختر الفيديو التعريفي من مكتبة الفيديوهات الجاهزة'
+                    }
+                  >
                     <select
                       data-testid="wizard-select-intro-video"
                       value={introVideoAssetId}
@@ -1485,14 +1882,22 @@ export function CourseWizardEditor({
                       }}
                       className={selectClassName}
                     >
-                      <option value="">— بدون فيديو تعريفي منفصل —</option>
+                      <option value="">
+                        {isEn
+                          ? '— No separate intro video —'
+                          : '— بدون فيديو تعريفي منفصل —'}
+                      </option>
                       {videos.map((v) => (
                         <option key={v.id} value={v.id}>
-                          {v.titleAr} (
+                          {pick(v, 'title').text || v.titleAr} (
                           {v.status === 'READY'
-                            ? 'جاهز للتشغيل'
+                            ? isEn
+                              ? 'Ready for playback'
+                              : 'جاهز للتشغيل'
                             : v.status === 'PROCESSING'
-                            ? 'جارٍ التجهيز'
+                            ? isEn
+                              ? 'Processing'
+                              : 'جارٍ التجهيز'
                             : v.status}
                           )
                         </option>
@@ -1501,8 +1906,16 @@ export function CourseWizardEditor({
                   </Field>
 
                   <Field
-                    label="صورة شاشة البداية للفيديو التعريفي (Poster URL — اختياري)"
-                    hint="تظهر على مشغل الفيديو التعريفي قبل الضغط على تشغيل"
+                    label={
+                      isEn
+                        ? 'Intro Video Poster Image (Poster URL — optional)'
+                        : 'صورة شاشة البداية للفيديو التعريفي (Poster URL — اختياري)'
+                    }
+                    hint={
+                      isEn
+                        ? 'Displayed on the intro video player before clicking play'
+                        : 'تظهر على مشغل الفيديو التعريفي قبل الضغط على تشغيل'
+                    }
                   >
                     <input
                       dir="ltr"
@@ -1523,21 +1936,25 @@ export function CourseWizardEditor({
             <div className="lg:col-span-5">
               <div className="rounded-2xl border border-slate-800 bg-slate-950/80 p-4 space-y-3">
                 <span className="text-xs font-extrabold text-indigo-300">
-                  معاينة بطاقة الكورس في الموقع
+                  {isEn ? 'Live Course Card Preview' : 'معاينة بطاقة الكورس في الموقع'}
                 </span>
-                <div className="overflow-hidden rounded-2xl border border-indigo-500/20 bg-[#0B1440]">
+                <div className="bosla-preserve-dark overflow-hidden rounded-2xl border border-indigo-500/20 bg-[#0B1440]">
                   <div className="aspect-video w-full bg-slate-900 overflow-hidden">
                     {thumbnailUrl ? (
                       <img
                         src={thumbnailUrl}
-                        alt={titleAr || 'معاينة غلاف الكورس'}
+                        alt={
+                          titleAr || (isEn ? 'Course cover preview' : 'معاينة غلاف الكورس')
+                        }
                         className="h-full w-full object-cover"
                       />
                     ) : (
                       <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-slate-500">
                         <ImageIcon className="h-8 w-8" />
                         <span className="text-xs font-semibold">
-                          لم يتم اختيار صورة غلاف بعد
+                          {isEn
+                            ? 'No cover image selected yet'
+                            : 'لم يتم اختيار صورة غلاف بعد'}
                         </span>
                       </div>
                     )}
@@ -1545,17 +1962,27 @@ export function CourseWizardEditor({
                   <div className="p-4 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <Badge tone="info">
-                        {categories.find((c) => c.id === categoryId)?.nameAr || 'تصنيف الكورس'}
+                        {(() => {
+                          const cat = categories.find((c) => c.id === categoryId);
+                          return (
+                            (cat ? pick(cat, 'name').text || cat.nameAr : '') ||
+                            (isEn ? 'Course Category' : 'تصنيف الكورس')
+                          );
+                        })()}
                       </Badge>
                       <span className="text-xs font-bold text-indigo-300">
-                        {difficultyLabelAr(difficulty)}
+                        {difficultyLabelAr(difficulty, isEn ? 'en' : 'ar')}
                       </span>
                     </div>
                     <h4 className="text-base font-extrabold text-white line-clamp-2">
-                      {titleAr || 'عنوان الكورس سيظهر هنا'}
+                      {titleAr || (isEn ? 'Course title will appear here' : 'عنوان الكورس سيظهر هنا')}
                     </h4>
                     <p className="text-xs text-slate-300 line-clamp-2">
-                      {subtitleAr || descriptionAr || 'وصف الكورس المختصر سيظهر هنا للدارسين...'}
+                      {subtitleAr ||
+                        descriptionAr ||
+                        (isEn
+                          ? 'Short course description will appear here for learners...'
+                          : 'وصف الكورس المختصر سيظهر هنا للدارسين...')}
                     </p>
                   </div>
                 </div>
@@ -1569,8 +1996,12 @@ export function CourseWizardEditor({
               variant="secondary"
               onClick={() => void handleNextStep(1)}
             >
-              <ChevronRight className="h-4 w-4" />
-              <span>السابق: معلومات الكورس</span>
+              {isEn ? (
+                <ChevronLeft className="h-4 w-4" />
+              ) : (
+                <ChevronRight className="h-4 w-4" />
+              )}
+              <span>{isEn ? 'Previous: Course Info' : 'السابق: معلومات الكورس'}</span>
             </Button>
             <Button
               type="button"
@@ -1578,8 +2009,16 @@ export function CourseWizardEditor({
               data-testid="wizard-next-to-step-3"
               onClick={() => void handleNextStep(3)}
             >
-              <span>حفظ والمتابعة إلى المحتوى والدروس</span>
-              <ChevronLeft className="h-4 w-4" />
+              <span>
+                {isEn
+                  ? 'Save & Continue to Curriculum'
+                  : 'حفظ والمتابعة إلى المحتوى والدروس'}
+              </span>
+              {isEn ? (
+                <ChevronRight className="h-4 w-4" />
+              ) : (
+                <ChevronLeft className="h-4 w-4" />
+              )}
             </Button>
           </div>
         </Card>
@@ -1592,10 +2031,14 @@ export function CourseWizardEditor({
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-extrabold text-slate-100">
-                  الخطوة 3: المحتوى والدروس وإعدادات المعاينة المجانية
+                  {isEn
+                    ? 'Step 3: Curriculum, Lessons & Free Preview Settings'
+                    : 'الخطوة 3: المحتوى والدروس وإعدادات المعاينة المجانية'}
                 </h3>
                 <p className="text-xs text-slate-400">
-                  أضف الأقسام والدروس في نفس الشاشة، أو ارفع عدة فيديوهات دفعة واحدة لإنشاء مسودات الدروس تلقائياً. جميع الدروس مقفلة افتراضياً ما لم تحددها كمعاينة مجانية.
+                  {isEn
+                    ? 'Add sections and lessons directly on this screen, or batch-upload multiple videos to auto-create draft lessons. All lessons are locked by default unless marked as free preview.'
+                    : 'أضف الأقسام والدروس في نفس الشاشة، أو ارفع عدة فيديوهات دفعة واحدة لإنشاء مسودات الدروس تلقائياً. جميع الدروس مقفلة افتراضياً ما لم تحددها كمعاينة مجانية.'}
                 </p>
               </div>
               <Button
@@ -1607,7 +2050,11 @@ export function CourseWizardEditor({
               >
                 <FileVideo className="h-4 w-4" />
                 {showBatchUploader
-                  ? 'إخفاء رافع الفيديوهات المتعددة'
+                  ? isEn
+                    ? 'Hide Batch Video Uploader'
+                    : 'إخفاء رافع الفيديوهات المتعددة'
+                  : isEn
+                  ? 'Batch Upload Videos to Auto-Create Lessons'
                   : 'رفع فيديوهات دفعة واحدة لإنشاء دروس تلقائياً'}
               </Button>
             </div>
@@ -1626,14 +2073,20 @@ export function CourseWizardEditor({
                 className="lg:col-span-4 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-3"
               >
                 <h4 className="text-xs font-extrabold text-indigo-300">
-                  أ. إضافة قسم / محور جديد (اختياري للكورسات البسيطة)
+                  {isEn
+                    ? 'A. Add New Section / Module (Optional for simple courses)'
+                    : 'أ. إضافة قسم / محور جديد (اختياري للكورسات البسيطة)'}
                 </h4>
-                <Field label="عنوان القسم بالعربية">
+                <Field label={isEn ? 'Section Title (Arabic)' : 'عنوان القسم بالعربية'}>
                   <input
                     data-testid="wizard-new-section-title"
                     value={newSectionTitle}
                     onChange={(e) => setNewSectionTitle(e.target.value)}
-                    placeholder="مثال: المحور الأول — أساسيات التشخيص"
+                    placeholder={
+                      isEn
+                        ? 'e.g. Module 1 — Diagnostic Fundamentals'
+                        : 'مثال: المحور الأول — أساسيات التشخيص'
+                    }
                     className={inputClassName}
                   />
                 </Field>
@@ -1644,7 +2097,7 @@ export function CourseWizardEditor({
                   data-testid="wizard-add-section-btn"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  إضافة القسم
+                  {isEn ? 'Add Section' : 'إضافة القسم'}
                 </Button>
               </form>
 
@@ -1653,11 +2106,13 @@ export function CourseWizardEditor({
                 className="lg:col-span-8 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-3"
               >
                 <h4 className="text-xs font-extrabold text-indigo-300">
-                  ب. إضافة درس جديد مباشرة (ينشئ قسماً افتراضياً تلقائياً إذا لم تضف قسماً)
+                  {isEn
+                    ? 'B. Add New Lesson Directly (Auto-creates a default section if none exists)'
+                    : 'ب. إضافة درس جديد مباشرة (ينشئ قسماً افتراضياً تلقائياً إذا لم تضف قسماً)'}
                 </h4>
                 <div className="grid gap-3 sm:grid-cols-3">
                   {sections.length > 0 && (
-                    <Field label="القسم">
+                    <Field label={isEn ? 'Section' : 'القسم'}>
                       <select
                         value={activeSectionIdForLesson || sections[0]?.id || ''}
                         onChange={(e) => setActiveSectionIdForLesson(e.target.value)}
@@ -1665,7 +2120,7 @@ export function CourseWizardEditor({
                       >
                         {sections.map((s: any, idx: number) => (
                           <option key={s.id} value={s.id}>
-                            {idx + 1}. {s.titleAr}
+                            {formatNumber(idx + 1)}. {pick(s, 'title').text || s.titleAr}
                           </option>
                         ))}
                       </select>
@@ -1673,45 +2128,124 @@ export function CourseWizardEditor({
                   )}
 
                   <div className={sections.length > 0 ? 'sm:col-span-2' : 'sm:col-span-3'}>
-                    <Field label="عنوان الدرس بالعربية *">
+                    <Field label={isEn ? 'Lesson Title (Arabic) *' : 'عنوان الدرس بالعربية *'}>
                       <input
                         data-testid="wizard-new-lesson-title"
                         value={newLessonTitle}
                         onChange={(e) => setNewLessonTitle(e.target.value)}
-                        placeholder="مثال: بروتوكول استقبال الكتاكيت في اليوم الأول"
+                        placeholder={
+                          isEn
+                            ? 'e.g. Day-Old Chick Receiving Protocol'
+                            : 'مثال: بروتوكول استقبال الكتاكيت في اليوم الأول'
+                        }
                         className={inputClassName}
                       />
                     </Field>
                   </div>
 
-                  <Field label="نوع الدرس">
+                  <Field label={isEn ? 'Lesson Type' : 'نوع الدرس'}>
                     <select
+                      data-testid="wizard-new-lesson-type"
                       value={newLessonType}
-                      onChange={(e) => setNewLessonType(e.target.value as any)}
+                      onChange={(e) => {
+                        const val = e.target.value as 'VIDEO' | 'ARTICLE' | 'QUIZ';
+                        setNewLessonType(val);
+                        if (val === 'QUIZ' && quizzes.length === 0) {
+                          setShowInlineQuizCreator(true);
+                        }
+                      }}
                       className={selectClassName}
                     >
-                      <option value="VIDEO">درس فيديو</option>
-                      <option value="ARTICLE">درس نصي / قراءة</option>
+                      <option value="VIDEO">{isEn ? 'Video Lesson' : 'درس فيديو'}</option>
+                      <option value="ARTICLE">
+                        {isEn ? 'Text / Reading Lesson' : 'درس نصي / قراءة'}
+                      </option>
+                      <option value="QUIZ">
+                        {isEn ? 'Assessment Quiz' : 'اختبار تقييمي (Quiz)'}
+                      </option>
                     </select>
                   </Field>
 
-                  <Field label="ربط بفيديو من المكتبة">
-                    <select
-                      data-testid="wizard-new-lesson-video"
-                      value={newLessonVideoId}
-                      onChange={(e) => setNewLessonVideoId(e.target.value)}
-                      className={selectClassName}
-                    >
-                      <option value="">— اختر فيديو (أو ارفعه أعلاه) —</option>
-                      {videos.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.titleAr} ({v.status === 'READY' ? 'جاهز للتشغيل' : 'جارٍ التجهيز'})
+                  {newLessonType === 'VIDEO' && (
+                    <Field label={isEn ? 'Link to Library Video' : 'ربط بفيديو من المكتبة'}>
+                      <select
+                        data-testid="wizard-new-lesson-video"
+                        value={newLessonVideoId}
+                        onChange={(e) => setNewLessonVideoId(e.target.value)}
+                        className={selectClassName}
+                      >
+                        <option value="">
+                          {isEn
+                            ? '— Select video (or upload above) —'
+                            : '— اختر فيديو (أو ارفعه أعلاه) —'}
                         </option>
-                      ))}
-                    </select>
-                  </Field>
+                        {videos.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {pick(v, 'title').text || v.titleAr} (
+                            {v.status === 'READY'
+                              ? isEn
+                                ? 'Ready for playback'
+                                : 'جاهز للتشغيل'
+                              : isEn
+                              ? 'Processing'
+                              : 'جارٍ التجهيز'}
+                            )
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  )}
 
-                  <Field label="المدة التقديرية (دقائق)">
+                  {newLessonType === 'QUIZ' && (
+                    <div className="sm:col-span-2 space-y-2">
+                      <Field
+                        label={
+                          isEn ? 'Select Assessment Quiz *' : 'اختر الاختبار التقييمي *'
+                        }
+                      >
+                        <div className="flex flex-wrap gap-2">
+                          <select
+                            data-testid="wizard-new-lesson-quiz"
+                            value={newLessonQuizId}
+                            onChange={(e) => setNewLessonQuizId(e.target.value)}
+                            className={`${selectClassName} flex-1 min-w-[200px]`}
+                          >
+                            <option value="">
+                              {isEn ? '— Select a quiz —' : '— اختر اختباراً —'}
+                            </option>
+                            {quizzes.map((q) => (
+                              <option key={q.id} value={q.id}>
+                                {pick(q, 'title').text || q.titleAr} (
+                                {formatNumber(q.passingScorePercent)}%)
+                              </option>
+                            ))}
+                          </select>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            data-testid="wizard-open-quiz-creator-btn"
+                            onClick={() => setShowInlineQuizCreator((v) => !v)}
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            {showInlineQuizCreator
+                              ? isEn
+                                ? 'Close Quiz Builder'
+                                : 'إغلاق منشئ الاختبار'
+                              : isEn
+                              ? 'Create New Quiz'
+                              : 'إنشاء اختبار جديد'}
+                          </Button>
+                        </div>
+                      </Field>
+                    </div>
+                  )}
+
+                  <Field
+                    label={
+                      isEn ? 'Estimated Duration (Minutes)' : 'المدة التقديرية (دقائق)'
+                    }
+                  >
                     <input
                       type="number"
                       min={1}
@@ -1721,6 +2255,111 @@ export function CourseWizardEditor({
                     />
                   </Field>
                 </div>
+
+                {newLessonType === 'QUIZ' && showInlineQuizCreator && (
+                  <div
+                    data-testid="wizard-inline-quiz-creator"
+                    className="rounded-xl border border-indigo-500/30 bg-slate-950/80 p-3.5 space-y-3"
+                  >
+                    <p className="text-xs font-extrabold text-indigo-300">
+                      {isEn
+                        ? 'Quick Assessment Quiz Builder'
+                        : 'إنشاء اختبار تقييمي سريع للدرس'}
+                    </p>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="sm:col-span-2">
+                        <Field label={isEn ? 'Quiz Title *' : 'عنوان الاختبار *'}>
+                          <input
+                            data-testid="wizard-quiz-title"
+                            value={quizTitleAr}
+                            onChange={(e) => setQuizTitleAr(e.target.value)}
+                            placeholder={
+                              isEn ? 'End-of-course assessment' : 'اختبار نهاية الكورس'
+                            }
+                            className={inputClassName}
+                          />
+                        </Field>
+                      </div>
+                      <Field label={isEn ? 'Passing Score (%)' : 'نسبة النجاح (%)'}>
+                        <input
+                          type="number"
+                          min={1}
+                          max={100}
+                          data-testid="wizard-quiz-pass-percent"
+                          value={quizPassingPercent}
+                          onChange={(e) => setQuizPassingPercent(e.target.value)}
+                          className={inputClassName}
+                        />
+                      </Field>
+                    </div>
+                    <Field label={isEn ? 'First Question Text *' : 'نص السؤال الأول *'}>
+                      <input
+                        data-testid="wizard-quiz-question"
+                        value={quizQuestionTextAr}
+                        onChange={(e) => setQuizQuestionTextAr(e.target.value)}
+                        placeholder={
+                          isEn ? 'Enter the question text...' : 'أدخل نص السؤال...'
+                        }
+                        className={inputClassName}
+                      />
+                    </Field>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <Field label={isEn ? 'Option A *' : 'الخيار أ (a) *'}>
+                        <input
+                          data-testid="wizard-quiz-opt-a"
+                          value={quizOptionA}
+                          onChange={(e) => setQuizOptionA(e.target.value)}
+                          placeholder={isEn ? 'Answer A' : 'الإجابة أ'}
+                          className={inputClassName}
+                        />
+                      </Field>
+                      <Field label={isEn ? 'Option B *' : 'الخيار ب (b) *'}>
+                        <input
+                          data-testid="wizard-quiz-opt-b"
+                          value={quizOptionB}
+                          onChange={(e) => setQuizOptionB(e.target.value)}
+                          placeholder={isEn ? 'Answer B' : 'الإجابة ب'}
+                          className={inputClassName}
+                        />
+                      </Field>
+                      <Field label={isEn ? 'Correct Answer' : 'الإجابة الصحيحة'}>
+                        <select
+                          data-testid="wizard-quiz-correct"
+                          value={quizCorrectOptionId}
+                          onChange={(e) =>
+                            setQuizCorrectOptionId(e.target.value as 'a' | 'b' | 'c')
+                          }
+                          className={selectClassName}
+                        >
+                          <option value="a">{isEn ? 'Option A' : 'الخيار أ'}</option>
+                          <option value="b">{isEn ? 'Option B' : 'الخيار ب'}</option>
+                          {quizOptionC.trim() && (
+                            <option value="c">{isEn ? 'Option C' : 'الخيار ج'}</option>
+                          )}
+                        </select>
+                      </Field>
+                    </div>
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        data-testid="wizard-quiz-save-btn"
+                        disabled={quizCreatingBusy}
+                        onClick={() => void handleCreateInlineQuiz()}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {quizCreatingBusy
+                          ? isEn
+                            ? 'Saving...'
+                            : 'جارٍ الحفظ...'
+                          : isEn
+                          ? 'Save & Link Quiz'
+                          : 'حفظ الاختبار وربطه'}
+                      </Button>
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-200">
@@ -1733,7 +2372,9 @@ export function CourseWizardEditor({
                       className="h-4 w-4 rounded accent-indigo-600"
                     />
                     <span>
-                      معاينة مجانية — متاحة للجميع (الافتراضي: مقفل للمشتركين فقط)
+                      {isEn
+                        ? 'Free preview — open to everyone (Default: locked for subscribers only)'
+                        : 'معاينة مجانية — متاحة للجميع (الافتراضي: مقفل للمشتركين فقط)'}
                     </span>
                   </label>
 
@@ -1744,7 +2385,7 @@ export function CourseWizardEditor({
                     data-testid="wizard-add-lesson-btn"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    إضافة الدرس إلى المنهج
+                    {isEn ? 'Add Lesson to Curriculum' : 'إضافة الدرس إلى المنهج'}
                   </Button>
                 </div>
               </form>
@@ -1754,17 +2395,19 @@ export function CourseWizardEditor({
             {allLessons.length > 0 && (
               <div
                 data-testid="bulk-lesson-availability-bar"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-500/25 bg-indigo-950/35 px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-bosla-line bg-[var(--bosla-brand-soft)] px-4 py-3"
               >
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-extrabold text-indigo-200">
-                    إتاحة الدروس للزوار:
+                  <span className="font-extrabold text-[var(--bosla-accent)]">
+                    {isEn ? 'Visitor Lesson Access:' : 'إتاحة الدروس للزوار:'}
                   </span>
                   <Badge tone="success">
-                    {formatNumber(freeLessonsCount)} معاينة مجانية
+                    {formatNumber(freeLessonsCount)}{' '}
+                    {isEn ? 'free preview' : 'معاينة مجانية'}
                   </Badge>
                   <Badge tone="warning">
-                    {formatNumber(lockedLessonsCount)} مقفل للمشتركين
+                    {formatNumber(lockedLessonsCount)}{' '}
+                    {isEn ? 'locked for subscribers' : 'مقفل للمشتركين'}
                   </Badge>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1777,7 +2420,9 @@ export function CourseWizardEditor({
                     onClick={() => void handleBulkPreviewMode('UNLOCK_FIRST_LESSON')}
                   >
                     <Unlock className="h-3.5 w-3.5 text-emerald-400" />
-                    فتح أول درس فقط كمعاينة مجانية
+                    {isEn
+                      ? 'Unlock First Lesson Only as Preview'
+                      : 'فتح أول درس فقط كمعاينة مجانية'}
                   </Button>
                   <Button
                     type="button"
@@ -1788,7 +2433,7 @@ export function CourseWizardEditor({
                     onClick={() => void handleBulkPreviewMode('LOCK_ALL')}
                   >
                     <Lock className="h-3.5 w-3.5 text-amber-400" />
-                    قفل جميع الدروس
+                    {isEn ? 'Lock All Lessons' : 'قفل جميع الدروس'}
                   </Button>
                   <Button
                     type="button"
@@ -1798,7 +2443,7 @@ export function CourseWizardEditor({
                     disabled={bulkBusy}
                     onClick={() => void handleBulkPreviewMode('UNLOCK_ALL')}
                   >
-                    فتح الكل كمعاينة
+                    {isEn ? 'Unlock All as Preview' : 'فتح الكل كمعاينة'}
                   </Button>
                 </div>
               </div>
@@ -1808,7 +2453,9 @@ export function CourseWizardEditor({
             <div className="space-y-4">
               {sections.length === 0 ? (
                 <AlertBanner tone="info">
-                  لم تتم إضافة دروس بعد. يمكنك رفع عدة فيديوهات دفعة واحدة أعلاه أو إضافة أول درس مباشرة.
+                  {isEn
+                    ? 'No lessons added yet. You can batch-upload multiple videos above or add your first lesson directly.'
+                    : 'لم تتم إضافة دروس بعد. يمكنك رفع عدة فيديوهات دفعة واحدة أعلاه أو إضافة أول درس مباشرة.'}
                 </AlertBanner>
               ) : (
                 sections.map((sec: any, sIdx: number) => (
@@ -1820,16 +2467,19 @@ export function CourseWizardEditor({
                       <div className="flex items-center gap-2">
                         <Layers className="h-4 w-4 text-indigo-400" />
                         <h4 className="text-sm font-extrabold text-slate-100 tabular-nums">
-                          القسم {formatNumber(sIdx + 1)}: {sec.titleAr}
+                          {isEn ? 'Section' : 'القسم'} {formatNumber(sIdx + 1)}:{' '}
+                          {pick(sec, 'title').text || sec.titleAr}
                         </h4>
                         <Badge tone="neutral">
-                          {formatNumber((sec.lessons ?? []).length)} دروس
+                          {formatNumber((sec.lessons ?? []).length)}{' '}
+                          {isEn ? 'lessons' : 'دروس'}
                         </Badge>
                       </div>
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
+                        aria-label={isEn ? 'Delete section' : 'حذف القسم'}
                         onClick={() => void handleDeleteSection(sec.id)}
                       >
                         <Trash2 className="h-3.5 w-3.5 text-rose-400" />
@@ -1862,7 +2512,9 @@ export function CourseWizardEditor({
                               <div className="flex flex-col gap-0.5">
                                 <button
                                   type="button"
-                                  aria-label="تحريك الدرس لأعلى"
+                                  aria-label={
+                                    isEn ? 'Move lesson up' : 'تحريك الدرس لأعلى'
+                                  }
                                   disabled={lIdx === 0}
                                   onClick={() => void handleMoveLesson(sec, lIdx, 'UP')}
                                   className="rounded bg-slate-800 p-0.5 text-slate-300 hover:bg-slate-700 disabled:opacity-30"
@@ -1871,7 +2523,9 @@ export function CourseWizardEditor({
                                 </button>
                                 <button
                                   type="button"
-                                  aria-label="تحريك الدرس لأسفل"
+                                  aria-label={
+                                    isEn ? 'Move lesson down' : 'تحريك الدرس لأسفل'
+                                  }
                                   disabled={lIdx === (sec.lessons ?? []).length - 1}
                                   onClick={() => void handleMoveLesson(sec, lIdx, 'DOWN')}
                                   className="rounded bg-slate-800 p-0.5 text-slate-300 hover:bg-slate-700 disabled:opacity-30"
@@ -1883,30 +2537,53 @@ export function CourseWizardEditor({
                               <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="font-extrabold text-slate-100 tabular-nums">
-                                    {formatNumber(lIdx + 1)}. {lesson.titleAr}
+                                    {formatNumber(lIdx + 1)}.{' '}
+                                    {pick(lesson, 'title').text || lesson.titleAr}
                                   </span>
-                                  <Badge tone="info">{lesson.type}</Badge>
+                                  <Badge tone="info">
+                                    {isEn
+                                      ? lesson.type === 'VIDEO'
+                                        ? 'Video'
+                                        : lesson.type === 'ARTICLE'
+                                        ? 'Article'
+                                        : lesson.type === 'QUIZ'
+                                        ? 'Quiz'
+                                        : lesson.type
+                                      : lesson.type}
+                                  </Badge>
                                   {lesson.durationSeconds > 0 && (
                                     <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 tabular-nums">
                                       <Clock className="h-3 w-3" />
                                       {formatNumber(
                                         Math.max(1, Math.round(lesson.durationSeconds / 60)),
                                       )}{' '}
-                                      دقيقة
+                                      {isEn ? 'min' : 'دقيقة'}
                                     </span>
                                   )}
                                   {/* Video Readiness Status Badge */}
                                   {lesson.type === 'VIDEO' && (
                                     <>
                                       {!lesson.videoAssetId ? (
-                                        <Badge tone="danger">بدون فيديو مرفوع</Badge>
+                                        <Badge tone="danger">
+                                          {isEn ? 'No video uploaded' : 'بدون فيديو مرفوع'}
+                                        </Badge>
                                       ) : vidStatus === 'READY' ? (
-                                        <Badge tone="success">الفيديو جاهز للتشغيل</Badge>
+                                        <Badge tone="success">
+                                          {isEn
+                                            ? 'Video ready for playback'
+                                            : 'الفيديو جاهز للتشغيل'}
+                                        </Badge>
                                       ) : vidStatus === 'FAILED' ? (
-                                        <Badge tone="danger">تعذر تجهيز الفيديو</Badge>
+                                        <Badge tone="danger">
+                                          {isEn
+                                            ? 'Video processing failed'
+                                            : 'تعذر تجهيز الفيديو'}
+                                        </Badge>
                                       ) : (
                                         <Badge tone="warning">
-                                          اكتمل الرفع — جارٍ التجهيز
+                                          {isEn
+                                            ? 'Uploaded — Processing'
+                                            : 'اكتمل الرفع — جارٍ التجهيز'}
                                         </Badge>
                                       )}
                                     </>
@@ -1931,12 +2608,20 @@ export function CourseWizardEditor({
                                 {isLessonFree ? (
                                   <>
                                     <Unlock className="h-3.5 w-3.5" />
-                                    <span>معاينة مجانية — متاحة للجميع</span>
+                                    <span>
+                                      {isEn
+                                        ? 'Free preview — open to everyone'
+                                        : 'معاينة مجانية — متاحة للجميع'}
+                                    </span>
                                   </>
                                 ) : (
                                   <>
                                     <Lock className="h-3.5 w-3.5" />
-                                    <span>مقفل — للمشتركين فقط</span>
+                                    <span>
+                                      {isEn
+                                        ? 'Locked — subscribers only'
+                                        : 'مقفل — للمشتركين فقط'}
+                                    </span>
                                   </>
                                 )}
                               </button>
@@ -1948,13 +2633,15 @@ export function CourseWizardEditor({
                                 onClick={() => setAttachmentDrawerLesson(lesson)}
                               >
                                 <FileDown className="h-3.5 w-3.5" />
-                                المرفقات ({formatNumber(lesson.attachments?.length ?? 0)})
+                                {isEn ? 'Attachments' : 'المرفقات'} (
+                                {formatNumber(lesson.attachments?.length ?? 0)})
                               </Button>
 
                               <Button
                                 type="button"
                                 variant="ghost"
                                 size="sm"
+                                aria-label={isEn ? 'Delete lesson' : 'حذف الدرس'}
                                 onClick={() => void handleDeleteLesson(lesson.id)}
                               >
                                 <Trash2 className="h-3.5 w-3.5 text-rose-400" />
@@ -1974,7 +2661,9 @@ export function CourseWizardEditor({
               <div className="rounded-2xl border border-indigo-500/30 bg-slate-900 p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-extrabold text-indigo-300">
-                    إدارة مرفقات الدرس: {attachmentDrawerLesson.titleAr}
+                    {isEn ? 'Manage lesson attachments:' : 'إدارة مرفقات الدرس:'}{' '}
+                    {pick(attachmentDrawerLesson, 'title').text ||
+                      attachmentDrawerLesson.titleAr}
                   </h4>
                   <Button
                     type="button"
@@ -1982,22 +2671,26 @@ export function CourseWizardEditor({
                     size="sm"
                     onClick={() => setAttachmentDrawerLesson(null)}
                   >
-                    إغلاق
+                    {isEn ? 'Close' : 'إغلاق'}
                   </Button>
                 </div>
                 <form
                   onSubmit={handleUploadLessonAttachment}
                   className="grid gap-3 sm:grid-cols-3 items-end"
                 >
-                  <Field label="عنوان الملف المرفق">
+                  <Field label={isEn ? 'Attachment Title' : 'عنوان الملف المرفق'}>
                     <input
                       value={attTitle}
                       onChange={(e) => setAttTitle(e.target.value)}
-                      placeholder="مثال: جدول التحصينات PDF"
+                      placeholder={
+                        isEn
+                          ? 'e.g. Vaccination Schedule PDF'
+                          : 'مثال: جدول التحصينات PDF'
+                      }
                       className={inputClassName}
                     />
                   </Field>
-                  <Field label="اختر الملف">
+                  <Field label={isEn ? 'Select File' : 'اختر الملف'}>
                     <input
                       type="file"
                       onChange={(e) => setAttFile(e.target.files?.[0] ?? null)}
@@ -2005,7 +2698,13 @@ export function CourseWizardEditor({
                     />
                   </Field>
                   <Button type="submit" variant="primary" size="sm" disabled={attBusy}>
-                    {attBusy ? 'جارٍ الرفع...' : 'رفع المرفق'}
+                    {attBusy
+                      ? isEn
+                        ? 'Uploading...'
+                        : 'جارٍ الرفع...'
+                      : isEn
+                      ? 'Upload Attachment'
+                      : 'رفع المرفق'}
                   </Button>
                 </form>
               </div>
@@ -2017,8 +2716,12 @@ export function CourseWizardEditor({
                 variant="secondary"
                 onClick={() => void handleNextStep(2)}
               >
-                <ChevronRight className="h-4 w-4" />
-                <span>السابق: واجهة الكورس</span>
+                {isEn ? (
+                  <ChevronLeft className="h-4 w-4" />
+                ) : (
+                  <ChevronRight className="h-4 w-4" />
+                )}
+                <span>{isEn ? 'Previous: Presentation' : 'السابق: واجهة الكورس'}</span>
               </Button>
               <Button
                 type="button"
@@ -2026,8 +2729,16 @@ export function CourseWizardEditor({
                 data-testid="wizard-next-to-step-4"
                 onClick={() => void handleNextStep(4)}
               >
-                <span>حفظ والمتابعة إلى السعر والمراجعة</span>
-                <ChevronLeft className="h-4 w-4" />
+                <span>
+                  {isEn
+                    ? 'Save & Continue to Pricing'
+                    : 'حفظ والمتابعة إلى السعر والمراجعة'}
+                </span>
+                {isEn ? (
+                  <ChevronRight className="h-4 w-4" />
+                ) : (
+                  <ChevronLeft className="h-4 w-4" />
+                )}
               </Button>
             </div>
           </Card>
@@ -2040,10 +2751,14 @@ export function CourseWizardEditor({
           <Card className="p-6 space-y-6">
             <div className="border-b border-slate-800 pb-3">
               <h3 className="text-base font-extrabold text-slate-100">
-                الخطوة 4: السعر والإتاحة والمراجعة النهائية قبل النشر
+                {isEn
+                  ? 'Step 4: Pricing, Availability & Final Pre-Publish Review'
+                  : 'الخطوة 4: السعر والإتاحة والمراجعة النهائية قبل النشر'}
               </h3>
               <p className="text-xs text-slate-400">
-                حدد سياسة تسعير الكورس، وعاين تجربة الكورس كزائر أو كطالب مشترك، وتأكد من اكتمال المتطلبات قبل النشر.
+                {isEn
+                  ? 'Set your course pricing policy, preview the course experience as a visitor or enrolled student, and verify all requirements before publishing.'
+                  : 'حدد سياسة تسعير الكورس، وعاين تجربة الكورس كزائر أو كطالب مشترك، وتأكد من اكتمال المتطلبات قبل النشر.'}
               </p>
             </div>
 
@@ -2052,7 +2767,7 @@ export function CourseWizardEditor({
               <div className="lg:col-span-6 space-y-4">
                 <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 space-y-4">
                   <h4 className="text-sm font-extrabold text-slate-100">
-                    إعدادات السعر والاشتراك
+                    {isEn ? 'Pricing & Enrollment Settings' : 'إعدادات السعر والاشتراك'}
                   </h4>
 
                   <div className="grid grid-cols-2 gap-2.5">
@@ -2063,15 +2778,19 @@ export function CourseWizardEditor({
                         setIsFree(false);
                         markDirty();
                       }}
-                      className={`rounded-xl border p-3 text-right transition-colors ${
+                      className={`rounded-xl border p-3 text-start transition-colors ${
                         !isFree
-                          ? 'border-indigo-400 bg-indigo-950/80 text-white'
-                          : 'border-slate-800 bg-slate-900 text-slate-400'
+                          ? 'border-bosla-borderActive bg-bosla-primary/15 text-bosla-ink'
+                          : 'border-bosla-line bg-bosla-surface text-bosla-muted'
                       }`}
                     >
-                      <p className="text-xs font-extrabold">كورس مدفوع</p>
-                      <p className="text-[11px] text-slate-400">
-                        متاح عبر العضوية أو الشراء المنفرد
+                      <p className="text-xs font-extrabold">
+                        {isEn ? 'Paid Course' : 'كورس مدفوع'}
+                      </p>
+                      <p className="text-[11px] opacity-80">
+                        {isEn
+                          ? 'Available via membership or individual purchase'
+                          : 'متاح عبر العضوية أو الشراء المنفرد'}
                       </p>
                     </button>
 
@@ -2082,22 +2801,32 @@ export function CourseWizardEditor({
                         setIsFree(true);
                         markDirty();
                       }}
-                      className={`rounded-xl border p-3 text-right transition-colors ${
+                      className={`rounded-xl border p-3 text-start transition-colors ${
                         isFree
-                          ? 'border-emerald-400 bg-emerald-950/70 text-white'
-                          : 'border-slate-800 bg-slate-900 text-slate-400'
+                          ? 'border-bosla-success bg-bosla-success/15 text-bosla-ink'
+                          : 'border-bosla-line bg-bosla-surface text-bosla-muted'
                       }`}
                     >
-                      <p className="text-xs font-extrabold">كورس مجاني بالكامل</p>
-                      <p className="text-[11px] text-slate-400">
-                        جميع دروسه مفتوحة مجاناً
+                      <p className="text-xs font-extrabold">
+                        {isEn ? 'Completely Free Course' : 'كورس مجاني بالكامل'}
+                      </p>
+                      <p className="text-[11px] opacity-80">
+                        {isEn
+                          ? 'All lessons unlocked for free'
+                          : 'جميع دروسه مفتوحة مجاناً'}
                       </p>
                     </button>
                   </div>
 
                   {!isFree && (
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <Field label="سعر الشراء المنفرد (بالجنيه المصري EGP) *">
+                      <Field
+                        label={
+                          isEn
+                            ? 'Individual Purchase Price (EGP) *'
+                            : 'سعر الشراء المنفرد (بالجنيه المصري EGP) *'
+                        }
+                      >
                         <input
                           id="wizard-field-priceCents"
                           data-testid="wizard-input-price-egp"
@@ -2112,7 +2841,13 @@ export function CourseWizardEditor({
                         />
                       </Field>
 
-                      <Field label="السعر قبل الخصم (اختياري EGP)">
+                      <Field
+                        label={
+                          isEn
+                            ? 'Compare-at Price (Optional, EGP)'
+                            : 'السعر قبل الخصم (اختياري EGP)'
+                        }
+                      >
                         <input
                           type="number"
                           min={0}
@@ -2137,7 +2872,11 @@ export function CourseWizardEditor({
                             }}
                             className="h-4 w-4 rounded accent-indigo-600"
                           />
-                          <span>مشمول ضمن باقات العضوية الشهرية والسنوية</span>
+                          <span>
+                            {isEn
+                              ? 'Included in monthly and annual memberships'
+                              : 'مشمول ضمن باقات العضوية الشهرية والسنوية'}
+                          </span>
                         </label>
                         <label className="flex items-center gap-2 text-xs font-bold text-slate-200">
                           <input
@@ -2149,7 +2888,11 @@ export function CourseWizardEditor({
                             }}
                             className="h-4 w-4 rounded accent-indigo-600"
                           />
-                          <span>السماح بشراء هذا الكورس منفرداً بدون عضوية</span>
+                          <span>
+                            {isEn
+                              ? 'Allow individual course purchase without membership'
+                              : 'السماح بشراء هذا الكورس منفرداً بدون عضوية'}
+                          </span>
                         </label>
                       </div>
                     </div>
@@ -2163,18 +2906,33 @@ export function CourseWizardEditor({
                 >
                   <div className="flex items-center justify-between">
                     <h4 className="text-sm font-extrabold text-slate-100">
-                      قائمة التحقق من اكتمال الكورس قبل النشر
+                      {isEn
+                        ? 'Pre-Publish Course Readiness Checklist'
+                        : 'قائمة التحقق من اكتمال الكورس قبل النشر'}
                     </h4>
                     <Badge tone={completeness.readyToPublish ? 'success' : 'warning'}>
                       {completeness.readyToPublish
-                        ? 'جاهز للنشر 100%'
+                        ? isEn
+                          ? `Ready to publish (${formatNumber(100)}%)`
+                          : 'جاهز للنشر 100%'
+                        : isEn
+                        ? `${formatNumber(completeness.missingItems.length)} requirements left`
                         : `متبقي ${formatNumber(completeness.missingItems.length)} متطلبات`}
                     </Badge>
                   </div>
 
                   {completeness.readyToPublish ? (
-                    <AlertBanner tone="success" title="جميع متطلبات النشر مكتملة!">
-                      الكورس يحتوي على العنوان، الوصف، التصنيف، صورة الغلاف، الدروس، وفيديوهات جاهزة للتشغيل.
+                    <AlertBanner
+                      tone="success"
+                      title={
+                        isEn
+                          ? 'All publishing requirements complete!'
+                          : 'جميع متطلبات النشر مكتملة!'
+                      }
+                    >
+                      {isEn
+                        ? 'The course has a title, description, category, cover image, lessons, and playback-ready videos.'
+                        : 'الكورس يحتوي على العنوان، الوصف، التصنيف، صورة الغلاف، الدروس، وفيديوهات جاهزة للتشغيل.'}
                     </AlertBanner>
                   ) : (
                     <ul className="space-y-2">
@@ -2186,7 +2944,7 @@ export function CourseWizardEditor({
                         >
                           <div className="flex items-center gap-2 text-amber-200 font-semibold">
                             <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                            <span>{item.labelAr}</span>
+                            <span>{formatWizardIssueLabel(item.labelAr, isEn)}</span>
                           </div>
                           <button
                             type="button"
@@ -2202,7 +2960,9 @@ export function CourseWizardEditor({
                             }}
                             className="rounded-lg bg-amber-500/20 px-2.5 py-1 text-[11px] font-extrabold text-amber-200 hover:bg-amber-500/30"
                           >
-                            الانتقال للخطوة {formatNumber(item.step)} ←
+                            {isEn
+                              ? `Go to Step ${formatNumber(item.step)} →`
+                              : `الانتقال للخطوة ${formatNumber(item.step)} ←`}
                           </button>
                         </li>
                       ))}
@@ -2219,10 +2979,12 @@ export function CourseWizardEditor({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h4 className="text-sm font-extrabold text-slate-100">
-                      معاينة الكورس قبل النشر
+                      {isEn ? 'Pre-Publish Course Preview' : 'معاينة الكورس قبل النشر'}
                     </h4>
                     <p className="text-[11px] text-slate-400">
-                      تحقق من الفرق بين ما يراه الزائر غير المشترك وما يراه الطالب المشترك.
+                      {isEn
+                        ? 'Compare what an unsubscribed visitor sees versus an enrolled student.'
+                        : 'تحقق من الفرق بين ما يراه الزائر غير المشترك وما يراه الطالب المشترك.'}
                     </p>
                   </div>
 
@@ -2237,7 +2999,7 @@ export function CourseWizardEditor({
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      معاينة كزائر
+                      {isEn ? 'Preview as Visitor' : 'معاينة كزائر'}
                     </button>
                     <button
                       type="button"
@@ -2249,7 +3011,7 @@ export function CourseWizardEditor({
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      معاينة كطالب مشترك
+                      {isEn ? 'Preview as Student' : 'معاينة كطالب مشترك'}
                     </button>
                   </div>
                 </div>
@@ -2258,12 +3020,18 @@ export function CourseWizardEditor({
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-slate-200">
                       {previewRole === 'VISITOR'
-                        ? 'منظور الزائر (قبل الشراء أو الاشتراك):'
+                        ? isEn
+                          ? 'Visitor view (before purchase or membership):'
+                          : 'منظور الزائر (قبل الشراء أو الاشتراك):'
+                        : isEn
+                        ? 'Enrolled student view (after activation):'
                         : 'منظور الطالب المشترك (بعد التفعيل):'}
                     </span>
                     <span className="font-extrabold text-indigo-300">
                       {isFree
-                        ? 'مجاني بالكامل'
+                        ? isEn
+                          ? 'Completely Free'
+                          : 'مجاني بالكامل'
                         : formatEgp(Math.round(Number(priceEgp || 0) * 100))}
                     </span>
                   </div>
@@ -2271,7 +3039,9 @@ export function CourseWizardEditor({
                   <div className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-950">
                     {allLessons.length === 0 ? (
                       <p className="p-4 text-center text-xs text-slate-400">
-                        أضف دروساً في الخطوة 3 لمعاينتها هنا.
+                        {isEn
+                          ? 'Add lessons in Step 3 to preview them here.'
+                          : 'أضف دروساً في الخطوة 3 لمعاينتها هنا.'}
                       </p>
                     ) : (
                       allLessons.map((lesson: any, idx: number) => {
@@ -2291,14 +3061,21 @@ export function CourseWizardEditor({
                                 <Lock className="h-4 w-4 text-amber-400 shrink-0" />
                               )}
                               <span className="font-semibold text-slate-200 truncate">
-                                {formatNumber(idx + 1)}. {lesson.titleAr}
+                                {formatNumber(idx + 1)}.{' '}
+                                {pick(lesson, 'title').text || lesson.titleAr}
                               </span>
                             </div>
                             <Badge tone={accessible ? 'success' : 'warning'}>
                               {accessible
                                 ? previewRole === 'VISITOR'
-                                  ? 'معاينة مجانية متاحة'
+                                  ? isEn
+                                    ? 'Free preview available'
+                                    : 'معاينة مجانية متاحة'
+                                  : isEn
+                                  ? 'Available to watch'
                                   : 'متاح للمشاهدة'
+                                : isEn
+                                ? 'Locked — Subscription required'
                                 : 'مقفل — يتطلب اشتراك'}
                             </Badge>
                           </div>
@@ -2315,7 +3092,9 @@ export function CourseWizardEditor({
                         className="inline-flex items-center gap-1.5 text-xs font-extrabold text-indigo-300 hover:underline"
                       >
                         <Eye className="h-3.5 w-3.5" />
-                        فتح صفحة الكورس المنشورة في تبويب جديد
+                        {isEn
+                          ? 'Open published course page in new tab'
+                          : 'فتح صفحة الكورس المنشورة في تبويب جديد'}
                       </Link>
                     </div>
                   )}
@@ -2330,8 +3109,14 @@ export function CourseWizardEditor({
                 variant="secondary"
                 onClick={() => void handleNextStep(3)}
               >
-                <ChevronRight className="h-4 w-4" />
-                <span>السابق: المحتوى والدروس</span>
+                {isEn ? (
+                  <ChevronLeft className="h-4 w-4" />
+                ) : (
+                  <ChevronRight className="h-4 w-4" />
+                )}
+                <span>
+                  {isEn ? 'Previous: Curriculum & Lessons' : 'السابق: المحتوى والدروس'}
+                </span>
               </Button>
 
               <div className="flex flex-wrap items-center gap-2.5">
@@ -2342,7 +3127,7 @@ export function CourseWizardEditor({
                   onClick={() => void performServerSave()}
                 >
                   <Save className="h-4 w-4" />
-                  حفظ كمسودة والعودة لاحقاً
+                  {isEn ? 'Save Draft & Return Later' : 'حفظ كمسودة والعودة لاحقاً'}
                 </Button>
 
                 <Button
@@ -2356,17 +3141,21 @@ export function CourseWizardEditor({
                   {publishingBusy ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      جارٍ التنفيذ...
+                      {isEn ? 'Processing...' : 'جارٍ التنفيذ...'}
                     </>
                   ) : mode === 'admin' ? (
                     <>
                       <Sparkles className="h-4 w-4" />
-                      نشر الكورس مباشرة في الأكاديمية
+                      {isEn
+                        ? 'Publish Course Directly'
+                        : 'نشر الكورس مباشرة في الأكاديمية'}
                     </>
                   ) : (
                     <>
                       <Send className="h-4 w-4" />
-                      إرسال الكورس للمراجعة الإدارية
+                      {isEn
+                        ? 'Submit Course for Admin Review'
+                        : 'إرسال الكورس للمراجعة الإدارية'}
                     </>
                   )}
                 </Button>

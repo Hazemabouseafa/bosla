@@ -3,6 +3,9 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, Moon, Sun } from 'lucide-react';
+import { useI18n } from '@/i18n/I18nProvider';
+import { apiFetch } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
 import type { DashboardNavItem } from './DashboardShell';
 
 export interface DashboardAccordionGroup {
@@ -12,30 +15,48 @@ export interface DashboardAccordionGroup {
 }
 
 export function DashboardThemeToggle() {
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const { t } = useI18n();
+  const { user, refreshSession } = useAuth();
+  const [theme, setTheme] = useState<'dark' | 'light'>('light');
 
   useEffect(() => {
-    const sync = () => {
+    const syncFromDomOrStorage = (explicit?: 'dark' | 'light') => {
       try {
-        const stored = localStorage.getItem('bosla_dashboard_theme');
-        const next = stored === 'light' ? 'light' : 'dark';
+        const stored =
+          explicit ||
+          (user?.preferredTheme === 'dark' || user?.preferredTheme === 'light'
+            ? user.preferredTheme
+            : localStorage.getItem('bosla_dashboard_theme'));
+        const next = stored === 'dark' ? 'dark' : 'light';
         setTheme(next);
         document.documentElement.dataset.boslaDashTheme = next;
       } catch {
-        setTheme('dark');
+        setTheme('light');
       }
     };
-    sync();
+    syncFromDomOrStorage();
 
     const onStorage = (e: StorageEvent) => {
-      if (e.key === 'bosla_dashboard_theme') sync();
+      if (e.key === 'bosla_dashboard_theme') syncFromDomOrStorage();
+    };
+    const onThemeEvent = (e: Event) => {
+      const custom = e as CustomEvent<'dark' | 'light'>;
+      if (custom.detail === 'dark' || custom.detail === 'light') {
+        syncFromDomOrStorage(custom.detail);
+      } else {
+        syncFromDomOrStorage();
+      }
     };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
+    window.addEventListener('bosla-dash-theme-changed', onThemeEvent);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('bosla-dash-theme-changed', onThemeEvent);
+    };
+  }, [user?.preferredTheme]);
 
-  const toggle = () => {
-    const next = theme === 'light' ? 'dark' : 'light';
+  const toggle = async () => {
+    const next: 'dark' | 'light' = theme === 'light' ? 'dark' : 'light';
     setTheme(next);
     try {
       localStorage.setItem('bosla_dashboard_theme', next);
@@ -43,26 +64,39 @@ export function DashboardThemeToggle() {
       // Ignore storage quota / privacy mode error
     }
     document.documentElement.dataset.boslaDashTheme = next;
+    window.dispatchEvent(new CustomEvent('bosla-dash-theme-changed', { detail: next }));
+    if (user) {
+      try {
+        await apiFetch('/auth/preferences', {
+          method: 'PATCH',
+          body: JSON.stringify({ preferredTheme: next }),
+        });
+        await refreshSession();
+      } catch {
+        // Keep local toggle responsive even if session refresh stalls
+      }
+    }
   };
 
   return (
     <button
       type="button"
+      data-testid="dashboard-theme-toggle"
       onClick={toggle}
       aria-pressed={theme === 'light'}
-      aria-label={theme === 'light' ? 'التبديل إلى الوضع الليلي' : 'التبديل إلى الوضع النهاري'}
-      title={theme === 'light' ? 'التبديل إلى الوضع الليلي' : 'التبديل إلى الوضع النهاري'}
-      className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#8CA2FF]/25 bg-[#0F1A4A] px-3 text-xs font-semibold text-[#EEF0FF] hover:border-[#8CA2FF] transition-colors cursor-pointer"
+      aria-label={theme === 'light' ? t('dash.themeAriaDark') : t('dash.themeAriaLight')}
+      title={theme === 'light' ? t('dash.themeToDark') : t('dash.themeToLight')}
+      className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-bosla-line bg-bosla-surface px-3 text-xs font-semibold text-bosla-ink hover:border-bosla-borderActive transition-colors cursor-pointer"
     >
       {theme === 'light' ? (
         <>
-          <Moon className="h-4 w-4 text-[#1536B5]" aria-hidden="true" />
-          <span className="hidden sm:inline">داكن</span>
+          <Moon className="h-4 w-4 text-bosla-primary" aria-hidden="true" />
+          <span className="hidden sm:inline">{t('dash.themeDarkLabel')}</span>
         </>
       ) : (
         <>
-          <Sun className="h-4 w-4 text-[#F5B94A]" aria-hidden="true" />
-          <span className="hidden sm:inline">نهاري</span>
+          <Sun className="h-4 w-4 text-bosla-warning" aria-hidden="true" />
+          <span className="hidden sm:inline">{t('dash.themeLightLabel')}</span>
         </>
       )}
     </button>
@@ -181,12 +215,12 @@ export function DashboardAccordionNav({
 
   const renderLeafItem = (item: DashboardNavItem) => {
     const activeClass = isAdminVariant
-      ? 'bg-[#1536B5]/20 text-[#EEF0FF] border-s-[3px] border-[#4A1FB0] font-semibold'
-      : 'bg-[#EEF0FF] text-[#070D2B] font-semibold shadow-[0_8px_20px_-10px_rgba(238,240,255,0.45)]';
+      ? 'bg-bosla-primary/20 text-bosla-ink border-s-[3px] border-bosla-primary font-semibold'
+      : 'bg-bosla-primary text-bosla-ctaInk font-semibold shadow-sm';
 
     const idleClass = isAdminVariant
-      ? 'border-s-[3px] border-transparent font-medium text-[#A9B1E0] hover:bg-[#0D1746] hover:text-[#EEF0FF]'
-      : 'font-medium text-[#A9B1E0] hover:bg-[#18266E]/60 hover:text-[#EEF0FF]';
+      ? 'border-s-[3px] border-transparent font-medium text-bosla-muted hover:bg-bosla-surfaceHover hover:text-bosla-ink'
+      : 'font-medium text-bosla-muted hover:bg-bosla-surfaceHover hover:text-bosla-ink';
 
     const classes = `group relative flex min-h-[40px] py-2 w-full items-center justify-between gap-2 ${
       isAdminVariant ? 'rounded-e-xl' : 'rounded-xl'
@@ -201,9 +235,9 @@ export function DashboardAccordionNav({
             className={`inline-flex w-4 shrink-0 items-center justify-center ${
               item.active
                 ? isAdminVariant
-                  ? 'text-[#8CA2FF]'
-                  : 'text-[#070D2B]'
-                : 'text-[#A9B1E0] group-hover:text-[#8CA2FF]'
+                  ? 'text-bosla-tealText'
+                  : 'text-bosla-ctaInk'
+                : 'text-bosla-muted group-hover:text-bosla-tealText'
             }`}
           >
             {item.icon}
@@ -215,9 +249,9 @@ export function DashboardAccordionNav({
             className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums ${
               item.active
                 ? isAdminVariant
-                  ? 'bg-[#1536B5]/30 text-[#EEF0FF]'
-                  : 'bg-[#070D2B]/10 text-[#070D2B]'
-                : 'border border-[#8CA2FF]/20 bg-[#0F1A4A] text-[#A9B1E0]'
+                  ? 'bg-bosla-primary/25 text-bosla-ink'
+                  : 'bg-black/15 text-bosla-ctaInk'
+                : 'border border-bosla-line bg-bosla-deep text-bosla-muted'
             }`}
           >
             {item.badge}
@@ -271,14 +305,14 @@ export function DashboardAccordionNav({
 
         if (collapsed) {
           return (
-            <div key={grp.id} className="space-y-1 border-t border-[#8CA2FF]/12 pt-1.5">
+            <div key={grp.id} className="space-y-1 border-t border-bosla-line pt-1.5">
               {grp.items.map(renderLeafItem)}
             </div>
           );
         }
 
         return (
-          <div key={grp.id} className="rounded-xl border border-[#8CA2FF]/12 bg-[#09123A]/55 overflow-hidden">
+          <div key={grp.id} className="rounded-xl border border-bosla-line bg-bosla-deep/65 overflow-hidden">
             <button
               type="button"
               aria-expanded={isOpen}
@@ -286,17 +320,17 @@ export function DashboardAccordionNav({
               onClick={() => toggleGroup(grp.id)}
               className={`flex min-h-[40px] w-full items-center justify-between gap-2 px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
                 hasActiveChild
-                  ? 'text-[#EEF0FF] bg-[#1536B5]/18'
-                  : 'text-[#C2CAF2] hover:bg-[#0F1A4A]/80 hover:text-[#EEF0FF]'
+                  ? 'text-bosla-ink bg-bosla-primary/15'
+                  : 'text-bosla-muted hover:bg-bosla-surfaceHover hover:text-bosla-ink'
               }`}
             >
               <span className="truncate">{grp.label}</span>
               <span className="flex items-center gap-1.5 shrink-0">
-                <span className="rounded bg-[#0F1A4A] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#8CA2FF]">
+                <span className="rounded bg-bosla-surface px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-bosla-tealText">
                   {grp.items.length}
                 </span>
                 <ChevronDown
-                  className={`h-4 w-4 text-[#8CA2FF] transition-transform duration-200 ${
+                  className={`h-4 w-4 text-bosla-tealText transition-transform duration-200 ${
                     isOpen ? 'rotate-180' : ''
                   }`}
                   aria-hidden="true"

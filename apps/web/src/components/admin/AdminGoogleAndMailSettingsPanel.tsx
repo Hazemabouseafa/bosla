@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
   Copy,
@@ -10,8 +10,9 @@ import {
   Save,
   Send,
 } from 'lucide-react';
-import { apiFetch, formatDateTime } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import {
   AlertBanner,
   Badge,
@@ -27,6 +28,9 @@ export function AdminGoogleAndMailSettingsPanel({
   mode?: 'google' | 'mail' | 'both';
 }) {
   const { pushToast } = useAuth();
+  const { isEn, pick, formatDateTime, formatNumber } = useI18n();
+  const isEnRef = useRef(isEn);
+  isEnRef.current = isEn;
   const [loading, setLoading] = useState(true);
 
   // Google OAuth state
@@ -95,7 +99,11 @@ export function AdminGoogleAndMailSettingsPanel({
         setMailLogs(logsRes);
       }
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحميل إعدادات التكاملات', 'error');
+      pushToast(
+        err?.message ||
+          (isEnRef.current ? 'Unable to load integration settings' : 'تعذر تحميل إعدادات التكاملات'),
+        'error',
+      );
     } finally {
       setLoading(false);
     }
@@ -120,10 +128,18 @@ export function AdminGoogleAndMailSettingsPanel({
         method: 'PUT',
         body: JSON.stringify(payload),
       });
-      pushToast('تم حفظ إعدادات تسجيل الدخول بحساب Google مع التشفير بنجاح', 'success');
+      pushToast(
+        isEn
+          ? 'Google Sign-In settings encrypted and saved successfully'
+          : 'تم حفظ إعدادات تسجيل الدخول بحساب Google مع التشفير بنجاح',
+        'success',
+      );
       await loadAll();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ إعدادات Google', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to save Google settings' : 'تعذر حفظ إعدادات Google'),
+        'error',
+      );
     } finally {
       setSavingGoogle(false);
     }
@@ -149,10 +165,18 @@ export function AdminGoogleAndMailSettingsPanel({
         method: 'PUT',
         body: JSON.stringify(payload),
       });
-      pushToast('تم حفظ إعدادات البريد الصادر (SMTP) بنجاح', 'success');
+      pushToast(
+        isEn
+          ? 'Outbound SMTP mail settings saved successfully'
+          : 'تم حفظ إعدادات البريد الصادر (SMTP) بنجاح',
+        'success',
+      );
       await loadAll();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ إعدادات SMTP', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to save SMTP settings' : 'تعذر حفظ إعدادات SMTP'),
+        'error',
+      );
     } finally {
       setSavingSmtp(false);
     }
@@ -167,10 +191,21 @@ export function AdminGoogleAndMailSettingsPanel({
         method: 'POST',
         body: JSON.stringify({ recipientEmail: testEmail.trim() }),
       });
-      pushToast(res?.messageAr || 'تم إرسال رسالة الاختبار بنجاح', 'success');
+      pushToast(
+        isEn
+          ? res?.messageEn ||
+              (res?.messageAr && !/[\u0600-\u06FF]/.test(res.messageAr)
+                ? res.messageAr
+                : 'Test email sent successfully')
+          : res?.messageAr || 'تم إرسال رسالة الاختبار بنجاح',
+        'success',
+      );
       await loadAll();
     } catch (err: any) {
-      pushToast(err?.message || 'فشل إرسال رسالة الاختبار', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Failed to send test email' : 'فشل إرسال رسالة الاختبار'),
+        'error',
+      );
       await loadAll();
     } finally {
       setSendingTest(false);
@@ -181,14 +216,19 @@ export function AdminGoogleAndMailSettingsPanel({
     if (!googleCallbackUrl) return;
     await navigator.clipboard?.writeText(googleCallbackUrl).catch(() => {});
     setCopiedCb(true);
-    pushToast('تم نسخ رابط الاستجابة (Callback URL)', 'success');
+    pushToast(
+      isEn ? 'Callback URL copied' : 'تم نسخ رابط الاستجابة (Callback URL)',
+      'success',
+    );
     setTimeout(() => setCopiedCb(false), 2000);
   };
 
   if (loading) {
     return (
       <Card className="p-6 text-sm text-[#A9B1E0]">
-        جاري تحميل إعدادات التكاملات والبريد...
+        {isEn
+          ? 'Loading integrations and mail settings...'
+          : 'جاري تحميل إعدادات التكاملات والبريد...'}
       </Card>
     );
   }
@@ -201,21 +241,32 @@ export function AdminGoogleAndMailSettingsPanel({
             <div>
               <h2 className="text-lg font-bold text-[#EEF0FF] flex items-center gap-2">
                 <KeyRound className="h-5 w-5 text-[#8CA2FF]" />
-                تسجيل الدخول عبر Google (OAuth 2.0 / OIDC)
+                {isEn
+                  ? 'Sign in with Google (OAuth 2.0 / OIDC)'
+                  : 'تسجيل الدخول عبر Google (OAuth 2.0 / OIDC)'}
               </h2>
               <p className="text-xs text-[#A9B1E0] mt-1">
-                تفعيل وربط تسجيل الدخول بحساب جوجل في وقت التشغيل مع تشفير Client Secret بـ AES-256-GCM
-                واشتراط توثيق البريد (email_verified).
+                {isEn
+                  ? 'Enable and configure Google Sign-In at runtime with AES-256-GCM Client Secret encryption and mandatory email_verified checks.'
+                  : 'تفعيل وربط تسجيل الدخول بحساب جوجل في وقت التشغيل مع تشفير Client Secret بـ AES-256-GCM واشتراط توثيق البريد (email_verified).'}
               </p>
             </div>
             <Badge tone={googleReady?.readiness?.readyForSignIn ? 'success' : 'warning'}>
-              {googleReady?.readiness?.readyForSignIn ? 'مفعّل وجاهز' : 'يحتاج ضبط التفعيل'}
+              {googleReady?.readiness?.readyForSignIn
+                ? isEn
+                  ? 'Enabled & Ready'
+                  : 'مفعّل وجاهز'
+                : isEn
+                  ? 'Needs Setup'
+                  : 'يحتاج ضبط التفعيل'}
             </Badge>
           </div>
 
           <div className="rounded-xl border border-[#8CA2FF]/20 bg-[#0B1440] p-4 space-y-2">
             <p className="text-xs font-bold text-[#EEF0FF]">
-              رابط الاستجابة المعتمد لـ Google Cloud Console (Authorized Redirect URI)
+              {isEn
+                ? 'Authorized Redirect URI for Google Cloud Console'
+                : 'رابط الاستجابة المعتمد لـ Google Cloud Console (Authorized Redirect URI)'}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <code
@@ -226,7 +277,7 @@ export function AdminGoogleAndMailSettingsPanel({
               </code>
               <Button type="button" variant="outline" size="sm" onClick={copyCallbackUrl}>
                 {copiedCb ? <Check className="h-4 w-4 text-[#77E2B5]" /> : <Copy className="h-4 w-4" />}
-                نسخ الرابط
+                {isEn ? 'Copy URL' : 'نسخ الرابط'}
               </Button>
             </div>
           </div>
@@ -238,7 +289,9 @@ export function AdminGoogleAndMailSettingsPanel({
                 checked={googleEnabled}
                 onChange={(e) => setGoogleEnabled(e.target.checked)}
               />
-              تفعيل زر تسجيل الدخول بحساب Google في صفحة الدخول والتسجيل
+              {isEn
+                ? 'Enable Sign in with Google button on login & registration pages'
+                : 'تفعيل زر تسجيل الدخول بحساب Google في صفحة الدخول والتسجيل'}
             </label>
 
             <div className="grid gap-4 md:grid-cols-2">
@@ -253,10 +306,12 @@ export function AdminGoogleAndMailSettingsPanel({
               </Field>
 
               <Field
-                label="Google Client Secret (مشفر)"
+                label={isEn ? 'Google Client Secret (Encrypted)' : 'Google Client Secret (مشفر)'}
                 hint={
                   googleReady?.hasClientSecret && !replacingGoogleSecret
-                    ? 'محفوظ ومشفر بالكامل. اضغط تغيير لاستبدال السر.'
+                    ? isEn
+                      ? 'Stored and encrypted. Click Change to replace secret.'
+                      : 'محفوظ ومشفر بالكامل. اضغط تغيير لاستبدال السر.'
                     : undefined
                 }
               >
@@ -283,7 +338,7 @@ export function AdminGoogleAndMailSettingsPanel({
                         setGoogleClientSecret('');
                       }}
                     >
-                      تغيير
+                      {isEn ? 'Change' : 'تغيير'}
                     </Button>
                   )}
                 </div>
@@ -292,7 +347,13 @@ export function AdminGoogleAndMailSettingsPanel({
 
             <Button type="submit" variant="primary" size="sm" disabled={savingGoogle}>
               <Save className="h-4 w-4" />
-              {savingGoogle ? 'جاري الحفظ...' : 'حفظ إعدادات Google OAuth'}
+              {savingGoogle
+                ? isEn
+                  ? 'Saving...'
+                  : 'جاري الحفظ...'
+                : isEn
+                  ? 'Save Google OAuth Settings'
+                  : 'حفظ إعدادات Google OAuth'}
             </Button>
           </form>
         </Card>
@@ -304,14 +365,24 @@ export function AdminGoogleAndMailSettingsPanel({
             <div>
               <h2 className="text-lg font-bold text-[#EEF0FF] flex items-center gap-2">
                 <Mail className="h-5 w-5 text-[#77E2B5]" />
-                إعدادات البريد الصادر (Outbound SMTP Mail)
+                {isEn
+                  ? 'Outbound Mail Settings (SMTP)'
+                  : 'إعدادات البريد الصادر (Outbound SMTP Mail)'}
               </h2>
               <p className="text-xs text-[#A9B1E0] mt-1">
-                تستخدم المنصة خادم SMTP لإرسال روابط توثيق البريد، استعادة الحساب، إشعارات مهام المدربين، وخطابات التوصية.
+                {isEn
+                  ? 'The platform uses SMTP to deliver email verification links, account recovery emails, instructor notifications, and recommendation letters.'
+                  : 'تستخدم المنصة خادم SMTP لإرسال روابط توثيق البريد، استعادة الحساب، إشعارات مهام المدربين، وخطابات التوصية.'}
               </p>
             </div>
             <Badge tone={smtpStatusInfo?.readiness?.ready ? 'success' : 'warning'}>
-              {smtpStatusInfo?.readiness?.ready ? 'خادم البريد جاهز' : 'غير مفعّل بعد'}
+              {smtpStatusInfo?.readiness?.ready
+                ? isEn
+                  ? 'Mail Server Ready'
+                  : 'خادم البريد جاهز'
+                : isEn
+                  ? 'Not Enabled Yet'
+                  : 'غير مفعّل بعد'}
             </Badge>
           </div>
 
@@ -320,11 +391,22 @@ export function AdminGoogleAndMailSettingsPanel({
               tone={smtpStatusInfo.lastVerifyStatus === 'VERIFIED' ? 'success' : 'warning'}
               title={
                 smtpStatusInfo.lastVerifyStatus === 'VERIFIED'
-                  ? 'آخر فحص إرسال ناجح'
-                  : 'تنبيه آخر محاولة اختبار'
+                  ? isEn
+                    ? 'Last verification check succeeded'
+                    : 'آخر فحص إرسال ناجح'
+                  : isEn
+                    ? 'Last test attempt notice'
+                    : 'تنبيه آخر محاولة اختبار'
               }
             >
-              {smtpStatusInfo.lastVerifyMessageAr}
+              {isEn
+                ? smtpStatusInfo.lastVerifyMessageEn ||
+                  (!/[\u0600-\u06FF]/.test(smtpStatusInfo.lastVerifyMessageAr)
+                    ? smtpStatusInfo.lastVerifyMessageAr
+                    : smtpStatusInfo.lastVerifyStatus === 'VERIFIED'
+                      ? 'SMTP connection verified successfully.'
+                      : 'Last SMTP verification attempt reported an issue.')
+                : smtpStatusInfo.lastVerifyMessageAr}
             </AlertBanner>
           )}
 
@@ -336,7 +418,9 @@ export function AdminGoogleAndMailSettingsPanel({
                   checked={smtpEnabled}
                   onChange={(e) => setSmtpEnabled(e.target.checked)}
                 />
-                تفعيل إرسال رسائل البريد الإلكتروني من المنصة
+                {isEn
+                  ? 'Enable outbound platform emails'
+                  : 'تفعيل إرسال رسائل البريد الإلكتروني من المنصة'}
               </label>
               <label className="flex items-center gap-2 text-xs font-semibold text-[#A9B1E0] cursor-pointer">
                 <input
@@ -344,12 +428,14 @@ export function AdminGoogleAndMailSettingsPanel({
                   checked={smtpSecure}
                   onChange={(e) => setSmtpSecure(e.target.checked)}
                 />
-                استخدام اتصال TLS/SSL مباشر (غالباً للمنفذ 465)
+                {isEn
+                  ? 'Use direct TLS/SSL connection (typically port 465)'
+                  : 'استخدام اتصال TLS/SSL مباشر (غالباً للمنفذ 465)'}
               </label>
             </div>
 
             <div className="grid gap-4 md:grid-cols-3">
-              <Field label="خادم SMTP (Host)">
+              <Field label={isEn ? 'SMTP Host' : 'خادم SMTP (Host)'}>
                 <input
                   dir="ltr"
                   value={smtpHost}
@@ -358,7 +444,7 @@ export function AdminGoogleAndMailSettingsPanel({
                   className={inputClassName}
                 />
               </Field>
-              <Field label="المنفذ (Port)">
+              <Field label={isEn ? 'Port' : 'المنفذ (Port)'}>
                 <input
                   dir="ltr"
                   type="number"
@@ -368,7 +454,7 @@ export function AdminGoogleAndMailSettingsPanel({
                   className={inputClassName}
                 />
               </Field>
-              <Field label="اسم المُرسِل (From Name)">
+              <Field label={isEn ? 'From Name' : 'اسم المُرسِل (From Name)'}>
                 <input
                   value={fromName}
                   onChange={(e) => setFromName(e.target.value)}
@@ -376,7 +462,7 @@ export function AdminGoogleAndMailSettingsPanel({
                   className={inputClassName}
                 />
               </Field>
-              <Field label="بريد المُرسِل (From Email)">
+              <Field label={isEn ? 'From Email' : 'بريد المُرسِل (From Email)'}>
                 <input
                   dir="ltr"
                   type="email"
@@ -386,7 +472,7 @@ export function AdminGoogleAndMailSettingsPanel({
                   className={inputClassName}
                 />
               </Field>
-              <Field label="اسم المستخدم (SMTP User)">
+              <Field label={isEn ? 'SMTP Username' : 'اسم المستخدم (SMTP User)'}>
                 <input
                   dir="ltr"
                   value={smtpUser}
@@ -395,7 +481,7 @@ export function AdminGoogleAndMailSettingsPanel({
                   className={inputClassName}
                 />
               </Field>
-              <Field label="كلمة المرور (مشفرة)">
+              <Field label={isEn ? 'Password (Encrypted)' : 'كلمة المرور (مشفرة)'}>
                 <div className="flex gap-2">
                   <input
                     dir="ltr"
@@ -419,7 +505,7 @@ export function AdminGoogleAndMailSettingsPanel({
                         setSmtpPass('');
                       }}
                     >
-                      تغيير
+                      {isEn ? 'Change' : 'تغيير'}
                     </Button>
                   )}
                 </div>
@@ -428,7 +514,13 @@ export function AdminGoogleAndMailSettingsPanel({
 
             <Button type="submit" variant="primary" size="sm" disabled={savingSmtp}>
               <Save className="h-4 w-4" />
-              {savingSmtp ? 'جاري الحفظ...' : 'حفظ إعدادات SMTP'}
+              {savingSmtp
+                ? isEn
+                  ? 'Saving...'
+                  : 'جاري الحفظ...'
+                : isEn
+                  ? 'Save SMTP Settings'
+                  : 'حفظ إعدادات SMTP'}
             </Button>
           </form>
 
@@ -438,7 +530,13 @@ export function AdminGoogleAndMailSettingsPanel({
             className="flex flex-wrap items-end gap-3 rounded-xl border border-[#8CA2FF]/20 bg-[#0B1440] p-4"
           >
             <div className="min-w-[240px] flex-1">
-              <Field label="اختبار الإرسال الفعلي (أرسل رسالة اختبار الآن)">
+              <Field
+                label={
+                  isEn
+                    ? 'Live Delivery Test (Send a test email now)'
+                    : 'اختبار الإرسال الفعلي (أرسل رسالة اختبار الآن)'
+                }
+              >
                 <input
                   dir="ltr"
                   type="email"
@@ -452,31 +550,45 @@ export function AdminGoogleAndMailSettingsPanel({
             </div>
             <Button type="submit" variant="success" size="sm" disabled={sendingTest}>
               <Send className="h-4 w-4" />
-              {sendingTest ? 'جاري الاختبار...' : 'إرسال رسالة اختبار'}
+              {sendingTest
+                ? isEn
+                  ? 'Testing...'
+                  : 'جاري الاختبار...'
+                : isEn
+                  ? 'Send Test Email'
+                  : 'إرسال رسالة اختبار'}
             </Button>
           </form>
 
           {/* Outbound Email Logs */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#EEF0FF]">سجل إرسال الرسائل الصادرة ({mailLogs.length})</h3>
+              <h3 className="text-sm font-bold text-[#EEF0FF]">
+                {isEn
+                  ? `Outbound Email Logs (${formatNumber(mailLogs.length)})`
+                  : `سجل إرسال الرسائل الصادرة (${mailLogs.length})`}
+              </h3>
               <Button type="button" variant="outline" size="sm" onClick={() => void loadAll()}>
                 <RefreshCw className="h-3.5 w-3.5" />
-                تحديث
+                {isEn ? 'Refresh' : 'تحديث'}
               </Button>
             </div>
             {mailLogs.length === 0 ? (
-              <p className="text-xs text-[#A9B1E0]">لا توجد محاولات إرسال مسجلة حتى الآن.</p>
+              <p className="text-xs text-[#A9B1E0]">
+                {isEn
+                  ? 'No outbound email attempts recorded yet.'
+                  : 'لا توجد محاولات إرسال مسجلة حتى الآن.'}
+              </p>
             ) : (
               <div className="overflow-x-auto rounded-xl border border-[#8CA2FF]/15">
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b border-[#8CA2FF]/15">
-                      <th className="p-2.5">المستلم</th>
-                      <th className="p-2.5">التصنيف</th>
-                      <th className="p-2.5">الموضوع</th>
-                      <th className="p-2.5">الحالة</th>
-                      <th className="p-2.5">التاريخ / التفاصيل</th>
+                      <th className="p-2.5">{isEn ? 'Recipient' : 'المستلم'}</th>
+                      <th className="p-2.5">{isEn ? 'Category' : 'التصنيف'}</th>
+                      <th className="p-2.5">{isEn ? 'Subject' : 'الموضوع'}</th>
+                      <th className="p-2.5">{isEn ? 'Status' : 'الحالة'}</th>
+                      <th className="p-2.5">{isEn ? 'Date / Details' : 'التاريخ / التفاصيل'}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -484,7 +596,9 @@ export function AdminGoogleAndMailSettingsPanel({
                       <tr key={log.id} className="border-t border-[#8CA2FF]/10">
                         <td className="p-2.5" dir="ltr">{log.recipientEmail}</td>
                         <td className="p-2.5 text-[#A9B1E0]">{log.category}</td>
-                        <td className="p-2.5">{log.subjectAr}</td>
+                        <td className="p-2.5">
+                          {isEn ? pick(log, 'subject').text || log.subjectAr : log.subjectAr}
+                        </td>
                         <td className="p-2.5">
                           <Badge
                             tone={
@@ -495,13 +609,25 @@ export function AdminGoogleAndMailSettingsPanel({
                                   : 'warning'
                             }
                           >
-                            {log.status === 'SENT' ? 'تم الإرسال' : log.status === 'FAILED' ? 'فشل' : 'قيد المحاولة'}
+                            {log.status === 'SENT'
+                              ? isEn
+                                ? 'Sent'
+                                : 'تم الإرسال'
+                              : log.status === 'FAILED'
+                                ? isEn
+                                  ? 'Failed'
+                                  : 'فشل'
+                                : isEn
+                                  ? 'Pending'
+                                  : 'قيد المحاولة'}
                           </Badge>
                         </td>
                         <td className="p-2.5 text-[#A9B1E0]">
                           <div>{formatDateTime(log.createdAt)}</div>
                           {log.lastErrorAr && (
-                            <p className="text-[11px] text-[#FF9CAA] mt-0.5">{log.lastErrorAr}</p>
+                            <p className="text-[11px] text-[#FF9CAA] mt-0.5">
+                              {isEn ? log.lastErrorEn || log.lastErrorAr : log.lastErrorAr}
+                            </p>
                           )}
                         </td>
                       </tr>

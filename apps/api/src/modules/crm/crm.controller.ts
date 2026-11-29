@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import {
   AuthenticatedContextUser,
@@ -21,7 +22,6 @@ import {
 } from '../../core/decorators';
 import {
   CsrfGuard,
-  OptionalSessionAuthGuard,
   RolesGuard,
   SessionAuthGuard,
 } from '../../core/guards';
@@ -34,14 +34,13 @@ export class CrmController {
 
   @Post('public/leads')
   @SkipCsrf()
-  @UseGuards(OptionalSessionAuthGuard)
-  @ApiOperation({ summary: 'Capture public/landing lead with duplicate detection' })
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({ summary: 'Capture public/landing lead with strict field allowlist and anti-enumeration response' })
   capturePublicLead(
-    @CurrentUser() user: AuthenticatedContextUser | undefined,
     @Body() body: unknown,
     @Req() req: Request,
   ) {
-    return this.crm.createLead(user, body, req.ip);
+    return this.crm.createPublicLead(body, req.ip);
   }
 
   @Get('pipeline-stages')

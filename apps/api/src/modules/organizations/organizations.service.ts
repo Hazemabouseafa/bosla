@@ -15,10 +15,7 @@ import {
   toPiasters,
 } from '@bosla/shared';
 import { AuditService } from '../../core/audit.service';
-import {
-  ensureActiveCourseDirectPurchase,
-  revokeUnlinkedCourseDirectPurchaseIfNoRemainingGrant,
-} from '../../core/course-entitlement.helper';
+import { assertCourseCapacityForEnrollmentTx } from '../../core/course-entitlement.helper';
 import type { AuthenticatedContextUser } from '../../core/decorators';
 import { PrismaService } from '../../core/prisma.service';
 
@@ -108,26 +105,6 @@ export class OrganizationsService {
     const org = await this.prisma.organization.findUnique({
       where: { id: organizationId },
       include: {
-        members: {
-          orderBy: { createdAt: 'desc' },
-          include: {
-            user: {
-              select: {
-                id: true,
-                fullName: true,
-                email: true,
-                phoneE164: true,
-                _count: {
-                  select: {
-                    courseEnrollments: true,
-                    certificates: true,
-                    attendanceRecords: { where: { status: 'PRESENT' } },
-                  },
-                },
-              },
-            },
-          },
-        },
         cohorts: {
           orderBy: { startsAt: 'desc' },
           include: {
@@ -140,27 +117,101 @@ export class OrganizationsService {
     });
     if (!org) throw new NotFoundException('المؤسسة غير موجودة');
 
-    const memberIds = org.members.map((m) => m.userId);
-    const [progressRows, certificatesCount, attendanceSummary] = await Promise.all([
-      memberIds.length > 0
+    const orgCourseIds = Array.from(
+      new Set([
+        ...org.contracts.flatMap((c) => c.assignedCourseIds),
+        ...org.cohorts.map((c) => c.courseId),
+      ]),
+    );
+    const orgCohortIds = org.cohorts.map((c) => c.id);
+
+    const members = await this.prisma.organizationMember.findMany({
+      where: { organizationId },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        user: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            phoneE164: true,
+          },
+        },
+      },
+    });
+
+    const memberIds = members.map((m) => m.userId);
+    const [
+      scopedEnrollments,
+      scopedCertificates,
+      scopedAttendance,
+      progressRows,
+      certificatesCount,
+      attendanceSummary,
+    ] = await Promise.all([
+      memberIds.length > 0 && orgCourseIds.length > 0
+        ? this.prisma.courseEnrollment.groupBy({
+            by: ['userId'],
+            where: {
+              userId: { in: memberIds },
+              courseId: { in: orgCourseIds },
+              source: 'B2B_ORG_ENROLLMENT',
+            },
+            _count: true,
+          })
+        : [],
+      memberIds.length > 0 && orgCourseIds.length > 0
+        ? this.prisma.certificate.groupBy({
+            by: ['userId'],
+            where: {
+              userId: { in: memberIds },
+              courseId: { in: orgCourseIds },
+              revokedAt: null,
+            },
+            _count: true,
+          })
+        : [],
+      memberIds.length > 0 && orgCohortIds.length > 0
+        ? this.prisma.attendanceRecord.groupBy({
+            by: ['userId'],
+            where: {
+              userId: { in: memberIds },
+              status: 'PRESENT',
+              session: { cohortId: { in: orgCohortIds } },
+            },
+            _count: true,
+          })
+        : [],
+      memberIds.length > 0 && orgCourseIds.length > 0
         ? this.prisma.lessonProgress.findMany({
-            where: { userId: { in: memberIds } },
+            where: { userId: { in: memberIds }, courseId: { in: orgCourseIds } },
             select: { userId: true, progressPercent: true, isCompleted: true },
           })
         : [],
-      memberIds.length > 0
+      memberIds.length > 0 && orgCourseIds.length > 0
         ? this.prisma.certificate.count({
-            where: { userId: { in: memberIds }, revokedAt: null },
+            where: {
+              userId: { in: memberIds },
+              courseId: { in: orgCourseIds },
+              revokedAt: null,
+            },
           })
         : 0,
-      memberIds.length > 0
+      memberIds.length > 0 && orgCohortIds.length > 0
         ? this.prisma.attendanceRecord.groupBy({
             by: ['status'],
-            where: { userId: { in: memberIds } },
+            where: {
+              userId: { in: memberIds },
+              session: { cohortId: { in: orgCohortIds } },
+            },
             _count: true,
           })
         : [],
     ]);
+
+    const enrollmentCountMap = new Map(scopedEnrollments.map((e) => [e.userId, e._count]));
+    const certCountMap = new Map(scopedCertificates.map((c) => [c.userId, c._count]));
+    const attCountMap = new Map(scopedAttendance.map((a) => [a.userId, a._count]));
 
     const avgProgress =
       progressRows.length > 0
@@ -170,11 +221,24 @@ export class OrganizationsService {
         : 0;
 
     return {
-      organization: org,
+      organization: {
+        ...org,
+        members: members.map((m) => ({
+          ...m,
+          user: {
+            ...m.user,
+            _count: {
+              courseEnrollments: enrollmentCountMap.get(m.userId) ?? 0,
+              certificates: certCountMap.get(m.userId) ?? 0,
+              attendanceRecords: attCountMap.get(m.userId) ?? 0,
+            },
+          },
+        })),
+      },
       impactReport: {
         seatCapacity: org.seatCapacity,
-        usedSeats: org.members.length,
-        availableSeats: Math.max(0, org.seatCapacity - org.members.length),
+        usedSeats: members.length,
+        availableSeats: Math.max(0, org.seatCapacity - members.length),
         averageLessonProgressPercent: avgProgress,
         completedLessonsCount: progressRows.filter((p) => p.isCompleted).length,
         issuedCertificatesCount: certificatesCount,
@@ -197,6 +261,14 @@ export class OrganizationsService {
       throw new BadRequestException(parsed.error.issues[0]?.message || 'بيانات العضو غير صالحة');
     }
 
+    const isPlatformB2bAdmin =
+      actor.permissions.includes('b2b.manage') ||
+      actor.roles.includes('ADMIN') ||
+      actor.roles.includes('SUPER_ADMIN');
+    if (!isPlatformB2bAdmin && parsed.data.orgRole !== 'LEARNER') {
+      throw new ForbiddenException('لا يمكن لمسؤول المؤسسة ترقية عضو آخر لدور إداري');
+    }
+
     const rawIdOrIdent = (parsed.data.userId || parsed.data.identifier || '').trim();
     const normalizedPhone = normalizePhoneToE164(rawIdOrIdent, '+20');
     const targetUser = await this.prisma.user.findFirst({
@@ -207,19 +279,22 @@ export class OrganizationsService {
           ...(normalizedPhone ? [{ phoneE164: normalizedPhone }] : []),
         ],
       },
-      select: { id: true, fullName: true, email: true, phoneE164: true },
+      select: { id: true, status: true },
     });
-    if (!targetUser) {
-      throw new NotFoundException('المستخدم المطلوب إضافته لمقاعد المؤسسة غير موجود');
+    if (!targetUser || targetUser.status !== 'ACTIVE') {
+      throw new NotFoundException('المستخدم المطلوب إضافته لمقاعد المؤسسة غير موجود أو غير نشط');
     }
 
     const now = new Date();
     const member = await this.prisma.$transaction(async (tx) => {
       const [lockedOrg] = await tx.$queryRaw<
-        Array<{ id: string; seatCapacity: number }>
-      >`SELECT id, "seatCapacity" FROM "Organization" WHERE id = ${organizationId} FOR UPDATE`;
+        Array<{ id: string; seatCapacity: number; isActive: boolean }>
+      >`SELECT id, "seatCapacity", "isActive" FROM "Organization" WHERE id = ${organizationId} FOR UPDATE`;
       if (!lockedOrg) {
         throw new NotFoundException('المؤسسة غير موجودة');
+      }
+      if (!lockedOrg.isActive) {
+        throw new ForbiddenException('حساب المؤسسة موقوف حالياً');
       }
 
       const existing = await tx.organizationMember.findUnique({
@@ -258,10 +333,11 @@ export class OrganizationsService {
         },
       });
 
-      // Automatically grant active contracted courses to the newly seated member
+      // Automatically grant active contracted courses via institutional CourseEnrollment ONLY (zero fake DirectPurchase)
       const activeContracts = await tx.organizationContract.findMany({
         where: {
           organizationId,
+          status: 'ACTIVE',
           validFrom: { lte: now },
           OR: [{ validTo: null }, { validTo: { gte: now } }],
         },
@@ -271,22 +347,29 @@ export class OrganizationsService {
         new Set(activeContracts.flatMap((c) => c.assignedCourseIds)),
       );
       for (const courseId of contractedCourseIds) {
-        await tx.courseEnrollment.upsert({
+        const existingEnrollment = await tx.courseEnrollment.findUnique({
           where: { userId_courseId: { userId: targetUser.id, courseId } },
-          update: {},
-          create: {
-            userId: targetUser.id,
-            courseId,
-            source: 'B2B_ORG_ENROLLMENT',
-            startedAt: now,
-          },
+          select: { id: true, source: true },
         });
-        await ensureActiveCourseDirectPurchase(tx, {
-          userId: targetUser.id,
-          courseId,
-          amountCents: 0,
-          purchasedAt: now,
-        });
+        if (!existingEnrollment) {
+          await tx.courseEnrollment.create({
+            data: {
+              userId: targetUser.id,
+              courseId,
+              source: 'B2B_ORG_ENROLLMENT',
+              startedAt: now,
+            },
+          });
+        } else if (
+          existingEnrollment.source !== 'DIRECT_ORDER' &&
+          existingEnrollment.source !== 'ADMIN_GRANTED' &&
+          existingEnrollment.source !== 'B2B_ORG_ENROLLMENT'
+        ) {
+          await tx.courseEnrollment.update({
+            where: { id: existingEnrollment.id },
+            data: { source: 'B2B_ORG_ENROLLMENT' },
+          });
+        }
       }
 
       return upserted;
@@ -333,7 +416,6 @@ export class OrganizationsService {
         throw new NotFoundException('المتدرب غير مسجل ضمن مقاعد هذه المؤسسة');
       }
 
-      // Collect courses associated with this organization's contracts & cohorts
       const [contracts, cohorts, b2bEnrollments] = await Promise.all([
         tx.organizationContract.findMany({
           where: { organizationId },
@@ -365,17 +447,35 @@ export class OrganizationsService {
       );
 
       if (candidateCourseIds.length > 0) {
-        await tx.courseEnrollment.deleteMany({
+        // Keep any remaining entitlement if user also belongs to another active org with the same contracted course
+        const otherActiveOrgs = await tx.organizationMember.findMany({
           where: {
             userId: targetUserId,
-            courseId: { in: candidateCourseIds },
-            source: 'B2B_ORG_ENROLLMENT',
+            organizationId: { not: organizationId },
+            organization: { isActive: true },
+          },
+          include: {
+            organization: {
+              include: {
+                contracts: {
+                  where: { status: 'ACTIVE' },
+                  select: { assignedCourseIds: true },
+                },
+              },
+            },
           },
         });
-        for (const courseId of candidateCourseIds) {
-          await revokeUnlinkedCourseDirectPurchaseIfNoRemainingGrant(tx, {
-            userId: targetUserId,
-            courseId,
+        const stillCoveredElsewhere = new Set(
+          otherActiveOrgs.flatMap((om) => om.organization.contracts.flatMap((c) => c.assignedCourseIds)),
+        );
+        const toDeleteCourseIds = candidateCourseIds.filter((cid) => !stillCoveredElsewhere.has(cid));
+        if (toDeleteCourseIds.length > 0) {
+          await tx.courseEnrollment.deleteMany({
+            where: {
+              userId: targetUserId,
+              courseId: { in: toDeleteCourseIds },
+              source: 'B2B_ORG_ENROLLMENT',
+            },
           });
         }
       }
@@ -413,6 +513,21 @@ export class OrganizationsService {
       throw new BadRequestException('معرف الكورس وعنوان الدفعة مطلوبان');
     }
 
+    const now = new Date();
+    const activeContract = await this.prisma.organizationContract.findFirst({
+      where: {
+        organizationId,
+        status: 'ACTIVE',
+        validFrom: { lte: now },
+        OR: [{ validTo: null }, { validTo: { gte: now } }],
+        assignedCourseIds: { has: body.courseId },
+      },
+      select: { id: true },
+    });
+    if (!activeContract) {
+      throw new ForbiddenException('لا يمكن إنشاء دفعة تدريبية لكورس غير مشمول بعقد مؤسسي فعال');
+    }
+
     return this.prisma.trainingCohort.create({
       data: {
         courseId: body.courseId,
@@ -438,36 +553,141 @@ export class OrganizationsService {
     }
 
     const { courseId, cohortId, userIds } = parsed.data;
-    const members = await this.prisma.organizationMember.findMany({
-      where: { organizationId, userId: { in: userIds } },
-    });
-    const allowedUserIds = members.map((m) => m.userId);
-    if (allowedUserIds.length === 0) {
-      throw new BadRequestException('المستخدمون المحددون غير مسجلين ضمن أعضاء هذه المؤسسة');
-    }
-
+    const requestedUserIds = Array.from(new Set(userIds));
     const now = new Date();
-    await this.prisma.$transaction(async (tx) => {
-      for (const uid of allowedUserIds) {
-        await tx.courseEnrollment.upsert({
-          where: { userId_courseId: { userId: uid, courseId } },
-          update: {},
-          create: { userId: uid, courseId, source: 'B2B_ORG_ENROLLMENT', startedAt: now },
-        });
-        await ensureActiveCourseDirectPurchase(tx, {
-          userId: uid,
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const [lockedOrg] = await tx.$queryRaw<
+        Array<{ id: string; seatCapacity: number; isActive: boolean }>
+      >`SELECT id, "seatCapacity", "isActive" FROM "Organization" WHERE id = ${organizationId} FOR UPDATE`;
+      if (!lockedOrg) {
+        throw new NotFoundException('المؤسسة غير موجودة');
+      }
+      if (!lockedOrg.isActive) {
+        throw new ForbiddenException('حساب المؤسسة موقوف حالياً');
+      }
+
+      const activeContract = await tx.organizationContract.findFirst({
+        where: {
+          organizationId,
+          status: 'ACTIVE',
+          validFrom: { lte: now },
+          OR: [{ validTo: null }, { validTo: { gte: now } }],
+          assignedCourseIds: { has: courseId },
+        },
+        select: { id: true, contractNumber: true },
+      });
+      if (!activeContract) {
+        throw new ForbiddenException(
+          'هذا الكورس غير مشمول ضمن عقد مؤسسي فعال لهذه المؤسسة',
+        );
+      }
+
+      const course = await tx.course.findUnique({
+        where: { id: courseId },
+        select: { id: true, status: true, publishedVersionId: true },
+      });
+      if (!course || !course.publishedVersionId || course.status === 'ARCHIVED') {
+        throw new BadRequestException('الكورس المطلوب غير متاح للتسجيل المؤسسي حالياً');
+      }
+
+      let lockedCohort: { id: string; maxSeats: number; courseId: string; organizationId: string | null } | null = null;
+      if (cohortId) {
+        const [cohortRow] = await tx.$queryRaw<
+          Array<{ id: string; maxSeats: number; courseId: string; organizationId: string | null; isActive: boolean }>
+        >`SELECT id, "maxSeats", "courseId", "organizationId", "isActive" FROM "TrainingCohort" WHERE id = ${cohortId} FOR UPDATE`;
+        if (
+          !cohortRow ||
+          !cohortRow.isActive ||
+          cohortRow.organizationId !== organizationId ||
+          cohortRow.courseId !== courseId
+        ) {
+          throw new ForbiddenException('الدفعة التدريبية المحددة غير تابعة لهذه المؤسسة أو الكورس');
+        }
+        lockedCohort = cohortRow;
+      }
+
+      const members = await tx.organizationMember.findMany({
+        where: { organizationId, userId: { in: requestedUserIds } },
+        select: { userId: true },
+      });
+      const memberSet = new Set(members.map((m) => m.userId));
+      const allowedUserIds = requestedUserIds.filter((uid) => memberSet.has(uid));
+      if (allowedUserIds.length !== requestedUserIds.length || allowedUserIds.length === 0) {
+        throw new BadRequestException('جميع المستخدمين يجب أن يكونوا مسجلين ضمن مقاعد هذه المؤسسة');
+      }
+
+      const existingCourseEnrollments = await tx.courseEnrollment.findMany({
+        where: { userId: { in: allowedUserIds }, courseId },
+        select: { userId: true },
+      });
+      const alreadyEnrolledSet = new Set(existingCourseEnrollments.map((e) => e.userId));
+      const newlyEnrolledUserIds = allowedUserIds.filter((uid) => !alreadyEnrolledSet.has(uid));
+
+      // Lock/count organization-level B2B seats for this course against organization.seatCapacity
+      const currentOrgCourseSeatsUsed = await tx.courseEnrollment.count({
+        where: {
           courseId,
-          amountCents: 0,
-          purchasedAt: now,
+          source: 'B2B_ORG_ENROLLMENT',
+          user: { orgMemberships: { some: { organizationId } } },
+        },
+      });
+      if (currentOrgCourseSeatsUsed + newlyEnrolledUserIds.length > lockedOrg.seatCapacity) {
+        throw new BadRequestException('تم تجاوز الحد الأقصى للمقاعد المتاحة في عقد المؤسسة');
+      }
+
+      if (lockedCohort) {
+        const existingCohortMembers = await tx.cohortEnrollment.findMany({
+          where: { cohortId: lockedCohort.id, userId: { in: allowedUserIds }, status: 'ACTIVE' },
+          select: { userId: true },
         });
-        if (cohortId) {
-          await tx.cohortEnrollment.upsert({
-            where: { cohortId_userId: { cohortId, userId: uid } },
-            update: { status: 'ACTIVE' },
-            create: { cohortId, userId: uid, enrolledById: actor.id, status: 'ACTIVE' },
-          });
+        const existingCohortSet = new Set(existingCohortMembers.map((ce) => ce.userId));
+        const newCohortAdditions = allowedUserIds.filter((uid) => !existingCohortSet.has(uid));
+        const currentCohortCount = await tx.cohortEnrollment.count({
+          where: { cohortId: lockedCohort.id, status: 'ACTIVE' },
+        });
+        if (currentCohortCount + newCohortAdditions.length > lockedCohort.maxSeats) {
+          throw new BadRequestException('اكتملت مقاعد هذه الدفعة التدريبية');
         }
       }
+
+      for (const uid of newlyEnrolledUserIds) {
+        await assertCourseCapacityForEnrollmentTx(tx, { courseId, userId: uid });
+        await tx.courseEnrollment.create({
+          data: {
+            userId: uid,
+            courseId,
+            source: 'B2B_ORG_ENROLLMENT',
+            startedAt: now,
+          },
+        });
+      }
+
+      if (cohortId) {
+        for (const uid of allowedUserIds) {
+          const existingCe = await tx.cohortEnrollment.findUnique({
+            where: { cohortId_userId: { cohortId, userId: uid } },
+            select: { id: true, status: true },
+          });
+          if (!existingCe) {
+            await tx.cohortEnrollment.create({
+              data: { cohortId, userId: uid, enrolledById: actor.id, status: 'ACTIVE' },
+            });
+          } else if (existingCe.status !== 'ACTIVE') {
+            await tx.cohortEnrollment.update({
+              where: { id: existingCe.id },
+              data: { status: 'ACTIVE', enrolledById: actor.id },
+            });
+          }
+        }
+      }
+
+      return {
+        contractNumber: activeContract.contractNumber,
+        enrolledCount: newlyEnrolledUserIds.length,
+        alreadyEnrolledCount: allowedUserIds.length - newlyEnrolledUserIds.length,
+        userIds: newlyEnrolledUserIds,
+      };
     });
 
     await this.audit.log({
@@ -476,11 +696,21 @@ export class OrganizationsService {
       action: 'ORGANIZATION_BULK_ENROLLED',
       entityType: 'Organization',
       entityId: organizationId,
-      metadata: { courseId, cohortId: cohortId ?? null, enrolledCount: allowedUserIds.length },
+      metadata: {
+        courseId,
+        cohortId: cohortId ?? null,
+        contractNumber: result.contractNumber,
+        enrolledCount: result.enrolledCount,
+        alreadyEnrolledCount: result.alreadyEnrolledCount,
+      },
       ipAddress,
     });
 
-    return { enrolledCount: allowedUserIds.length, userIds: allowedUserIds };
+    return {
+      enrolledCount: result.enrolledCount,
+      alreadyEnrolledCount: result.alreadyEnrolledCount,
+      userIds: result.userIds,
+    };
   }
 
   async createContract(actor: AuthenticatedContextUser, body: unknown, ipAddress?: string) {

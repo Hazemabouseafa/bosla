@@ -1027,7 +1027,7 @@ export class CommerceService {
 
   async handlePaymobOrderWebhook(payload: any, hmacFromQuery?: string) {
     const obj = payload?.obj ?? payload;
-    const valid = this.paymob.verifyTransactionHmac(obj, hmacFromQuery || payload?.hmac);
+    const valid = await this.paymob.verifyTransactionHmacAsync(obj, hmacFromQuery || payload?.hmac);
     if (!valid) {
       throw new ForbiddenException('توقيع بوابة الدفع غير صالح');
     }
@@ -1165,7 +1165,9 @@ export class CommerceService {
                 userId: order.userId,
                 type: 'ORDER_PAYMENT_CONFIRMED',
                 titleAr: 'تم تأكيد سداد طلبك بنجاح',
+                titleEn: 'Your order payment has been confirmed',
                 bodyAr: `تم تأكيد دفعة بقيمة ${piastersToDecimalString(appliedAmount)} ج.م على الطلب ${order.orderNumber}.`,
+                bodyEn: `Payment of ${piastersToDecimalString(appliedAmount)} EGP for order ${order.orderNumber} has been confirmed.`,
                 actionUrl: '/student',
                 dedupKey: `order-paid-${payment.id}`,
               },
@@ -1547,7 +1549,12 @@ export class CommerceService {
       where: { id: orderId },
       include: {
         user: { select: { id: true, fullName: true, email: true, phoneE164: true } },
-        items: { orderBy: { sortOrder: 'asc' } },
+        items: {
+          orderBy: { sortOrder: 'asc' },
+          include: {
+            course: { select: { publishedVersion: { select: { titleEn: true } } } },
+          },
+        },
         payments: { orderBy: { createdAt: 'asc' } },
         refunds: { orderBy: { createdAt: 'asc' } },
       },
@@ -1565,6 +1572,7 @@ export class CommerceService {
     return {
       invoiceNumber: `INV-${order.orderNumber}`,
       issuerAr: 'أكاديمية بوصلة للتدريب البيطري والإنتاج الحيواني (BOSLA Academy)',
+      issuerEn: 'BOSLA Academy for Veterinary & Agribusiness Training',
       orderNumber: order.orderNumber,
       accountingType: order.accountingType,
       status: order.status,
@@ -1586,6 +1594,7 @@ export class CommerceService {
       items: order.items.map((i) => ({
         id: i.id,
         titleAr: i.courseTitleSnapshotAr,
+        titleEn: i.course?.publishedVersion?.titleEn || null,
         unitPriceEgp: Number(i.unitPrice),
         discountEgp: Number(i.discountAmount),
         finalPriceEgp: Number(i.finalPrice),
@@ -1607,6 +1616,18 @@ export class CommerceService {
                   : p.paymentMethod === 'OFFLINE_TRAINING'
                     ? 'سداد تدريب حضوري'
                     : 'سداد مؤسسي (B2B)',
+        methodLabelEn:
+          p.paymentMethod === 'PAYMOB_CARD'
+            ? 'Online Bank Card'
+            : p.paymentMethod === 'PAYMOB_WALLET'
+              ? 'Mobile Wallet'
+              : p.paymentMethod === 'BANK_TRANSFER'
+                ? 'Bank Transfer'
+                : p.paymentMethod === 'MANUAL_CASH'
+                  ? 'Manual Cash Settlement'
+                  : p.paymentMethod === 'OFFLINE_TRAINING'
+                    ? 'On-Site Training Settlement'
+                    : 'Corporate Invoice (B2B)',
         status: p.status,
         amountEgp: Number(p.amount),
         receiptReference: p.receiptReference,

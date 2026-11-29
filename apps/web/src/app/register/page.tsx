@@ -1,14 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { CheckCircle2, Compass, ShieldCheck, UserPlus } from 'lucide-react';
+import { normalizePhoneToE164 } from '@bosla/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
-import { PublicPageLayout } from '@/components/layout/SiteShell';
+import { AuthSplitLayout, AuthSplitSkeleton } from '@/components/auth/AuthSplitLayout';
 import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
-import { BoslaCompassSvg } from '@/components/svg/BoslaCompassSvg';
+import { useI18n } from '@/i18n/I18nProvider';
 import {
   AlertBanner,
   Button,
@@ -17,12 +16,29 @@ import {
   inputClassName,
 } from '@/components/ui/primitives';
 
-export default function RegisterPage() {
-  const router = useRouter();
-  const { refreshSession, pushToast } = useAuth();
+interface FieldErrors {
+  fullName?: string;
+  phoneNumber?: string;
+  password?: string;
+  confirmPassword?: string;
+  acceptTerms?: string;
+  acceptPrivacy?: string;
+}
 
-  const googleClientId = (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '').trim();
-  const hasGoogleAuth = Boolean(googleClientId) && !googleClientId.includes('placeholder');
+function RegisterContent() {
+  const { refreshSession, pushToast } = useAuth();
+  const { t, formatApiError } = useI18n();
+
+  const envClientId = (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '').trim();
+  const [providers, setProviders] = useState<{
+    googleEnabled: boolean;
+    googleClientId: string | null;
+    googleOAuthCodeFlowEnabled: boolean;
+  }>({
+    googleEnabled: Boolean(envClientId) && !envClientId.includes('placeholder'),
+    googleClientId: envClientId || null,
+    googleOAuthCodeFlowEnabled: false,
+  });
 
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -32,25 +48,74 @@ export default function RegisterPage() {
   const [acceptPrivacy, setAcceptPrivacy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  const hasGoogleAuth = Boolean(
+    providers.googleEnabled &&
+      providers.googleClientId &&
+      !providers.googleClientId.includes('placeholder'),
+  );
+
+  useEffect(() => {
+    apiFetch<any>('/auth/providers')
+      .then((res) => {
+        if (!res) return;
+        setProviders({
+          googleEnabled: Boolean(res.googleEnabled && res.googleClientId),
+          googleClientId: res.googleClientId || null,
+          googleOAuthCodeFlowEnabled: Boolean(res.googleOAuthCodeFlowEnabled),
+        });
+      })
+      .catch(() => {});
+  }, []);
+
+  const passwordMismatch =
+    confirmPassword.length > 0 && password !== confirmPassword;
+
+  const validateFields = (): FieldErrors => {
+    const errs: FieldErrors = {};
+    if (fullName.trim().length < 2) {
+      errs.fullName = t('auth.errNameMin');
+    }
+    if (!normalizePhoneToE164(phoneNumber.trim(), '+20')) {
+      errs.phoneNumber = t('auth.errPhoneInvalid');
+    }
+    if (
+      password.length < 8 ||
+      !/[A-Za-z\u0600-\u06FF]/.test(password) ||
+      !/\d/.test(password)
+    ) {
+      errs.password = t('auth.errPasswordPolicy');
+    }
+    if (password !== confirmPassword) {
+      errs.confirmPassword = t('auth.errPasswordMismatch');
+    }
+    if (!acceptTerms) {
+      errs.acceptTerms = t('auth.errTermsRequired');
+    }
+    if (!acceptPrivacy) {
+      errs.acceptPrivacy = t('auth.errPrivacyRequired');
+    }
+    return errs;
+  };
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (password !== confirmPassword) {
-      setError('كلمتا المرور غير متطابقتين');
+
+    const errs = validateFields();
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) {
       return;
     }
-    if (!acceptTerms || !acceptPrivacy) {
-      setError('يجب الموافقة على الشروط والأحكام وسياسة الخصوصية للمتابعة');
-      return;
-    }
+
     setBusy(true);
     try {
       await apiFetch('/auth/register/phone', {
         method: 'POST',
         skipCsrf: true,
         body: JSON.stringify({
-          fullName,
+          fullName: fullName.trim(),
           countryCode: '+20',
           phoneNumber: phoneNumber.trim(),
           password,
@@ -60,227 +125,246 @@ export default function RegisterPage() {
         }),
       });
       await refreshSession();
-      pushToast('تم إنشاء الحساب! الخطوة التالية: تأمين حسابك', 'success');
-      router.push('/security/passkey-setup');
+      pushToast(t('auth.registerSuccessToast'), 'success');
+      window.location.assign('/security/passkey-setup');
     } catch (err: any) {
-      setError(err?.message || 'تعذر إتمام التسجيل، تحقق من البيانات المدخلة');
+      if (Array.isArray(err?.errors)) {
+        const mapped: FieldErrors = {};
+        for (const item of err.errors) {
+          if (item?.path === 'fullName') mapped.fullName = item.message;
+          if (item?.path === 'phoneNumber') mapped.phoneNumber = item.message;
+          if (item?.path === 'password') mapped.password = item.message;
+          if (item?.path === 'confirmPassword') mapped.confirmPassword = item.message;
+          if (item?.path === 'acceptTerms') mapped.acceptTerms = item.message;
+          if (item?.path === 'acceptPrivacy') mapped.acceptPrivacy = item.message;
+        }
+        if (Object.keys(mapped).length > 0) {
+          setFieldErrors(mapped);
+        }
+      }
+      setError(formatApiError(err?.code, err?.message) || t('auth.registerFailed'));
     } finally {
       setBusy(false);
     }
   };
 
-  const passwordMismatch =
-    confirmPassword.length > 0 && password !== confirmPassword;
-
   return (
-    <PublicPageLayout>
-      <section className="relative overflow-hidden bg-[#070D2B] py-12 sm:py-16 text-[#EEF0FF]">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bosla-blueprint-grid opacity-40"
-        />
+    <AuthSplitLayout
+      title={t('auth.registerTitle')}
+      formTestId="register-form-panel"
+      visualTestId="register-visual-panel"
+    >
+      {error && <AlertBanner tone="danger">{error}</AlertBanner>}
 
-        <div className="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
-            {/* Editorial Admission Column */}
-            <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24 text-center lg:text-start">
-              <div className="hero-seq-1 inline-flex items-center gap-2 rounded-full border border-[#C084FC]/35 bg-[#6B21A8]/16 px-3.5 py-1.5 text-xs font-semibold text-[#E9D5FF]">
-                <Compass className="h-3.5 w-3.5 text-[#C084FC]" strokeWidth={1.75} />
-                <span>انضم إلى أكاديمية بوصلة</span>
-              </div>
+      <form onSubmit={handleRegister} noValidate className="space-y-4">
+        <Field
+          id="reg-name"
+          label={t('auth.fullNameLabel')}
+          error={fieldErrors.fullName}
+          required
+        >
+          <input
+            id="reg-name"
+            name="fullName"
+            type="text"
+            autoComplete="name"
+            enterKeyHint="next"
+            value={fullName}
+            onChange={(e) => {
+              setFullName(e.target.value);
+              if (fieldErrors.fullName) {
+                setFieldErrors((prev) => ({ ...prev, fullName: undefined }));
+              }
+            }}
+            placeholder={t('auth.fullNamePlaceholder')}
+            className={inputClassName}
+            aria-invalid={Boolean(fieldErrors.fullName)}
+            required
+          />
+        </Field>
 
-              <div className="space-y-3">
-                <h1 className="hero-seq-2 text-3xl font-extrabold leading-[1.38] text-[#EEF0FF] sm:text-4xl">
-                  إنشاء حساب طالب جديد في{' '}
-                  <span className="text-[#C084FC]">بوصلة</span>
-                </h1>
-                <p className="hero-seq-3 text-sm sm:text-base leading-[1.8] text-[#A9B1E0]">
-                  أنشئ حسابك الجديد للوصول إلى الدورات التطبيقية والمسارات المهنية والشهادات المعتمدة بعد تأمين جهازك.
-                </p>
-              </div>
+        <Field
+          id="reg-phone"
+          label={t('auth.phoneLabel')}
+          error={fieldErrors.phoneNumber}
+          required
+        >
+          <input
+            id="reg-phone"
+            name="phone"
+            type="tel"
+            inputMode="tel"
+            dir="ltr"
+            autoComplete="tel"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="next"
+            value={phoneNumber}
+            onChange={(e) => {
+              setPhoneNumber(e.target.value);
+              if (fieldErrors.phoneNumber) {
+                setFieldErrors((prev) => ({ ...prev, phoneNumber: undefined }));
+              }
+            }}
+            placeholder="01012345678"
+            className={`${inputClassName} text-left`}
+            aria-invalid={Boolean(fieldErrors.phoneNumber)}
+            required
+          />
+        </Field>
 
-              <div className="hero-seq-3 hidden lg:block rounded-2xl border border-[#8CA2FF]/16 bg-[#0B1440]/65 p-5 space-y-4">
-                <div className="flex items-center gap-4">
-                  <BoslaCompassSvg
-                    variant="seal"
-                    bearingDeg={42}
-                    className="h-24 w-24 shrink-0"
-                  />
-                  <div className="space-y-1">
-                    <p className="text-xs font-semibold text-[#C084FC]">خطوات التسجيل والتفعيل</p>
-                    <p className="text-sm font-bold text-[#EEF0FF]">مسار تسجيل محمي بخطوتين</p>
-                  </div>
-                </div>
-                <ul className="space-y-2.5 border-t border-[#8CA2FF]/14 pt-3 text-xs text-[#A9B1E0]">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#77E2B5]" />
-                    <span>إدخال بياناتك الشخصية ورقم الموبايل الفعلي</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#C084FC]" />
-                    <span>توثيق الجهاز بالبصمة أو القفل واستلام 10 أكواد طوارئ</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#C084FC]" />
-                    <span>فتح لوحة المتدرب والمحتوى التعليمي الكامل فور التفعيل</span>
-                  </li>
-                </ul>
-              </div>
-            </div>
+        <Field
+          id="reg-pass"
+          label={t('auth.passwordLabel')}
+          hint={t('auth.passwordHint')}
+          error={fieldErrors.password}
+          required
+        >
+          <div dir="ltr">
+            <PasswordInput
+              id="reg-pass"
+              name="new-password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (fieldErrors.password) {
+                  setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                }
+              }}
+              ariaInvalid={Boolean(fieldErrors.password)}
+              required
+            />
+          </div>
+        </Field>
 
-            {/* Registration Liquid Glass Card */}
-            <div className="hero-seq-4 lg:col-span-7">
-              <div
-                data-sc-spotlight=""
-                className="bosla-liquid-glass-portal rounded-3xl p-6 sm:p-9 space-y-6"
-              >
-                {error && <AlertBanner tone="danger">{error}</AlertBanner>}
+        <Field
+          id="reg-pass-confirm"
+          label={t('auth.confirmPasswordLabel')}
+          error={
+            fieldErrors.confirmPassword ||
+            (passwordMismatch ? t('auth.errPasswordMismatch') : undefined)
+          }
+          required
+        >
+          <div dir="ltr">
+            <PasswordInput
+              id="reg-pass-confirm"
+              name="confirm-password"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => {
+                setConfirmPassword(e.target.value);
+                if (fieldErrors.confirmPassword) {
+                  setFieldErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                }
+              }}
+              ariaInvalid={Boolean(fieldErrors.confirmPassword || passwordMismatch)}
+              required
+            />
+          </div>
+        </Field>
 
-                {hasGoogleAuth && (
-                  <>
-                    <div className="space-y-2">
-                      <GoogleSignInButton
-                        mode="signup"
-                        onSuccess={() => router.push('/student')}
-                      />
-                      <p className="text-center text-xs text-[#A9B1E0]">
-                        تسجيل سريع بنقرة واحدة عبر حسابك في Google.
-                      </p>
-                    </div>
+        <div className="space-y-2.5 pt-1 text-xs sm:text-sm text-[#EDEDFD]">
+          <div>
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={acceptTerms}
+                onChange={(e) => {
+                  setAcceptTerms(e.target.checked);
+                  if (fieldErrors.acceptTerms) {
+                    setFieldErrors((prev) => ({ ...prev, acceptTerms: undefined }));
+                  }
+                }}
+                className="mt-1 h-4 w-4 rounded accent-[#5E22DC]"
+                required
+              />
+              <span>
+                {t('auth.acceptTermsPrefix')}{' '}
+                <Link
+                  href="/terms"
+                  className="font-semibold text-[#D8CEFF] hover:text-white underline underline-offset-4"
+                >
+                  {t('auth.termsLinkText')}
+                </Link>
+              </span>
+            </label>
+            {fieldErrors.acceptTerms && (
+              <p className="mt-1 text-xs text-rose-300 font-medium">{fieldErrors.acceptTerms}</p>
+            )}
+          </div>
 
-                    <div className="relative flex items-center justify-center">
-                      <span className="h-px w-full bg-[#8CA2FF]/18" />
-                      <span className="bg-[#0E1947] px-3 text-xs sm:text-sm font-semibold text-[#A9B1E0] shrink-0">
-                        أو التسجيل برقم الموبايل
-                      </span>
-                      <span className="h-px w-full bg-[#8CA2FF]/18" />
-                    </div>
-                  </>
-                )}
-
-                <form onSubmit={handleRegister} className="space-y-4">
-                  <Field id="reg-name" label="الاسم الكامل" required>
-                    <input
-                      id="reg-name"
-                      autoComplete="name"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="د. محمد أحمد عبد الرحمن"
-                      className={inputClassName}
-                      required
-                      minLength={2}
-                    />
-                  </Field>
-
-                  <Field
-                    id="reg-phone"
-                    label="رقم الموبايل"
-                    hint="مثال: 01012345678"
-                    required
-                  >
-                    <input
-                      id="reg-phone"
-                      type="tel"
-                      dir="ltr"
-                      autoComplete="tel"
-                      value={phoneNumber}
-                      onChange={(e) => setPhoneNumber(e.target.value)}
-                      placeholder="01012345678"
-                      className={inputClassName}
-                      required
-                    />
-                  </Field>
-
-                  <Field
-                    id="reg-pass"
-                    label="كلمة المرور"
-                    hint="8 أحرف على الأقل، وتحتوي على حرف واحد ورقم واحد على الأقل."
-                    required
-                  >
-                    <PasswordInput
-                      id="reg-pass"
-                      name="new-password"
-                      autoComplete="new-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                    />
-                  </Field>
-
-                  <Field
-                    id="reg-pass-confirm"
-                    label="تأكيد كلمة المرور"
-                    error={passwordMismatch ? 'كلمتا المرور غير متطابقتين' : undefined}
-                    required
-                  >
-                    <PasswordInput
-                      id="reg-pass-confirm"
-                      name="confirm-password"
-                      autoComplete="new-password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      ariaInvalid={passwordMismatch}
-                      required
-                    />
-                  </Field>
-
-                  <div className="space-y-2.5 rounded-2xl border border-[#8CA2FF]/18 bg-[#0B1440]/85 p-4 text-xs sm:text-sm text-[#EEF0FF]">
-                    <label className="flex items-start gap-2.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={acceptTerms}
-                        onChange={(e) => setAcceptTerms(e.target.checked)}
-                        className="mt-1 h-4 w-4 accent-[#6B21A8]"
-                        required
-                      />
-                      <span>
-                        أوافق على{' '}
-                        <Link href="/terms" className="font-bold text-[#C084FC] underline">
-                          الشروط والأحكام
-                        </Link>
-                      </span>
-                    </label>
-                    <label className="flex items-start gap-2.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={acceptPrivacy}
-                        onChange={(e) => setAcceptPrivacy(e.target.checked)}
-                        className="mt-1 h-4 w-4 accent-[#6B21A8]"
-                        required
-                      />
-                      <span>
-                        أوافق على{' '}
-                        <Link href="/privacy" className="font-bold text-[#C084FC] underline">
-                          سياسة الخصوصية وحماية البيانات
-                        </Link>
-                      </span>
-                    </label>
-                  </div>
-
-                  <div className="rounded-xl border border-[#8CA2FF]/25 bg-[#0B1440]/90 p-3.5 text-xs sm:text-sm text-[#A9B1E0] flex items-start gap-2.5">
-                    <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-[#8CA2FF]" />
-                    <span>
-                      بعد إنشاء الحساب، ستُطلب منك خطوة سريعة لتأكيد أمان جهازك وحفظ أكواد الطوارئ الاحتياطية.
-                    </span>
-                  </div>
-
-                  <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>
-                    <UserPlus className="h-4 w-4" />
-                    {busy ? 'جاري التسجيل...' : 'إنشاء الحساب والمتابعة'}
-                  </Button>
-                </form>
-
-                <p className="text-center text-xs sm:text-sm text-[#A9B1E0]">
-                  لديك حساب بالفعل؟{' '}
-                  <Link href="/login" className="font-bold text-[#8CA2FF] hover:underline">
-                    سجل الدخول الآن
-                  </Link>
-                </p>
-              </div>
-            </div>
+          <div>
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={acceptPrivacy}
+                onChange={(e) => {
+                  setAcceptPrivacy(e.target.checked);
+                  if (fieldErrors.acceptPrivacy) {
+                    setFieldErrors((prev) => ({ ...prev, acceptPrivacy: undefined }));
+                  }
+                }}
+                className="mt-1 h-4 w-4 rounded accent-[#5E22DC]"
+                required
+              />
+              <span>
+                {t('auth.privacyPrefix')}{' '}
+                <Link
+                  href="/privacy"
+                  className="font-semibold text-[#D8CEFF] hover:text-white underline underline-offset-4"
+                >
+                  {t('auth.privacyLinkText')}
+                </Link>
+              </span>
+            </label>
+            {fieldErrors.acceptPrivacy && (
+              <p className="mt-1 text-xs text-rose-300 font-medium">{fieldErrors.acceptPrivacy}</p>
+            )}
           </div>
         </div>
-      </section>
-    </PublicPageLayout>
+
+        <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>
+          {busy ? t('auth.registerBusy') : t('auth.registerSubmit')}
+        </Button>
+      </form>
+
+      {hasGoogleAuth && (
+        <>
+          <div className="flex items-center gap-3 text-xs text-[#C2C9EC]">
+            <span className="h-px flex-1 bg-[#EDEDFD]/14" />
+            <span>{t('auth.orDivider')}</span>
+            <span className="h-px flex-1 bg-[#EDEDFD]/14" />
+          </div>
+
+          <GoogleSignInButton
+            mode="signup"
+            clientIdOverride={providers.googleClientId}
+            codeFlowEnabled={providers.googleOAuthCodeFlowEnabled}
+            onSuccess={() => window.location.assign('/student')}
+          />
+        </>
+      )}
+
+      <p className="pt-1 text-center text-sm text-[#C2C9EC]">
+        {t('auth.hasAccountPrompt')}{' '}
+        <Link
+          href="/login"
+          className="font-semibold text-white underline decoration-[#5E22DC] underline-offset-4 hover:text-[#D8CEFF] transition-colors duration-150"
+        >
+          {t('auth.signInLink')}
+        </Link>
+      </p>
+    </AuthSplitLayout>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<AuthSplitSkeleton />}>
+      <RegisterContent />
+    </Suspense>
   );
 }

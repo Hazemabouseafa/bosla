@@ -16,16 +16,14 @@ import {
   Sparkles,
   User as UserIcon,
 } from 'lucide-react';
-import {
-  apiFetch,
-  courseStatusLabelAr,
-  difficultyLabelAr,
-  formatEgp,
-  formatNumber,
-} from '@/lib/api';
+import { apiFetch } from '@/lib/api';
+import { getCourseStatusMeta, getDifficultyLabel } from '@/lib/labels';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { CourseWizardEditor } from '@/components/instructor/CourseWizardEditor';
+import { InstructorCommunitiesPanel } from '@/components/community/InstructorCommunitiesPanel';
 import { InstructorCollabPanel } from '@/components/instructor/InstructorCollabPanel';
+import { InstructorFinanceCompetencyPanel } from '@/components/instructor/InstructorFinanceCompetencyPanel';
 import { InstructorRecommendationsPanel } from '@/components/instructor/InstructorRecommendationsPanel';
 import { buildInstructorAccordionNavItems } from '@/components/instructor/InstructorNavMap';
 import { DashboardShell } from '@/components/layout/DashboardShell';
@@ -44,18 +42,28 @@ import {
 export default function InstructorDashboardPage() {
   const router = useRouter();
   const { user, isLoading: authLoading, pushToast } = useAuth();
+  const { locale, isEn, t, pick, formatNumber, formatEgp, formatApiError } = useI18n();
+  useI18nScopes(['dashboard']);
+
   const [courses, setCourses] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showNewCourseWizard, setShowNewCourseWizard] = useState(false);
-  const [section, setSection] = useState<'courses' | 'collab' | 'recommendations'>('courses');
+  const [section, setSection] = useState<
+    'courses' | 'communities' | 'collab' | 'recommendations' | 'finance'
+  >('courses');
   const [unreadCollabCount, setUnreadCollabCount] = useState(0);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const sp = new URLSearchParams(window.location.search);
     const sec = sp.get('section');
-    if (sec === 'collab' || sec === 'recommendations') {
+    if (
+      sec === 'communities' ||
+      sec === 'collab' ||
+      sec === 'recommendations' ||
+      sec === 'finance'
+    ) {
       setSection(sec);
     }
   }, []);
@@ -71,16 +79,31 @@ export default function InstructorDashboardPage() {
       setCourses(cRes ?? []);
       setCategories(catsRes ?? []);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحميل بيانات لوحة المدرب', 'error');
+      pushToast(
+        formatApiError(
+          err,
+          isEn ? 'Unable to load instructor dashboard data' : 'تعذر تحميل بيانات لوحة المدرب',
+        ),
+        'error',
+      );
     } finally {
       setLoading(false);
     }
-  }, [user, pushToast]);
+  }, [user, pushToast, isEn, formatApiError]);
 
   useEffect(() => {
-    if (user) void loadData();
-    else if (!authLoading) setLoading(false);
-  }, [user, authLoading, loadData]);
+    if (authLoading) return;
+    if (!user) {
+      router.replace('/login?next=/instructor');
+      return;
+    }
+    const roleSet = new Set([user.role, ...(user.roles || [])]);
+    if (!roleSet.has('INSTRUCTOR') && !roleSet.has('ADMIN') && !roleSet.has('SUPER_ADMIN')) {
+      router.replace('/student');
+      return;
+    }
+    void loadData();
+  }, [user, authLoading, loadData, router]);
 
   if (authLoading || loading) {
     return (
@@ -93,10 +116,13 @@ export default function InstructorDashboardPage() {
   if (!user) {
     return (
       <InstructorShell>
-        <AlertBanner tone="warning" title="يرجى تسجيل الدخول بحساب مدرب">
+        <AlertBanner
+          tone="warning"
+          title={isEn ? 'Please sign in with an instructor account' : 'يرجى تسجيل الدخول بحساب مدرب'}
+        >
           <Link href="/login">
             <Button variant="primary" size="sm" className="mt-2">
-              تسجيل الدخول
+              {isEn ? 'Sign In' : 'تسجيل الدخول'}
             </Button>
           </Link>
         </AlertBanner>
@@ -106,14 +132,10 @@ export default function InstructorDashboardPage() {
 
   const publishedCount = courses.filter((c) => c.status === 'PUBLISHED').length;
   const inReviewCount = courses.filter(
-    (c) =>
-      c.status === 'IN_REVIEW' ||
-      c.draftVersion?.status === 'SUBMITTED_FOR_REVIEW',
+    (c) => c.status === 'IN_REVIEW' || c.draftVersion?.status === 'SUBMITTED_FOR_REVIEW',
   ).length;
   const draftCount = courses.filter(
-    (c) =>
-      c.status === 'DRAFT' &&
-      c.draftVersion?.status !== 'SUBMITTED_FOR_REVIEW',
+    (c) => c.status === 'DRAFT' && c.draftVersion?.status !== 'SUBMITTED_FOR_REVIEW',
   ).length;
 
   const navItems = buildInstructorAccordionNavItems({
@@ -121,29 +143,48 @@ export default function InstructorDashboardPage() {
     onSelectSection: (nextSec) => setSection(nextSec),
     coursesCount: courses.length,
     unreadCollabCount,
+    locale,
   });
 
   const sectionTitle =
-    section === 'collab'
-      ? 'التواصل والمهام مع الإدارة العليا'
-      : section === 'recommendations'
-        ? 'طلبات خطابات التوصية المعتمدة'
-        : 'إدارة الكورسات والمحتوى التعليمي';
+    section === 'communities'
+      ? isEn
+        ? 'Course Communities & Lesson Q&A'
+        : 'مجتمعات كورساتي وأسئلة الدروس'
+      : section === 'collab'
+        ? isEn
+          ? 'Admin Tasks & Communication'
+          : 'التواصل والمهام مع الإدارة العليا'
+        : section === 'recommendations'
+          ? isEn
+            ? 'Recommendation Letter Requests'
+            : 'طلبات خطابات التوصية المعتمدة'
+          : section === 'finance'
+            ? isEn
+              ? 'Financial Statements & Competency'
+              : 'كشف الحساب المالي وشهادات الكفاءة'
+            : isEn
+              ? 'Courses & Educational Content Management'
+              : 'إدارة الكورسات والمحتوى التعليمي';
 
   return (
     <DashboardShell
       variant="default"
-      portalBadge="بوابة المدرب المعتمدة"
-      breadcrumbLabel={`بوابة المدرب / ${sectionTitle}`}
+      portalBadge={t('instructor.portalBadge')}
+      breadcrumbLabel={`${t('instructor.portalBadge')} / ${sectionTitle}`}
       portalTitle={sectionTitle}
-      portalSubtitle={`مرحباً ${user.fullName} — تحكّم في الكورسات، المهام، وخطابات التوصية`}
+      portalSubtitle={
+        isEn
+          ? `Welcome, ${user.fullName} — manage your courses, admin tasks, and credentials`
+          : `مرحباً ${user.fullName} — تحكّم في الكورسات، المهام، وخطابات التوصية`
+      }
       navItems={navItems}
       headerActions={
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/instructor/videos">
             <Button variant="secondary" size="sm">
               <FileVideo className="h-4 w-4" />
-              مكتبة الفيديوهات
+              {t('instructor.videosTab')}
             </Button>
           </Link>
           <Button
@@ -157,18 +198,32 @@ export default function InstructorDashboardPage() {
             }}
           >
             <Plus className="h-4 w-4" />
-            {showNewCourseWizard ? 'إخفاء معالج الإنشاء' : 'إنشاء كورس جديد (4 خطوات)'}
+            {showNewCourseWizard
+              ? isEn
+                ? 'Hide Course Wizard'
+                : 'إخفاء معالج الإنشاء'
+              : isEn
+                ? 'Create Course (4 Steps)'
+                : 'إنشاء كورس جديد (4 خطوات)'}
           </Button>
         </div>
       }
       sidebarFooter={
         <div className="space-y-1 text-[11px]">
-          <p className="font-extrabold text-bosla-ink">{user.fullName}</p>
-          <p className="text-bosla-muted">كورسات منشورة: {formatNumber(publishedCount)}</p>
+          <p className="font-extrabold text-bosla-ink">
+            <bdi>{user.fullName}</bdi>
+          </p>
+          <p className="text-bosla-muted tabular-nums">
+            {isEn
+              ? `Published courses: ${formatNumber(publishedCount)}`
+              : `كورسات منشورة: ${formatNumber(publishedCount)}`}
+          </p>
         </div>
       }
     >
-      {section === 'collab' ? (
+      {section === 'communities' ? (
+        <InstructorCommunitiesPanel />
+      ) : section === 'collab' ? (
         <InstructorCollabPanel
           currentUserId={user.id}
           onSummaryChange={(stats) => setUnreadCollabCount(stats?.unreadMessages ?? 0)}
@@ -176,230 +231,246 @@ export default function InstructorDashboardPage() {
         />
       ) : section === 'recommendations' ? (
         <InstructorRecommendationsPanel />
+      ) : section === 'finance' ? (
+        <InstructorFinanceCompetencyPanel />
       ) : (
-      <div className="space-y-6">
-
-        {/* KPI Cards */}
-        <div className="grid gap-4 sm:grid-cols-4">
-          <StatCard
-            label="إجمالي كورساتي"
-            value={formatNumber(courses.length)}
-            icon={<BookOpen className="h-5 w-5" />}
-          />
-          <StatCard
-            label="كورسات منشورة"
-            value={formatNumber(publishedCount)}
-            icon={<CheckCircle2 className="h-5 w-5" />}
-          />
-          <StatCard
-            label="قيد المراجعة الإدارية"
-            value={formatNumber(inReviewCount)}
-            icon={<Send className="h-5 w-5" />}
-          />
-          <StatCard
-            label="مسودات قيد الإعداد"
-            value={formatNumber(draftCount)}
-            icon={<Clock className="h-5 w-5" />}
-          />
-        </div>
-
-        {/* Inline 4-Step Course Creation Wizard */}
-        {showNewCourseWizard && (
-          <CourseWizardEditor
-            mode="instructor"
-            categories={categories}
-            onCourseCreated={(newId) => {
-              router.push(`/instructor/courses/${newId}?step=2`);
-            }}
-            onCoursePublishedOrSubmitted={() => {
-              setShowNewCourseWizard(false);
-              void loadData();
-            }}
-            onClose={() => setShowNewCourseWizard(false)}
-          />
-        )}
-
-        {/* Rich Course Management Cards (Section 5) */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-extrabold text-slate-100">
-              قائمة الكورسات ({formatNumber(courses.length)})
-            </h2>
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-4">
+            <StatCard
+              label={isEn ? 'Total Courses' : 'إجمالي كورساتي'}
+              value={formatNumber(courses.length)}
+              icon={<BookOpen className="h-5 w-5" />}
+            />
+            <StatCard
+              label={isEn ? 'Published' : 'كورسات منشورة'}
+              value={formatNumber(publishedCount)}
+              icon={<CheckCircle2 className="h-5 w-5" />}
+            />
+            <StatCard
+              label={isEn ? 'In Admin Review' : 'قيد المراجعة الإدارية'}
+              value={formatNumber(inReviewCount)}
+              icon={<Send className="h-5 w-5" />}
+            />
+            <StatCard
+              label={isEn ? 'Drafts in Progress' : 'مسودات قيد الإعداد'}
+              value={formatNumber(draftCount)}
+              icon={<Clock className="h-5 w-5" />}
+            />
           </div>
 
-          {courses.length === 0 ? (
-            <EmptyStateCard
-              icon={<BookOpen className="h-6 w-6" />}
-              title="لم تقم بإنشاء أي كورس بعد"
-              description="ابدأ بإنشاء أول كورس تطبيقي لك في 4 خطوات بسيطة مع رفع الفيديوهات وحفظ المسودة تلقائياً."
-              action={
-                <Button
-                  variant="primary"
-                  onClick={() => setShowNewCourseWizard(true)}
-                >
-                  <Plus className="h-4 w-4" />
-                  إنشاء أول كورس الآن
-                </Button>
-              }
+          {showNewCourseWizard && (
+            <CourseWizardEditor
+              mode="instructor"
+              categories={categories}
+              onCourseCreated={(newId) => {
+                router.push(`/instructor/courses/${newId}?step=2`);
+              }}
+              onCoursePublishedOrSubmitted={() => {
+                setShowNewCourseWizard(false);
+                void loadData();
+              }}
+              onClose={() => setShowNewCourseWizard(false)}
             />
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {courses.map((c) => {
-                const ver = c.draftVersion ?? c.publishedVersion;
-                const sections: any[] = ver?.sections ?? [];
-                const lessons: any[] = sections.flatMap((s: any) => s.lessons ?? []);
-                const videoLessons = lessons.filter((l: any) => l.type === 'VIDEO');
-                const readyVideos = videoLessons.filter(
-                  (l: any) =>
-                    l.videoAssetId &&
-                    (!l.videoAsset || l.videoAsset.status === 'READY'),
-                );
-                const freePreviewCount = lessons.filter(
-                  (l: any) => c.isFree || l.isFreePreview,
-                ).length;
+          )}
 
-                const isDraft = c.status === 'DRAFT';
-                const isPublished = c.status === 'PUBLISHED';
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-extrabold text-bosla-ink">
+                {isEn
+                  ? `Course Catalog (${formatNumber(courses.length)})`
+                  : `قائمة الكورسات (${formatNumber(courses.length)})`}
+              </h2>
+            </div>
 
-                return (
-                  <Card
-                    key={c.id}
-                    data-testid={`instructor-course-card-${c.id}`}
-                    className="flex flex-col justify-between p-5 space-y-4"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge
-                            tone={
-                              isPublished
-                                ? 'success'
-                                : c.status === 'IN_REVIEW'
-                                ? 'warning'
-                                : 'neutral'
-                            }
+            {courses.length === 0 ? (
+              <EmptyStateCard
+                icon={<BookOpen className="h-6 w-6" />}
+                title={isEn ? 'You have not created any courses yet' : 'لم تقم بإنشاء أي كورس بعد'}
+                description={
+                  isEn
+                    ? 'Start building your first applied course in 4 steps with video uploads and automatic draft saving.'
+                    : 'ابدأ بإنشاء أول كورس تطبيقي لك في 4 خطوات بسيطة مع رفع الفيديوهات وحفظ المسودة تلقائياً.'
+                }
+                action={
+                  <Button variant="primary" onClick={() => setShowNewCourseWizard(true)}>
+                    <Plus className="h-4 w-4" />
+                    {isEn ? 'Create First Course' : 'إنشاء أول كورس الآن'}
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {courses.map((c) => {
+                  const ver = c.draftVersion ?? c.publishedVersion;
+                  const sections: any[] = ver?.sections ?? [];
+                  const lessons: any[] = sections.flatMap((s: any) => s.lessons ?? []);
+                  const videoLessons = lessons.filter((l: any) => l.type === 'VIDEO');
+                  const readyVideos = videoLessons.filter(
+                    (l: any) =>
+                      l.videoAssetId && (!l.videoAsset || l.videoAsset.status === 'READY'),
+                  );
+                  const freePreviewCount = lessons.filter(
+                    (l: any) => c.isFree || l.isFreePreview,
+                  ).length;
+
+                  const isDraft = c.status === 'DRAFT';
+                  const isPublished = c.status === 'PUBLISHED';
+                  const statusMeta = getCourseStatusMeta(c.status, locale);
+
+                  return (
+                    <Card
+                      key={c.id}
+                      data-testid={`instructor-course-card-${c.id}`}
+                      className="flex flex-col justify-between p-5 space-y-4"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+                            <Badge tone="info">
+                              {c.category
+                                ? pick(c.category, 'name').text || c.category.nameAr
+                                : isEn
+                                  ? 'General'
+                                  : 'تصنيف عام'}
+                            </Badge>
+                            <Badge tone={c.isFree ? 'success' : 'purple'}>
+                              {c.isFree
+                                ? isEn
+                                  ? 'Completely Free'
+                                  : 'مجاني بالكامل'
+                                : formatEgp(Number(c.priceCents ?? 0))}
+                            </Badge>
+                          </div>
+                          <span className="text-xs font-bold text-bosla-muted">
+                            {getDifficultyLabel(c.difficulty, locale)}
+                          </span>
+                        </div>
+
+                        <div className="flex items-start gap-3">
+                          <div className="w-28 shrink-0">
+                            <CoverImageFrame
+                              src={ver?.thumbnailUrl}
+                              alt={pick(ver, 'title').text || c.slug}
+                              focalX={ver?.coverFocalX ?? 50}
+                              focalY={ver?.coverFocalY ?? 50}
+                              fitMode={ver?.coverFitMode ?? 'COVER'}
+                              className="rounded-xl border border-bosla-line"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-base font-extrabold text-bosla-ink line-clamp-1">
+                              <bdi>{pick(ver, 'title').text || c.slug}</bdi>
+                            </h3>
+                            <p className="mt-1 text-xs text-bosla-muted line-clamp-2">
+                              <bdi>
+                                {pick(ver, 'subtitle').text ||
+                                  pick(ver, 'description').text ||
+                                  (isEn ? 'No short summary' : 'بدون وصف مختصر')}
+                              </bdi>
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-3 text-xs">
+                          <div className="flex items-center gap-1.5 text-bosla-ink">
+                            <UserIcon className="h-3.5 w-3.5 text-[var(--bosla-accent)] shrink-0" />
+                            <span className="truncate">
+                              {isEn ? 'Instructor: ' : 'المدرب: '}
+                              <strong>
+                                <bdi>{c.instructor?.fullName || user.fullName}</bdi>
+                              </strong>
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 text-bosla-ink tabular-nums">
+                            <Layers className="h-3.5 w-3.5 text-[var(--bosla-accent)] shrink-0" />
+                            <span>
+                              {isEn ? 'Lessons: ' : 'الدروس: '}
+                              <strong>{formatNumber(lessons.length)}</strong> (
+                              {formatNumber(freePreviewCount)}{' '}
+                              {isEn ? 'free preview' : 'معاينة مجانية'})
+                            </span>
+                          </div>
+
+                          <div className="col-span-2 flex items-center gap-1.5 pt-0.5">
+                            <FileVideo className="h-3.5 w-3.5 text-[var(--bosla-accent)] shrink-0" />
+                            <span className="text-bosla-muted">
+                              {isEn ? 'Video Status:' : 'حالة الفيديوهات:'}
+                            </span>
+                            {lessons.length === 0 ? (
+                              <Badge tone="warning">
+                                {isEn ? 'Waiting for lessons' : 'بانتظار إضافة دروس'}
+                              </Badge>
+                            ) : videoLessons.length === 0 ||
+                              readyVideos.length === videoLessons.length ? (
+                              <Badge tone="success">
+                                {isEn
+                                  ? `All videos ready (${formatNumber(readyVideos.length)})`
+                                  : `جميع الفيديوهات جاهزة للتشغيل (${formatNumber(readyVideos.length)})`}
+                              </Badge>
+                            ) : (
+                              <Badge tone="warning">
+                                {isEn
+                                  ? `${formatNumber(readyVideos.length)} of ${formatNumber(videoLessons.length)} videos ready`
+                                  : `${formatNumber(readyVideos.length)} من ${formatNumber(videoLessons.length)} فيديو جاهز`}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+
+                        {ver?.reviewFeedbackAr && (
+                          <AlertBanner
+                            tone="warning"
+                            title={isEn ? 'Admin Review Feedback' : 'ملاحظات المراجعة الإدارية'}
                           >
-                            {courseStatusLabelAr(c.status)}
-                          </Badge>
-                          <Badge tone="info">{c.category?.nameAr || 'تصنيف عام'}</Badge>
-                          <Badge tone={c.isFree ? 'success' : 'purple'}>
-                            {c.isFree
-                              ? 'مجاني بالكامل'
-                              : formatEgp(Number(c.priceCents ?? 0))}
-                          </Badge>
-                        </div>
-                        <span className="text-xs font-bold text-slate-400">
-                          {difficultyLabelAr(c.difficulty)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-start gap-3">
-                        <div className="w-28 shrink-0">
-                          <CoverImageFrame
-                            src={ver?.thumbnailUrl}
-                            alt={ver?.titleAr || c.slug}
-                            focalX={ver?.coverFocalX ?? 50}
-                            focalY={ver?.coverFocalY ?? 50}
-                            fitMode={ver?.coverFitMode ?? 'COVER'}
-                            className="rounded-xl border border-slate-800"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="text-base font-extrabold text-slate-100 line-clamp-1">
-                            {ver?.titleAr || c.slug}
-                          </h3>
-                          <p className="mt-1 text-xs text-slate-400 line-clamp-2">
-                            {ver?.subtitleAr || ver?.descriptionAr || 'بدون وصف مختصر'}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Metadata Bar: Instructor, Lesson Count, Video Readiness, Free Previews */}
-                      <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-800/90 bg-slate-900/70 p-3 text-xs">
-                        <div className="flex items-center gap-1.5 text-slate-300">
-                          <UserIcon className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
-                          <span className="truncate">
-                            المدرب: <strong>{c.instructor?.fullName || user.fullName}</strong>
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 text-slate-300 tabular-nums">
-                          <Layers className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
-                          <span>
-                            الدروس: <strong>{formatNumber(lessons.length)}</strong> (
-                            {formatNumber(freePreviewCount)} معاينة مجانية)
-                          </span>
-                        </div>
-
-                        <div className="col-span-2 flex items-center gap-1.5 pt-0.5">
-                          <FileVideo className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
-                          <span className="text-slate-300">حالة الفيديوهات:</span>
-                          {lessons.length === 0 ? (
-                            <Badge tone="warning">بانتظار إضافة دروس</Badge>
-                          ) : videoLessons.length === 0 ||
-                            readyVideos.length === videoLessons.length ? (
-                            <Badge tone="success">
-                              جميع الفيديوهات جاهزة للتشغيل ({formatNumber(readyVideos.length)})
-                            </Badge>
-                          ) : (
-                            <Badge tone="warning">
-                              {formatNumber(readyVideos.length)} من{' '}
-                              {formatNumber(videoLessons.length)} فيديو جاهز
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-
-                      {ver?.reviewFeedbackAr && (
-                        <AlertBanner tone="warning" title="ملاحظات المراجعة الإدارية">
-                          {ver.reviewFeedbackAr}
-                        </AlertBanner>
-                      )}
-                    </div>
-
-                    {/* Direct Actions: Resume Draft / Edit Content / Preview */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3">
-                      <Link href={`/instructor/courses/${c.id}`}>
-                        <Button variant="primary" size="sm">
-                          {isDraft ? (
-                            <>
-                              <Sparkles className="h-3.5 w-3.5" />
-                              استكمال المسودة (4 خطوات)
-                            </>
-                          ) : (
-                            <>
-                              <Edit3 className="h-3.5 w-3.5" />
-                              تعديل المحتوى والدروس
-                            </>
-                          )}
-                        </Button>
-                      </Link>
-
-                      <div className="flex items-center gap-2">
-                        {isPublished ? (
-                          <Link href={`/courses/${c.slug}`} target="_blank">
-                            <Button variant="secondary" size="sm">
-                              <Eye className="h-3.5 w-3.5" />
-                              معاينة الكورس
-                            </Button>
-                          </Link>
-                        ) : (
-                          <Link href={`/instructor/courses/${c.id}`}>
-                            <Button variant="ghost" size="sm">
-                              <Eye className="h-3.5 w-3.5" />
-                              معاينة كزائر / طالب
-                            </Button>
-                          </Link>
+                            <bdi>{ver.reviewFeedbackAr}</bdi>
+                          </AlertBanner>
                         )}
                       </div>
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-bosla-line pt-3">
+                        <Link href={`/instructor/courses/${c.id}`}>
+                          <Button variant="primary" size="sm">
+                            {isDraft ? (
+                              <>
+                                <Sparkles className="h-3.5 w-3.5" />
+                                {isEn ? 'Resume Draft (4 Steps)' : 'استكمال المسودة (4 خطوات)'}
+                              </>
+                            ) : (
+                              <>
+                                <Edit3 className="h-3.5 w-3.5" />
+                                {isEn ? 'Edit Content & Lessons' : 'تعديل المحتوى والدروس'}
+                              </>
+                            )}
+                          </Button>
+                        </Link>
+
+                        <div className="flex items-center gap-2">
+                          {isPublished ? (
+                            <Link href={`/courses/${c.slug}`} target="_blank">
+                              <Button variant="secondary" size="sm">
+                                <Eye className="h-3.5 w-3.5" />
+                                {isEn ? 'Preview Course' : 'معاينة الكورس'}
+                              </Button>
+                            </Link>
+                          ) : (
+                            <Link href={`/instructor/courses/${c.id}`}>
+                              <Button variant="ghost" size="sm">
+                                <Eye className="h-3.5 w-3.5" />
+                                {isEn ? 'Preview as Visitor / Student' : 'معاينة كزائر / طالب'}
+                              </Button>
+                            </Link>
+                          )}
+                        </div>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
       )}
     </DashboardShell>
   );

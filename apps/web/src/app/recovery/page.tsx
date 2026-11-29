@@ -3,8 +3,19 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { startAuthentication } from '@simplewebauthn/browser';
-import { ArrowRight, Fingerprint, HelpCircle, KeyRound, Lock, Mail, Phone, ShieldCheck } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Fingerprint,
+  HelpCircle,
+  KeyRound,
+  Lock,
+  Mail,
+  Phone,
+  ShieldCheck,
+} from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { BoslaCompassSvg } from '@/components/svg/BoslaCompassSvg';
 import { StatusCheckSvg } from '@/components/svg/StatusCheckSvg';
@@ -17,6 +28,10 @@ import {
 } from '@/components/ui/primitives';
 
 export default function RecoveryPage() {
+  useI18nScopes(['auth']);
+  const { isEn, isRtl, pick, formatNumber, formatApiError } = useI18n();
+  const BackArrowIcon = isRtl ? ArrowRight : ArrowLeft;
+
   const [channel, setChannel] = useState<'phone' | 'email'>('phone');
   const [recoveryEmail, setRecoveryEmail] = useState('');
   const [emailToken, setEmailToken] = useState<string | null>(null);
@@ -63,11 +78,19 @@ export default function RecoveryPage() {
         body: JSON.stringify({ email: recoveryEmail.trim() }),
       });
       setEmailNotice(
-        res?.messageAr ||
-          'إذا كان البريد الإلكتروني مسجلاً وموثّقاً لدينا، فسيصلك رابط إعادة تعيين كلمة المرور خلال دقائق.',
+        pick(res, 'message').text ||
+          (isEn
+            ? 'If this email address is registered and verified with us, you will receive a password reset link shortly.'
+            : 'إذا كان البريد الإلكتروني مسجلاً وموثّقاً لدينا، فسيصلك رابط إعادة تعيين كلمة المرور خلال دقائق.'),
       );
     } catch (err: any) {
-      setError(err?.message || 'تعذر معالجة الطلب حالياً');
+      setError(
+        formatApiError(
+          err?.code,
+          err?.message ||
+            (isEn ? 'Unable to process request right now' : 'تعذر معالجة الطلب حالياً'),
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -91,7 +114,13 @@ export default function RecoveryPage() {
       else if (res.methods.recoveryCode) setActiveMethod('code');
       else setActiveMethod('support');
     } catch (err: any) {
-      setError(err?.message || 'تعذر التحقق من رقم الموبايل المدخل');
+      setError(
+        formatApiError(
+          err?.code,
+          err?.message ||
+            (isEn ? 'Unable to verify the entered mobile number' : 'تعذر التحقق من رقم الموبايل المدخل'),
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -118,7 +147,15 @@ export default function RecoveryPage() {
       });
       setResetToken(res.resetToken);
     } catch (err: any) {
-      setError(err?.message || 'فشل التحقق عبر الجهاز، يمكنك تجربة كود الاسترداد أو الدعم.');
+      setError(
+        formatApiError(
+          err?.code,
+          err?.message ||
+            (isEn
+              ? 'Device verification failed. Try using a backup recovery code or contact support.'
+              : 'فشل التحقق عبر الجهاز، يمكنك تجربة كود الاسترداد أو الدعم.'),
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -140,7 +177,15 @@ export default function RecoveryPage() {
       });
       setResetToken(res.resetToken);
     } catch (err: any) {
-      setError(err?.message || 'كود الاسترداد غير صحيح أو مستخدم مسبقاً');
+      setError(
+        formatApiError(
+          err?.code,
+          err?.message ||
+            (isEn
+              ? 'Recovery code is invalid or already used'
+              : 'كود الاسترداد غير صحيح أو مستخدم مسبقاً'),
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -150,7 +195,7 @@ export default function RecoveryPage() {
     e.preventDefault();
     if (!resetToken && !emailToken) return;
     if (newPassword !== confirmPassword) {
-      setError('كلمتا المرور غير متطابقتين');
+      setError(isEn ? 'Passwords do not match' : 'كلمتا المرور غير متطابقتين');
       return;
     }
     setError(null);
@@ -179,7 +224,12 @@ export default function RecoveryPage() {
       }
       setCompleted(true);
     } catch (err: any) {
-      setError(err?.message || 'تعذر تعيين كلمة المرور الجديدة');
+      setError(
+        formatApiError(
+          err?.code,
+          err?.message || (isEn ? 'Failed to set new password' : 'تعذر تعيين كلمة المرور الجديدة'),
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -202,7 +252,12 @@ export default function RecoveryPage() {
       });
       setSupportTicket(res.requestId || 'PENDING-REVIEW');
     } catch (err: any) {
-      setError(err?.message || 'تعذر إرسال طلب المساعدة');
+      setError(
+        formatApiError(
+          err?.code,
+          err?.message || (isEn ? 'Unable to submit support request' : 'تعذر إرسال طلب المساعدة'),
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -229,13 +284,17 @@ export default function RecoveryPage() {
             <div className="lg:col-span-8 space-y-3">
               <p className="hero-seq-1 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#C084FC]">
                 <ShieldCheck className="h-4 w-4 text-[#77E2B5]" />
-                <span>استرداد آمن للحساب</span>
+                <span>{isEn ? 'Secure Account Recovery' : 'استرداد آمن للحساب'}</span>
               </p>
               <h1 className="hero-seq-2 text-3xl font-extrabold sm:text-4xl leading-[1.38]">
-                نسيت كلمة المرور؟ استعد حسابك بأمان
+                {isEn
+                  ? 'Forgot Your Password? Recover Safely'
+                  : 'نسيت كلمة المرور؟ استعد حسابك بأمان'}
               </h1>
               <p className="hero-seq-3 text-sm sm:text-base text-[#A9B1E0]">
-                استخدم بصمة أو قفل جهازك المسجل، أو أحد أكواد الاسترداد، أو قدّم طلب مراجعة للدعم.
+                {isEn
+                  ? 'Use your registered device passkey, one of your backup recovery codes, verified email, or request admin support.'
+                  : 'استخدم بصمة أو قفل جهازك المسجل، أو أحد أكواد الاسترداد، أو قدّم طلب مراجعة للدعم.'}
               </p>
             </div>
             <div className="hidden lg:flex lg:col-span-4 justify-end">
@@ -250,9 +309,9 @@ export default function RecoveryPage() {
           {/* 3-Step Recovery Progress Rail */}
           <ol className="hero-seq-3 grid grid-cols-3 gap-2 sm:gap-4 text-xs">
             {[
-              { step: 1, label: 'تحديد الحساب' },
-              { step: 2, label: 'التحقق من الهوية' },
-              { step: 3, label: 'تعيين كلمة جديدة' },
+              { step: 1, label: isEn ? 'Identify Account' : 'تحديد الحساب' },
+              { step: 2, label: isEn ? 'Verify Identity' : 'التحقق من الهوية' },
+              { step: 3, label: isEn ? 'Set New Password' : 'تعيين كلمة جديدة' },
             ].map((item) => (
               <li
                 key={item.step}
@@ -269,7 +328,7 @@ export default function RecoveryPage() {
                       : 'border border-[#8CA2FF]/20 bg-[#0B1440] text-[#A9B1E0]'
                   }`}
                 >
-                  {item.step}
+                  {formatNumber(item.step)}
                 </span>
                 <span className="truncate font-semibold">{item.label}</span>
               </li>
@@ -286,23 +345,31 @@ export default function RecoveryPage() {
               <div className="space-y-4 text-center py-4">
                 <StatusCheckSvg size={52} tone="emerald" className="mx-auto" />
                 <h2 className="text-xl font-extrabold text-[#EEF0FF]">
-                  تم تحديث كلمة المرور بنجاح
+                  {isEn ? 'Password Updated Successfully' : 'تم تحديث كلمة المرور بنجاح'}
                 </h2>
                 <p className="text-sm text-[#A9B1E0]">
-                  تم إغلاق جميع الجلسات القديمة لأمانك. يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة.
+                  {isEn
+                    ? 'All previous sessions have been closed for your security. You can now sign in with your new password.'
+                    : 'تم إغلاق جميع الجلسات القديمة لأمانك. يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة.'}
                 </p>
                 <Link href="/login" className="block pt-2">
                   <Button variant="primary" size="lg" className="w-full">
-                    الانتقال لتسجيل الدخول
+                    {isEn ? 'Go to Sign In' : 'الانتقال لتسجيل الدخول'}
                   </Button>
                 </Link>
               </div>
             ) : resetToken || emailToken ? (
               <form onSubmit={handleConfirmReset} className="space-y-4">
                 <AlertBanner tone="success">
-                  تم التحقق من هويتك بنجاح! أدخل كلمة المرور الجديدة الآن.
+                  {isEn
+                    ? 'Identity verified! Enter your new password below.'
+                    : 'تم التحقق من هويتك بنجاح! أدخل كلمة المرور الجديدة الآن.'}
                 </AlertBanner>
-                <Field id="rst-pass" label="كلمة المرور الجديدة" required>
+                <Field
+                  id="rst-pass"
+                  label={isEn ? 'New Password' : 'كلمة المرور الجديدة'}
+                  required
+                >
                   <PasswordInput
                     id="rst-pass"
                     autoComplete="new-password"
@@ -311,7 +378,11 @@ export default function RecoveryPage() {
                     required
                   />
                 </Field>
-                <Field id="rst-confirm" label="تأكيد كلمة المرور الجديدة" required>
+                <Field
+                  id="rst-confirm"
+                  label={isEn ? 'Confirm New Password' : 'تأكيد كلمة المرور الجديدة'}
+                  required
+                >
                   <PasswordInput
                     id="rst-confirm"
                     autoComplete="new-password"
@@ -322,7 +393,13 @@ export default function RecoveryPage() {
                 </Field>
                 <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>
                   <Lock className="h-4 w-4" />
-                  {busy ? 'جاري التحديث...' : 'حفظ كلمة المرور الجديدة'}
+                  {busy
+                    ? isEn
+                      ? 'Updating...'
+                      : 'جاري التحديث...'
+                    : isEn
+                      ? 'Save New Password'
+                      : 'حفظ كلمة المرور الجديدة'}
                 </Button>
               </form>
             ) : !identified ? (
@@ -339,7 +416,7 @@ export default function RecoveryPage() {
                     }`}
                   >
                     <Phone className="h-3.5 w-3.5" />
-                    عبر رقم الموبايل
+                    {isEn ? 'Via Mobile Number' : 'عبر رقم الموبايل'}
                   </button>
                   <button
                     type="button"
@@ -352,13 +429,17 @@ export default function RecoveryPage() {
                     }`}
                   >
                     <Mail className="h-3.5 w-3.5" />
-                    عبر البريد الموثّق
+                    {isEn ? 'Via Verified Email' : 'عبر البريد الموثّق'}
                   </button>
                 </div>
 
                 {channel === 'phone' ? (
                   <form onSubmit={handleIdentify} className="space-y-4">
-                    <Field id="rec-phone" label="رقم الموبايل المسجل" required>
+                    <Field
+                      id="rec-phone"
+                      label={isEn ? 'Registered Mobile Number' : 'رقم الموبايل المسجل'}
+                      required
+                    >
                       <input
                         id="rec-phone"
                         type="tel"
@@ -371,13 +452,23 @@ export default function RecoveryPage() {
                       />
                     </Field>
                     <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>
-                      {busy ? 'جاري البحث...' : 'متابعة خيارات الاسترداد'}
+                      {busy
+                        ? isEn
+                          ? 'Checking...'
+                          : 'جاري البحث...'
+                        : isEn
+                          ? 'Continue to Recovery Options'
+                          : 'متابعة خيارات الاسترداد'}
                     </Button>
                   </form>
                 ) : (
                   <form onSubmit={handleRequestEmailRecovery} className="space-y-4">
                     {emailNotice && <AlertBanner tone="success">{emailNotice}</AlertBanner>}
-                    <Field id="rec-email" label="البريد الإلكتروني الموثّق في حسابك" required>
+                    <Field
+                      id="rec-email"
+                      label={isEn ? 'Verified Account Email Address' : 'البريد الإلكتروني الموثّق في حسابك'}
+                      required
+                    >
                       <input
                         id="rec-email"
                         type="email"
@@ -391,7 +482,13 @@ export default function RecoveryPage() {
                     </Field>
                     <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>
                       <Mail className="h-4 w-4" />
-                      {busy ? 'جاري الإرسال...' : 'إرسال رابط إعادة التعيين بالبريد'}
+                      {busy
+                        ? isEn
+                          ? 'Sending...'
+                          : 'جاري الإرسال...'
+                        : isEn
+                          ? 'Send Reset Link via Email'
+                          : 'إرسال رابط إعادة التعيين بالبريد'}
                     </Button>
                   </form>
                 )}
@@ -400,14 +497,15 @@ export default function RecoveryPage() {
               <div className="space-y-5">
                 <div className="flex items-center justify-between text-xs rounded-xl border border-[#8CA2FF]/18 bg-[#0B1440]/85 p-3">
                   <span>
-                    الرقم: <strong dir="ltr" className="tabular-nums">{phoneNumber}</strong>
+                    {isEn ? 'Number: ' : 'الرقم: '}
+                    <strong dir="ltr" className="tabular-nums">{phoneNumber}</strong>
                   </span>
                   <button
                     type="button"
                     onClick={() => setIdentified(null)}
                     className="font-bold text-[#8CA2FF] hover:underline cursor-pointer"
                   >
-                    تغيير الرقم
+                    {isEn ? 'Change Number' : 'تغيير الرقم'}
                   </button>
                 </div>
 
@@ -422,7 +520,7 @@ export default function RecoveryPage() {
                     }`}
                   >
                     <Fingerprint className={`mx-auto h-4 w-4 mb-1 ${activeMethod === 'passkey' ? 'text-white' : 'text-[#C084FC]'}`} />
-                    بصمة الجهاز
+                    {isEn ? 'Device Passkey' : 'بصمة الجهاز'}
                   </button>
                   <button
                     type="button"
@@ -434,7 +532,7 @@ export default function RecoveryPage() {
                     }`}
                   >
                     <KeyRound className={`mx-auto h-4 w-4 mb-1 ${activeMethod === 'code' ? 'text-white' : 'text-[#C084FC]'}`} />
-                    كود استرداد
+                    {isEn ? 'Recovery Code' : 'كود استرداد'}
                   </button>
                   <button
                     type="button"
@@ -446,14 +544,16 @@ export default function RecoveryPage() {
                     }`}
                   >
                     <HelpCircle className={`mx-auto h-4 w-4 mb-1 ${activeMethod === 'support' ? 'text-white' : 'text-[#C084FC]'}`} />
-                    مساعدة الدعم
+                    {isEn ? 'Support Help' : 'مساعدة الدعم'}
                   </button>
                 </div>
 
                 {activeMethod === 'passkey' && (
                   <div className="space-y-4 pt-2">
                     <p className="text-xs sm:text-sm text-[#A9B1E0] leading-relaxed">
-                      الطريقة الأسرع والأعلى أماناً: اضغط بالأسفل وتأكد ببصمة الجهاز أو مفتاح الأمان المسجل للحصول على إذن تغيير كلمة المرور فوراً.
+                      {isEn
+                        ? 'Fastest and highest security method: click below and verify with your registered device biometrics or security key to authorize resetting your password.'
+                        : 'الطريقة الأسرع والأعلى أماناً: اضغط بالأسفل وتأكد ببصمة الجهاز أو مفتاح الأمان المسجل للحصول على إذن تغيير كلمة المرور فوراً.'}
                     </p>
                     <Button
                       type="button"
@@ -465,10 +565,16 @@ export default function RecoveryPage() {
                     >
                       <Fingerprint className="h-5 w-5" />
                       {!identified.methods.passkey
-                        ? 'لا يوجد جهاز موثق مسجل لهذا الرقم'
+                        ? isEn
+                          ? 'No verified passkey registered for this number'
+                          : 'لا يوجد جهاز موثق مسجل لهذا الرقم'
                         : busy
-                        ? 'بانتظار تأكيد الجهاز...'
-                        : 'التحقق عبر جهازك الآن'}
+                          ? isEn
+                            ? 'Waiting for device confirmation...'
+                            : 'بانتظار تأكيد الجهاز...'
+                          : isEn
+                            ? 'Verify With Your Device Now'
+                            : 'التحقق عبر جهازك الآن'}
                     </Button>
                   </div>
                 )}
@@ -477,7 +583,11 @@ export default function RecoveryPage() {
                   <form onSubmit={handleCodeRecovery} className="space-y-4 pt-2">
                     <Field
                       id="rec-code"
-                      label="أحد أكواد الاسترداد الـ 10 (تُستهلك مرة واحدة)"
+                      label={
+                        isEn
+                          ? `One of your ${formatNumber(10)} backup recovery codes (single-use)`
+                          : `أحد أكواد الاسترداد الـ ${formatNumber(10)} (تُستهلك مرة واحدة)`
+                      }
                       required
                     >
                       <input
@@ -491,7 +601,13 @@ export default function RecoveryPage() {
                       />
                     </Field>
                     <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>
-                      {busy ? 'جاري التحقق من الكود...' : 'التحقق واستهلاك الكود'}
+                      {busy
+                        ? isEn
+                          ? 'Verifying code...'
+                          : 'جاري التحقق من الكود...'
+                        : isEn
+                          ? 'Verify & Consume Code'
+                          : 'التحقق واستهلاك الكود'}
                     </Button>
                   </form>
                 )}
@@ -499,15 +615,32 @@ export default function RecoveryPage() {
                 {activeMethod === 'support' && (
                   <div className="pt-2">
                     {supportTicket ? (
-                      <AlertBanner tone="success" title="تم استلام طلب التحقق من الهوية">
-                        رقم المرجع: <strong dir="ltr">{supportTicket}</strong>. سيقوم مسؤولو الإدارة بمراجعة الطلب والتأكد من ملكية الحساب قبل تفعيل الاستعادة.
+                      <AlertBanner
+                        tone="success"
+                        title={
+                          isEn
+                            ? 'Identity Verification Request Received'
+                            : 'تم استلام طلب التحقق من الهوية'
+                        }
+                      >
+                        {isEn ? 'Reference ID: ' : 'رقم المرجع: '}
+                        <strong dir="ltr">{supportTicket}</strong>.{' '}
+                        {isEn
+                          ? 'Platform administrators will review your request and verify ownership before enabling recovery.'
+                          : 'سيقوم مسؤولو الإدارة بمراجعة الطلب والتأكد من ملكية الحساب قبل تفعيل الاستعادة.'}
                       </AlertBanner>
                     ) : (
                       <form onSubmit={handleSupportSubmit} className="space-y-4">
                         <p className="text-xs sm:text-sm text-[#A9B1E0]">
-                          في حال تعذر الوصول إلى جهازك الموثق وأكواد الاسترداد، أرسل طلباً ليراجعه فريق دعم بوصلة.
+                          {isEn
+                            ? 'If you cannot access your passkey device or backup recovery codes, submit a request for review by BOSLA support.'
+                            : 'في حال تعذر الوصول إلى جهازك الموثق وأكواد الاسترداد، أرسل طلباً ليراجعه فريق دعم بوصلة.'}
                         </p>
-                        <Field id="sup-name" label="الاسم الكامل المسجل" required>
+                        <Field
+                          id="sup-name"
+                          label={isEn ? 'Registered Full Name' : 'الاسم الكامل المسجل'}
+                          required
+                        >
                           <input
                             id="sup-name"
                             className={inputClassName}
@@ -516,20 +649,38 @@ export default function RecoveryPage() {
                             required
                           />
                         </Field>
-                        <Field id="sup-notes" label="تفاصيل للتحقق من ملكيتك للحساب" required>
+                        <Field
+                          id="sup-notes"
+                          label={
+                            isEn
+                              ? 'Details to Verify Account Ownership'
+                              : 'تفاصيل للتحقق من ملكيتك للحساب'
+                          }
+                          required
+                        >
                           <textarea
                             id="sup-notes"
                             rows={3}
                             className={inputClassName}
                             value={supportNotes}
                             onChange={(e) => setSupportNotes(e.target.value)}
-                            placeholder="اذكر آخر كورس شاهدته أو تفاصيل الاشتراك..."
+                            placeholder={
+                              isEn
+                                ? 'Mention the last course you watched or subscription details...'
+                                : 'اذكر آخر كورس شاهدته أو تفاصيل الاشتراك...'
+                            }
                             required
                             minLength={10}
                           />
                         </Field>
                         <Button type="submit" variant="navy" className="w-full" disabled={busy}>
-                          {busy ? 'جاري الإرسال...' : 'إرسال طلب استرداد للدعم الإداري'}
+                          {busy
+                            ? isEn
+                              ? 'Submitting...'
+                              : 'جاري الإرسال...'
+                            : isEn
+                              ? 'Submit Support Recovery Request'
+                              : 'إرسال طلب استرداد للدعم الإداري'}
                         </Button>
                       </form>
                     )}
@@ -543,8 +694,10 @@ export default function RecoveryPage() {
                 href="/login"
                 className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#A9B1E0] hover:text-[#EEF0FF]"
               >
-                <ArrowRight className="h-3.5 w-3.5" />
-                <span>العودة إلى صفحة تسجيل الدخول</span>
+                <BackArrowIcon className="h-3.5 w-3.5" />
+                <span>
+                  {isEn ? 'Back to Sign In Page' : 'العودة إلى صفحة تسجيل الدخول'}
+                </span>
               </Link>
             </div>
           </div>

@@ -14,7 +14,8 @@ import {
   Trash2,
   UserCheck,
 } from 'lucide-react';
-import { apiFetch, formatDate, formatNumber } from '@/lib/api';
+import { resolveLocalizedField } from '@bosla/shared';
+import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import {
   addGuestCartItem,
@@ -25,6 +26,7 @@ import {
   toggleGuestWishlistItem,
 } from '@/lib/guest-commerce';
 import { getOrderStatusMeta } from '@/lib/labels';
+import { useI18n } from '@/i18n/I18nProvider';
 import { PageHero } from '@/components/layout/PageHero';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import {
@@ -39,6 +41,7 @@ import {
 
 export default function CartAndCheckoutPage() {
   const { user, isLoading: loading, pushToast } = useAuth();
+  const { locale, isEn, pick, formatNumber, formatEgp, formatDate, formatApiError } = useI18n();
   const [cart, setCart] = useState<any>(null);
   const [wishlist, setWishlist] = useState<any[]>([]);
   const [guestCart, setGuestCart] = useState<GuestTargetRef[]>([]);
@@ -82,9 +85,11 @@ export default function CartAndCheckoutPage() {
         setSellerCode(c.prefilledSellerCode);
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || 'تعذر تحميل بيانات السلة');
+      setErrorMsg(
+        formatApiError(err?.code, err?.message || (isEn ? 'Failed to load cart data' : 'تعذر تحميل بيانات السلة')),
+      );
     }
-  }, [user, sellerCode, clearPrefill, refreshGuestStorage]);
+  }, [user, sellerCode, clearPrefill, refreshGuestStorage, formatApiError, isEn]);
 
   const handleRemoveWishlistItem = async (itemId: string) => {
     setBusy(true);
@@ -92,10 +97,12 @@ export default function CartAndCheckoutPage() {
       await apiFetch(`/commerce/wishlist/${encodeURIComponent(itemId)}`, {
         method: 'DELETE',
       });
-      pushToast('تمت الإزالة من قائمة الرغبات', 'info');
+      pushToast(isEn ? 'Removed from wishlist' : 'تمت الإزالة من قائمة الرغبات', 'info');
       await loadAll();
     } catch (err: any) {
-      setErrorMsg(err?.message || 'تعذر إزالة العنصر من المفضلة');
+      setErrorMsg(
+        formatApiError(err?.code, err?.message || (isEn ? 'Failed to remove wishlist item' : 'تعذر إزالة العنصر من المفضلة')),
+      );
     } finally {
       setBusy(false);
     }
@@ -115,9 +122,11 @@ export default function CartAndCheckoutPage() {
       });
       setCart(updated);
       setPreview(null);
-      pushToast('تمت إضافة الكورس إلى السلة', 'success');
+      pushToast(isEn ? 'Course added to cart' : 'تمت إضافة الكورس إلى السلة', 'success');
     } catch (err: any) {
-      setErrorMsg(err?.message || 'تعذر إضافة الكورس');
+      setErrorMsg(
+        formatApiError(err?.code, err?.message || (isEn ? 'Unable to add course' : 'تعذر إضافة الكورس')),
+      );
     } finally {
       setBusy(false);
     }
@@ -132,7 +141,9 @@ export default function CartAndCheckoutPage() {
       setCart(updated);
       setPreview(null);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'تعذر حذف الكورس');
+      setErrorMsg(
+        formatApiError(err?.code, err?.message || (isEn ? 'Unable to remove course' : 'تعذر حذف الكورس')),
+      );
     } finally {
       setBusy(false);
     }
@@ -154,10 +165,18 @@ export default function CartAndCheckoutPage() {
         }),
       });
       setPreview(res);
-      pushToast('تم احتساب إجمالي الطلب وتطبيق الأكواد بنجاح', 'success');
+      pushToast(
+        isEn ? 'Order total and promo codes calculated' : 'تم احتساب إجمالي الطلب وتطبيق الأكواد بنجاح',
+        'success',
+      );
     } catch (err: any) {
       setPreview(null);
-      setErrorMsg(err?.message || 'تعذر التحقق من الكود أو احتساب الطلب');
+      setErrorMsg(
+        formatApiError(
+          err?.code,
+          err?.message || (isEn ? 'Failed to verify code or preview order' : 'تعذر التحقق من الكود أو احتساب الطلب'),
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -178,12 +197,19 @@ export default function CartAndCheckoutPage() {
           paymentMethod,
         }),
       });
-      pushToast(`تم إنشاء الطلب رقم ${res.order.orderNumber} بنجاح`, 'success');
+      pushToast(
+        isEn
+          ? `Order #${res.order.orderNumber} created successfully`
+          : `تم إنشاء الطلب رقم ${res.order.orderNumber} بنجاح`,
+        'success',
+      );
       setPreview(null);
       setCouponCode('');
       await loadAll();
     } catch (err: any) {
-      setErrorMsg(err?.message || 'تعذر إنشاء الطلب');
+      setErrorMsg(
+        formatApiError(err?.code, err?.message || (isEn ? 'Unable to create order' : 'تعذر إنشاء الطلب')),
+      );
     } finally {
       setBusy(false);
     }
@@ -197,10 +223,17 @@ export default function CartAndCheckoutPage() {
         method: 'POST',
         body: JSON.stringify({}),
       });
-      pushToast('تم تأكيد السداد الإلكتروني وتفعيل الوصول للكورسات فوراً', 'success');
+      pushToast(
+        isEn
+          ? 'Payment confirmed and course access activated'
+          : 'تم تأكيد السداد الإلكتروني وتفعيل الوصول للكورسات فوراً',
+        'success',
+      );
       await loadAll();
     } catch (err: any) {
-      setErrorMsg(err?.message || 'تعذر تأكيد الدفع التجريبي');
+      setErrorMsg(
+        formatApiError(err?.code, err?.message || (isEn ? 'Failed to confirm payment' : 'تعذر تأكيد الدفع التجريبي')),
+      );
     } finally {
       setBusy(false);
     }
@@ -211,17 +244,23 @@ export default function CartAndCheckoutPage() {
       const inv = await apiFetch<any>(`/commerce/orders/${encodeURIComponent(orderId)}/invoice`);
       setSelectedInvoice(inv);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'تعذر فتح الفاتورة');
+      setErrorMsg(
+        formatApiError(err?.code, err?.message || (isEn ? 'Failed to load invoice' : 'تعذر فتح الفاتورة')),
+      );
     }
   };
 
   return (
     <PublicPageLayout>
       <PageHero
-        badge="سلة الدورات وإتمام الطلب"
-        title="شراء الدورات"
-        highlight="وإصدار الفواتير"
-        subtitle="أضف كورساً واحداً أو عدة كورسات في طلب واحد، وطبّق كوبونات الخصم أو كود البائع، وتابع حالة مدفوعاتك وفواتيرك."
+        badge={isEn ? 'Course Cart & Checkout' : 'سلة الدورات وإتمام الطلب'}
+        title={isEn ? 'Course Checkout &' : 'شراء الدورات'}
+        highlight={isEn ? 'Official Invoices' : 'وإصدار الفواتير'}
+        subtitle={
+          isEn
+            ? 'Bundle one or more courses in a single order, apply discount coupons or referral codes, and manage your receipts.'
+            : 'أضف كورساً واحداً أو عدة كورسات في طلب واحد، وطبّق كوبونات الخصم أو كود البائع، وتابع حالة مدفوعاتك وفواتيرك.'
+        }
       />
 
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 space-y-8">
@@ -230,17 +269,25 @@ export default function CartAndCheckoutPage() {
             <Card className="p-8 text-center space-y-4">
               <ShoppingCart className="mx-auto h-10 w-10 text-[#8CA2FF]" />
               <h2 className="text-xl font-extrabold text-[#EEF0FF]">
-                السلة وقائمة المحفوظات قبل تسجيل الدخول
+                {isEn
+                  ? 'Guest Cart & Saved Wishlist Before Sign-In'
+                  : 'السلة وقائمة المحفوظات قبل تسجيل الدخول'}
               </h2>
               <p className="text-sm text-[#A9B1E0]">
-                يتم حفظ اختياراتك محلياً ونقلها تلقائياً إلى حسابك فور تسجيل الدخول أو التسجيل لإتمام السداد الإلكتروني.
+                {isEn
+                  ? 'Your selections are saved locally and automatically transferred to your account as soon as you sign in or register.'
+                  : 'يتم حفظ اختياراتك محلياً ونقلها تلقائياً إلى حسابك فور تسجيل الدخول أو التسجيل لإتمام السداد الإلكتروني.'}
               </p>
               <div className="flex flex-wrap justify-center gap-3">
                 <Link href="/login?next=/cart">
-                  <Button variant="primary">تسجيل الدخول لإتمام الشراء</Button>
+                  <Button variant="primary">
+                    {isEn ? 'Sign In to Complete Checkout' : 'تسجيل الدخول لإتمام الشراء'}
+                  </Button>
                 </Link>
                 <Link href="/register">
-                  <Button variant="outline">إنشاء حساب جديد</Button>
+                  <Button variant="outline">
+                    {isEn ? 'Create New Account' : 'إنشاء حساب جديد'}
+                  </Button>
                 </Link>
               </div>
             </Card>
@@ -249,10 +296,16 @@ export default function CartAndCheckoutPage() {
               <Card className="p-6 space-y-4">
                 <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
                   <ShoppingCart className="h-4 w-4 text-[#8CA2FF]" />
-                  سلتك المؤقتة ({guestCart.length})
+                  {isEn
+                    ? `Temporary Cart (${formatNumber(guestCart.length)})`
+                    : `سلتك المؤقتة (${formatNumber(guestCart.length)})`}
                 </h3>
                 {guestCart.length === 0 ? (
-                  <p className="text-xs text-[#A9B1E0]">لم تضف دورات إلى السلة المؤقتة بعد.</p>
+                  <p className="text-xs text-[#A9B1E0]">
+                    {isEn
+                      ? 'You have not added any courses to your temporary cart yet.'
+                      : 'لم تضف دورات إلى السلة المؤقتة بعد.'}
+                  </p>
                 ) : (
                   <div className="space-y-2.5">
                     {guestCart.map((gc) => (
@@ -261,10 +314,12 @@ export default function CartAndCheckoutPage() {
                         className="flex items-center justify-between gap-2 rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-xs"
                       >
                         <div className="min-w-0">
-                          <p className="font-bold text-[#EEF0FF] truncate">{gc.titleAr || gc.slug}</p>
+                          <p className="font-bold text-[#EEF0FF] truncate">
+                            {resolveLocalizedField(gc.titleAr, (gc as any).titleEn, locale).value || gc.slug}
+                          </p>
                           {typeof gc.priceCents === 'number' && (
                             <p className="text-[#8CA2FF] tabular-nums">
-                              {formatNumber(Math.round(gc.priceCents / 100))} ج.م
+                              {formatEgp(gc.priceCents)}
                             </p>
                           )}
                         </div>
@@ -287,10 +342,16 @@ export default function CartAndCheckoutPage() {
               <Card id="wishlist" className="p-6 space-y-4">
                 <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
                   <Bookmark className="h-4 w-4 text-[#F5B94A]" />
-                  قائمة الرغبات المؤقتة ({guestWishlist.length})
+                  {isEn
+                    ? `Temporary Wishlist (${formatNumber(guestWishlist.length)})`
+                    : `قائمة الرغبات المؤقتة (${formatNumber(guestWishlist.length)})`}
                 </h3>
                 {guestWishlist.length === 0 ? (
-                  <p className="text-xs text-[#A9B1E0]">لم تحفظ أي كورسات أو مسارات في المفضلة بعد.</p>
+                  <p className="text-xs text-[#A9B1E0]">
+                    {isEn
+                      ? 'You have not saved any courses or learning paths yet.'
+                      : 'لم تحفظ أي كورسات أو مسارات في المفضلة بعد.'}
+                  </p>
                 ) : (
                   <div className="space-y-2.5">
                     {guestWishlist.map((gw) => (
@@ -298,7 +359,9 @@ export default function CartAndCheckoutPage() {
                         key={`${gw.targetType}:${gw.targetId}`}
                         className="flex items-center justify-between gap-2 rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-xs"
                       >
-                        <span className="font-bold text-[#EEF0FF] truncate">{gw.titleAr || gw.slug}</span>
+                        <span className="font-bold text-[#EEF0FF] truncate">
+                          {resolveLocalizedField(gw.titleAr, (gw as any).titleEn, locale).value || gw.slug}
+                        </span>
                         <div className="flex items-center gap-1.5">
                           {gw.targetType === 'COURSE' && (
                             <Button
@@ -307,10 +370,13 @@ export default function CartAndCheckoutPage() {
                               onClick={() => {
                                 addGuestCartItem(gw);
                                 refreshGuestStorage();
-                                pushToast('تم النقل إلى السلة المؤقتة', 'success');
+                                pushToast(
+                                  isEn ? 'Moved to temporary cart' : 'تم النقل إلى السلة المؤقتة',
+                                  'success',
+                                );
                               }}
                             >
-                              للسلة
+                              {isEn ? 'To Cart' : 'للسلة'}
                             </Button>
                           )}
                           <Button
@@ -333,7 +399,11 @@ export default function CartAndCheckoutPage() {
           </div>
         ) : (
           <>
-            {errorMsg && <AlertBanner tone="danger" title="تنبيه">{errorMsg}</AlertBanner>}
+            {errorMsg && (
+              <AlertBanner tone="danger" title={isEn ? 'Notice' : 'تنبيه'}>
+                {errorMsg}
+              </AlertBanner>
+            )}
 
             <div className="grid gap-6 lg:grid-cols-3">
               {/* Cart Items & Quick Add */}
@@ -342,17 +412,27 @@ export default function CartAndCheckoutPage() {
                   <div className="flex items-center justify-between gap-3">
                     <h2 className="text-lg font-extrabold text-[#EEF0FF] flex items-center gap-2">
                       <ShoppingCart className="h-5 w-5 text-[#8CA2FF]" />
-                      الكورسات في سلتك ({cart?.itemCount ?? 0})
+                      {isEn
+                        ? `Courses in Your Cart (${formatNumber(cart?.itemCount ?? 0)})`
+                        : `الكورسات في سلتك (${formatNumber(cart?.itemCount ?? 0)})`}
                     </h2>
                     <Link href="/courses">
-                      <Button variant="outline" size="sm">استكشف المزيد من الكورسات</Button>
+                      <Button variant="outline" size="sm">
+                        {isEn ? 'Browse More Courses' : 'استكشف المزيد من الكورسات'}
+                      </Button>
                     </Link>
                   </div>
 
                   {!cart?.items?.length ? (
                     <div className="rounded-2xl border border-dashed border-[#22307A] p-6 text-center space-y-2">
-                      <p className="text-sm font-bold text-[#EEF0FF]">السلة فارغة حالياً</p>
-                      <p className="text-xs text-[#A9B1E0]">يمكنك إضافة الكورسات من القائمة أدناه أو من صفحة الكورسات.</p>
+                      <p className="text-sm font-bold text-[#EEF0FF]">
+                        {isEn ? 'Your cart is currently empty' : 'السلة فارغة حالياً'}
+                      </p>
+                      <p className="text-xs text-[#A9B1E0]">
+                        {isEn
+                          ? 'Add courses from the quick list below or from the courses catalog.'
+                          : 'يمكنك إضافة الكورسات من القائمة أدناه أو من صفحة الكورسات.'}
+                      </p>
                     </div>
                   ) : (
                     <div className="space-y-3">
@@ -362,16 +442,32 @@ export default function CartAndCheckoutPage() {
                           className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#22307A] bg-[#0B1440] p-4"
                         >
                           <div className="min-w-0 space-y-1">
-                            <p className="text-xs font-bold text-[#8CA2FF]">بند #{idx + 1}</p>
+                            <p className="text-xs font-bold text-[#8CA2FF]">
+                              {isEn ? `Item #${formatNumber(idx + 1)}` : `بند #${formatNumber(idx + 1)}`}
+                            </p>
                             <Link
                               href={`/courses/${item.slug}`}
                               className="text-sm font-extrabold text-[#EEF0FF] hover:text-[#8CA2FF]"
                             >
-                              {item.titleAr}
+                              {pick(item, 'title').text || item.titleAr}
                             </Link>
                             <div className="flex items-center gap-2 text-xs text-[#A9B1E0]">
-                              <Badge tone="info">{item.deliveryMode === 'OFFLINE' ? 'حضوري' : item.deliveryMode === 'HYBRID' ? 'هجين' : 'أونلاين'}</Badge>
-                              <span className="font-semibold tabular-nums text-[#EEF0FF]">{formatNumber(item.priceEgp)} ج.م</span>
+                              <Badge tone="info">
+                                {item.deliveryMode === 'OFFLINE'
+                                  ? isEn
+                                    ? 'In-Person'
+                                    : 'حضوري'
+                                  : item.deliveryMode === 'HYBRID'
+                                    ? isEn
+                                      ? 'Hybrid'
+                                      : 'هجين'
+                                    : isEn
+                                      ? 'Online'
+                                      : 'أونلاين'}
+                              </Badge>
+                              <span className="font-semibold tabular-nums text-[#EEF0FF]">
+                                {formatEgp(Math.round(Number(item.priceEgp ?? 0) * 100))}
+                              </span>
                             </div>
                           </div>
                           <Button
@@ -381,7 +477,7 @@ export default function CartAndCheckoutPage() {
                             onClick={() => handleRemoveFromCart(item.courseId)}
                           >
                             <Trash2 className="h-4 w-4" />
-                            إزالة
+                            {isEn ? 'Remove' : 'إزالة'}
                           </Button>
                         </div>
                       ))}
@@ -393,20 +489,24 @@ export default function CartAndCheckoutPage() {
                 <Card id="wishlist" className="p-6 space-y-4">
                   <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
                     <Bookmark className="h-4 w-4 text-[#F5B94A]" />
-                    قائمة الرغبات والمحفوظات ({wishlist.length})
+                    {isEn
+                      ? `Wishlist & Saved Items (${formatNumber(wishlist.length)})`
+                      : `قائمة الرغبات والمحفوظات (${formatNumber(wishlist.length)})`}
                   </h3>
                   {wishlist.length === 0 ? (
                     <p className="text-xs text-[#A9B1E0]">
-                      احفظ أي كورس أو مسار أو دبلومة في المفضلة للوصول السريع لاحقاً.
+                      {isEn
+                        ? 'Save any course, learning path, or diploma to your wishlist for quick access later.'
+                        : 'احفظ أي كورس أو مسار أو دبلومة في المفضلة للوصول السريع لاحقاً.'}
                     </p>
                   ) : (
                     <div className="space-y-2.5">
                       {wishlist.map((item) => {
                         const title =
-                          item.course?.publishedVersion?.titleAr ||
-                          item.learningPath?.titleAr ||
-                          item.diploma?.titleAr ||
-                          'برنامج بوصلة';
+                          pick(item.course?.publishedVersion, 'title').text ||
+                          pick(item.learningPath, 'title').text ||
+                          pick(item.diploma, 'title').text ||
+                          (isEn ? 'BOSLA Program' : 'برنامج بوصلة');
                         const slugHref = item.course?.slug
                           ? `/courses/${item.course.slug}`
                           : item.learningPath?.slug
@@ -430,7 +530,7 @@ export default function CartAndCheckoutPage() {
                                   disabled={busy}
                                   onClick={() => void handleAddToCart(item.courseId)}
                                 >
-                                  أضف للسلة
+                                  {isEn ? 'Add to Cart' : 'أضف للسلة'}
                                 </Button>
                               )}
                               <Button
@@ -452,13 +552,19 @@ export default function CartAndCheckoutPage() {
                 {/* Quick add available courses */}
                 {catalogCourses.length > 0 && (
                   <Card className="p-6 space-y-4">
-                    <h3 className="text-base font-extrabold text-[#EEF0FF]">أضف كورسات أخرى لطلبك</h3>
+                    <h3 className="text-base font-extrabold text-[#EEF0FF]">
+                      {isEn ? 'Add More Courses to Your Order' : 'أضف كورسات أخرى لطلبك'}
+                    </h3>
                     <div className="grid gap-3 sm:grid-cols-2">
                       {catalogCourses
                         .filter((c) => c.allowIndividualPurchase !== false)
                         .slice(0, 6)
                         .map((c) => {
                           const inCart = cart?.items?.some((i: any) => i.courseId === c.id);
+                          const cTitle =
+                            pick(c, 'title').text ||
+                            pick(c.publishedVersion, 'title').text ||
+                            c.slug;
                           return (
                             <div
                               key={c.id}
@@ -466,10 +572,10 @@ export default function CartAndCheckoutPage() {
                             >
                               <div className="min-w-0">
                                 <p className="text-sm font-bold text-[#EEF0FF] truncate">
-                                  {c.titleAr || c.publishedVersion?.titleAr || c.slug}
+                                  {cTitle}
                                 </p>
                                 <p className="text-xs font-semibold tabular-nums text-[#8CA2FF]">
-                                  {formatNumber((c.priceCents ?? 45000) / 100)} ج.م
+                                  {formatEgp(c.priceCents ?? 45000)}
                                 </p>
                               </div>
                               <Button
@@ -479,7 +585,7 @@ export default function CartAndCheckoutPage() {
                                 onClick={() => handleAddToCart(c.id)}
                               >
                                 <Plus className="h-3.5 w-3.5" />
-                                {inCart ? 'بالسلة' : 'أضف'}
+                                {inCart ? (isEn ? 'In Cart' : 'بالسلة') : isEn ? 'Add' : 'أضف'}
                               </Button>
                             </div>
                           );
@@ -494,10 +600,10 @@ export default function CartAndCheckoutPage() {
                 <Card className="p-6 space-y-4 border border-[#34469E]">
                   <h2 className="text-lg font-extrabold text-[#EEF0FF] flex items-center gap-2">
                     <CreditCard className="h-5 w-5 text-[#8CA2FF]" />
-                    ملخص الطلب والسداد
+                    {isEn ? 'Order Summary & Payment' : 'ملخص الطلب والسداد'}
                   </h2>
 
-                  <Field label="كوبون خصم (اختياري)">
+                  <Field label={isEn ? 'Discount Coupon (Optional)' : 'كوبون خصم (اختياري)'}>
                     <div className="flex items-center gap-2">
                       <Tag className="h-4 w-4 text-[#A9B1E0] shrink-0" />
                       <input
@@ -510,7 +616,7 @@ export default function CartAndCheckoutPage() {
                     </div>
                   </Field>
 
-                  <Field label="كود البائع / الإحالة (اختياري)">
+                  <Field label={isEn ? 'Seller / Referral Code (Optional)' : 'كود البائع / الإحالة (اختياري)'}>
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">
                         <UserCheck className="h-4 w-4 text-[#A9B1E0] shrink-0" />
@@ -535,22 +641,32 @@ export default function CartAndCheckoutPage() {
                             setPreview(null);
                           }}
                         >
-                          إزالة كود الإحالة من هذا الطلب
+                          {isEn ? 'Remove referral code from this order' : 'إزالة كود الإحالة من هذا الطلب'}
                         </button>
                       )}
                     </div>
                   </Field>
 
-                  <Field label="وسيلة السداد">
+                  <Field label={isEn ? 'Payment Method' : 'وسيلة السداد'}>
                     <select
                       className={inputClassName}
                       value={paymentMethod}
                       onChange={(e) => setPaymentMethod(e.target.value)}
                     >
-                      <option value="PAYMOB_CARD">بطاقة بنكية إلكترونية (فيزا / ماستركارد / ميزة)</option>
-                      <option value="PAYMOB_WALLET">محفظة إلكترونية</option>
-                      <option value="BANK_TRANSFER">تحويل بنكي (يتطلب توثيق مالي)</option>
-                      <option value="OFFLINE_TRAINING">سداد نقدي / تدريب حضوري بالأكاديمية</option>
+                      <option value="PAYMOB_CARD">
+                        {isEn
+                          ? 'Debit / Credit Card (Visa / Mastercard / Meeza)'
+                          : 'بطاقة بنكية إلكترونية (فيزا / ماستركارد / ميزة)'}
+                      </option>
+                      <option value="PAYMOB_WALLET">
+                        {isEn ? 'Mobile E-Wallet' : 'محفظة إلكترونية'}
+                      </option>
+                      <option value="BANK_TRANSFER">
+                        {isEn ? 'Bank Transfer (Requires finance review)' : 'تحويل بنكي (يتطلب توثيق مالي)'}
+                      </option>
+                      <option value="OFFLINE_TRAINING">
+                        {isEn ? 'Cash / On-Campus Payment' : 'سداد نقدي / تدريب حضوري بالأكاديمية'}
+                      </option>
                     </select>
                   </Field>
 
@@ -560,31 +676,37 @@ export default function CartAndCheckoutPage() {
                     disabled={busy || !cart?.items?.length}
                     onClick={handlePreview}
                   >
-                    احتساب السعر والتحقق من الأكواد
+                    {isEn ? 'Calculate Total & Verify Codes' : 'احتساب السعر والتحقق من الأكواد'}
                   </Button>
 
                   <div className="rounded-2xl border border-[#22307A] bg-[#0B1440] p-4 space-y-2 text-sm">
                     <div className="flex justify-between text-[#A9B1E0]">
-                      <span>المجموع الفرعي</span>
+                      <span>{isEn ? 'Subtotal' : 'المجموع الفرعي'}</span>
                       <span className="font-semibold tabular-nums text-[#EEF0FF]">
-                        {formatNumber(preview?.subtotalEgp ?? cart?.subtotalEgp ?? 0)} ج.م
+                        {formatEgp(Math.round(Number(preview?.subtotalEgp ?? cart?.subtotalEgp ?? 0) * 100))}
                       </span>
                     </div>
                     {preview?.discountEgp > 0 && (
                       <div className="flex justify-between text-emerald-300">
-                        <span>الخصم (<bdi>{preview.couponCode}</bdi>)</span>
-                        <span className="font-semibold tabular-nums">- {formatNumber(preview.discountEgp)} ج.م</span>
+                        <span>
+                          {isEn ? 'Discount' : 'الخصم'} (<bdi>{preview.couponCode}</bdi>)
+                        </span>
+                        <span className="font-semibold tabular-nums">
+                          - {formatEgp(Math.round(Number(preview.discountEgp) * 100))}
+                        </span>
                       </div>
                     )}
                     {preview?.sellerCode && (
                       <div className="flex justify-between text-[#8CA2FF] text-xs">
-                        <span>كود البائع المطبّق</span>
+                        <span>{isEn ? 'Applied Seller Code' : 'كود البائع المطبّق'}</span>
                         <span dir="ltr" className="font-mono font-bold">{preview.sellerCode}</span>
                       </div>
                     )}
                     <div className="flex justify-between border-t border-[#22307A] pt-2 text-base font-semibold text-[#EEF0FF]">
-                      <span>الإجمالي النهائي</span>
-                      <span className="tabular-nums">{formatNumber(preview?.totalEgp ?? cart?.subtotalEgp ?? 0)} ج.م</span>
+                      <span>{isEn ? 'Final Total' : 'الإجمالي النهائي'}</span>
+                      <span className="tabular-nums">
+                        {formatEgp(Math.round(Number(preview?.totalEgp ?? cart?.subtotalEgp ?? 0) * 100))}
+                      </span>
                     </div>
                   </div>
 
@@ -594,7 +716,7 @@ export default function CartAndCheckoutPage() {
                     disabled={busy || !cart?.items?.length}
                     onClick={handleCheckout}
                   >
-                    تأكيد وإنشاء الطلب الآن
+                    {isEn ? 'Confirm & Place Order' : 'تأكيد وإنشاء الطلب الآن'}
                   </Button>
                 </Card>
               </div>
@@ -604,40 +726,52 @@ export default function CartAndCheckoutPage() {
             <Card className="p-6 space-y-4">
               <h2 className="text-lg font-extrabold text-[#EEF0FF] flex items-center gap-2">
                 <Receipt className="h-5 w-5 text-[#8CA2FF]" />
-                سجل طلباتي وفواتيري ({orders.length})
+                {isEn
+                  ? `My Orders & Receipts (${formatNumber(orders.length)})`
+                  : `سجل طلباتي وفواتيري (${formatNumber(orders.length)})`}
               </h2>
 
               {orders.length === 0 ? (
-                <p className="text-sm text-[#A9B1E0]">لا توجد طلبات مسجلة حتى الآن.</p>
+                <p className="text-sm text-[#A9B1E0]">
+                  {isEn ? 'No orders found yet.' : 'لا توجد طلبات مسجلة حتى الآن.'}
+                </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm text-start">
                     <thead className="border-b border-[#22307A] text-xs text-[#A9B1E0]">
                       <tr>
-                        <th className="py-2 px-3">رقم الطلب</th>
-                        <th className="py-2 px-3">البنود</th>
-                        <th className="py-2 px-3">الإجمالي</th>
-                        <th className="py-2 px-3">المدفوع</th>
-                        <th className="py-2 px-3">الحالة</th>
-                        <th className="py-2 px-3">إجراءات</th>
+                        <th className="py-2 px-3">{isEn ? 'Order #' : 'رقم الطلب'}</th>
+                        <th className="py-2 px-3">{isEn ? 'Items' : 'البنود'}</th>
+                        <th className="py-2 px-3">{isEn ? 'Total' : 'الإجمالي'}</th>
+                        <th className="py-2 px-3">{isEn ? 'Paid' : 'المدفوع'}</th>
+                        <th className="py-2 px-3">{isEn ? 'Status' : 'الحالة'}</th>
+                        <th className="py-2 px-3">{isEn ? 'Actions' : 'إجراءات'}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#22307A]/60">
                       {orders.map((ord) => {
-                        const meta = getOrderStatusMeta(ord.status);
+                        const meta = getOrderStatusMeta(ord.status, locale);
                         return (
                           <tr key={ord.id}>
                             <td dir="ltr" className="py-3 px-3 font-mono font-bold text-[#8CA2FF]">
                               {ord.orderNumber}
                             </td>
                             <td className="py-3 px-3 text-[#EEF0FF]">
-                              {(ord.items || []).map((it: any) => it.courseTitleSnapshotAr).join(' + ')}
+                              {(ord.items || [])
+                                .map((it: any) =>
+                                  resolveLocalizedField(
+                                    it.courseTitleSnapshotAr,
+                                    it.courseTitleSnapshotEn,
+                                    locale,
+                                  ).value,
+                                )
+                                .join(' + ')}
                             </td>
                             <td className="py-3 px-3 font-semibold tabular-nums text-[#EEF0FF]">
-                              {formatNumber(Number(ord.totalAmount))} ج.م
+                              {formatEgp(Math.round(Number(ord.totalAmount) * 100))}
                             </td>
                             <td className="py-3 px-3 font-semibold tabular-nums text-emerald-300">
-                              {formatNumber(Number(ord.paidAmount))} ج.م
+                              {formatEgp(Math.round(Number(ord.paidAmount) * 100))}
                             </td>
                             <td className="py-3 px-3">
                               <Badge tone={meta.tone}>{meta.label}</Badge>
@@ -646,7 +780,7 @@ export default function CartAndCheckoutPage() {
                               <div className="flex flex-wrap items-center gap-2">
                                 <Button size="sm" variant="outline" onClick={() => handleOpenInvoice(ord.id)}>
                                   <FileText className="h-3.5 w-3.5" />
-                                  الفاتورة
+                                  {isEn ? 'Invoice' : 'الفاتورة'}
                                 </Button>
                                 {(ord.status === 'PENDING_PAYMENT' || ord.status === 'PARTIALLY_PAID') && (
                                   <Button
@@ -656,7 +790,7 @@ export default function CartAndCheckoutPage() {
                                     onClick={() => handleSandboxConfirm(ord.orderNumber)}
                                   >
                                     <CheckCircle2 className="h-3.5 w-3.5" />
-                                    تأكيد السداد الإلكتروني
+                                    {isEn ? 'Confirm Payment' : 'تأكيد السداد الإلكتروني'}
                                   </Button>
                                 )}
                               </div>
@@ -676,32 +810,76 @@ export default function CartAndCheckoutPage() {
       <NativeModal
         open={Boolean(selectedInvoice)}
         onClose={() => setSelectedInvoice(null)}
-        title={selectedInvoice ? `فاتورة رسمية — ${selectedInvoice.invoiceNumber}` : 'فاتورة'}
+        title={
+          selectedInvoice
+            ? isEn
+              ? `Official Receipt — ${selectedInvoice.invoiceNumber}`
+              : `فاتورة رسمية — ${selectedInvoice.invoiceNumber}`
+            : isEn
+              ? 'Receipt'
+              : 'فاتورة'
+        }
       >
         {selectedInvoice && (
           <div className="space-y-4 text-sm text-[#EEF0FF]">
             <div className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4 space-y-1">
-              <p className="font-extrabold text-[#8CA2FF]">{selectedInvoice.issuerAr}</p>
-              <p>العميل: {selectedInvoice.customer?.fullName}</p>
-              <p>رقم الطلب: <span dir="ltr" className="font-mono">{selectedInvoice.orderNumber}</span></p>
-              <p>تاريخ الإصدار: {formatDate(selectedInvoice.issuedAt)}</p>
+              <p className="font-extrabold text-[#8CA2FF]">
+                {resolveLocalizedField(
+                  selectedInvoice.issuerAr,
+                  selectedInvoice.issuerEn,
+                  locale,
+                ).value}
+              </p>
+              <p>
+                {isEn ? 'Customer: ' : 'العميل: '}
+                {selectedInvoice.customer?.fullName}
+              </p>
+              <p>
+                {isEn ? 'Order #: ' : 'رقم الطلب: '}
+                <span dir="ltr" className="font-mono">{selectedInvoice.orderNumber}</span>
+              </p>
+              <p>
+                {isEn ? 'Issued At: ' : 'تاريخ الإصدار: '}
+                {formatDate(selectedInvoice.issuedAt)}
+              </p>
             </div>
             <div className="space-y-2">
               {selectedInvoice.items?.map((item: any) => (
                 <div key={item.id} className="flex justify-between rounded-lg border border-[#22307A] p-3">
-                  <span>{item.titleAr}</span>
-                  <span className="font-semibold tabular-nums">{formatNumber(item.finalPriceEgp)} ج.م</span>
+                  <span>{pick(item, 'title').text || item.titleAr}</span>
+                  <span className="font-semibold tabular-nums">
+                    {formatEgp(Math.round(Number(item.finalPriceEgp) * 100))}
+                  </span>
                 </div>
               ))}
             </div>
             <div className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4 space-y-1 tabular-nums">
-              <div className="flex justify-between"><span>الإجمالي</span><span className="font-semibold">{formatNumber(selectedInvoice.totalEgp)} ج.م</span></div>
-              <div className="flex justify-between text-emerald-300"><span>المدفوع</span><span className="font-semibold">{formatNumber(selectedInvoice.paidEgp)} ج.م</span></div>
-              <div className="flex justify-between text-amber-300"><span>المتبقي</span><span className="font-semibold">{formatNumber(selectedInvoice.remainingEgp)} ج.م</span></div>
+              <div className="flex justify-between">
+                <span>{isEn ? 'Total' : 'الإجمالي'}</span>
+                <span className="font-semibold">
+                  {formatEgp(Math.round(Number(selectedInvoice.totalEgp) * 100))}
+                </span>
+              </div>
+              <div className="flex justify-between text-emerald-300">
+                <span>{isEn ? 'Paid' : 'المدفوع'}</span>
+                <span className="font-semibold">
+                  {formatEgp(Math.round(Number(selectedInvoice.paidEgp) * 100))}
+                </span>
+              </div>
+              <div className="flex justify-between text-amber-300">
+                <span>{isEn ? 'Balance Due' : 'المتبقي'}</span>
+                <span className="font-semibold">
+                  {formatEgp(Math.round(Number(selectedInvoice.remainingEgp) * 100))}
+                </span>
+              </div>
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => window.print()}>طباعة الفاتورة</Button>
-              <Button variant="primary" onClick={() => setSelectedInvoice(null)}>إغلاق</Button>
+              <Button variant="outline" onClick={() => window.print()}>
+                {isEn ? 'Print Receipt' : 'طباعة الفاتورة'}
+              </Button>
+              <Button variant="primary" onClick={() => setSelectedInvoice(null)}>
+                {isEn ? 'Close' : 'إغلاق'}
+              </Button>
             </div>
           </div>
         )}

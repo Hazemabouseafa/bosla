@@ -156,7 +156,7 @@ describe('F-06: Multi-role ADMIN & SUPER_ADMIN privilege resolution (TDD)', () =
       ),
     } as any;
 
-    const admin = new AdminService(prisma, { log: vi.fn() } as any, {} as any);
+    const admin = new AdminService(prisma, { log: vi.fn() } as any, {} as any, {} as any);
 
     await expect(
       admin.createCourse('sa-owner', {

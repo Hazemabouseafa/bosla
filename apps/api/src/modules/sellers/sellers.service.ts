@@ -256,11 +256,22 @@ export class SellersService {
               : nextStatus === 'REJECTED'
                 ? 'تم رفض طلب الانضمام كبائع'
                 : 'مطلوب تعديلات على طلب البائع الخاص بك',
+          titleEn:
+            nextStatus === 'APPROVED'
+              ? 'Your BOSLA Seller account has been approved'
+              : nextStatus === 'REJECTED'
+                ? 'Your Seller application was rejected'
+                : 'Changes requested on your Seller application',
           bodyAr:
             parsed.data.reviewNotesAr ||
             (nextStatus === 'APPROVED'
               ? 'يمكنك الآن استخدام بوابة البائع وأكواد وروابط الإحالة الخاصة بك.'
               : 'يرجى مراجعة حالة الطلب من بوابة البائع.'),
+          bodyEn:
+            parsed.data.reviewNotesAr ||
+            (nextStatus === 'APPROVED'
+              ? 'You can now access the Seller Portal and use your referral codes and links.'
+              : 'Please review your application status in the Seller Portal.'),
           actionUrl: '/seller',
           dedupKey: `seller-review-${seller.id}-${Date.now()}`,
         },

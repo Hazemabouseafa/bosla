@@ -1,34 +1,57 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Award, Briefcase, Building2, LifeBuoy, Mail, PhoneCall } from 'lucide-react';
 import { serverApiGet } from '@/lib/api';
+import { buildLocalizedPageMetadata, getRequestI18n } from '@/i18n/server';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { PageHero } from '@/components/layout/PageHero';
 import { Button, Card } from '@/components/ui/primitives';
 
 export const dynamic = 'force-dynamic';
 
+export async function generateMetadata(): Promise<Metadata> {
+  const { locale } = await getRequestI18n();
+  return buildLocalizedPageMetadata({
+    locale,
+    pathname: '/contact',
+    titleAr: 'التواصل والدعم — أكاديمية بوصلة',
+    titleEn: 'Contact & Partnerships — BOSLA Academy',
+    descriptionAr:
+      'قنوات الدعم الفني والشراكات المؤسسية وتأهيل فرق الشركات في أكاديمية بوصلة.',
+    descriptionEn:
+      'Official contact channels for trainee support, institutional partnerships, and corporate training.',
+  });
+}
+
 export default async function ContactHubPage() {
-  const liveLayout = await serverApiGet<any>('/catalog/live-layout');
+  const [{ isEn, t }, liveLayout] = await Promise.all([
+    getRequestI18n(['common', 'public']),
+    serverApiGet<any>('/catalog/live-layout'),
+  ]);
   const layout = liveLayout?.layout;
   const contact = layout?.contact;
   const social = layout?.social;
 
   const socialItems = [
-    { label: 'فيسبوك', href: social?.facebookUrl },
-    { label: 'يوتيوب', href: social?.youtubeUrl },
-    { label: 'لينكدإن', href: social?.linkedinUrl },
-    { label: 'إنستجرام', href: social?.instagramUrl },
-    { label: 'منصة X', href: social?.xUrl },
+    { label: isEn ? 'Facebook' : 'فيسبوك', href: social?.facebookUrl },
+    { label: isEn ? 'YouTube' : 'يوتيوب', href: social?.youtubeUrl },
+    { label: isEn ? 'LinkedIn' : 'لينكدإن', href: social?.linkedinUrl },
+    { label: isEn ? 'Instagram' : 'إنستجرام', href: social?.instagramUrl },
+    { label: 'X', href: social?.xUrl },
   ].filter((s) => Boolean(s.href && /^https?:\/\//i.test(s.href)));
 
   return (
     <PublicPageLayout>
       <PageHero
-        badge="القنوات الرسمية لأكاديمية بوصلة"
-        title="التدريب المؤسسي"
-        highlight="والدعم والشراكات المباشرة"
-        subtitle="للمتابعة الأكاديمية والفنية والشراكات المؤسسية أو الاستفسار عن الدفعات التدريبية، يمكنك الوصول مباشرة إلى القناة المناسبة هنا."
+        badge={isEn ? 'BOSLA Official Channels' : 'القنوات الرسمية لأكاديمية بوصلة'}
+        title={isEn ? 'Corporate Training' : 'التدريب المؤسسي'}
+        highlight={isEn ? 'Support & Partnerships' : 'والدعم والشراكات المباشرة'}
+        subtitle={
+          isEn
+            ? 'For academic inquiries, technical support, or institutional workforce training programs, reach the right channel directly.'
+            : 'للمتابعة الأكاديمية والفنية والشراكات المؤسسية أو الاستفسار عن الدفعات التدريبية، يمكنك الوصول مباشرة إلى القناة المناسبة هنا.'
+        }
       />
 
       <section className="mx-auto max-w-5xl px-4 py-12 sm:px-6 space-y-8">
@@ -39,21 +62,31 @@ export default async function ContactHubPage() {
                 <LifeBuoy className="h-5 w-5" />
               </span>
               <div>
-                <h2 className="text-lg font-extrabold text-[#EEF0FF]">الدعم الفني وخدمة المتدربين</h2>
-                <p className="text-xs text-[#A9B1E0]">للحسابات والاشتراكات والتشغيل والشهادات</p>
+                <h2 className="text-lg font-extrabold text-[#EEF0FF]">
+                  {isEn ? 'Technical Support & Trainee Desk' : 'الدعم الفني وخدمة المتدربين'}
+                </h2>
+                <p className="text-xs text-[#A9B1E0]">
+                  {isEn
+                    ? 'Accounts, memberships, playback, and certificates'
+                    : 'للحسابات والاشتراكات والتشغيل والشهادات'}
+                </p>
               </div>
             </div>
             <p className="text-sm leading-relaxed text-[#C2CAF2]">
-              افتح تذكرة دعم داخل حسابك أو تواصل عبر القنوات المباشرة للحصول على متابعة دقيقة وسريعة.
+              {isEn
+                ? 'Open a support ticket inside your portal or reach out via our official channels for prompt assistance.'
+                : 'افتح تذكرة دعم داخل حسابك أو تواصل عبر القنوات المباشرة للحصول على متابعة دقيقة وسريعة.'}
             </p>
             <div className="flex flex-wrap gap-2.5">
               <Link href="/support">
-                <Button variant="primary" size="sm">مركز الدعم والتذاكر</Button>
+                <Button variant="primary" size="sm">
+                  {isEn ? 'Support & Ticket Center' : 'مركز الدعم والتذاكر'}
+                </Button>
               </Link>
               <Link href="/certificates/verify">
                 <Button variant="outline" size="sm">
                   <Award className="h-4 w-4" />
-                  التحقق من الشهادات
+                  {t('nav.verifyCert')}
                 </Button>
               </Link>
             </div>
@@ -65,21 +98,29 @@ export default async function ContactHubPage() {
                 <Building2 className="h-5 w-5" />
               </span>
               <div>
-                <h2 className="text-lg font-extrabold text-[#EEF0FF]">الشراكات وتدريب الشركات</h2>
-                <p className="text-xs text-[#A9B1E0]">للمزارع ومصانع الأعلاف والشركات البيطرية</p>
+                <h2 className="text-lg font-extrabold text-[#EEF0FF]">
+                  {isEn ? 'Corporate Training & Partnerships' : 'الشراكات وتدريب الشركات'}
+                </h2>
+                <p className="text-xs text-[#A9B1E0]">
+                  {isEn
+                    ? 'Farms, feed mills, clinics, and agribusiness companies'
+                    : 'للمزارع ومصانع الأعلاف والشركات البيطرية'}
+                </p>
               </div>
             </div>
             <p className="text-sm leading-relaxed text-[#C2CAF2]">
-              انضم كشريك نجاح أو قدّم طلب انضمام برنامج مؤسسي مباشرة عبر نموذج الشراكات الرسمي.
+              {isEn
+                ? 'Become a success partner or request an institutional training cohort directly via our partnership form.'
+                : 'انضم كشريك نجاح أو قدّم طلب انضمام برنامج مؤسسي مباشرة عبر نموذج الشراكات الرسمي.'}
             </p>
             <div className="flex flex-wrap gap-2.5">
               <Link href="/partner-apply">
-                <Button variant="primary" size="sm">طلب شراكة مؤسسية</Button>
+                <Button variant="primary" size="sm">{t('nav.partnerApply')}</Button>
               </Link>
               <Link href="/careers">
                 <Button variant="outline" size="sm">
                   <Briefcase className="h-4 w-4" />
-                  الوظائف والانضمام إلينا
+                  {t('nav.careers')}
                 </Button>
               </Link>
             </div>
@@ -90,7 +131,7 @@ export default async function ContactHubPage() {
           <Card className="p-6 space-y-4 border-[#22307A]">
             <h2 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
               <PhoneCall className="h-4 w-4 text-[#8CA2FF]" />
-              بيانات التواصل والقنوات الرسمية المعتمدة
+              {isEn ? 'Official Contact Details & Channels' : 'بيانات التواصل والقنوات الرسمية المعتمدة'}
             </h2>
             <div className="flex flex-wrap gap-3 text-xs">
               {contact?.whatsapp && (
@@ -100,7 +141,7 @@ export default async function ContactHubPage() {
                   rel="noreferrer"
                   className="inline-flex items-center gap-2 rounded-xl border border-[#77E2B5]/35 bg-[#77E2B5]/10 px-4 py-2.5 font-bold text-[#77E2B5]"
                 >
-                  واتساب: <bdi dir="ltr">{contact.whatsapp}</bdi>
+                  {isEn ? 'WhatsApp:' : 'واتساب:'} <bdi dir="ltr">{contact.whatsapp}</bdi>
                 </a>
               )}
               {contact?.email && (

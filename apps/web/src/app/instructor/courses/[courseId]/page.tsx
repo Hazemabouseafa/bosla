@@ -3,9 +3,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowRight, Eye, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, RotateCcw } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { CourseWizardEditor } from '@/components/instructor/CourseWizardEditor';
 import { InstructorShell } from '@/components/layout/SiteShell';
 import {
@@ -19,6 +20,8 @@ export default function InstructorCourseEditorPage() {
   const params = useParams<{ courseId: string }>();
   const courseId = params?.courseId;
   const { user, isLoading: authLoading, pushToast } = useAuth();
+  const { isEn, isRtl, formatApiError } = useI18n();
+  useI18nScopes(['dashboard']);
 
   const [course, setCourse] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
@@ -29,11 +32,14 @@ export default function InstructorCourseEditorPage() {
       const cRes = await apiFetch<any>(`/instructor/courses/${courseId}`);
       setCourse(cRes);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحميل بيانات الكورس', 'error');
+      pushToast(
+        formatApiError(err, isEn ? 'Unable to load course data' : 'تعذر تحميل بيانات الكورس'),
+        'error',
+      );
     } finally {
       setLoading(false);
     }
-  }, [courseId, user, pushToast]);
+  }, [courseId, user, pushToast, isEn, formatApiError]);
 
   useEffect(() => {
     if (user) void loadCourseSummary();
@@ -46,10 +52,18 @@ export default function InstructorCourseEditorPage() {
       await apiFetch(`/instructor/courses/${courseId}/withdraw`, {
         method: 'POST',
       });
-      pushToast('تم سحب الكورس من المراجعة لإجراء تعديلات إضافية', 'info');
+      pushToast(
+        isEn
+          ? 'Course withdrawn from review for further edits'
+          : 'تم سحب الكورس من المراجعة لإجراء تعديلات إضافية',
+        'info',
+      );
       await loadCourseSummary();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر سحب الطلب', 'error');
+      pushToast(
+        formatApiError(err, isEn ? 'Unable to withdraw submission' : 'تعذر سحب الطلب'),
+        'error',
+      );
     }
   };
 
@@ -74,10 +88,10 @@ export default function InstructorCourseEditorPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href={isAdminUser ? '/admin' : '/instructor'}
-              className="inline-flex items-center gap-1.5 text-xs font-extrabold text-indigo-400 hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--bosla-accent)] hover:underline"
             >
-              <ArrowRight className="h-3.5 w-3.5" />
-              العودة إلى لوحة الكورسات
+              {isRtl ? <ArrowRight className="h-3.5 w-3.5" /> : <ArrowLeft className="h-3.5 w-3.5" />}
+              {isEn ? 'Back to Courses Dashboard' : 'العودة إلى لوحة الكورسات'}
             </Link>
             {course?.slug && (
               <Badge tone="neutral">
@@ -91,14 +105,14 @@ export default function InstructorCourseEditorPage() {
               course?.draftVersion?.status === 'SUBMITTED_FOR_REVIEW') && (
               <Button variant="secondary" size="sm" onClick={() => void handleWithdraw()}>
                 <RotateCcw className="h-4 w-4" />
-                سحب من المراجعة للتعديل
+                {isEn ? 'Withdraw from Review' : 'سحب من المراجعة للتعديل'}
               </Button>
             )}
             {course?.slug && course?.status === 'PUBLISHED' && (
               <Link href={`/courses/${course.slug}`} target="_blank">
                 <Button variant="secondary" size="sm">
                   <Eye className="h-4 w-4" />
-                  معاينة الكورس المنشور
+                  {isEn ? 'Preview Published Course' : 'معاينة الكورس المنشور'}
                 </Button>
               </Link>
             )}
@@ -106,8 +120,15 @@ export default function InstructorCourseEditorPage() {
         </div>
 
         {course?.draftVersion?.reviewFeedbackAr && (
-          <AlertBanner tone="warning" title="ملاحظات الإدارة على النسخة المرسلة">
-            {course.draftVersion.reviewFeedbackAr}
+          <AlertBanner
+            tone="warning"
+            title={
+              isEn
+                ? 'Admin Review Feedback on Submitted Version'
+                : 'ملاحظات الإدارة على النسخة المرسلة'
+            }
+          >
+            <bdi>{course.draftVersion.reviewFeedbackAr}</bdi>
           </AlertBanner>
         )}
 

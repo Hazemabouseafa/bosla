@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card, EmptyState } from '@/components/ui/primitives';
 import { apiFetch } from '../../lib/api';
+import { useI18n } from '@/i18n/I18nProvider';
 
 function SectionCard({
   title,
@@ -157,33 +158,64 @@ interface ThreadPayload {
   messages: ChatMessageItem[];
 }
 
-const PRIORITY_META: Record<
-  TaskPriority,
-  { label: string; tone: 'neutral' | 'info' | 'warning' | 'danger' }
-> = {
-  LOW: { label: 'منخفضة', tone: 'neutral' },
-  MEDIUM: { label: 'متوسطة', tone: 'info' },
-  HIGH: { label: 'مرتفعة', tone: 'warning' },
-  URGENT: { label: 'عاجلة جداً', tone: 'danger' },
-};
+function getPriorityMeta(
+  priority: TaskPriority,
+  isEn: boolean,
+): { label: string; tone: 'neutral' | 'info' | 'warning' | 'danger' } {
+  const map: Record<
+    TaskPriority,
+    { ar: string; en: string; tone: 'neutral' | 'info' | 'warning' | 'danger' }
+  > = {
+    LOW: { ar: 'منخفضة', en: 'Low', tone: 'neutral' },
+    MEDIUM: { ar: 'متوسطة', en: 'Medium', tone: 'info' },
+    HIGH: { ar: 'مرتفعة', en: 'High', tone: 'warning' },
+    URGENT: { ar: 'عاجلة جداً', en: 'Urgent', tone: 'danger' },
+  };
+  const entry = map[priority];
+  return { label: isEn ? entry.en : entry.ar, tone: entry.tone };
+}
 
-const STATUS_META: Record<
-  TaskStatus,
-  { label: string; tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger' | 'purple' }
-> = {
-  TODO: { label: 'بانتظار البدء', tone: 'neutral' },
-  IN_PROGRESS: { label: 'قيد التنفيذ', tone: 'info' },
-  IN_REVIEW: { label: 'جاهزة للمراجعة', tone: 'warning' },
-  COMPLETED: { label: 'مكتملة', tone: 'success' },
-  CANCELLED: { label: 'ملغاة', tone: 'danger' },
-};
+function getStatusMeta(
+  status: TaskStatus,
+  isEn: boolean,
+): { label: string; tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger' | 'purple' } {
+  const map: Record<
+    TaskStatus,
+    {
+      ar: string;
+      en: string;
+      tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger' | 'purple';
+    }
+  > = {
+    TODO: { ar: 'بانتظار البدء', en: 'To Do', tone: 'neutral' },
+    IN_PROGRESS: { ar: 'قيد التنفيذ', en: 'In Progress', tone: 'info' },
+    IN_REVIEW: { ar: 'جاهزة للمراجعة', en: 'Ready for Review', tone: 'warning' },
+    COMPLETED: { ar: 'مكتملة', en: 'Completed', tone: 'success' },
+    CANCELLED: { ar: 'ملغاة', en: 'Cancelled', tone: 'danger' },
+  };
+  const entry = map[status];
+  return { label: isEn ? entry.en : entry.ar, tone: entry.tone };
+}
 
-const QUICK_ADMIN_REPLIES = [
-  'يرجى مراجعة المهمة المسندة وتحديث حالتها عند البدء.',
-  'تمت مراجعة المخرجات واعتماد المهمة بنجاح، شكراً لجهودك.',
-  'يرجى رفع ملفات المحاضرة والواجبات قبل الموعد النهائي المحدد.',
-  'هل تحتاج إلى أي دعم تقني أو تنسيقي لإنجاز هذه المهمة؟',
-];
+const ALL_TASK_PRIORITIES: TaskPriority[] = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
+const ALL_TASK_STATUSES: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'COMPLETED', 'CANCELLED'];
+
+function getQuickAdminReplies(isEn: boolean): string[] {
+  if (isEn) {
+    return [
+      'Please review the assigned task and update its status once you start.',
+      'Deliverables were reviewed and approved successfully. Thank you for your work.',
+      'Please upload the lecture files and assignments before the scheduled deadline.',
+      'Do you need any technical or coordination support to complete this task?',
+    ];
+  }
+  return [
+    'يرجى مراجعة المهمة المسندة وتحديث حالتها عند البدء.',
+    'تمت مراجعة المخرجات واعتماد المهمة بنجاح، شكراً لجهودك.',
+    'يرجى رفع ملفات المحاضرة والواجبات قبل الموعد النهائي المحدد.',
+    'هل تحتاج إلى أي دعم تقني أو تنسيقي لإنجاز هذه المهمة؟',
+  ];
+}
 
 export function AdminInstructorCollabPanel({
   allCourses = [],
@@ -194,6 +226,7 @@ export function AdminInstructorCollabPanel({
   pushToast: (msg: string, tone?: 'success' | 'error' | 'info') => void;
   initialInstructorId?: string | null;
 }) {
+  const { isEn, formatNumber, formatDate, formatDateTime } = useI18n();
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
   const [selectedInstructorId, setSelectedInstructorId] = useState<string | null>(
     initialInstructorId || null,
@@ -240,13 +273,19 @@ export function AdminInstructorCollabPanel({
         });
       } catch (err: any) {
         if (!silent) {
-          pushToast(err?.message || 'تعذر تحميل بيانات التواصل ومهام المدربين', 'error');
+          pushToast(
+            err?.message ||
+              (isEn
+                ? 'Unable to load instructor communications and tasks'
+                : 'تعذر تحميل بيانات التواصل ومهام المدربين'),
+            'error',
+          );
         }
       } finally {
         if (!silent) setLoadingOverview(false);
       }
     },
-    [pushToast],
+    [pushToast, isEn],
   );
 
   const loadThread = useCallback(
@@ -280,13 +319,17 @@ export function AdminInstructorCollabPanel({
         });
       } catch (err: any) {
         if (!silent) {
-          pushToast(err?.message || 'تعذر تحميل محادثة ومهام المدرب', 'error');
+          pushToast(
+            err?.message ||
+              (isEn ? 'Unable to load instructor chat and tasks' : 'تعذر تحميل محادثة ومهام المدرب'),
+            'error',
+          );
         }
       } finally {
         if (!silent) setLoadingThread(false);
       }
     },
-    [pushToast],
+    [pushToast, isEn],
   );
 
   useEffect(() => {
@@ -376,11 +419,11 @@ export function AdminInstructorCollabPanel({
   const handleSaveTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedInstructorId && !editingTask) {
-      pushToast('يرجى اختيار مدرب أولاً', 'error');
+      pushToast(isEn ? 'Please select an instructor first' : 'يرجى اختيار مدرب أولاً', 'error');
       return;
     }
     if (!taskTitleAr.trim() || !taskDescriptionAr.trim()) {
-      pushToast('يرجى إدخال عنوان وتفاصيل المهمة', 'error');
+      pushToast(isEn ? 'Please enter the task title and details' : 'يرجى إدخال عنوان وتفاصيل المهمة', 'error');
       return;
     }
     setSavingTask(true);
@@ -400,11 +443,16 @@ export function AdminInstructorCollabPanel({
         });
         if (res?.emailDelivery && !res.emailDelivery.ok) {
           pushToast(
-            `تم تحديث المهمة بالمنصة، لكن ${res.emailDelivery.warningAr || 'تعذر إرسال البريد الإلكتروني'}`,
+            isEn
+              ? `Task updated on platform, but ${res.emailDelivery.warningEn || res.emailDelivery.warningAr || 'email could not be sent'}`
+              : `تم تحديث المهمة بالمنصة، لكن ${res.emailDelivery.warningAr || 'تعذر إرسال البريد الإلكتروني'}`,
             'info',
           );
         } else {
-          pushToast('تم تحديث المهمة وإشعار المدرب بنجاح', 'success');
+          pushToast(
+            isEn ? 'Task updated and instructor notified successfully' : 'تم تحديث المهمة وإشعار المدرب بنجاح',
+            'success',
+          );
         }
       } else {
         const res = await apiFetch<any>(
@@ -424,11 +472,18 @@ export function AdminInstructorCollabPanel({
         );
         if (res?.emailDelivery && !res.emailDelivery.ok) {
           pushToast(
-            `تم حفظ المهمة بالمنصة، لكن ${res.emailDelivery.warningAr || 'لم يُرسل إشعار البريد الإلكتروني'}`,
+            isEn
+              ? `Task saved on platform, but ${res.emailDelivery.warningEn || res.emailDelivery.warningAr || 'email notification was not sent'}`
+              : `تم حفظ المهمة بالمنصة، لكن ${res.emailDelivery.warningAr || 'لم يُرسل إشعار البريد الإلكتروني'}`,
             'info',
           );
         } else {
-          pushToast('تم إسناد المهمة وإرسال تنبيه البريد للمدرب بنجاح', 'success');
+          pushToast(
+            isEn
+              ? 'Task assigned and email alert sent to instructor successfully'
+              : 'تم إسناد المهمة وإرسال تنبيه البريد للمدرب بنجاح',
+            'success',
+          );
         }
       }
       setTaskFormOpen(false);
@@ -437,7 +492,7 @@ export function AdminInstructorCollabPanel({
         await loadThread(selectedInstructorId, true);
       }
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ المهمة', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to save task' : 'تعذر حفظ المهمة'), 'error');
     } finally {
       setSavingTask(false);
     }
@@ -453,7 +508,9 @@ export function AdminInstructorCollabPanel({
         body: JSON.stringify({ status: nextStatus }),
       });
       pushToast(
-        `تم تحديث حالة المهمة إلى: ${STATUS_META[nextStatus].label}`,
+        isEn
+          ? `Task status updated to: ${getStatusMeta(nextStatus, true).label}`
+          : `تم تحديث حالة المهمة إلى: ${getStatusMeta(nextStatus, false).label}`,
         'success',
       );
       await loadOverview(true);
@@ -461,7 +518,7 @@ export function AdminInstructorCollabPanel({
         await loadThread(selectedInstructorId, true);
       }
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث حالة المهمة', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to update task status' : 'تعذر تحديث حالة المهمة'), 'error');
     }
   };
 
@@ -470,13 +527,13 @@ export function AdminInstructorCollabPanel({
       await apiFetch(`/admin/instructor-collab/tasks/${task.id}`, {
         method: 'DELETE',
       });
-      pushToast('تم حذف المهمة', 'info');
+      pushToast(isEn ? 'Task deleted' : 'تم حذف المهمة', 'info');
       await loadOverview(true);
       if (selectedInstructorId) {
         await loadThread(selectedInstructorId, true);
       }
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حذف المهمة', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to delete task' : 'تعذر حذف المهمة'), 'error');
     }
   };
 
@@ -484,7 +541,7 @@ export function AdminInstructorCollabPanel({
     e.preventDefault();
     if (!selectedInstructorId) return;
     if (!chatBody.trim()) {
-      pushToast('يرجى كتابة نص الرسالة', 'error');
+      pushToast(isEn ? 'Please enter a message' : 'يرجى كتابة نص الرسالة', 'error');
       return;
     }
     setSendingChat(true);
@@ -502,7 +559,9 @@ export function AdminInstructorCollabPanel({
       );
       if (res?.emailDelivery && !res.emailDelivery.ok) {
         pushToast(
-          `تم إرسال الرسالة في المحادثة، لكن ${res.emailDelivery.warningAr || 'لم يُرسل إشعار البريد الإلكتروني'}`,
+          isEn
+            ? `Message sent in chat, but ${res.emailDelivery.warningEn || res.emailDelivery.warningAr || 'email notification was not sent'}`
+            : `تم إرسال الرسالة في المحادثة، لكن ${res.emailDelivery.warningAr || 'لم يُرسل إشعار البريد الإلكتروني'}`,
           'info',
         );
       }
@@ -514,7 +573,7 @@ export function AdminInstructorCollabPanel({
         chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
       }, 80);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إرسال الرسالة', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to send message' : 'تعذر إرسال الرسالة'), 'error');
     } finally {
       setSendingChat(false);
     }
@@ -526,23 +585,40 @@ export function AdminInstructorCollabPanel({
       map.set(c.id, { id: c.id, titleAr: c.titleAr });
     }
     for (const c of allCourses) {
-      const title =
-        c.publishedVersion?.titleAr ||
-        c.draftVersion?.titleAr ||
-        c.titleAr ||
-        c.slug;
+      const title = isEn
+        ? c.publishedVersion?.titleEn ||
+          c.draftVersion?.titleEn ||
+          c.titleEn ||
+          c.publishedVersion?.titleAr ||
+          c.draftVersion?.titleAr ||
+          c.titleAr ||
+          c.slug
+        : c.publishedVersion?.titleAr ||
+          c.draftVersion?.titleAr ||
+          c.titleAr ||
+          c.slug;
       if (c.id && title && !map.has(c.id)) {
         map.set(c.id, { id: c.id, titleAr: title });
       }
     }
     return Array.from(map.values());
-  }, [thread?.courses, allCourses]);
+  }, [thread?.courses, allCourses, isEn]);
+
+  const quickReplies = useMemo(() => getQuickAdminReplies(isEn), [isEn]);
 
   if (loadingOverview && !overview) {
     return (
-      <SectionCard title="مركز تواصل الإدارة العليا ومهام المدربين">
+      <SectionCard
+        title={
+          isEn
+            ? 'Executive Leadership & Instructor Tasks Hub'
+            : 'مركز تواصل الإدارة العليا ومهام المدربين'
+        }
+      >
         <div className="py-12 text-center text-sm text-slate-300">
-          جاري تحميل قائمة المدربين والمحادثات والمهام...
+          {isEn
+            ? 'Loading instructors, conversations, and tasks...'
+            : 'جاري تحميل قائمة المدربين والمحادثات والمهام...'}
         </div>
       </SectionCard>
     );
@@ -552,52 +628,68 @@ export function AdminInstructorCollabPanel({
     <div className="space-y-6" data-testid="admin-instructor-collab-panel">
       {/* Top Executive Summary Bar */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-4">
-          <p className="text-xs font-semibold text-slate-400">إجمالي المدربين</p>
-          <p className="mt-1 text-2xl font-black text-white">
-            {overview?.summary.totalInstructors ?? 0}
+        <div className="rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)] p-4">
+          <p className="text-xs font-semibold text-bosla-muted">
+            {isEn ? 'Total Instructors' : 'إجمالي المدربين'}
+          </p>
+          <p className="mt-1 text-2xl font-black text-bosla-ink tabular-nums">
+            {formatNumber(overview?.summary.totalInstructors ?? 0)}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-4">
-          <p className="text-xs font-semibold text-slate-400">مهام قيد التنفيذ / البدء</p>
-          <p className="mt-1 text-2xl font-black text-sky-400">
-            {overview?.summary.openTasks ?? 0}
+        <div className="rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)] p-4">
+          <p className="text-xs font-semibold text-bosla-muted">
+            {isEn ? 'Open / In-Progress Tasks' : 'مهام قيد التنفيذ / البدء'}
+          </p>
+          <p className="mt-1 text-2xl font-black text-sky-400 tabular-nums">
+            {formatNumber(overview?.summary.openTasks ?? 0)}
           </p>
         </div>
         <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-4">
-          <p className="text-xs font-semibold text-amber-300">جاهزة للمراجعة</p>
-          <p className="mt-1 text-2xl font-black text-amber-300">
-            {overview?.summary.inReviewTasks ?? 0}
+          <p className="text-xs font-semibold text-amber-300">
+            {isEn ? 'Ready for Review' : 'جاهزة للمراجعة'}
+          </p>
+          <p className="mt-1 text-2xl font-black text-amber-300 tabular-nums">
+            {formatNumber(overview?.summary.inReviewTasks ?? 0)}
           </p>
         </div>
         <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-4">
-          <p className="text-xs font-semibold text-emerald-300">مهام مكتملة</p>
-          <p className="mt-1 text-2xl font-black text-emerald-300">
-            {overview?.summary.completedTasks ?? 0}
+          <p className="text-xs font-semibold text-emerald-300">
+            {isEn ? 'Completed Tasks' : 'مهام مكتملة'}
+          </p>
+          <p className="mt-1 text-2xl font-black text-emerald-300 tabular-nums">
+            {formatNumber(overview?.summary.completedTasks ?? 0)}
           </p>
         </div>
         <div className="rounded-xl border border-rose-500/30 bg-rose-950/20 p-4">
-          <p className="text-xs font-semibold text-rose-300">مهام عاجلة مفتوحة</p>
-          <p className="mt-1 text-2xl font-black text-rose-300">
-            {overview?.summary.urgentOpenTasks ?? 0}
+          <p className="text-xs font-semibold text-rose-300">
+            {isEn ? 'Urgent Open Tasks' : 'مهام عاجلة مفتوحة'}
+          </p>
+          <p className="mt-1 text-2xl font-black text-rose-300 tabular-nums">
+            {formatNumber(overview?.summary.urgentOpenTasks ?? 0)}
           </p>
         </div>
         <div className="rounded-xl border border-indigo-500/40 bg-indigo-950/30 p-4">
-          <p className="text-xs font-semibold text-indigo-300">رسائل غير مقروءة</p>
-          <p className="mt-1 text-2xl font-black text-indigo-300">
-            {overview?.summary.totalUnreadMessages ?? 0}
+          <p className="text-xs font-semibold text-indigo-300">
+            {isEn ? 'Unread Messages' : 'رسائل غير مقروءة'}
+          </p>
+          <p className="mt-1 text-2xl font-black text-indigo-300 tabular-nums">
+            {formatNumber(overview?.summary.totalUnreadMessages ?? 0)}
           </p>
         </div>
       </div>
 
       {/* Mode Switcher Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/90 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)] p-4">
         <div>
-          <h2 className="text-lg font-black text-white">
-            غرفة القيادة: التواصل المباشر وإدارة مهام المدربين
+          <h2 className="text-lg font-black text-bosla-ink">
+            {isEn
+              ? 'Command Room: Direct Chat & Instructor Task Management'
+              : 'غرفة القيادة: التواصل المباشر وإدارة مهام المدربين'}
           </h2>
-          <p className="text-xs text-slate-400">
-            تواصل فوري عبر الشات المباشر بين المدير الأعلى والمدربين مع إسناد ومتابعة المهام الأكاديمية والتشغيلية
+          <p className="text-xs text-bosla-muted">
+            {isEn
+              ? 'Real-time direct messaging between executive admins and instructors with academic & operational task tracking'
+              : 'تواصل فوري عبر الشات المباشر بين المدير الأعلى والمدربين مع إسناد ومتابعة المهام الأكاديمية والتشغيلية'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -606,22 +698,24 @@ export function AdminInstructorCollabPanel({
             onClick={() => setViewMode('workspace')}
             className={`rounded-lg px-3.5 py-2 text-xs font-bold transition ${
               viewMode === 'workspace'
-                ? 'bg-sky-600 text-white shadow'
-                : 'border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-800'
+                ? 'bg-[#5E22DC] text-white shadow'
+                : 'border border-bosla-line bg-[var(--bosla-surface-raised)] text-bosla-ink hover:opacity-90'
             }`}
           >
-            مساحة الشات والمهام للمدرب
+            {isEn ? 'Instructor Chat & Tasks' : 'مساحة الشات والمهام للمدرب'}
           </button>
           <button
             type="button"
             onClick={() => setViewMode('all_tasks')}
             className={`rounded-lg px-3.5 py-2 text-xs font-bold transition ${
               viewMode === 'all_tasks'
-                ? 'bg-sky-600 text-white shadow'
-                : 'border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-800'
+                ? 'bg-[#5E22DC] text-white shadow'
+                : 'border border-bosla-line bg-[var(--bosla-surface-raised)] text-bosla-ink hover:opacity-90'
             }`}
           >
-            سجل جميع المهام ({overview?.summary.totalTasks ?? 0})
+            {isEn
+              ? `All Tasks Log (${formatNumber(overview?.summary.totalTasks ?? 0)})`
+              : `سجل جميع المهام (${overview?.summary.totalTasks ?? 0})`}
           </button>
           <Button
             size="sm"
@@ -631,15 +725,23 @@ export function AdminInstructorCollabPanel({
               if (selectedInstructorId) void loadThread(selectedInstructorId);
             }}
           >
-            تحديث فوري
+            {isEn ? 'Refresh Now' : 'تحديث فوري'}
           </Button>
         </div>
       </div>
 
       {viewMode === 'all_tasks' ? (
         <SectionCard
-          title="السجل الشامل لمهام جميع المدربين"
-          subtitle="متابعة موحدة لكافة المهام المسندة للمدربين مع إمكانية الفلترة والانتقال الفوري لمحادثة كل مدرب"
+          title={
+            isEn
+              ? 'Master Log of All Instructor Tasks'
+              : 'السجل الشامل لمهام جميع المدربين'
+          }
+          subtitle={
+            isEn
+              ? 'Unified tracking for all tasks assigned to instructors with filtering and instant jump to each chat thread'
+              : 'متابعة موحدة لكافة المهام المسندة للمدربين مع إمكانية الفلترة والانتقال الفوري لمحادثة كل مدرب'
+          }
         >
           <div className="mb-4 flex flex-wrap items-center gap-2">
             {(['ALL', 'TODO', 'IN_PROGRESS', 'IN_REVIEW', 'COMPLETED', 'CANCELLED'] as const).map(
@@ -654,7 +756,11 @@ export function AdminInstructorCollabPanel({
                       : 'border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'
                   }`}
                 >
-                  {st === 'ALL' ? 'كل الحالات' : STATUS_META[st].label}
+                  {st === 'ALL'
+                    ? isEn
+                      ? 'All Statuses'
+                      : 'كل الحالات'
+                    : getStatusMeta(st, isEn).label}
                 </button>
               ),
             )}
@@ -662,37 +768,48 @@ export function AdminInstructorCollabPanel({
 
           {filteredTasks.length === 0 ? (
             <EmptyState
-              title="لا توجد مهام مطابقة للفلتر الحالي"
-              description="يمكنك اختيار مدرب من القائمة وإسناد مهام جديدة له في أي وقت."
+              title={
+                isEn
+                  ? 'No tasks match the current filter'
+                  : 'لا توجد مهام مطابقة للفلتر الحالي'
+              }
+              description={
+                isEn
+                  ? 'You can select an instructor from the roster and assign new tasks at any time.'
+                  : 'يمكنك اختيار مدرب من القائمة وإسناد مهام جديدة له في أي وقت.'
+              }
             />
           ) : (
             <div className="space-y-3">
-              {filteredTasks.map((task) => (
+              {filteredTasks.map((task) => {
+                const pMeta = getPriorityMeta(task.priority, isEn);
+                const sMeta = getStatusMeta(task.status, isEn);
+                return (
                 <div
                   key={task.id}
                   className="flex flex-col justify-between gap-4 rounded-xl border border-slate-800 bg-slate-950/70 p-4 lg:flex-row lg:items-center"
                 >
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone={PRIORITY_META[task.priority].tone}>
-                        الأولوية: {PRIORITY_META[task.priority].label}
+                      <Badge tone={pMeta.tone}>
+                        {isEn ? `Priority: ${pMeta.label}` : `الأولوية: ${pMeta.label}`}
                       </Badge>
-                      <Badge tone={STATUS_META[task.status].tone}>
-                        {STATUS_META[task.status].label}
+                      <Badge tone={sMeta.tone}>
+                        {sMeta.label}
                       </Badge>
                       {task.instructor && (
                         <span className="rounded bg-slate-800 px-2.5 py-0.5 text-xs font-bold text-sky-300">
-                          المدرب: {task.instructor.fullName}
+                          {isEn ? `Instructor: ${task.instructor.fullName}` : `المدرب: ${task.instructor.fullName}`}
                         </span>
                       )}
                       {task.course && (
                         <span className="rounded bg-indigo-950/60 px-2.5 py-0.5 text-xs text-indigo-300">
-                          الكورس: {task.course.titleAr}
+                          {isEn ? `Course: ${task.course.titleAr}` : `الكورس: ${task.course.titleAr}`}
                         </span>
                       )}
                       {task.dueAt && (
                         <span className="text-xs text-amber-300">
-                          موعد التسليم: {new Date(task.dueAt).toLocaleDateString('ar-EG')}
+                          {isEn ? `Due date: ${formatDate(task.dueAt)}` : `موعد التسليم: ${formatDate(task.dueAt)}`}
                         </span>
                       )}
                     </div>
@@ -702,14 +819,14 @@ export function AdminInstructorCollabPanel({
                     </p>
                     {task.instructorNotesAr && (
                       <p className="rounded-lg border border-sky-500/30 bg-sky-950/30 px-3 py-1.5 text-xs text-sky-200">
-                        <strong>ملاحظة المدرب:</strong> {task.instructorNotesAr}
+                        <strong>{isEn ? 'Instructor Note:' : 'ملاحظة المدرب:'}</strong> {task.instructorNotesAr}
                       </p>
                     )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
                     <select
-                      aria-label="تغيير حالة المهمة"
+                      aria-label={isEn ? 'Change task status' : 'تغيير حالة المهمة'}
                       value={task.status}
                       onChange={(e) =>
                         void handleQuickTaskStatusChange(
@@ -719,9 +836,9 @@ export function AdminInstructorCollabPanel({
                       }
                       className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white"
                     >
-                      {Object.entries(STATUS_META).map(([k, v]) => (
+                      {ALL_TASK_STATUSES.map((k) => (
                         <option key={k} value={k}>
-                          {v.label}
+                          {getStatusMeta(k, isEn).label}
                         </option>
                       ))}
                     </select>
@@ -733,11 +850,12 @@ export function AdminInstructorCollabPanel({
                         setViewMode('workspace');
                       }}
                     >
-                      فتح شات المدرب
+                      {isEn ? 'Open Instructor Chat' : 'فتح شات المدرب'}
                     </Button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </SectionCard>
@@ -747,24 +865,32 @@ export function AdminInstructorCollabPanel({
           {/* Instructor Roster Sidebar (4 cols on desktop) */}
           <div className="space-y-4 lg:col-span-4">
             <SectionCard
-              title="قائمة المدربين"
-              subtitle="اختر مدرباً لفتح المحادثة المباشرة وإدارة مهامه"
+              title={isEn ? 'Instructors Roster' : 'قائمة المدربين'}
+              subtitle={
+                isEn
+                  ? 'Select an instructor to open direct chat and manage tasks'
+                  : 'اختر مدرباً لفتح المحادثة المباشرة وإدارة مهامه'
+              }
             >
               <div className="space-y-3">
                 <input
                   type="search"
                   value={instructorSearch}
                   onChange={(e) => setInstructorSearch(e.target.value)}
-                  placeholder="ابحث باسم المدرب أو البريد أو الكورس..."
+                  placeholder={
+                    isEn
+                      ? 'Search by instructor name, email, or course...'
+                      : 'ابحث باسم المدرب أو البريد أو الكورس...'
+                  }
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
                 />
 
                 <div className="flex flex-wrap gap-1.5">
                   {(
                     [
-                      { id: 'ALL', label: 'الكل' },
-                      { id: 'UNREAD', label: 'غير مقروء' },
-                      { id: 'ACTIVE_TASKS', label: 'مهام نشطة' },
+                      { id: 'ALL', label: isEn ? 'All' : 'الكل' },
+                      { id: 'UNREAD', label: isEn ? 'Unread' : 'غير مقروء' },
+                      { id: 'ACTIVE_TASKS', label: isEn ? 'Active Tasks' : 'مهام نشطة' },
                     ] as const
                   ).map((f) => (
                     <button
@@ -784,7 +910,7 @@ export function AdminInstructorCollabPanel({
 
                 {filteredInstructors.length === 0 ? (
                   <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-6 text-center text-xs text-slate-400">
-                    لا يوجد مدربون مطابقون للبحث الحالي
+                    {isEn ? 'No instructors match your search' : 'لا يوجد مدربون مطابقون للبحث الحالي'}
                   </div>
                 ) : (
                   <div className="max-h-[640px] space-y-2.5 overflow-y-auto pl-1">
@@ -800,7 +926,7 @@ export function AdminInstructorCollabPanel({
                           type="button"
                           data-testid={`instructor-roster-item-${inst.id}`}
                           onClick={() => setSelectedInstructorId(inst.id)}
-                          className={`w-full rounded-xl border p-3.5 text-right transition ${
+                          className={`w-full rounded-xl border p-3.5 text-start transition ${
                             isSelected
                               ? 'border-sky-500 bg-sky-950/40 shadow-md'
                               : 'border-slate-800 bg-slate-950/70 hover:border-slate-700 hover:bg-slate-900'
@@ -815,24 +941,24 @@ export function AdminInstructorCollabPanel({
                             </div>
                             {inst.unreadMessagesFromInstructor > 0 && (
                               <span className="inline-flex items-center rounded-full bg-rose-600 px-2.5 py-0.5 text-xs font-black text-white">
-                                {inst.unreadMessagesFromInstructor} جديد
+                                {formatNumber(inst.unreadMessagesFromInstructor)} {isEn ? 'new' : 'جديد'}
                               </span>
                             )}
                           </div>
 
                           <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
                             <span className="rounded bg-slate-800 px-2 py-0.5 text-slate-300">
-                              الكورسات: {inst.courses.length}
+                              {isEn ? `Courses: ${formatNumber(inst.courses.length)}` : `الكورسات: ${inst.courses.length}`}
                             </span>
                             <span className="rounded bg-sky-950/70 px-2 py-0.5 text-sky-300">
-                              مهام نشطة: {activeTasksCount}
+                              {isEn ? `Active Tasks: ${formatNumber(activeTasksCount)}` : `مهام نشطة: ${activeTasksCount}`}
                             </span>
                             <span className="rounded bg-emerald-950/60 px-2 py-0.5 text-emerald-300">
-                              مكتملة: {inst.taskStats.completed}
+                              {isEn ? `Completed: ${formatNumber(inst.taskStats.completed)}` : `مكتملة: ${inst.taskStats.completed}`}
                             </span>
                             {inst.taskStats.inReview > 0 && (
                               <span className="rounded bg-amber-950/80 px-2 py-0.5 font-bold text-amber-300">
-                                للمراجعة: {inst.taskStats.inReview}
+                                {isEn ? `In Review: ${formatNumber(inst.taskStats.inReview)}` : `للمراجعة: ${inst.taskStats.inReview}`}
                               </span>
                             )}
                           </div>
@@ -855,10 +981,14 @@ export function AdminInstructorCollabPanel({
           {/* Active Instructor Workspace (8 cols on desktop) */}
           <div className="space-y-6 lg:col-span-8">
             {!selectedInstructorId || !selectedInstructorRoster ? (
-              <SectionCard title="اختر مدرباً للبدء">
+              <SectionCard title={isEn ? 'Select an Instructor to Begin' : 'اختر مدرباً للبدء'}>
                 <EmptyState
-                  title="لم يتم اختيار مدرب"
-                  description="يرجى اختيار أحد المدربين من القائمة الجانبية لعرض المحادثة المباشرة وإسناد المهام."
+                  title={isEn ? 'No instructor selected' : 'لم يتم اختيار مدرب'}
+                  description={
+                    isEn
+                      ? 'Please select an instructor from the sidebar to view direct chat and assign tasks.'
+                      : 'يرجى اختيار أحد المدربين من القائمة الجانبية لعرض المحادثة المباشرة وإسناد المهام.'
+                  }
                 />
               </SectionCard>
             ) : (
@@ -870,10 +1000,12 @@ export function AdminInstructorCollabPanel({
                       <h3 className="text-lg font-black text-white">
                         {selectedInstructorRoster.fullName}
                       </h3>
-                      <Badge tone="info">مدرب معتمد</Badge>
+                      <Badge tone="info">{isEn ? 'Certified Instructor' : 'مدرب معتمد'}</Badge>
                       {selectedInstructorRoster.taskStats.urgentOpen > 0 && (
                         <Badge tone="danger">
-                          {selectedInstructorRoster.taskStats.urgentOpen} مهام عاجلة
+                          {isEn
+                            ? `${formatNumber(selectedInstructorRoster.taskStats.urgentOpen)} Urgent Tasks`
+                            : `${selectedInstructorRoster.taskStats.urgentOpen} مهام عاجلة`}
                         </Badge>
                       )}
                     </div>
@@ -904,7 +1036,7 @@ export function AdminInstructorCollabPanel({
                       data-testid="open-assign-task-modal-btn"
                       onClick={openNewTaskModal}
                     >
-                      + إسناد مهمة جديدة للمدرب
+                      {isEn ? '+ Assign New Task to Instructor' : '+ إسناد مهمة جديدة للمدرب'}
                     </Button>
                   </div>
                 </div>
@@ -914,10 +1046,18 @@ export function AdminInstructorCollabPanel({
                   <SectionCard
                     title={
                       editingTask
-                        ? `تعديل المهمة: ${editingTask.titleAr}`
-                        : `إسناد مهمة جديدة للمدرب ${selectedInstructorRoster.fullName}`
+                        ? isEn
+                          ? `Edit Task: ${editingTask.titleAr}`
+                          : `تعديل المهمة: ${editingTask.titleAr}`
+                        : isEn
+                          ? `Assign New Task to ${selectedInstructorRoster.fullName}`
+                          : `إسناد مهمة جديدة للمدرب ${selectedInstructorRoster.fullName}`
                     }
-                    subtitle="يتم إرسال إشعار فوري للمدرب مع إمكانية إدراج بطاقة المهمة تلقائياً في شات المدرب"
+                    subtitle={
+                      isEn
+                        ? 'An instant notification is sent to the instructor with an option to post the task card directly in chat'
+                        : 'يتم إرسال إشعار فوري للمدرب مع إمكانية إدراج بطاقة المهمة تلقائياً في شات المدرب'
+                    }
                   >
                     <form
                       onSubmit={handleSaveTask}
@@ -927,7 +1067,7 @@ export function AdminInstructorCollabPanel({
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                           <label className="mb-1 block text-xs font-bold text-slate-200">
-                            عنوان المهمة *
+                            {isEn ? 'Task Title *' : 'عنوان المهمة *'}
                           </label>
                           <input
                             type="text"
@@ -935,7 +1075,11 @@ export function AdminInstructorCollabPanel({
                             data-testid="task-title-input"
                             value={taskTitleAr}
                             onChange={(e) => setTaskTitleAr(e.target.value)}
-                            placeholder="مثال: تجهيز ورفع محاضرات الوحدة الثالثة + بنك الأسئلة"
+                            placeholder={
+                              isEn
+                                ? 'e.g., Prepare and upload Module 3 lectures + question bank'
+                                : 'مثال: تجهيز ورفع محاضرات الوحدة الثالثة + بنك الأسئلة'
+                            }
                             className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
                           />
                         </div>
@@ -943,7 +1087,7 @@ export function AdminInstructorCollabPanel({
                         <div className="grid grid-cols-2 gap-3">
                           <div>
                             <label className="mb-1 block text-xs font-bold text-slate-200">
-                              الأولوية
+                              {isEn ? 'Priority' : 'الأولوية'}
                             </label>
                             <select
                               data-testid="task-priority-select"
@@ -953,9 +1097,9 @@ export function AdminInstructorCollabPanel({
                               }
                               className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
                             >
-                              {Object.entries(PRIORITY_META).map(([k, v]) => (
+                              {ALL_TASK_PRIORITIES.map((k) => (
                                 <option key={k} value={k}>
-                                  {v.label}
+                                  {getPriorityMeta(k, isEn).label}
                                 </option>
                               ))}
                             </select>
@@ -963,7 +1107,7 @@ export function AdminInstructorCollabPanel({
 
                           <div>
                             <label className="mb-1 block text-xs font-bold text-slate-200">
-                              تاريخ التسليم المستهدف
+                              {isEn ? 'Target Due Date' : 'تاريخ التسليم المستهدف'}
                             </label>
                             <input
                               type="date"
@@ -979,14 +1123,18 @@ export function AdminInstructorCollabPanel({
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                           <label className="mb-1 block text-xs font-bold text-slate-200">
-                            ربط بكورس تدريبي (اختياري)
+                            {isEn ? 'Link to Training Course (optional)' : 'ربط بكورس تدريبي (اختياري)'}
                           </label>
                           <select
                             value={taskCourseId}
                             onChange={(e) => setTaskCourseId(e.target.value)}
                             className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
                           >
-                            <option value="">— مهمة عامة غير مرتبطة بكورس محدد —</option>
+                            <option value="">
+                              {isEn
+                                ? '— General task not linked to a specific course —'
+                                : '— مهمة عامة غير مرتبطة بكورس محدد —'}
+                            </option>
                             {availableCourseOptions.map((c) => (
                               <option key={c.id} value={c.id}>
                                 {c.titleAr}
@@ -998,7 +1146,7 @@ export function AdminInstructorCollabPanel({
                         {editingTask && (
                           <div>
                             <label className="mb-1 block text-xs font-bold text-slate-200">
-                              حالة المهمة
+                              {isEn ? 'Task Status' : 'حالة المهمة'}
                             </label>
                             <select
                               value={taskStatus}
@@ -1007,9 +1155,9 @@ export function AdminInstructorCollabPanel({
                               }
                               className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
                             >
-                              {Object.entries(STATUS_META).map(([k, v]) => (
+                              {ALL_TASK_STATUSES.map((k) => (
                                 <option key={k} value={k}>
-                                  {v.label}
+                                  {getStatusMeta(k, isEn).label}
                                 </option>
                               ))}
                             </select>
@@ -1019,7 +1167,7 @@ export function AdminInstructorCollabPanel({
 
                       <div>
                         <label className="mb-1 block text-xs font-bold text-slate-200">
-                          وصف وتفاصيل المهمة المطلوبة *
+                          {isEn ? 'Required Task Description & Details *' : 'وصف وتفاصيل المهمة المطلوبة *'}
                         </label>
                         <textarea
                           rows={3}
@@ -1027,21 +1175,29 @@ export function AdminInstructorCollabPanel({
                           data-testid="task-desc-input"
                           value={taskDescriptionAr}
                           onChange={(e) => setTaskDescriptionAr(e.target.value)}
-                          placeholder="اكتب المتطلبات التفصيلية للمهمة ومعايير التسليم..."
+                          placeholder={
+                            isEn
+                              ? 'Write detailed task requirements and deliverables...'
+                              : 'اكتب المتطلبات التفصيلية للمهمة ومعايير التسليم...'
+                          }
                           className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
                         />
                       </div>
 
                       <div>
                         <label className="mb-1 block text-xs font-bold text-slate-200">
-                          ملاحظات وتوجيهات الإدارة العليا (اختياري)
+                          {isEn ? 'Executive Admin Notes & Guidance (optional)' : 'ملاحظات وتوجيهات الإدارة العليا (اختياري)'}
                         </label>
                         <input
                           type="text"
                           data-testid="task-admin-notes-input"
                           value={taskAdminNotesAr}
                           onChange={(e) => setTaskAdminNotesAr(e.target.value)}
-                          placeholder="توجيهات إضافية أو روابط مرجعية للمدرب..."
+                          placeholder={
+                            isEn
+                              ? 'Additional guidance or reference links for the instructor...'
+                              : 'توجيهات إضافية أو روابط مرجعية للمدرب...'
+                          }
                           className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
                         />
                       </div>
@@ -1053,7 +1209,9 @@ export function AdminInstructorCollabPanel({
                             checked={taskPostToChat}
                             onChange={(e) => setTaskPostToChat(e.target.checked)}
                           />
-                          إدراج بطاقة المهمة تلقائياً في شات المدرب المباشر
+                          {isEn
+                            ? 'Automatically post task card in direct instructor chat'
+                            : 'إدراج بطاقة المهمة تلقائياً في شات المدرب المباشر'}
                         </label>
                       )}
 
@@ -1064,7 +1222,7 @@ export function AdminInstructorCollabPanel({
                           size="sm"
                           onClick={() => setTaskFormOpen(false)}
                         >
-                          إلغاء
+                          {isEn ? 'Cancel' : 'إلغاء'}
                         </Button>
                         <Button
                           type="submit"
@@ -1073,7 +1231,13 @@ export function AdminInstructorCollabPanel({
                           disabled={savingTask}
                           data-testid="submit-task-btn"
                         >
-                          {editingTask ? 'حفظ التعديلات' : 'إسناد المهمة الآن'}
+                          {editingTask
+                            ? isEn
+                              ? 'Save Changes'
+                              : 'حفظ التعديلات'
+                            : isEn
+                              ? 'Assign Task Now'
+                              : 'إسناد المهمة الآن'}
                         </Button>
                       </div>
                     </form>
@@ -1082,8 +1246,16 @@ export function AdminInstructorCollabPanel({
 
                 {/* Direct Chat Thread Card */}
                 <SectionCard
-                  title={`المحادثة المباشرة مع ${selectedInstructorRoster.fullName}`}
-                  subtitle="سجل مراسلات فوري وموثق بين القيادة العليا والمدرب مع ربط الرسائل بالمهام"
+                  title={
+                    isEn
+                      ? `Direct Chat with ${selectedInstructorRoster.fullName}`
+                      : `المحادثة المباشرة مع ${selectedInstructorRoster.fullName}`
+                  }
+                  subtitle={
+                    isEn
+                      ? 'Real-time documented messaging between leadership and the instructor with task linking'
+                      : 'سجل مراسلات فوري وموثق بين القيادة العليا والمدرب مع ربط الرسائل بالمهام'
+                  }
                 >
                   <div className="space-y-4">
                     <div
@@ -1092,11 +1264,13 @@ export function AdminInstructorCollabPanel({
                     >
                       {loadingThread && !thread ? (
                         <p className="py-10 text-center text-xs text-slate-400">
-                          جاري تحميل سجل المحادثة...
+                          {isEn ? 'Loading conversation history...' : 'جاري تحميل سجل المحادثة...'}
                         </p>
                       ) : (thread?.messages.length ?? 0) === 0 ? (
                         <div className="py-10 text-center text-xs text-slate-400">
-                          لا توجد رسائل سابقة مع هذا المدرب. ابدأ المحادثة الآن أو أسند مهمة جديدة.
+                          {isEn
+                            ? 'No previous messages with this instructor. Start a chat now or assign a new task.'
+                            : 'لا توجد رسائل سابقة مع هذا المدرب. ابدأ المحادثة الآن أو أسند مهمة جديدة.'}
                         </div>
                       ) : (
                         thread!.messages.map((msg) => {
@@ -1110,10 +1284,10 @@ export function AdminInstructorCollabPanel({
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <span className="font-bold">
-                                    📋 تحديث مهام النظام • {msg.sender.fullName}
+                                    📋 {isEn ? 'System Task Update' : 'تحديث مهام النظام'} • {msg.sender.fullName}
                                   </span>
                                   <span className="text-[11px] text-amber-300/80">
-                                    {new Date(msg.createdAt).toLocaleString('ar-EG')}
+                                    {formatDateTime(msg.createdAt)}
                                   </span>
                                 </div>
                                 <p className="mt-1 leading-relaxed">{msg.bodyAr}</p>
@@ -1134,19 +1308,19 @@ export function AdminInstructorCollabPanel({
                                 <span className="font-black text-sky-300">
                                   {msg.sender.fullName}{' '}
                                   <span className="font-normal text-slate-400">
-                                    ({isFromInstructor ? 'المدرب' : 'الإدارة العليا'})
+                                    ({isFromInstructor ? (isEn ? 'Instructor' : 'المدرب') : (isEn ? 'Leadership' : 'الإدارة العليا')})
                                   </span>
                                 </span>
                                 <span className="text-slate-400">
-                                  {new Date(msg.createdAt).toLocaleString('ar-EG')}
+                                  {formatDateTime(msg.createdAt)}
                                 </span>
                               </div>
 
                               {msg.task && (
                                 <div className="mt-1.5 inline-flex items-center gap-1.5 rounded bg-slate-950/80 px-2.5 py-1 text-[11px] text-amber-300">
-                                  <span>مرتبطة بمهمة:</span>
+                                  <span>{isEn ? 'Linked to task:' : 'مرتبطة بمهمة:'}</span>
                                   <strong>{msg.task.titleAr}</strong>
-                                  <span>({STATUS_META[msg.task.status].label})</span>
+                                  <span>({getStatusMeta(msg.task.status, isEn).label})</span>
                                 </div>
                               )}
 
@@ -1161,7 +1335,7 @@ export function AdminInstructorCollabPanel({
                                   rel="noreferrer"
                                   className="mt-2 inline-block text-xs font-bold text-sky-400 underline"
                                 >
-                                  فتح الرابط / المرفق المرجعي
+                                  {isEn ? 'Open Reference Link / Attachment' : 'فتح الرابط / المرفق المرجعي'}
                                 </a>
                               )}
                             </div>
@@ -1174,9 +1348,9 @@ export function AdminInstructorCollabPanel({
                     {/* Quick reply chips */}
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-[11px] font-bold text-slate-400">
-                        ردود سريعة:
+                        {isEn ? 'Quick replies:' : 'ردود سريعة:'}
                       </span>
-                      {QUICK_ADMIN_REPLIES.map((tpl, idx) => (
+                      {quickReplies.map((tpl, idx) => (
                         <button
                           key={idx}
                           type="button"
@@ -1195,17 +1369,19 @@ export function AdminInstructorCollabPanel({
                     >
                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         <select
-                          aria-label="ربط الرسالة بمهمة"
+                          aria-label={isEn ? 'Link message to task' : 'ربط الرسالة بمهمة'}
                           value={chatTaskId}
                           onChange={(e) => setChatTaskId(e.target.value)}
                           className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white"
                         >
                           <option value="">
-                            — ربط الرسالة بمهمة محددة (اختياري) —
+                            {isEn
+                              ? '— Link message to a specific task (optional) —'
+                              : '— ربط الرسالة بمهمة محددة (اختياري) —'}
                           </option>
                           {(thread?.tasks ?? []).map((t) => (
                             <option key={t.id} value={t.id}>
-                              {t.titleAr} ({STATUS_META[t.status].label})
+                              {t.titleAr} ({getStatusMeta(t.status, isEn).label})
                             </option>
                           ))}
                         </select>
@@ -1214,7 +1390,11 @@ export function AdminInstructorCollabPanel({
                           type="text"
                           value={chatAttachmentUrl}
                           onChange={(e) => setChatAttachmentUrl(e.target.value)}
-                          placeholder="رابط مرفق أو ملف مرجعي (اختياري) https://..."
+                          placeholder={
+                            isEn
+                              ? 'Attachment or reference link (optional) https://...'
+                              : 'رابط مرفق أو ملف مرجعي (اختياري) https://...'
+                          }
                           className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white"
                         />
                       </div>
@@ -1225,7 +1405,11 @@ export function AdminInstructorCollabPanel({
                           data-testid="admin-chat-input"
                           value={chatBody}
                           onChange={(e) => setChatBody(e.target.value)}
-                          placeholder={`اكتب رسالتك المباشرة إلى المدرب ${selectedInstructorRoster.fullName}...`}
+                          placeholder={
+                            isEn
+                              ? `Write a direct message to ${selectedInstructorRoster.fullName}...`
+                              : `اكتب رسالتك المباشرة إلى المدرب ${selectedInstructorRoster.fullName}...`
+                          }
                           className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none"
                         />
                         <Button
@@ -1234,7 +1418,7 @@ export function AdminInstructorCollabPanel({
                           disabled={sendingChat}
                           data-testid="admin-chat-send-btn"
                         >
-                          إرسال الرسالة
+                          {isEn ? 'Send Message' : 'إرسال الرسالة'}
                         </Button>
                       </div>
                     </form>
@@ -1243,8 +1427,16 @@ export function AdminInstructorCollabPanel({
 
                 {/* Selected Instructor's Tasks Card */}
                 <SectionCard
-                  title={`مهام المدرب ${selectedInstructorRoster.fullName} (${thread?.tasks.length ?? 0})`}
-                  subtitle="متابعة حالة إنجاز المهام المسندة وملاحظات المدرب وتحديث الأولويات"
+                  title={
+                    isEn
+                      ? `${selectedInstructorRoster.fullName}'s Tasks (${formatNumber(thread?.tasks.length ?? 0)})`
+                      : `مهام المدرب ${selectedInstructorRoster.fullName} (${thread?.tasks.length ?? 0})`
+                  }
+                  subtitle={
+                    isEn
+                      ? 'Track task completion, instructor notes, and update priorities'
+                      : 'متابعة حالة إنجاز المهام المسندة وملاحظات المدرب وتحديث الأولويات'
+                  }
                 >
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap gap-1.5">
@@ -1268,7 +1460,7 @@ export function AdminInstructorCollabPanel({
                               : 'border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'
                           }`}
                         >
-                          {st === 'ALL' ? 'الكل' : STATUS_META[st].label}
+                          {st === 'ALL' ? (isEn ? 'All' : 'الكل') : getStatusMeta(st, isEn).label}
                         </button>
                       ))}
                     </div>
@@ -1278,18 +1470,29 @@ export function AdminInstructorCollabPanel({
                       variant="outline"
                       onClick={openNewTaskModal}
                     >
-                      + مهمة جديدة
+                      {isEn ? '+ New Task' : '+ مهمة جديدة'}
                     </Button>
                   </div>
 
                   {filteredTasks.length === 0 ? (
                     <EmptyState
-                      title="لا توجد مهام مسندة لهذا المدرب"
-                      description="اضغط على (+ إسناد مهمة جديدة للمدرب) لإضافة أول مهمة."
+                      title={
+                        isEn
+                          ? 'No tasks assigned to this instructor'
+                          : 'لا توجد مهام مسندة لهذا المدرب'
+                      }
+                      description={
+                        isEn
+                          ? 'Click (+ Assign New Task to Instructor) to add the first task.'
+                          : 'اضغط على (+ إسناد مهمة جديدة للمدرب) لإضافة أول مهمة.'
+                      }
                     />
                   ) : (
                     <div className="space-y-3" data-testid="admin-instructor-tasks-list">
-                      {filteredTasks.map((task) => (
+                      {filteredTasks.map((task) => {
+                        const pMeta = getPriorityMeta(task.priority, isEn);
+                        const sMeta = getStatusMeta(task.status, isEn);
+                        return (
                         <div
                           key={task.id}
                           data-testid={`admin-task-card-${task.id}`}
@@ -1298,21 +1501,21 @@ export function AdminInstructorCollabPanel({
                           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                             <div className="space-y-1.5">
                               <div className="flex flex-wrap items-center gap-2">
-                                <Badge tone={PRIORITY_META[task.priority].tone}>
-                                  الأولوية: {PRIORITY_META[task.priority].label}
+                                <Badge tone={pMeta.tone}>
+                                  {isEn ? `Priority: ${pMeta.label}` : `الأولوية: ${pMeta.label}`}
                                 </Badge>
-                                <Badge tone={STATUS_META[task.status].tone}>
-                                  {STATUS_META[task.status].label}
+                                <Badge tone={sMeta.tone}>
+                                  {sMeta.label}
                                 </Badge>
                                 {task.course && (
                                   <span className="rounded bg-indigo-950/70 px-2 py-0.5 text-xs text-indigo-300">
-                                    الكورس: {task.course.titleAr}
+                                    {isEn ? `Course: ${task.course.titleAr}` : `الكورس: ${task.course.titleAr}`}
                                   </span>
                                 )}
                                 {task.dueAt && (
                                   <span className="text-xs text-amber-300">
-                                    موعد التسليم:{' '}
-                                    {new Date(task.dueAt).toLocaleDateString('ar-EG')}
+                                    {isEn ? 'Due date:' : 'موعد التسليم:'}{' '}
+                                    {formatDate(task.dueAt)}
                                   </span>
                                 )}
                               </div>
@@ -1325,13 +1528,13 @@ export function AdminInstructorCollabPanel({
 
                               {task.adminNotesAr && (
                                 <p className="rounded-lg border border-amber-500/30 bg-amber-950/20 px-3 py-1.5 text-xs text-amber-200">
-                                  <strong>توجيهات الإدارة:</strong> {task.adminNotesAr}
+                                  <strong>{isEn ? 'Admin Guidance:' : 'توجيهات الإدارة:'}</strong> {task.adminNotesAr}
                                 </p>
                               )}
 
                               {task.instructorNotesAr && (
                                 <p className="rounded-lg border border-sky-500/30 bg-sky-950/30 px-3 py-1.5 text-xs text-sky-200">
-                                  <strong>ملاحظات المدرب:</strong>{' '}
+                                  <strong>{isEn ? 'Instructor Notes:' : 'ملاحظات المدرب:'}</strong>{' '}
                                   {task.instructorNotesAr}
                                 </p>
                               )}
@@ -1339,7 +1542,7 @@ export function AdminInstructorCollabPanel({
 
                             <div className="flex flex-wrap items-center gap-2">
                               <select
-                                aria-label="تحديث حالة المهمة"
+                                aria-label={isEn ? 'Update task status' : 'تحديث حالة المهمة'}
                                 value={task.status}
                                 onChange={(e) =>
                                   void handleQuickTaskStatusChange(
@@ -1349,9 +1552,9 @@ export function AdminInstructorCollabPanel({
                                 }
                                 className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white"
                               >
-                                {Object.entries(STATUS_META).map(([k, v]) => (
+                                {ALL_TASK_STATUSES.map((k) => (
                                   <option key={k} value={k}>
-                                    {v.label}
+                                    {getStatusMeta(k, isEn).label}
                                   </option>
                                 ))}
                               </select>
@@ -1362,11 +1565,13 @@ export function AdminInstructorCollabPanel({
                                 onClick={() => {
                                   setChatTaskId(task.id);
                                   setChatBody(
-                                    `بخصوص المهمة "${task.titleAr}": `,
+                                    isEn
+                                      ? `Regarding task "${task.titleAr}": `
+                                      : `بخصوص المهمة "${task.titleAr}": `,
                                   );
                                 }}
                               >
-                                مناقشة في الشات
+                                {isEn ? 'Discuss in Chat' : 'مناقشة في الشات'}
                               </Button>
 
                               <Button
@@ -1374,7 +1579,7 @@ export function AdminInstructorCollabPanel({
                                 variant="outline"
                                 onClick={() => openEditTaskModal(task)}
                               >
-                                تعديل
+                                {isEn ? 'Edit' : 'تعديل'}
                               </Button>
 
                               <Button
@@ -1382,12 +1587,13 @@ export function AdminInstructorCollabPanel({
                                 variant="danger"
                                 onClick={() => void handleDeleteTask(task)}
                               >
-                                حذف
+                                {isEn ? 'Delete' : 'حذف'}
                               </Button>
                             </div>
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </SectionCard>

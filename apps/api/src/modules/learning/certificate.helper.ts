@@ -180,25 +180,51 @@ export async function tryIssuePathAndDiplomaCertificates(params: {
 
     if (!allCoursesDone || !hasPassedProject) continue;
 
-    const code = `BOSLA-DIP-${new Date().getFullYear()}-${randomBytes(4).toString('hex').toUpperCase()}`;
-    const cert = await prisma.certificate.create({
-      data: {
-        userId,
-        certificateCode: code,
-        targetType: 'DIPLOMA',
-        diplomaId: dip.id,
-        recipientNameAr: user.fullName,
-        titleAr: `شهادة إتمام الدبلومة التخصصية: ${dip.titleAr}`,
-      },
+    const result = await prisma.$transaction(async (tx) => {
+      const lockKey = `${userId}:DIPLOMA:${dip.id}:ATTENDANCE_COMPLETION`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
+
+      const already = await tx.certificate.findFirst({
+        where: {
+          userId,
+          targetType: 'DIPLOMA',
+          diplomaId: dip.id,
+          revokedAt: null,
+        },
+      });
+      if (already) return { cert: already, newlyCreated: false };
+
+      const code = `BOSLA-DIP-${new Date().getFullYear()}-${randomBytes(4).toString('hex').toUpperCase()}`;
+      const cert = await tx.certificate.create({
+        data: {
+          userId,
+          certificateCode: code,
+          kind: 'ATTENDANCE_COMPLETION',
+          targetType: 'DIPLOMA',
+          diplomaId: dip.id,
+          templateId: defaultAttendanceTpl?.id ?? null,
+          recipientNameAr: user.fullName,
+          titleAr: `شهادة إتمام الدبلومة التخصصية: ${dip.titleAr}`,
+        },
+      });
+      return { cert, newlyCreated: true };
     });
-    await audit.log({
-      actorId: userId,
-      action: 'CERTIFICATE_ISSUED',
-      entityType: 'Certificate',
-      entityId: cert.id,
-      metadata: { certificateCode: code, targetType: 'DIPLOMA', diplomaId: dip.id },
-    });
-    issued.push(cert);
+
+    if (result.newlyCreated) {
+      await audit.log({
+        actorId: userId,
+        action: 'CERTIFICATE_ISSUED',
+        entityType: 'Certificate',
+        entityId: result.cert.id,
+        metadata: {
+          certificateCode: result.cert.certificateCode,
+          kind: 'ATTENDANCE_COMPLETION',
+          targetType: 'DIPLOMA',
+          diplomaId: dip.id,
+        },
+      });
+      issued.push(result.cert);
+    }
   }
 
   return issued;

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import * as fsSync from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
@@ -141,13 +142,17 @@ export async function transcodeVideoToHls(params: {
   const sourceAbsPath = path.resolve(sourcesDir, normalizedSource);
 
   const assetHlsDir = path.join(hlsDir, asset.id);
+  const stagingHlsDir = path.join(hlsDir, `.tmp-${asset.id}-${Date.now()}`);
   const thumbFilename = `${asset.id}.jpg`;
   const thumbAbsPath = path.join(thumbnailsDir, thumbFilename);
+  const stagingThumbPath = `${thumbAbsPath}.tmp-${Date.now()}.jpg`;
+  const hadHealthyHls =
+    Boolean(asset.hlsMasterPath) && fsSync.existsSync(path.join(assetHlsDir, 'master.m3u8'));
 
   await params.prisma.videoAsset.update({
     where: { id: asset.id },
     data: {
-      status: 'PROCESSING',
+      status: hadHealthyHls ? 'READY' : 'PROCESSING',
       processingProgress: 5,
       processingError: null,
     },
@@ -157,9 +162,9 @@ export async function transcodeVideoToHls(params: {
     await Promise.all([
       fs.mkdir(hlsDir, { recursive: true }),
       fs.mkdir(thumbnailsDir, { recursive: true }),
-      fs.rm(assetHlsDir, { recursive: true, force: true }),
+      fs.rm(stagingHlsDir, { recursive: true, force: true }),
     ]);
-    await fs.mkdir(assetHlsDir, { recursive: true });
+    await fs.mkdir(stagingHlsDir, { recursive: true });
 
     const meta = await probeVideoMetadata(sourceAbsPath, ffprobePath);
 
@@ -173,7 +178,7 @@ export async function transcodeVideoToHls(params: {
       },
     });
 
-    // Generate JPEG poster thumbnail
+    // Generate JPEG poster thumbnail into staging path
     const captureAtSec = Math.min(2, Math.max(0, Math.floor(meta.durationSeconds / 2)));
     await execFileAsync(ffmpegPath, [
       '-y',
@@ -185,7 +190,7 @@ export async function transcodeVideoToHls(params: {
       '1',
       '-q:v',
       '3',
-      thumbAbsPath,
+      stagingThumbPath,
     ]);
 
     const configuredQualities = (
@@ -213,7 +218,7 @@ export async function transcodeVideoToHls(params: {
 
     for (let i = 0; i < targetProfiles.length; i += 1) {
       const profile = targetProfiles[i]!;
-      const variantDir = path.join(assetHlsDir, profile.name);
+      const variantDir = path.join(stagingHlsDir, profile.name);
       await fs.mkdir(variantDir, { recursive: true });
 
       const { width, height } = resolveEvenScaledDimensions(
@@ -301,7 +306,7 @@ export async function transcodeVideoToHls(params: {
       });
     }
 
-    // Write master.m3u8 linking each generated quality variant
+    // Write master.m3u8 linking each generated quality variant inside staging
     const masterLines = ['#EXTM3U', '#EXT-X-VERSION:3'];
     for (const v of generatedVariants) {
       masterLines.push(
@@ -309,10 +314,32 @@ export async function transcodeVideoToHls(params: {
       );
       masterLines.push(v.playlistRelPath);
     }
-    const masterAbsPath = path.join(assetHlsDir, 'master.m3u8');
-    await fs.writeFile(masterAbsPath, `${masterLines.join('\n')}\n`, 'utf8');
+    const stagingMasterPath = path.join(stagingHlsDir, 'master.m3u8');
+    await fs.writeFile(stagingMasterPath, `${masterLines.join('\n')}\n`, 'utf8');
 
-    const hlsTotalBytes = await calculateDirectoryBytes(assetHlsDir);
+    const hlsTotalBytes = await calculateDirectoryBytes(stagingHlsDir);
+
+    // Atomic directory swap so existing READY HLS stays untouched if transcoding fails
+    const backupHlsDir = `${assetHlsDir}.bak-${Date.now()}`;
+    let backedUp = false;
+    if (fsSync.existsSync(assetHlsDir)) {
+      await fs.rename(assetHlsDir, backupHlsDir);
+      backedUp = true;
+    }
+    try {
+      await fs.rename(stagingHlsDir, assetHlsDir);
+      await fs.rename(stagingThumbPath, thumbAbsPath);
+      if (backedUp) {
+        await fs.rm(backupHlsDir, { recursive: true, force: true }).catch(() => {});
+      }
+    } catch (swapErr) {
+      if (backedUp && !fsSync.existsSync(assetHlsDir)) {
+        await fs.rename(backupHlsDir, assetHlsDir).catch(() => {});
+      }
+      throw swapErr;
+    }
+
+    const masterAbsPath = path.join(assetHlsDir, 'master.m3u8');
 
     const updated = await params.prisma.videoAsset.update({
       where: { id: asset.id },
@@ -320,6 +347,7 @@ export async function transcodeVideoToHls(params: {
         status: 'READY',
         hlsMasterPath: `${asset.id}/master.m3u8`,
         thumbnailPath: thumbFilename,
+        durationSeconds: meta.durationSeconds,
         qualities: generatedVariants.map((v) => ({
           label: v.label,
           width: v.width,
@@ -333,6 +361,11 @@ export async function transcodeVideoToHls(params: {
       },
     });
 
+    await params.prisma.lesson?.updateMany?.({
+      where: { videoAssetId: asset.id, durationSeconds: { lte: 0 } },
+      data: { durationSeconds: meta.durationSeconds },
+    });
+
     return {
       videoAssetId: updated.id,
       status: updated.status,
@@ -343,12 +376,14 @@ export async function transcodeVideoToHls(params: {
       thumbAbsPath,
     };
   } catch (err) {
-    await fs.rm(assetHlsDir, { recursive: true, force: true }).catch(() => {});
+    await fs.rm(stagingHlsDir, { recursive: true, force: true }).catch(() => {});
+    await fs.rm(stagingThumbPath, { force: true }).catch(() => {});
     const message = err instanceof Error ? err.message : 'فشلت معالجة الفيديو';
+    const existingMasterOk = fsSync.existsSync(path.join(assetHlsDir, 'master.m3u8'));
     await params.prisma.videoAsset.update({
       where: { id: asset.id },
       data: {
-        status: 'FAILED',
+        status: hadHealthyHls && existingMasterOk ? 'READY' : 'FAILED',
         processingError: message.slice(0, 1000),
       },
     });

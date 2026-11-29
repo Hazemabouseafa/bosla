@@ -22,13 +22,13 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         Array.isArray((exception as any).issues));
 
     if (isZodErr) {
-      const issues: Array<{ path: Array<string | number>; message: string }> =
-        (exception as any).issues ?? (exception as ZodError).errors ?? [];
+      const issues: Array<{ path: PropertyKey[]; message: string }> =
+        (exception as ZodError).issues ?? (exception as any).errors ?? [];
       res.status(HttpStatus.BAD_REQUEST).json({
         statusCode: HttpStatus.BAD_REQUEST,
         message: issues[0]?.message || 'بيانات الإدخال غير صالحة',
         errors: issues.map((e) => ({
-          path: Array.isArray(e.path) ? e.path.join('.') : '',
+          path: Array.isArray(e.path) ? e.path.map(String).join('.') : '',
           message: e.message,
         })),
       });

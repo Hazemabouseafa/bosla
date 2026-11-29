@@ -17,14 +17,22 @@ import {
   Unlock,
 } from 'lucide-react';
 import { useAuth } from '../../lib/auth-context';
-import { apiFetch, formatDateTime } from '../../lib/api';
+import { useI18n } from '../../i18n/I18nProvider';
+import { apiFetch } from '../../lib/api';
 import { AlertBanner, Badge, Button, Field, NativeModal, inputClassName } from '../ui/primitives';
 import type { CommunityCommentItem, CommunityPostDetailResponse } from './types';
 
-function postTypeLabel(type: string): { label: string; tone: 'info' | 'warning' | 'purple' } {
-  if (type === 'ANNOUNCEMENT') return { label: 'إعلان المدرب', tone: 'purple' };
-  if (type === 'QUESTION') return { label: 'سؤال', tone: 'info' };
-  return { label: 'مناقشة', tone: 'warning' };
+function postTypeLabel(
+  type: string,
+  isEn: boolean,
+): { label: string; tone: 'info' | 'warning' | 'purple' } {
+  if (type === 'ANNOUNCEMENT') {
+    return { label: isEn ? 'Instructor Announcement' : 'إعلان المدرب', tone: 'purple' };
+  }
+  if (type === 'QUESTION') {
+    return { label: isEn ? 'Question' : 'سؤال', tone: 'info' };
+  }
+  return { label: isEn ? 'Discussion' : 'مناقشة', tone: 'warning' };
 }
 
 export function CommunityThreadModal({
@@ -41,6 +49,7 @@ export function CommunityThreadModal({
   onMutated?: () => void;
 }) {
   const { pushToast } = useAuth();
+  const { isEn, pick, formatDateTime, formatNumber, formatApiError } = useI18n();
   const [detail, setDetail] = useState<CommunityPostDetailResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [replyBody, setReplyBody] = useState('');
@@ -53,9 +62,22 @@ export function CommunityThreadModal({
     id: string;
     label: string;
   } | null>(null);
-  const [reportReason, setReportReason] = useState('محتوى غير مناسب أو خارج نطاق الدرس');
+  const [reportReason, setReportReason] = useState(
+    isEn ? 'Inappropriate or off-topic content' : 'محتوى غير مناسب أو خارج نطاق الدرس',
+  );
   const [reportDetails, setReportDetails] = useState('');
   const [reporting, setReporting] = useState(false);
+
+  useEffect(() => {
+    setReportReason((prev) =>
+      prev === 'محتوى غير مناسب أو خارج نطاق الدرس' ||
+      prev === 'Inappropriate or off-topic content'
+        ? isEn
+          ? 'Inappropriate or off-topic content'
+          : 'محتوى غير مناسب أو خارج نطاق الدرس'
+        : prev,
+    );
+  }, [isEn]);
 
   const loadDetail = useCallback(async () => {
     if (!postId || !open) return;
@@ -64,12 +86,18 @@ export function CommunityThreadModal({
       const res = await apiFetch<CommunityPostDetailResponse>(`/community/posts/${postId}`);
       setDetail(res);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحميل تفاصيل المناقشة', 'error');
+      pushToast(
+        formatApiError(
+          err?.code,
+          err?.message || (isEn ? 'Failed to load discussion details' : 'تعذر تحميل تفاصيل المناقشة'),
+        ),
+        'error',
+      );
       onClose();
     } finally {
       setLoading(false);
     }
-  }, [postId, open, pushToast, onClose]);
+  }, [postId, open, pushToast, onClose, formatApiError, isEn]);
 
   useEffect(() => {
     if (open && postId) {
@@ -98,7 +126,10 @@ export function CommunityThreadModal({
       );
       onMutated?.();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث الإعجاب', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Failed to update like' : 'تعذر تحديث الإعجاب')),
+        'error',
+      );
     }
   };
 
@@ -111,7 +142,10 @@ export function CommunityThreadModal({
       await loadDetail();
       onMutated?.();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث الإعجاب', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Failed to update like' : 'تعذر تحديث الإعجاب')),
+        'error',
+      );
     }
   };
 
@@ -130,11 +164,14 @@ export function CommunityThreadModal({
       setReplyBody('');
       setReplyParentId(null);
       setReplyParentAuthor(null);
-      pushToast('تمت إضافة ردك بنجاح', 'success');
+      pushToast(isEn ? 'Reply posted successfully' : 'تمت إضافة ردك بنجاح', 'success');
       await loadDetail();
       onMutated?.();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إضافة الرد', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Failed to post reply' : 'تعذر إضافة الرد')),
+        'error',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -147,11 +184,14 @@ export function CommunityThreadModal({
         method: 'POST',
         body: JSON.stringify({ commentId }),
       });
-      pushToast('تم اعتماد الإجابة بنجاح', 'success');
+      pushToast(isEn ? 'Accepted answer marked' : 'تم اعتماد الإجابة بنجاح', 'success');
       await loadDetail();
       onMutated?.();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر اعتماد الإجابة', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Unable to accept answer' : 'تعذر اعتماد الإجابة')),
+        'error',
+      );
     }
   };
 
@@ -173,7 +213,10 @@ export function CommunityThreadModal({
         method: 'POST',
         body: JSON.stringify({ action }),
       });
-      pushToast('تم تطبيق إجراء الإشراف بنجاح', 'success');
+      pushToast(
+        isEn ? 'Moderation action applied' : 'تم تطبيق إجراء الإشراف بنجاح',
+        'success',
+      );
       if (action === 'REMOVE') {
         onMutated?.();
         onClose();
@@ -182,18 +225,24 @@ export function CommunityThreadModal({
         onMutated?.();
       }
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تنفيذ الإجراء', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Action failed' : 'تعذر تنفيذ الإجراء')),
+        'error',
+      );
     }
   };
 
   const handleDeleteComment = async (commentId: string) => {
     try {
       await apiFetch(`/community/comments/${commentId}`, { method: 'DELETE' });
-      pushToast('تم حذف التعليق', 'info');
+      pushToast(isEn ? 'Comment deleted' : 'تم حذف التعليق', 'info');
       await loadDetail();
       onMutated?.();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حذف التعليق', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Unable to delete comment' : 'تعذر حذف التعليق')),
+        'error',
+      );
     }
   };
 
@@ -211,11 +260,17 @@ export function CommunityThreadModal({
           details: reportDetails.trim() || undefined,
         }),
       });
-      pushToast('تم إرسال البلاغ للإدارة للمراجعة', 'success');
+      pushToast(
+        isEn ? 'Report submitted for admin review' : 'تم إرسال البلاغ للإدارة للمراجعة',
+        'success',
+      );
       setReportTarget(null);
       setReportDetails('');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إرسال البلاغ', 'error');
+      pushToast(
+        formatApiError(err?.code, err?.message || (isEn ? 'Failed to submit report' : 'تعذر إرسال البلاغ')),
+        'error',
+      );
     } finally {
       setReporting(false);
     }
@@ -236,7 +291,13 @@ export function CommunityThreadModal({
       );
       onClose();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر الانتقال إلى توقيت الفيديو', 'error');
+      pushToast(
+        formatApiError(
+          err?.code,
+          err?.message || (isEn ? 'Failed to jump to video timestamp' : 'تعذر الانتقال إلى توقيت الفيديو'),
+        ),
+        'error',
+      );
     }
   };
 
@@ -249,10 +310,10 @@ export function CommunityThreadModal({
         key={comment.id}
         className={`rounded-2xl border p-4 space-y-2.5 ${
           comment.isAcceptedAnswer
-            ? 'border-[#77E2B5]/45 bg-[#77E2B5]/10'
+            ? 'border-emerald-500/45 bg-emerald-500/10'
             : comment.author.isCourseInstructor
-              ? 'border-[#8CA2FF]/40 bg-[#18266E]'
-              : 'border-[#22307A] bg-[#0B1440]'
+              ? 'border-[var(--bosla-border-strong)] bg-[var(--bosla-brand-soft)]'
+              : 'border-bosla-line bg-[var(--bosla-surface-raised)]'
         } ${isReply ? 'mt-2.5' : ''}`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -263,19 +324,19 @@ export function CommunityThreadModal({
             {comment.author.isCourseInstructor && (
               <Badge tone="info">
                 <Award className="h-3 w-3" />
-                إجابة المدرب
+                {isEn ? 'Instructor Reply' : 'إجابة المدرب'}
               </Badge>
             )}
             {comment.author.isAdminModerator && (
               <Badge tone="purple">
                 <ShieldCheck className="h-3 w-3" />
-                إدارة الأكاديمية
+                {isEn ? 'Academy Staff' : 'إدارة الأكاديمية'}
               </Badge>
             )}
             {comment.isAcceptedAnswer && (
               <Badge tone="success">
                 <CheckCircle2 className="h-3 w-3" />
-                الإجابة المعتمدة
+                {isEn ? 'Accepted Answer' : 'الإجابة المعتمدة'}
               </Badge>
             )}
           </div>
@@ -285,7 +346,7 @@ export function CommunityThreadModal({
         </div>
 
         <p className="text-sm leading-relaxed text-bosla-ink whitespace-pre-line">
-          {comment.body}
+          <bdi>{comment.body}</bdi>
         </p>
 
         <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
@@ -294,12 +355,14 @@ export function CommunityThreadModal({
             onClick={() => void handleToggleCommentLike(comment.id)}
             className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-bold transition-colors ${
               comment.viewerHasLiked
-                ? 'border-[#FF9CAA]/50 bg-[#FF9CAA]/15 text-[#FF9CAA]'
-                : 'border-[#22307A] bg-[#0F1A4A] text-[#A9B1E0] hover:text-[#EEF0FF]'
+                ? 'border-rose-400/50 bg-rose-500/15 text-rose-600 dark:text-[#FF9CAA]'
+                : 'border-bosla-line bg-[var(--bosla-surface-card)] text-bosla-muted hover:text-bosla-ink'
             }`}
           >
             <Heart className={`h-3.5 w-3.5 ${comment.viewerHasLiked ? 'fill-current' : ''}`} />
-            مفيد ({comment.likeCount})
+            {isEn
+              ? `Helpful (${formatNumber(comment.likeCount)})`
+              : `مفيد (${formatNumber(comment.likeCount)})`}
           </button>
 
           {!isReply && detail?.permissions.canPost && (
@@ -309,10 +372,10 @@ export function CommunityThreadModal({
                 setReplyParentId(comment.id);
                 setReplyParentAuthor(comment.author.fullName);
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#22307A] bg-[#0F1A4A] px-2.5 py-1 font-bold text-[#A9B1E0] hover:text-[#8CA2FF]"
+              className="inline-flex items-center gap-1 rounded-lg border border-bosla-line bg-[var(--bosla-surface-card)] px-2.5 py-1 font-bold text-bosla-muted hover:text-[var(--bosla-accent)]"
             >
               <Reply className="h-3.5 w-3.5" />
-              رد
+              {isEn ? 'Reply' : 'رد'}
             </button>
           )}
 
@@ -320,10 +383,10 @@ export function CommunityThreadModal({
             <button
               type="button"
               onClick={() => void handleAcceptAnswer(comment.id)}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#77E2B5]/40 bg-[#77E2B5]/15 px-2.5 py-1 font-bold text-[#77E2B5] hover:bg-[#77E2B5]/25"
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 font-bold text-emerald-700 dark:text-[#77E2B5] hover:bg-emerald-500/25"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              اعتماد الإجابة
+              {isEn ? 'Accept Answer' : 'اعتماد الإجابة'}
             </button>
           )}
 
@@ -333,29 +396,31 @@ export function CommunityThreadModal({
               setReportTarget({
                 type: 'COMMENT',
                 id: comment.id,
-                label: `تعليق ${comment.author.fullName}`,
+                label: isEn
+                  ? `Comment by ${comment.author.fullName}`
+                  : `تعليق ${comment.author.fullName}`,
               })
             }
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-bold text-[#A9B1E0] hover:text-[#FF9CAA]"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-bold text-bosla-muted hover:text-rose-500"
           >
             <Flag className="h-3.5 w-3.5" />
-            إبلاغ
+            {isEn ? 'Report' : 'إبلاغ'}
           </button>
 
           {canModerate && (
             <button
               type="button"
               onClick={() => void handleDeleteComment(comment.id)}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-bold text-[#FF9CAA] hover:bg-[#FF9CAA]/15"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-bold text-rose-600 dark:text-[#FF9CAA] hover:bg-rose-500/15"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              حذف
+              {isEn ? 'Delete' : 'حذف'}
             </button>
           )}
         </div>
 
         {comment.replies && comment.replies.length > 0 && (
-          <div className="mt-3 space-y-2 border-s-2 border-bosla-primary/45 ps-4">
+          <div className="mt-3 space-y-2 border-s-2 border-[var(--bosla-accent)]/45 ps-4">
             {comment.replies.map((reply) => renderComment(reply, true))}
           </div>
         )}
@@ -367,43 +432,54 @@ export function CommunityThreadModal({
     <NativeModal
       open={open}
       onClose={onClose}
-      title={detail ? detail.post.title : 'تفاصيل المناقشة'}
+      title={detail ? detail.post.title : isEn ? 'Discussion Details' : 'تفاصيل المناقشة'}
     >
       {loading || !detail ? (
         <div className="py-10 text-center text-sm font-bold text-bosla-muted">
-          جاري تحميل المناقشة والإجابات...
+          {isEn ? 'Loading discussion and replies...' : 'جاري تحميل المناقشة والإجابات...'}
         </div>
       ) : (
         <div className="space-y-5 max-h-[75vh] overflow-y-auto pe-1">
           <div className="flex flex-wrap items-center gap-2">
-            {detail.post.isPinned && <Badge tone="warning">مثبت</Badge>}
-            <Badge tone={postTypeLabel(detail.post.type).tone}>
-              {postTypeLabel(detail.post.type).label}
+            {detail.post.isPinned && <Badge tone="warning">{isEn ? 'Pinned' : 'مثبت'}</Badge>}
+            <Badge tone={postTypeLabel(detail.post.type, isEn).tone}>
+              {postTypeLabel(detail.post.type, isEn).label}
             </Badge>
             {detail.post.type === 'QUESTION' && (
               <Badge tone={detail.post.isAnswered ? 'success' : 'warning'}>
-                {detail.post.isAnswered ? 'تمت الإجابة' : 'بانتظار الإجابة'}
+                {detail.post.isAnswered
+                  ? isEn
+                    ? 'Answered'
+                    : 'تمت الإجابة'
+                  : isEn
+                    ? 'Pending Answer'
+                    : 'بانتظار الإجابة'}
               </Badge>
             )}
             {detail.post.isLocked && (
               <Badge tone="neutral">
                 <Lock className="h-3 w-3" />
-                مغلق للردود
+                {isEn ? 'Replies Locked' : 'مغلق للردود'}
               </Badge>
             )}
             {detail.post.lessonTitleAr && (
-              <Badge tone="info">الدرس: {detail.post.lessonTitleAr}</Badge>
+              <Badge tone="info">
+                {isEn ? 'Lesson: ' : 'الدرس: '}
+                {pick(detail.post, 'lessonTitle').text || detail.post.lessonTitleAr}
+              </Badge>
             )}
           </div>
 
-          <div className="rounded-2xl border border-[#22307A] bg-[#0B1440] p-4 space-y-3">
+          <div className="rounded-2xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-extrabold text-bosla-ink">
                   {detail.post.author.fullName}
                 </span>
                 {detail.post.author.isCourseInstructor && (
-                  <Badge tone="info">مدرب الكورس</Badge>
+                  <Badge tone="info">
+                    {isEn ? 'Course Instructor' : 'مدرب الكورس'}
+                  </Badge>
                 )}
               </div>
               <span className="text-xs tabular-nums text-bosla-muted">
@@ -412,7 +488,7 @@ export function CommunityThreadModal({
             </div>
 
             <p className="text-sm leading-relaxed text-bosla-ink whitespace-pre-line">
-              {detail.post.body}
+              <bdi>{detail.post.body}</bdi>
             </p>
 
             <div className="flex flex-wrap items-center gap-2 pt-2">
@@ -425,8 +501,12 @@ export function CommunityThreadModal({
                 >
                   <Clock className="h-4 w-4" />
                   {detail.post.videoTimestampLabel
-                    ? `شاهد الجزء المرتبط بالسؤال — ${detail.post.videoTimestampLabel}`
-                    : 'الانتقال إلى الدرس'}
+                    ? isEn
+                      ? `Watch Video Moment — ${detail.post.videoTimestampLabel}`
+                      : `شاهد الجزء المرتبط بالسؤال — ${detail.post.videoTimestampLabel}`
+                    : isEn
+                      ? 'Go to Lesson'
+                      : 'الانتقال إلى الدرس'}
                 </Button>
               )}
 
@@ -439,7 +519,9 @@ export function CommunityThreadModal({
                 <Heart
                   className={`h-4 w-4 ${detail.post.viewerHasLiked ? 'fill-current' : ''}`}
                 />
-                أعجبني ({detail.post.likeCount})
+                {isEn
+                  ? `Like (${formatNumber(detail.post.likeCount)})`
+                  : `أعجبني (${formatNumber(detail.post.likeCount)})`}
               </Button>
 
               <Button
@@ -455,14 +537,16 @@ export function CommunityThreadModal({
                 }
               >
                 <Flag className="h-4 w-4" />
-                إبلاغ
+                {isEn ? 'Report' : 'إبلاغ'}
               </Button>
             </div>
           </div>
 
           {detail.permissions.canModerate && (
-            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#8CA2FF]/35 bg-[#18266E] p-3 text-xs">
-              <span className="font-extrabold text-[#EEF0FF] me-1">أدوات الإشراف:</span>
+            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--bosla-border-strong)] bg-[var(--bosla-brand-soft)] p-3 text-xs">
+              <span className="font-extrabold text-bosla-ink me-1">
+                {isEn ? 'Moderation Tools:' : 'أدوات الإشراف:'}
+              </span>
               <Button
                 type="button"
                 size="sm"
@@ -470,7 +554,13 @@ export function CommunityThreadModal({
                 onClick={() => void handleModerate(detail.post.isPinned ? 'UNPIN' : 'PIN')}
               >
                 <Pin className="h-3.5 w-3.5" />
-                {detail.post.isPinned ? 'إلغاء التثبيت' : 'تثبيت'}
+                {detail.post.isPinned
+                  ? isEn
+                    ? 'Unpin'
+                    : 'إلغاء التثبيت'
+                  : isEn
+                    ? 'Pin'
+                    : 'تثبيت'}
               </Button>
               <Button
                 type="button"
@@ -480,11 +570,11 @@ export function CommunityThreadModal({
               >
                 {detail.post.isLocked ? (
                   <>
-                    <Unlock className="h-3.5 w-3.5" /> فتح الردود
+                    <Unlock className="h-3.5 w-3.5" /> {isEn ? 'Unlock Replies' : 'فتح الردود'}
                   </>
                 ) : (
                   <>
-                    <Lock className="h-3.5 w-3.5" /> إغلاق الردود
+                    <Lock className="h-3.5 w-3.5" /> {isEn ? 'Lock Replies' : 'إغلاق الردود'}
                   </>
                 )}
               </Button>
@@ -500,7 +590,13 @@ export function CommunityThreadModal({
                   }
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  {detail.post.isAnswered ? 'تحديد كبانتظار إجابة' : 'تحديد كتمت الإجابة'}
+                  {detail.post.isAnswered
+                    ? isEn
+                      ? 'Mark Pending'
+                      : 'تحديد كبانتظار إجابة'
+                    : isEn
+                      ? 'Mark Answered'
+                      : 'تحديد كتمت الإجابة'}
                 </Button>
               )}
               <Button
@@ -512,7 +608,13 @@ export function CommunityThreadModal({
                 }
               >
                 <EyeOff className="h-3.5 w-3.5" />
-                {detail.post.status === 'HIDDEN' ? 'إظهار' : 'إخفاء'}
+                {detail.post.status === 'HIDDEN'
+                  ? isEn
+                    ? 'Show'
+                    : 'إظهار'
+                  : isEn
+                    ? 'Hide'
+                    : 'إخفاء'}
               </Button>
               <Button
                 type="button"
@@ -521,7 +623,7 @@ export function CommunityThreadModal({
                 onClick={() => void handleModerate('REMOVE')}
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                حذف
+                {isEn ? 'Delete' : 'حذف'}
               </Button>
             </div>
           )}
@@ -529,12 +631,12 @@ export function CommunityThreadModal({
           {reportTarget && (
             <form
               onSubmit={handleSubmitReport}
-              className="rounded-2xl border border-[#FF9CAA]/35 bg-[#FF9CAA]/10 p-4 space-y-3"
+              className="rounded-2xl border border-rose-400/35 bg-rose-500/10 p-4 space-y-3"
             >
-              <p className="text-xs font-extrabold text-[#FF9CAA]">
-                الإبلاغ عن: {reportTarget.label}
+              <p className="text-xs font-extrabold text-rose-600 dark:text-[#FF9CAA]">
+                {isEn ? `Reporting: ${reportTarget.label}` : `الإبلاغ عن: ${reportTarget.label}`}
               </p>
-              <Field id="report-reason" label="سبب البلاغ" required>
+              <Field id="report-reason" label={isEn ? 'Reason' : 'سبب البلاغ'} required>
                 <input
                   id="report-reason"
                   className={inputClassName}
@@ -543,7 +645,10 @@ export function CommunityThreadModal({
                   required
                 />
               </Field>
-              <Field id="report-details" label="تفاصيل إضافية (اختياري)">
+              <Field
+                id="report-details"
+                label={isEn ? 'Additional Details (Optional)' : 'تفاصيل إضافية (اختياري)'}
+              >
                 <textarea
                   id="report-details"
                   rows={2}
@@ -554,7 +659,13 @@ export function CommunityThreadModal({
               </Field>
               <div className="flex gap-2">
                 <Button type="submit" size="sm" variant="danger" disabled={reporting}>
-                  {reporting ? 'جاري الإرسال...' : 'إرسال البلاغ للإدارة'}
+                  {reporting
+                    ? isEn
+                      ? 'Submitting...'
+                      : 'جاري الإرسال...'
+                    : isEn
+                      ? 'Submit Report'
+                      : 'إرسال البلاغ للإدارة'}
                 </Button>
                 <Button
                   type="button"
@@ -562,20 +673,24 @@ export function CommunityThreadModal({
                   variant="ghost"
                   onClick={() => setReportTarget(null)}
                 >
-                  إلغاء
+                  {isEn ? 'Cancel' : 'إلغاء'}
                 </Button>
               </div>
             </form>
           )}
 
           <div className="space-y-3">
-            <h3 className="text-sm font-extrabold text-[#EEF0FF] flex items-center gap-2">
-              <MessageSquare className="h-4 w-4 text-[#8CA2FF]" />
-              الردود والإجابات ({detail.comments.length})
+            <h3 className="text-sm font-extrabold text-bosla-ink flex items-center gap-2">
+              <MessageSquare className="h-4 w-4 text-[var(--bosla-accent)]" />
+              {isEn
+                ? `Replies & Answers (${formatNumber(detail.comments.length)})`
+                : `الردود والإجابات (${formatNumber(detail.comments.length)})`}
             </h3>
             {detail.comments.length === 0 ? (
-              <p className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4 text-center text-xs text-[#A9B1E0]">
-                لا توجد ردود حتى الآن. كن أول من يضيف إجابة مفيدة!
+              <p className="rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-4 text-center text-xs text-bosla-muted">
+                {isEn
+                  ? 'No replies yet. Be the first to contribute a helpful answer!'
+                  : 'لا توجد ردود حتى الآن. كن أول من يضيف إجابة مفيدة!'}
               </p>
             ) : (
               <div className="space-y-3">
@@ -586,13 +701,19 @@ export function CommunityThreadModal({
 
           {detail.post.isLocked && !detail.permissions.canModerate ? (
             <AlertBanner tone="warning">
-              تم إغلاق الردود الجديدة على هذه المناقشة من قِبل المدرب أو الإدارة.
+              {isEn
+                ? 'New replies to this discussion have been closed by the instructor or administration.'
+                : 'تم إغلاق الردود الجديدة على هذه المناقشة من قِبل المدرب أو الإدارة.'}
             </AlertBanner>
           ) : detail.permissions.canPost ? (
-            <form onSubmit={handleSubmitComment} className="space-y-3 border-t border-[#22307A] pt-4">
+            <form onSubmit={handleSubmitComment} className="space-y-3 border-t border-bosla-line pt-4">
               {replyParentAuthor && (
-                <div className="flex items-center justify-between rounded-xl border border-[#8CA2FF]/35 bg-[#18266E] px-3 py-2 text-xs text-[#EEF0FF]">
-                  <span>ترد الآن على تعليق: {replyParentAuthor}</span>
+                <div className="flex items-center justify-between rounded-xl border border-[var(--bosla-border-strong)] bg-[var(--bosla-brand-soft)] px-3 py-2 text-xs text-bosla-ink">
+                  <span>
+                    {isEn
+                      ? `Replying to: ${replyParentAuthor}`
+                      : `ترد الآن على تعليق: ${replyParentAuthor}`}
+                  </span>
                   <button
                     type="button"
                     onClick={() => {
@@ -601,16 +722,24 @@ export function CommunityThreadModal({
                     }}
                     className="font-bold underline"
                   >
-                    إلغاء الرد المحدد
+                    {isEn ? 'Cancel Reply' : 'إلغاء الرد المحدد'}
                   </button>
                 </div>
               )}
-              <Field id="thread-reply-body" label="أضف إجابتك أو تعليقك" required>
+              <Field
+                id="thread-reply-body"
+                label={isEn ? 'Add Your Answer or Comment' : 'أضف إجابتك أو تعليقك'}
+                required
+              >
                 <textarea
                   id="thread-reply-body"
                   rows={3}
                   className={inputClassName}
-                  placeholder="اكتب ردك بوضوح ومهنية لمساعدة زملائك..."
+                  placeholder={
+                    isEn
+                      ? 'Write a clear, professional reply to help your peers...'
+                      : 'اكتب ردك بوضوح ومهنية لمساعدة زملائك...'
+                  }
                   value={replyBody}
                   onChange={(e) => setReplyBody(e.target.value)}
                   required
@@ -619,12 +748,20 @@ export function CommunityThreadModal({
                 />
               </Field>
               <Button type="submit" variant="primary" disabled={submitting}>
-                {submitting ? 'جاري النشر...' : 'نشر الرد'}
+                {submitting
+                  ? isEn
+                    ? 'Posting...'
+                    : 'جاري النشر...'
+                  : isEn
+                    ? 'Post Reply'
+                    : 'نشر الرد'}
               </Button>
             </form>
           ) : (
             <AlertBanner tone="info">
-              المشاركة بالردود متاحة للطلاب المشتركين عندما تكون المناقشات مفعّلة.
+              {isEn
+                ? 'Posting replies is available for enrolled subscribers while discussions are enabled.'
+                : 'المشاركة بالردود متاحة للطلاب المشتركين عندما تكون المناقشات مفعّلة.'}
             </AlertBanner>
           )}
         </div>

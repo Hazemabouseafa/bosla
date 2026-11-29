@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Award, CheckCircle2, FileText, RefreshCw, XCircle } from 'lucide-react';
-import { apiFetch, formatDate } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import {
   AlertBanner,
   Badge,
@@ -16,17 +17,18 @@ import {
 
 const STATUS_META: Record<
   string,
-  { label: string; tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger' }
+  { label: string; labelEn: string; tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger' }
 > = {
-  PENDING: { label: 'بانتظار مراجعة المدرب', tone: 'warning' },
-  DRAFT_INSTRUCTOR: { label: 'مسودة المدرب (تحت الإعداد)', tone: 'info' },
-  APPROVED: { label: 'معتمد وصادر للمتدرب', tone: 'success' },
-  REJECTED: { label: 'مرفوض', tone: 'danger' },
-  REVOKED: { label: 'ملغى', tone: 'danger' },
+  PENDING: { label: 'بانتظار مراجعة المدرب', labelEn: 'Pending Instructor Review', tone: 'warning' },
+  DRAFT_INSTRUCTOR: { label: 'مسودة المدرب (تحت الإعداد)', labelEn: 'Instructor Draft', tone: 'info' },
+  APPROVED: { label: 'معتمد وصادر للمتدرب', labelEn: 'Approved & Issued', tone: 'success' },
+  REJECTED: { label: 'مرفوض', labelEn: 'Rejected', tone: 'danger' },
+  REVOKED: { label: 'ملغى', labelEn: 'Revoked', tone: 'danger' },
 };
 
 export function InstructorRecommendationsPanel() {
   const { pushToast } = useAuth();
+  const { isEn, formatDate, formatNumber, pick } = useI18n();
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -54,11 +56,15 @@ export function InstructorRecommendationsPanel() {
         return next;
       });
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحميل طلبات خطابات التوصية', 'error');
+      pushToast(
+        err?.message ||
+          (isEn ? 'Failed to load recommendation requests' : 'تعذر تحميل طلبات خطابات التوصية'),
+        'error',
+      );
     } finally {
       setLoading(false);
     }
-  }, [pushToast]);
+  }, [pushToast, isEn]);
 
   useEffect(() => {
     void loadList();
@@ -67,7 +73,12 @@ export function InstructorRecommendationsPanel() {
   const handleSaveDraft = async (id: string) => {
     const d = drafts[id];
     if (!d || d.letterBodyAr.trim().length < 20) {
-      pushToast('اكتب نص المسودة بخط المدرب (20 حرفاً على الأقل) قبل الحفظ', 'error');
+      pushToast(
+        isEn
+          ? 'Write the recommendation draft body (at least 20 characters) before saving'
+          : 'اكتب نص المسودة بخط المدرب (20 حرفاً على الأقل) قبل الحفظ',
+        'error',
+      );
       return;
     }
     setBusyId(id);
@@ -79,10 +90,13 @@ export function InstructorRecommendationsPanel() {
           letterBodyAr: d.letterBodyAr.trim(),
         }),
       });
-      pushToast('تم حفظ مسودة خطاب التوصية بنجاح', 'success');
+      pushToast(
+        isEn ? 'Recommendation draft saved successfully' : 'تم حفظ مسودة خطاب التوصية بنجاح',
+        'success',
+      );
       await loadList();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ المسودة', 'error');
+      pushToast(err?.message || (isEn ? 'Failed to save draft' : 'تعذر حفظ المسودة'), 'error');
     } finally {
       setBusyId(null);
     }
@@ -92,7 +106,9 @@ export function InstructorRecommendationsPanel() {
     const d = drafts[id];
     if (!d || d.letterBodyAr.trim().length < 20) {
       pushToast(
-        'يجب كتابة نص خطاب التوصية الفعلي بخط المدرب (20 حرفاً على الأقل) قبل الاعتماد',
+        isEn
+          ? 'You must write the actual recommendation letter body (at least 20 characters) before approving'
+          : 'يجب كتابة نص خطاب التوصية الفعلي بخط المدرب (20 حرفاً على الأقل) قبل الاعتماد',
         'error',
       );
       return;
@@ -106,10 +122,19 @@ export function InstructorRecommendationsPanel() {
           letterBodyAr: d.letterBodyAr.trim(),
         }),
       });
-      pushToast('تم اعتماد وإصدار خطاب التوصية النهائي برمز تحقق مستقل', 'success');
+      pushToast(
+        isEn
+          ? 'Recommendation letter approved and issued with verification code'
+          : 'تم اعتماد وإصدار خطاب التوصية النهائي برمز تحقق مستقل',
+        'success',
+      );
       await loadList();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر اعتماد خطاب التوصية', 'error');
+      pushToast(
+        err?.message ||
+          (isEn ? 'Failed to approve recommendation letter' : 'تعذر اعتماد خطاب التوصية'),
+        'error',
+      );
     } finally {
       setBusyId(null);
     }
@@ -119,7 +144,12 @@ export function InstructorRecommendationsPanel() {
     const d = drafts[id];
     const reason = (d?.rejectionReasonAr || '').trim();
     if (!reason || reason.length < 5) {
-      pushToast('يرجى كتابة سبب الرفض (5 أحرف على الأقل) قبل الإرسال', 'error');
+      pushToast(
+        isEn
+          ? 'Please enter a rejection reason (at least 5 characters) before submitting'
+          : 'يرجى كتابة سبب الرفض (5 أحرف على الأقل) قبل الإرسال',
+        'error',
+      );
       return;
     }
     setBusyId(id);
@@ -128,10 +158,13 @@ export function InstructorRecommendationsPanel() {
         method: 'POST',
         body: JSON.stringify({ rejectionReasonAr: reason }),
       });
-      pushToast('تم رفض الطلب وإبلاغ المتدرب بالسبب', 'info');
+      pushToast(
+        isEn ? 'Request rejected and trainee notified' : 'تم رفض الطلب وإبلاغ المتدرب بالسبب',
+        'info',
+      );
       await loadList();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر رفض الطلب', 'error');
+      pushToast(err?.message || (isEn ? 'Failed to reject request' : 'تعذر رفض الطلب'), 'error');
     } finally {
       setBusyId(null);
     }
@@ -143,34 +176,55 @@ export function InstructorRecommendationsPanel() {
         <div>
           <h2 className="flex items-center gap-2 text-lg font-black text-bosla-ink">
             <Award className="h-5 w-5 text-[#F5B94A]" />
-            طلبات خطابات التوصية المعتمدة ({items.length})
+            {isEn ? 'Certified Recommendation Requests' : 'طلبات خطابات التوصية المعتمدة'} (
+            {formatNumber(items.length)})
           </h2>
           <p className="text-xs text-bosla-muted mt-1">
-            اكتب نص خطاب التوصية الفعلي بنفسك لكل متدرب مؤهل — لا يتم استخدام أي قوالب آلية جاهزة، وبمجرد الاعتماد يصبح نص الخطاب غير قابل للتعديل.
+            {isEn
+              ? 'Write the actual recommendation letter personally for each eligible trainee — no automated templates are used, and once approved the letter becomes immutable.'
+              : 'اكتب نص خطاب التوصية الفعلي بنفسك لكل متدرب مؤهل — لا يتم استخدام أي قوالب آلية جاهزة، وبمجرد الاعتماد يصبح نص الخطاب غير قابل للتعديل.'}
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void loadList()} disabled={loading}>
           <RefreshCw className="h-3.5 w-3.5" />
-          تحديث القائمة
+          {isEn ? 'Refresh list' : 'تحديث القائمة'}
         </Button>
       </div>
 
       {loading ? (
-        <Card className="p-6 text-center text-xs text-bosla-muted">جاري تحميل الطلبات...</Card>
+        <Card className="p-6 text-center text-xs text-bosla-muted">
+          {isEn ? 'Loading requests...' : 'جاري تحميل الطلبات...'}
+        </Card>
       ) : items.length === 0 ? (
-        <AlertBanner tone="info" title="لا توجد طلبات خطاب توصية حالياً">
-          ستظهر هنا جميع طلبات المتدربين الموجهة لك في الكورسات والمسارات التي تشرف عليها.
+        <AlertBanner
+          tone="info"
+          title={
+            isEn ? 'No recommendation requests at the moment' : 'لا توجد طلبات خطاب توصية حالياً'
+          }
+        >
+          {isEn
+            ? 'All trainee requests addressed to you for the courses and tracks you supervise will appear here.'
+            : 'ستظهر هنا جميع طلبات المتدربين الموجهة لك في الكورسات والمسارات التي تشرف عليها.'}
         </AlertBanner>
       ) : (
         <div className="space-y-4">
           {items.map((item) => {
-            const st = STATUS_META[item.status] || { label: item.status, tone: 'neutral' as const };
+            const st = STATUS_META[item.status] || {
+              label: item.status,
+              labelEn: item.status,
+              tone: 'neutral' as const,
+            };
             const draft = drafts[item.id] || {
               letterTitleAr: '',
               letterBodyAr: '',
               rejectionReasonAr: '',
             };
             const isEditable = item.status === 'PENDING' || item.status === 'DRAFT_INSTRUCTOR';
+            const studentGoal = pick(item, 'studentGoal').text;
+            const letterTitle = pick(item, 'letterTitle').text;
+            const letterBody = pick(item, 'letterBody').text;
+            const rejectionReason = pick(item, 'rejectionReason').text;
+            const revokeReason = pick(item, 'revokeReason').text;
 
             return (
               <Card key={item.id} className="p-5 space-y-4 border-bosla-line">
@@ -178,9 +232,9 @@ export function InstructorRecommendationsPanel() {
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-black text-bosla-ink">
-                        {item.student?.fullName || 'متدرب'}
+                        {item.student?.fullName || (isEn ? 'Trainee' : 'متدرب')}
                       </span>
-                      <Badge tone={st.tone}>{st.label}</Badge>
+                      <Badge tone={st.tone}>{isEn ? st.labelEn : st.label}</Badge>
                       {item.verificationCode && (
                         <code
                           dir="ltr"
@@ -191,13 +245,18 @@ export function InstructorRecommendationsPanel() {
                       )}
                     </div>
                     <p className="text-xs text-bosla-muted">
-                      البرنامج: {item.course?.publishedVersion?.titleAr || item.learningPath?.titleAr || 'برنامج تدريبي'}
+                      {isEn ? 'Program:' : 'البرنامج:'}{' '}
+                      {pick(item.course?.publishedVersion, 'title').text ||
+                        pick(item.learningPath, 'title').text ||
+                        (isEn ? 'Training Program' : 'برنامج تدريبي')}
                       {' • '}
-                      تاريخ الطلب: {formatDate(item.requestedAt || item.createdAt)}
+                      {isEn ? 'Requested on:' : 'تاريخ الطلب:'}{' '}
+                      {formatDate(item.requestedAt || item.createdAt)}
                     </p>
-                    {item.studentGoalAr && (
+                    {studentGoal && (
                       <p className="text-xs text-bosla-ink/90 rounded-lg border border-bosla-line/60 bg-[#0B1440]/40 px-3 py-2 mt-2">
-                        <strong>هدف المتدرب:</strong> {item.studentGoalAr}
+                        <strong>{isEn ? "Trainee's goal:" : 'هدف المتدرب:'}</strong>{' '}
+                        {studentGoal}
                       </p>
                     )}
                   </div>
@@ -205,10 +264,18 @@ export function InstructorRecommendationsPanel() {
 
                 {isEditable ? (
                   <div className="space-y-3 border-t border-bosla-line pt-3">
-                    <Field label="عنوان / صفة الخطاب (اختياري)">
+                    <Field
+                      label={
+                        isEn ? 'Letter title / role (optional)' : 'عنوان / صفة الخطاب (اختياري)'
+                      }
+                    >
                       <input
                         className={inputClassName}
-                        placeholder="مثال: خطاب توصية مهنية في إدارة وتطوير عنابر التسمين"
+                        placeholder={
+                          isEn
+                            ? 'e.g. Professional Recommendation in Broiler House Management'
+                            : 'مثال: خطاب توصية مهنية في إدارة وتطوير عنابر التسمين'
+                        }
                         value={draft.letterTitleAr}
                         onChange={(e) =>
                           setDrafts((prev) => ({
@@ -218,11 +285,22 @@ export function InstructorRecommendationsPanel() {
                         }
                       />
                     </Field>
-                    <Field label="نص خطاب التوصية الكامل (يُكتب بخط المدرب)" required>
+                    <Field
+                      label={
+                        isEn
+                          ? 'Full recommendation letter body (written by instructor)'
+                          : 'نص خطاب التوصية الكامل (يُكتب بخط المدرب)'
+                      }
+                      required
+                    >
                       <textarea
                         rows={5}
                         className={textareaClassName}
-                        placeholder="اكتب تقييمك وتوصيتك المهنية الحقيقية حول أداء المتدرب ومهاراته التطبيقية والتزامه خلال البرنامج..."
+                        placeholder={
+                          isEn
+                            ? "Write your genuine professional evaluation and recommendation covering the trainee's performance, practical skills, and commitment..."
+                            : 'اكتب تقييمك وتوصيتك المهنية الحقيقية حول أداء المتدرب ومهاراته التطبيقية والتزامه خلال البرنامج...'
+                        }
                         value={draft.letterBodyAr}
                         onChange={(e) =>
                           setDrafts((prev) => ({
@@ -233,10 +311,20 @@ export function InstructorRecommendationsPanel() {
                       />
                     </Field>
                     <div className="grid gap-3 md:grid-cols-[1fr_auto] items-end">
-                      <Field label="سبب الرفض أو ملاحظات للمتدرب (مطلوب عند الرفض فقط)">
+                      <Field
+                        label={
+                          isEn
+                            ? 'Rejection reason or feedback (required only when rejecting)'
+                            : 'سبب الرفض أو ملاحظات للمتدرب (مطلوب عند الرفض فقط)'
+                        }
+                      >
                         <input
                           className={inputClassName}
-                          placeholder="اذكر السبب بوضوح للمتدرب..."
+                          placeholder={
+                            isEn
+                              ? 'State the reason clearly for the trainee...'
+                              : 'اذكر السبب بوضوح للمتدرب...'
+                          }
                           value={draft.rejectionReasonAr}
                           onChange={(e) =>
                             setDrafts((prev) => ({
@@ -254,7 +342,7 @@ export function InstructorRecommendationsPanel() {
                           onClick={() => void handleSaveDraft(item.id)}
                         >
                           <FileText className="h-3.5 w-3.5" />
-                          حفظ كمسودة
+                          {isEn ? 'Save draft' : 'حفظ كمسودة'}
                         </Button>
                         <Button
                           variant="primary"
@@ -263,7 +351,7 @@ export function InstructorRecommendationsPanel() {
                           onClick={() => void handleApprove(item.id)}
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          اعتماد وإصدار الخطاب
+                          {isEn ? 'Approve & issue letter' : 'اعتماد وإصدار الخطاب'}
                         </Button>
                         <Button
                           variant="danger"
@@ -272,24 +360,28 @@ export function InstructorRecommendationsPanel() {
                           onClick={() => void handleReject(item.id)}
                         >
                           <XCircle className="h-3.5 w-3.5" />
-                          رفض
+                          {isEn ? 'Reject' : 'رفض'}
                         </Button>
                       </div>
                     </div>
                   </div>
                 ) : (
                   <div className="rounded-xl border border-bosla-line p-4 space-y-2 bg-[#0B1440]/50 text-xs">
-                    {item.letterTitleAr && <p className="font-bold text-bosla-ink">{item.letterTitleAr}</p>}
-                    {item.letterBodyAr && (
+                    {letterTitle && <p className="font-bold text-bosla-ink">{letterTitle}</p>}
+                    {letterBody && (
                       <p className="whitespace-pre-line leading-relaxed text-bosla-muted">
-                        {item.letterBodyAr}
+                        {letterBody}
                       </p>
                     )}
-                    {item.rejectionReasonAr && (
-                      <p className="text-rose-300 font-semibold">سبب الرفض: {item.rejectionReasonAr}</p>
+                    {rejectionReason && (
+                      <p className="text-rose-300 font-semibold">
+                        {isEn ? 'Rejection reason:' : 'سبب الرفض:'} {rejectionReason}
+                      </p>
                     )}
-                    {item.revokeReasonAr && (
-                      <p className="text-rose-300 font-semibold">سبب الإبطال: {item.revokeReasonAr}</p>
+                    {revokeReason && (
+                      <p className="text-rose-300 font-semibold">
+                        {isEn ? 'Revocation reason:' : 'سبب الإبطال:'} {revokeReason}
+                      </p>
                     )}
                   </div>
                 )}

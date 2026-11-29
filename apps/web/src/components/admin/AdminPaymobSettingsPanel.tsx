@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
   Copy,
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import {
   AlertBanner,
   Badge,
@@ -48,6 +49,9 @@ const EMPTY_ENV: EnvFormState = {
 
 export function AdminPaymobSettingsPanel() {
   const { pushToast } = useAuth();
+  const { isEn } = useI18n();
+  const isEnRef = useRef(isEn);
+  isEnRef.current = isEn;
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -70,6 +74,7 @@ export function AdminPaymobSettingsPanel() {
     activeMode: string;
     missingFields: string[];
     summaryAr: string;
+    summaryEn?: string;
   } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -111,12 +116,32 @@ export function AdminPaymobSettingsPanel() {
       (isReady
         ? 'بوابة Paymob مكتملة الإعداد وجاهزة لاستقبال المدفوعات في الوضع النشط.'
         : 'يرجى استكمال الحقول المطلوبة لتفعيل الربط الكامل مع Paymob.');
+    const summaryEn =
+      r?.summaryEn ??
+      r?.messageEn ??
+      (isReady
+        ? 'Paymob gateway is fully configured and ready to accept payments in the active mode.'
+        : 'Please complete the required fields to enable full Paymob integration.');
     return {
       isReady,
       activeMode: mode,
       missingFields,
       summaryAr,
+      summaryEn,
     };
+  };
+
+  const resolveReadinessSummary = (r: {
+    isReady: boolean;
+    summaryAr: string;
+    summaryEn?: string;
+  }) => {
+    if (!isEn) return r.summaryAr;
+    if (r.summaryEn && !/[\u0600-\u06FF]/.test(r.summaryEn)) return r.summaryEn;
+    if (r.summaryAr && !/[\u0600-\u06FF]/.test(r.summaryAr)) return r.summaryAr;
+    return r.isReady
+      ? 'Paymob gateway is fully configured and ready to accept payments in the active mode.'
+      : 'Please complete the required fields to enable full Paymob integration.';
   };
 
   const loadConfig = useCallback(async () => {
@@ -148,7 +173,10 @@ export function AdminPaymobSettingsPanel() {
       setReadiness(mapBackendReadiness(res, resolvedMode));
       setReplacingSecrets({});
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحميل إعدادات Paymob', 'error');
+      pushToast(
+        err?.message || (isEnRef.current ? 'Unable to load Paymob settings' : 'تعذر تحميل إعدادات Paymob'),
+        'error',
+      );
     } finally {
       setLoading(false);
     }
@@ -194,11 +222,16 @@ export function AdminPaymobSettingsPanel() {
       setReadiness(mapBackendReadiness(res, resolvedMode));
       setReplacingSecrets({});
       pushToast(
-        'تم تشفير وحفظ إعدادات Paymob بنجاح (AES-256-GCM)',
+        isEn
+          ? 'Paymob settings encrypted and saved successfully (AES-256-GCM)'
+          : 'تم تشفير وحفظ إعدادات Paymob بنجاح (AES-256-GCM)',
         'success',
       );
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ إعدادات Paymob', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to save Paymob settings' : 'تعذر حفظ إعدادات Paymob'),
+        'error',
+      );
     } finally {
       setSaving(false);
     }
@@ -214,11 +247,16 @@ export function AdminPaymobSettingsPanel() {
       const mapped = mapBackendReadiness(res, activeMode);
       setReadiness(mapped);
       pushToast(
-        mapped.summaryAr || 'تم فحص جاهزية بوابة Paymob',
+        isEn
+          ? resolveReadinessSummary(mapped) || 'Paymob gateway readiness verified'
+          : mapped.summaryAr || 'تم فحص جاهزية بوابة Paymob',
         mapped.isReady ? 'success' : 'info',
       );
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر التحقق من جاهزية البوابة', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to verify gateway readiness' : 'تعذر التحقق من جاهزية البوابة'),
+        'error',
+      );
     } finally {
       setVerifying(false);
     }
@@ -228,10 +266,15 @@ export function AdminPaymobSettingsPanel() {
     try {
       await navigator.clipboard.writeText(url);
       setCopiedKey(key);
-      pushToast('تم نسخ الرابط إلى الحافظة', 'success');
+      pushToast(isEn ? 'URL copied to clipboard' : 'تم نسخ الرابط إلى الحافظة', 'success');
       window.setTimeout(() => setCopiedKey(null), 2000);
     } catch {
-      pushToast('تعذر النسخ التلقائي — يمكنك تحديد الرابط ونسخه يدوياً', 'info');
+      pushToast(
+        isEn
+          ? 'Automatic copy unavailable — please select and copy the URL manually'
+          : 'تعذر النسخ التلقائي — يمكنك تحديد الرابط ونسخه يدوياً',
+        'info',
+      );
     }
   };
 
@@ -240,7 +283,9 @@ export function AdminPaymobSettingsPanel() {
       <Card className="p-8 text-center">
         <Loader2 className="mx-auto h-7 w-7 animate-spin text-indigo-400" />
         <p className="mt-2 text-sm font-semibold text-slate-300">
-          جارٍ تحميل إعدادات بوابة الدفع Paymob المشفرة...
+          {isEn
+            ? 'Loading encrypted Paymob payment gateway settings...'
+            : 'جارٍ تحميل إعدادات بوابة الدفع Paymob المشفرة...'}
         </p>
       </Card>
     );
@@ -275,7 +320,7 @@ export function AdminPaymobSettingsPanel() {
             {opts.hasStoredFlag && (
               <Badge tone="success">
                 <Lock className="h-3 w-3 inline ml-1" />
-                محفوظ ومشفر
+                {isEn ? 'Saved & Encrypted' : 'محفوظ ومشفر'}
               </Badge>
             )}
           </div>
@@ -291,7 +336,7 @@ export function AdminPaymobSettingsPanel() {
                 setCurrentEnv((prev) => ({ ...prev, [opts.fieldKey]: '' }));
               }}
             >
-              استبدال القيمة السرية
+              {isEn ? 'Replace Secret Value' : 'استبدال القيمة السرية'}
             </Button>
           ) : opts.hasStoredFlag && isReplacing ? (
             <Button
@@ -303,7 +348,7 @@ export function AdminPaymobSettingsPanel() {
                 void loadConfig();
               }}
             >
-              إلغاء الاستبدال
+              {isEn ? 'Cancel Replacement' : 'إلغاء الاستبدال'}
             </Button>
           ) : null}
         </div>
@@ -334,21 +379,39 @@ export function AdminPaymobSettingsPanel() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="purple">الإعدادات ← المدفوعات ← Paymob Egypt</Badge>
+              <Badge tone="purple">
+                {isEn
+                  ? 'Settings → Payments → Paymob Egypt'
+                  : 'الإعدادات ← المدفوعات ← Paymob Egypt'}
+              </Badge>
               <Badge tone={isEnabled ? 'success' : 'neutral'}>
-                {isEnabled ? 'البوابة مفعّلة' : 'البوابة معطّلة'}
+                {isEnabled
+                  ? isEn
+                    ? 'Gateway Enabled'
+                    : 'البوابة مفعّلة'
+                  : isEn
+                    ? 'Gateway Disabled'
+                    : 'البوابة معطّلة'}
               </Badge>
               <Badge tone={activeMode === 'LIVE' ? 'danger' : 'warning'}>
                 {activeMode === 'LIVE'
-                  ? 'وضع الإنتاج الفعلي (LIVE)'
-                  : 'وضع الاختبار (TEST / SANDBOX)'}
+                  ? isEn
+                    ? 'Production Mode (LIVE)'
+                    : 'وضع الإنتاج الفعلي (LIVE)'
+                  : isEn
+                    ? 'Sandbox Mode (TEST / SANDBOX)'
+                    : 'وضع الاختبار (TEST / SANDBOX)'}
               </Badge>
             </div>
             <h2 className="mt-1.5 text-lg sm:text-xl font-extrabold text-slate-100">
-              إعداد وتجهيز بوابة الدفع الإلكتروني Paymob (مصر — EGP)
+              {isEn
+                ? 'Paymob Payment Gateway Setup (Egypt — EGP)'
+                : 'إعداد وتجهيز بوابة الدفع الإلكتروني Paymob (مصر — EGP)'}
             </h2>
             <p className="text-xs text-slate-400">
-              تُحفظ المفاتيح السرية مشفّرة بالكامل على الخادم بمعيار AES-256-GCM ولا تُرسل للمتصفح بعد الحفظ إلا في صورة مقنّعة (`••••••••1234`).
+              {isEn
+                ? 'Secret keys are fully encrypted on the server using AES-256-GCM and are only returned to the browser in masked form (`••••••••1234`).'
+                : 'تُحفظ المفاتيح السرية مشفّرة بالكامل على الخادم بمعيار AES-256-GCM ولا تُرسل للمتصفح بعد الحفظ إلا في صورة مقنّعة (`••••••••1234`).'}
             </p>
           </div>
 
@@ -365,7 +428,7 @@ export function AdminPaymobSettingsPanel() {
             ) : (
               <RefreshCw className="h-4 w-4" />
             )}
-            فحص جاهزية الربط الآن
+            {isEn ? 'Check Readiness Now' : 'فحص جاهزية الربط الآن'}
           </Button>
         </div>
 
@@ -376,15 +439,21 @@ export function AdminPaymobSettingsPanel() {
               tone={readiness.isReady ? 'success' : 'warning'}
               title={
                 readiness.isReady
-                  ? 'بوابة Paymob مكتملة الإعداد وجاهزة لاستقبال المدفوعات'
-                  : 'حالة جاهزية الربط والحقول المتبقية'
+                  ? isEn
+                    ? 'Paymob gateway is fully configured and ready for payments'
+                    : 'بوابة Paymob مكتملة الإعداد وجاهزة لاستقبال المدفوعات'
+                  : isEn
+                    ? 'Connection Readiness Status & Remaining Fields'
+                    : 'حالة جاهزية الربط والحقول المتبقية'
               }
             >
-              <p className="text-xs font-semibold">{readiness.summaryAr}</p>
+              <p className="text-xs font-semibold">{resolveReadinessSummary(readiness)}</p>
               {readiness.missingFields.length > 0 && (
                 <p className="mt-1 text-xs">
-                  الحقول المطلوبة المتبقية في الوضع النشط:{' '}
-                  <strong>{readiness.missingFields.join(' ، ')}</strong>
+                  {isEn
+                    ? 'Remaining required fields in active mode: '
+                    : 'الحقول المطلوبة المتبقية في الوضع النشط: '}
+                  <strong>{readiness.missingFields.join(isEn ? ', ' : ' ، ')}</strong>
                 </p>
               )}
             </AlertBanner>
@@ -402,10 +471,12 @@ export function AdminPaymobSettingsPanel() {
                 <label className="flex cursor-pointer items-center justify-between gap-2">
                   <div>
                     <p className="text-xs font-extrabold text-slate-100">
-                      تفعيل الدفع عبر Paymob
+                      {isEn ? 'Enable Paymob Checkout' : 'تفعيل الدفع عبر Paymob'}
                     </p>
                     <p className="text-[11px] text-slate-400">
-                      السماح بعمليات الدفع الإلكتروني بالبطاقات والمحافظ
+                      {isEn
+                        ? 'Allow online payments via bank cards and mobile wallets'
+                        : 'السماح بعمليات الدفع الإلكتروني بالبطاقات والمحافظ'}
                     </p>
                   </div>
                   <input
@@ -420,7 +491,7 @@ export function AdminPaymobSettingsPanel() {
 
               <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-3.5 space-y-1.5">
                 <span className="text-xs font-extrabold text-slate-100">
-                  البيئة النشطة حالياً على الموقع:
+                  {isEn ? 'Currently active site environment:' : 'البيئة النشطة حالياً على الموقع:'}
                 </span>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
@@ -436,7 +507,7 @@ export function AdminPaymobSettingsPanel() {
                         : 'bg-slate-950 text-slate-400'
                     }`}
                   >
-                    وضع الاختبار (Test)
+                    {isEn ? 'Test Mode (Test)' : 'وضع الاختبار (Test)'}
                   </button>
                   <button
                     type="button"
@@ -451,7 +522,7 @@ export function AdminPaymobSettingsPanel() {
                         : 'bg-slate-950 text-slate-400'
                     }`}
                   >
-                    وضع الإنتاج (Live)
+                    {isEn ? 'Live Mode (Live)' : 'وضع الإنتاج (Live)'}
                   </button>
                 </div>
               </div>
@@ -470,7 +541,7 @@ export function AdminPaymobSettingsPanel() {
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  بيانات بيئة الاختبار (Test Keys)
+                  {isEn ? 'Test Environment (Test Keys)' : 'بيانات بيئة الاختبار (Test Keys)'}
                 </button>
                 <button
                   type="button"
@@ -482,11 +553,17 @@ export function AdminPaymobSettingsPanel() {
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  بيانات بيئة الإنتاج (Live Keys)
+                  {isEn ? 'Production Environment (Live Keys)' : 'بيانات بيئة الإنتاج (Live Keys)'}
                 </button>
               </div>
               <Badge tone="info">
-                {editingTab === 'live' ? 'تعديل مفاتيح Live' : 'تعديل مفاتيح Test'}
+                {editingTab === 'live'
+                  ? isEn
+                    ? 'Editing Live Keys'
+                    : 'تعديل مفاتيح Live'
+                  : isEn
+                    ? 'Editing Test Keys'
+                    : 'تعديل مفاتيح Test'}
               </Badge>
             </div>
 
@@ -494,7 +571,11 @@ export function AdminPaymobSettingsPanel() {
             <div className="grid gap-4 sm:grid-cols-3">
               <Field
                 label="Card Integration ID *"
-                hint="رقم تكامل البطاقات البنكية (Visa / MasterCard / Meeza)"
+                hint={
+                  isEn
+                    ? 'Bank cards integration ID (Visa / MasterCard / Meeza)'
+                    : 'رقم تكامل البطاقات البنكية (Visa / MasterCard / Meeza)'
+                }
               >
                 <input
                   dir="ltr"
@@ -506,14 +587,18 @@ export function AdminPaymobSettingsPanel() {
                       integrationIdCard: e.target.value.trim(),
                     }))
                   }
-                  placeholder="مثال: 4512390"
+                  placeholder={isEn ? 'e.g. 4512390' : 'مثال: 4512390'}
                   className={`${inputClassName} font-mono text-xs`}
                 />
               </Field>
 
               <Field
                 label="Wallet Integration ID"
-                hint="رقم تكامل المحافظ الإلكترونية (فودافون كاش وغيرها — اختياري)"
+                hint={
+                  isEn
+                    ? 'Mobile wallets integration ID (Vodafone Cash, etc. — optional)'
+                    : 'رقم تكامل المحافظ الإلكترونية (فودافون كاش وغيرها — اختياري)'
+                }
               >
                 <input
                   dir="ltr"
@@ -525,14 +610,18 @@ export function AdminPaymobSettingsPanel() {
                       integrationIdWallet: e.target.value.trim(),
                     }))
                   }
-                  placeholder="مثال: 4512391"
+                  placeholder={isEn ? 'e.g. 4512391' : 'مثال: 4512391'}
                   className={`${inputClassName} font-mono text-xs`}
                 />
               </Field>
 
               <Field
                 label="iFrame ID *"
-                hint="رقم إطار الدفع من قسم Developers → iFrames"
+                hint={
+                  isEn
+                    ? 'Payment iFrame ID from Developers → iFrames'
+                    : 'رقم إطار الدفع من قسم Developers → iFrames'
+                }
               >
                 <input
                   dir="ltr"
@@ -544,7 +633,7 @@ export function AdminPaymobSettingsPanel() {
                       iframeId: e.target.value.trim(),
                     }))
                   }
-                  placeholder="مثال: 841025"
+                  placeholder={isEn ? 'e.g. 841025' : 'مثال: 841025'}
                   className={`${inputClassName} font-mono text-xs`}
                 />
               </Field>
@@ -555,27 +644,45 @@ export function AdminPaymobSettingsPanel() {
               {renderSecretField({
                 fieldKey: 'apiKey',
                 hasStoredFlag: Boolean(currentEnv.hasApiKey),
-                label: 'API Key (مفتاح الربط الرئيسي) *',
-                hint: 'من لوحة Paymob Accept ← Developers ← API Keys',
-                placeholder: 'أدخل Paymob API Key...',
+                label: isEn
+                  ? 'API Key (Primary Integration Key) *'
+                  : 'API Key (مفتاح الربط الرئيسي) *',
+                hint: isEn
+                  ? 'From Paymob Accept Dashboard → Developers → API Keys'
+                  : 'من لوحة Paymob Accept ← Developers ← API Keys',
+                placeholder: isEn ? 'Enter Paymob API Key...' : 'أدخل Paymob API Key...',
               })}
 
               {renderSecretField({
                 fieldKey: 'hmacSecret',
                 hasStoredFlag: Boolean(currentEnv.hasHmacSecret),
-                label: 'HMAC Secret (مفتاح التحقق من توقيع المعاملات) *',
-                hint: 'يُستخدم للتحقق الإلزامي من صحة توقيع SHA-512 لجميع إشعارات Webhook قبل تفعيل الاشتراك',
-                placeholder: 'أدخل Paymob HMAC Secret...',
+                label: isEn
+                  ? 'HMAC Secret (Transaction Signature Verification Key) *'
+                  : 'HMAC Secret (مفتاح التحقق من توقيع المعاملات) *',
+                hint: isEn
+                  ? 'Used for mandatory SHA-512 signature verification on all webhook notifications before activating subscriptions'
+                  : 'يُستخدم للتحقق الإلزامي من صحة توقيع SHA-512 لجميع إشعارات Webhook قبل تفعيل الاشتراك',
+                placeholder: isEn ? 'Enter Paymob HMAC Secret...' : 'أدخل Paymob HMAC Secret...',
               })}
 
               <details className="rounded-xl border border-slate-800 bg-slate-900/40 p-3.5">
                 <summary className="cursor-pointer text-xs font-extrabold text-indigo-300">
-                  مفاتيح Paymob Unified Checkout (Intention API v1 — اختياري)
+                  {isEn
+                    ? 'Paymob Unified Checkout Keys (Intention API v1 — Optional)'
+                    : 'مفاتيح Paymob Unified Checkout (Intention API v1 — اختياري)'}
                 </summary>
                 <div className="mt-3 space-y-3">
                   <Field
-                    label="Public Key (المفتاح العام pk_test_... / pk_live_...)"
-                    hint="يُستخدم في حالة الاعتماد على واجهة الدفع الموحدة الجديدة Intention API"
+                    label={
+                      isEn
+                        ? 'Public Key (pk_test_... / pk_live_...)'
+                        : 'Public Key (المفتاح العام pk_test_... / pk_live_...)'
+                    }
+                    hint={
+                      isEn
+                        ? 'Used when relying on the new Unified Checkout Intention API'
+                        : 'يُستخدم في حالة الاعتماد على واجهة الدفع الموحدة الجديدة Intention API'
+                    }
                   >
                     <input
                       dir="ltr"
@@ -595,8 +702,12 @@ export function AdminPaymobSettingsPanel() {
                   {renderSecretField({
                     fieldKey: 'secretKey',
                     hasStoredFlag: Boolean(currentEnv.hasSecretKey),
-                    label: 'Secret Key (المفتاح السري sk_test_... / sk_live_...)',
-                    hint: 'يُحفظ مشفراً على الخادم ولا يُرسل للمتصفح أبداً',
+                    label: isEn
+                      ? 'Secret Key (sk_test_... / sk_live_...)'
+                      : 'Secret Key (المفتاح السري sk_test_... / sk_live_...)',
+                    hint: isEn
+                      ? 'Stored encrypted on the server and never sent to the browser'
+                      : 'يُحفظ مشفراً على الخادم ولا يُرسل للمتصفح أبداً',
                     placeholder: 'egy_sk_test_...',
                   })}
                 </div>
@@ -614,12 +725,12 @@ export function AdminPaymobSettingsPanel() {
                 {saving ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    جارٍ تشفير وحفظ الإعدادات...
+                    {isEn ? 'Encrypting & saving settings...' : 'جارٍ تشفير وحفظ الإعدادات...'}
                   </>
                 ) : (
                   <>
                     <Save className="h-4 w-4" />
-                    حفظ وتشفير إعدادات Paymob
+                    {isEn ? 'Save & Encrypt Paymob Settings' : 'حفظ وتشفير إعدادات Paymob'}
                   </>
                 )}
               </Button>
@@ -627,25 +738,29 @@ export function AdminPaymobSettingsPanel() {
           </Card>
         </form>
 
-        {/* Right/End Column: Copyable Webhook URLs + Step-by-Step Arabic Guide (5 cols) */}
+        {/* Right/End Column: Copyable Webhook URLs + Step-by-Step Guide (5 cols) */}
         <div className="lg:col-span-5 space-y-5">
           {/* Copyable Webhook & Callback URLs */}
           <Card className="p-5 space-y-4">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-emerald-400" />
               <h3 className="text-sm font-extrabold text-slate-100">
-                روابط الـ Webhook والـ Callback الجاهزة للنسخ
+                {isEn
+                  ? 'Ready-to-Copy Webhook & Callback URLs'
+                  : 'روابط الـ Webhook والـ Callback الجاهزة للنسخ'}
               </h3>
             </div>
             <p className="text-xs text-slate-400">
-              انسخ هذين الرابطين وضعهما داخل إعدادات كل Integration ID في لوحة Paymob Accept لضمان تفعيل الاشتراكات تلقائياً فور الدفع:
+              {isEn
+                ? 'Copy both URLs and paste them inside each Integration ID settings in Paymob Accept so subscriptions activate automatically upon payment:'
+                : 'انسخ هذين الرابطين وضعهما داخل إعدادات كل Integration ID في لوحة Paymob Accept لضمان تفعيل الاشتراكات تلقائياً فور الدفع:'}
             </p>
 
             {webhooks && (
               <div className="space-y-3">
-                <div className="rounded-xl border border-slate-800 bg-slate-900 p-3 space-y-1.5">
+                <div className="rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)] p-3 space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-indigo-300">
+                    <span className="text-xs font-extrabold text-[var(--bosla-accent)]">
                       1. Transaction Processed Callback (Server Webhook)
                     </span>
                     <button
@@ -657,32 +772,32 @@ export function AdminPaymobSettingsPanel() {
                           webhooks.transactionProcessedCallbackUrl,
                         )
                       }
-                      className="inline-flex items-center gap-1 rounded-lg bg-indigo-950 px-2.5 py-1 text-[11px] font-bold text-indigo-200 hover:bg-indigo-900"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--bosla-brand-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--bosla-accent)] hover:bg-[#5E22DC] hover:text-white transition-colors"
                     >
                       {copiedKey === 'webhook' ? (
                         <>
-                          <Check className="h-3 w-3 text-emerald-400" />
-                          <span>تم النسخ</span>
+                          <Check className="h-3 w-3 text-[var(--bosla-status-success)]" />
+                          <span>{isEn ? 'Copied' : 'تم النسخ'}</span>
                         </>
                       ) : (
                         <>
                           <Copy className="h-3 w-3" />
-                          <span>نسخ الرابط</span>
+                          <span>{isEn ? 'Copy URL' : 'نسخ الرابط'}</span>
                         </>
                       )}
                     </button>
                   </div>
                   <code
                     dir="ltr"
-                    className="block truncate rounded bg-slate-950 px-2.5 py-1.5 text-[11px] text-slate-300 font-mono"
+                    className="block truncate rounded bg-[var(--bosla-surface-raised)] px-2.5 py-1.5 text-[11px] text-bosla-muted font-mono"
                   >
                     {webhooks.transactionProcessedCallbackUrl}
                   </code>
                 </div>
 
-                <div className="rounded-xl border border-slate-800 bg-slate-900 p-3 space-y-1.5">
+                <div className="rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)] p-3 space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-indigo-300">
+                    <span className="text-xs font-extrabold text-[var(--bosla-accent)]">
                       2. Transaction Response Callback (Browser Return URL)
                     </span>
                     <button
@@ -694,24 +809,24 @@ export function AdminPaymobSettingsPanel() {
                           webhooks.transactionResponseReturnUrl,
                         )
                       }
-                      className="inline-flex items-center gap-1 rounded-lg bg-indigo-950 px-2.5 py-1 text-[11px] font-bold text-indigo-200 hover:bg-indigo-900"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--bosla-brand-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--bosla-accent)] hover:bg-[#5E22DC] hover:text-white transition-colors"
                     >
                       {copiedKey === 'return' ? (
                         <>
-                          <Check className="h-3 w-3 text-emerald-400" />
-                          <span>تم النسخ</span>
+                          <Check className="h-3 w-3 text-[var(--bosla-status-success)]" />
+                          <span>{isEn ? 'Copied' : 'تم النسخ'}</span>
                         </>
                       ) : (
                         <>
                           <Copy className="h-3 w-3" />
-                          <span>نسخ الرابط</span>
+                          <span>{isEn ? 'Copy URL' : 'نسخ الرابط'}</span>
                         </>
                       )}
                     </button>
                   </div>
                   <code
                     dir="ltr"
-                    className="block truncate rounded bg-slate-950 px-2.5 py-1.5 text-[11px] text-slate-300 font-mono"
+                    className="block truncate rounded bg-[var(--bosla-surface-raised)] px-2.5 py-1.5 text-[11px] text-bosla-muted font-mono"
                   >
                     {webhooks.transactionResponseReturnUrl}
                   </code>
@@ -720,36 +835,67 @@ export function AdminPaymobSettingsPanel() {
             )}
           </Card>
 
-          {/* Arabic Step-by-Step Paymob Egypt Onboarding Guide */}
+          {/* Step-by-Step Paymob Egypt Onboarding Guide */}
           <Card className="p-5 space-y-3">
             <div className="flex items-center gap-2">
               <HelpCircle className="h-5 w-5 text-indigo-400" />
               <h3 className="text-sm font-extrabold text-slate-100">
-                دليل الحصول على بيانات حساب بوصلة من لوحة Paymob Egypt
+                {isEn
+                  ? 'Step-by-Step Guide to Obtain BOSLA Credentials from Paymob Egypt'
+                  : 'دليل الحصول على بيانات حساب بوصلة من لوحة Paymob Egypt'}
               </h3>
             </div>
-            <ol className="space-y-2.5 text-xs text-slate-300 leading-relaxed list-decimal list-inside">
-              <li>
-                سجّل الدخول إلى لوحة تحكم{' '}
-                <strong className="text-white">Paymob Accept Egypt</strong> وانتقل إلى قائمة{' '}
-                <strong className="text-indigo-300">Developers → API Keys</strong> لنسخ كل من{' '}
-                <code className="text-indigo-200">API Key</code> و{' '}
-                <code className="text-indigo-200">HMAC Secret</code> (ومفاتيح{' '}
-                <code className="text-indigo-200">Public / Secret Key</code> إن وجدت).
-              </li>
-              <li>
-                انتقل إلى <strong className="text-indigo-300">Developers → Payment Integrations</strong>{' '}
-                واختر بوابة البطاقات البنكية (Online Card) لنسخ رقم{' '}
-                <code className="text-indigo-200">Integration ID</code>، والصق رابطَي الـ Webhook والـ Callback الموضحين أعلاه داخل إعدادات الـ Integration.
-              </li>
-              <li>
-                انتقل إلى <strong className="text-indigo-300">Developers → iFrames</strong> لنسخ رقم{' '}
-                <code className="text-indigo-200">iFrame ID</code> المعتمد لصفحة إدخال بيانات البطاقة.
-              </li>
-              <li>
-                <strong className="text-amber-300">خطوات التفعيل الخارجية لدى Paymob:</strong> للانتقال من وضع الاختبار (Test) إلى وضع الإنتاج الفعلي (Live)، يتطلب حساب شركة بوصلة في Paymob استكمال مراجعة المستندات القانونية والبنكية (KYC) وتفعيل بوابات الدفع الحية (Live Integrations) من جانب فريق حسابات Paymob.
-              </li>
-            </ol>
+            {isEn ? (
+              <ol className="space-y-2.5 text-xs text-slate-300 leading-relaxed list-decimal list-inside">
+                <li>
+                  Sign in to the{' '}
+                  <strong className="text-white">Paymob Accept Egypt</strong> dashboard and open{' '}
+                  <strong className="text-indigo-300">Developers → API Keys</strong> to copy your{' '}
+                  <code className="text-indigo-200">API Key</code> and{' '}
+                  <code className="text-indigo-200">HMAC Secret</code> (plus{' '}
+                  <code className="text-indigo-200">Public / Secret Key</code> if available).
+                </li>
+                <li>
+                  Go to <strong className="text-indigo-300">Developers → Payment Integrations</strong>,
+                  select the Online Card integration to copy its{' '}
+                  <code className="text-indigo-200">Integration ID</code>, and paste both the Webhook
+                  and Callback URLs shown above into the integration settings.
+                </li>
+                <li>
+                  Open <strong className="text-indigo-300">Developers → iFrames</strong> to copy the
+                  approved <code className="text-indigo-200">iFrame ID</code> for the card payment form.
+                </li>
+                <li>
+                  <strong className="text-amber-300">External Activation Steps at Paymob:</strong> To
+                  move from Test mode to Live production, BOSLA&apos;s Paymob merchant account must complete
+                  legal and banking KYC verification and have Live Payment Integrations activated by the
+                  Paymob account team.
+                </li>
+              </ol>
+            ) : (
+              <ol className="space-y-2.5 text-xs text-slate-300 leading-relaxed list-decimal list-inside">
+                <li>
+                  سجّل الدخول إلى لوحة تحكم{' '}
+                  <strong className="text-white">Paymob Accept Egypt</strong> وانتقل إلى قائمة{' '}
+                  <strong className="text-indigo-300">Developers → API Keys</strong> لنسخ كل من{' '}
+                  <code className="text-indigo-200">API Key</code> و{' '}
+                  <code className="text-indigo-200">HMAC Secret</code> (ومفاتيح{' '}
+                  <code className="text-indigo-200">Public / Secret Key</code> إن وجدت).
+                </li>
+                <li>
+                  انتقل إلى <strong className="text-indigo-300">Developers → Payment Integrations</strong>{' '}
+                  واختر بوابة البطاقات البنكية (Online Card) لنسخ رقم{' '}
+                  <code className="text-indigo-200">Integration ID</code>، والصق رابطَي الـ Webhook والـ Callback الموضحين أعلاه داخل إعدادات الـ Integration.
+                </li>
+                <li>
+                  انتقل إلى <strong className="text-indigo-300">Developers → iFrames</strong> لنسخ رقم{' '}
+                  <code className="text-indigo-200">iFrame ID</code> المعتمد لصفحة إدخال بيانات البطاقة.
+                </li>
+                <li>
+                  <strong className="text-amber-300">خطوات التفعيل الخارجية لدى Paymob:</strong> للانتقال من وضع الاختبار (Test) إلى وضع الإنتاج الفعلي (Live)، يتطلب حساب شركة بوصلة في Paymob استكمال مراجعة المستندات القانونية والبنكية (KYC) وتفعيل بوابات الدفع الحية (Live Integrations) من جانب فريق حسابات Paymob.
+                </li>
+              </ol>
+            )}
           </Card>
         </div>
       </div>

@@ -17,6 +17,7 @@ import { CrmModule } from './modules/crm/crm.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
 import { LmsAdvancedModule } from './modules/lms-advanced/lms-advanced.module';
 import { SupportModule } from './modules/support/support.module';
+import { CareersModule } from './modules/careers/careers.module';
 import { HealthController } from './modules/health/health.controller';
 import { InstructorModule } from './modules/instructor/instructor.module';
 import { LearningModule } from './modules/learning/learning.module';
@@ -53,6 +54,7 @@ import { VideoModule } from './modules/video/video.module';
     OrganizationsModule,
     LmsAdvancedModule,
     SupportModule,
+    CareersModule,
   ],
   controllers: [HealthController],
   providers: [

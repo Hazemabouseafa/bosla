@@ -4,16 +4,18 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bell, CheckCheck } from 'lucide-react';
-import { apiFetch, formatDateTime } from '../../lib/api';
+import { apiFetch } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
+import { useI18n } from '../../i18n/I18nProvider';
 import type { NotificationItem } from './types';
 
 export function NotificationBell({
-  darkSurface = false,
+  darkSurface: _darkSurface = false,
 }: {
   darkSurface?: boolean;
 }) {
   const { user, pushToast } = useAuth();
+  const { isEn, formatDateTime, pickValue } = useI18n();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
@@ -88,9 +90,12 @@ export function NotificationBell({
       await apiFetch('/notifications/read-all', { method: 'POST' });
       setUnreadCount(0);
       setItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
-      pushToast('تم تحديد جميع الإشعارات كمقروءة', 'success');
+      pushToast(
+        isEn ? 'All notifications marked as read' : 'تم تحديد جميع الإشعارات كمقروءة',
+        'success',
+      );
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث الإشعارات', 'error');
+      pushToast(err?.message || (isEn ? 'Failed to update notifications' : 'تعذر تحديث الإشعارات'), 'error');
     }
   };
 
@@ -103,88 +108,88 @@ export function NotificationBell({
           setOpen(next);
           if (next) void loadNotifications();
         }}
-        aria-label={`الإشعارات (${unreadCount} غير مقروء)`}
+        aria-label={
+          isEn
+            ? `Notifications (${unreadCount} unread)`
+            : `الإشعارات (${unreadCount} غير مقروء)`
+        }
         aria-expanded={open}
-        className={`relative inline-flex h-11 w-11 items-center justify-center rounded-xl border transition-colors cursor-pointer ${
-          darkSurface
-            ? 'border-[#22307A] bg-[#0F1A4A] text-[#EEF0FF] hover:border-[#8CA2FF] hover:bg-[#18266E]'
-            : 'border-[#22307A] bg-[#0B1440] text-[#EEF0FF] hover:border-[#8CA2FF] hover:bg-[#18266E]'
-        }`}
+        className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-bosla-line bg-bosla-surface text-bosla-ink hover:border-bosla-borderActive hover:bg-bosla-surfaceHover transition-colors cursor-pointer"
       >
         <Bell className="h-4 w-4" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -end-1 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#FF9CAA] px-1 text-[10px] font-extrabold text-[#070D2B] shadow-sm">
+          <span className="absolute -top-1 -end-1 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-bosla-danger px-1 text-[10px] font-extrabold text-white shadow-sm">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute end-0 mt-2 w-80 sm:w-96 rounded-2xl border border-[#22307A] bg-[#0F1A4A] text-[#EEF0FF] shadow-blue-card z-50 overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[#22307A] bg-[#0B1440] px-4 py-3">
-            <span className="text-xs font-extrabold text-[#EEF0FF]">
-              الإشعارات ({unreadCount} جديد)
+        <div className="absolute end-0 mt-2 w-80 sm:w-96 rounded-2xl border border-bosla-line bg-bosla-surface text-bosla-ink shadow-xl z-50 overflow-hidden">
+          <div className="flex items-center justify-between border-b border-bosla-line bg-bosla-deep px-4 py-3">
+            <span className="text-xs font-extrabold text-bosla-ink">
+              {isEn ? `Notifications (${unreadCount} new)` : `الإشعارات (${unreadCount} جديد)`}
             </span>
             {unreadCount > 0 && (
               <button
                 type="button"
                 onClick={() => void handleMarkAllRead()}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#8CA2FF] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-bold text-bosla-tealText hover:underline cursor-pointer"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
-                تحديد الكل كمقروء
+                {isEn ? 'Mark all read' : 'تحديد الكل كمقروء'}
               </button>
             )}
           </div>
 
-          <div className="max-h-80 overflow-y-auto divide-y divide-[#22307A]">
+          <div className="max-h-80 overflow-y-auto divide-y divide-bosla-line">
             {items.length === 0 ? (
-              <div className="p-6 text-center text-xs text-[#A9B1E0]">
-                لا توجد إشعارات جديدة حاليًا.
+              <div className="p-6 text-center text-xs text-bosla-muted">
+                {isEn ? 'No new notifications right now.' : 'لا توجد إشعارات جديدة حاليًا.'}
               </div>
             ) : (
-              items.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => void handleOpenItem(item)}
-                  className={`w-full text-start px-4 py-3 hover:bg-[#18266E] transition-colors cursor-pointer ${
-                    !item.isRead ? 'bg-[#18266E]/70' : 'bg-[#0F1A4A]'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs font-extrabold text-[#EEF0FF]">
-                      {item.titleAr}
+              items.map((item) => {
+                const titleText = pickValue(item.titleAr, (item as any).titleEn, item.titleAr).text;
+                const bodyText = pickValue(item.bodyAr, (item as any).bodyEn, item.bodyAr).text;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => void handleOpenItem(item)}
+                    className={`w-full text-start px-4 py-3 hover:bg-bosla-surfaceHover transition-colors cursor-pointer ${
+                      !item.isRead ? 'bg-bosla-deep/80' : 'bg-bosla-surface'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-xs font-extrabold text-bosla-ink">{titleText}</p>
+                      {!item.isRead && (
+                        <span className="h-2 w-2 rounded-full bg-bosla-primary shrink-0 mt-1" />
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs text-bosla-muted line-clamp-2">{bodyText}</p>
+                    <p className="mt-1 text-[11px] tabular-nums text-bosla-muted/80">
+                      {formatDateTime(item.createdAt)}
                     </p>
-                    {!item.isRead && (
-                      <span className="h-2 w-2 rounded-full bg-[#8CA2FF] shrink-0 mt-1" />
-                    )}
-                  </div>
-                  <p className="mt-1 text-xs text-[#A9B1E0] line-clamp-2">
-                    {item.bodyAr}
-                  </p>
-                  <p className="mt-1 text-[11px] tabular-nums text-[#A9B1E0]/80">
-                    {formatDateTime(item.createdAt)}
-                  </p>
-                </button>
-              ))
+                  </button>
+                );
+              })
             )}
           </div>
 
-          <div className="border-t border-[#22307A] bg-[#0B1440] px-4 py-2.5 flex items-center justify-between text-xs">
+          <div className="border-t border-bosla-line bg-bosla-deep px-4 py-2.5 flex items-center justify-between text-xs">
             <Link
               href="/notifications"
               onClick={() => setOpen(false)}
-              className="font-extrabold text-[#8CA2FF] hover:underline"
+              className="font-extrabold text-bosla-tealText hover:underline"
             >
-              عرض كل الإشعارات
+              {isEn ? 'View all notifications' : 'عرض كل الإشعارات'}
             </Link>
             <Link
               href="/student/settings"
               onClick={() => setOpen(false)}
-              className="font-bold text-[#A9B1E0] hover:text-[#EEF0FF]"
+              className="font-bold text-bosla-muted hover:text-bosla-ink"
             >
-              تفضيلات الإشعارات
+              {isEn ? 'Preferences' : 'تفضيلات الإشعارات'}
             </Link>
           </div>
         </div>

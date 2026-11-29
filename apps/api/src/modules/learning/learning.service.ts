@@ -51,6 +51,7 @@ export class LearningService {
                             id: true,
                             stableKey: true,
                             titleAr: true,
+                            titleEn: true,
                             durationSeconds: true,
                             type: true,
                           },
@@ -68,9 +69,15 @@ export class LearningService {
           where: { userId, revokedAt: null },
           include: {
             template: true,
-            course: { select: { slug: true, instructor: { select: { fullName: true } } } },
-            learningPath: { select: { slug: true, titleAr: true } },
-            diploma: { select: { slug: true, titleAr: true } },
+            course: {
+              select: {
+                slug: true,
+                instructor: { select: { fullName: true } },
+                publishedVersion: { select: { titleAr: true, titleEn: true } },
+              },
+            },
+            learningPath: { select: { slug: true, titleAr: true, titleEn: true } },
+            diploma: { select: { slug: true, titleAr: true, titleEn: true } },
           },
           orderBy: { issuedAt: 'desc' },
         }),
@@ -136,7 +143,7 @@ export class LearningService {
                 id: true,
                 titleAr: true,
                 passingScorePercent: true,
-                diploma: { select: { id: true, slug: true, titleAr: true } },
+                diploma: { select: { id: true, slug: true, titleAr: true, titleEn: true } },
               },
             },
           },
@@ -249,6 +256,13 @@ export class LearningService {
     });
 
     // Also load enrolled or active-membership-entitled courses even before first progress tick
+    // Include unpublished/archived courses when directly purchased or contracted so paid buyers keep dashboard access
+    const persistentAccessCourseIds = Array.from(
+      new Set([
+        ...(membershipSummary?.directPurchasedCourseIds ?? []),
+        ...(membershipSummary?.b2bEntitledCourseIds ?? []),
+      ]),
+    );
     const myCourseIdSet = new Set<string>([
       ...enrollments.map((e) => e.courseId),
       ...(membershipSummary?.entitledCourseIds ?? []),
@@ -256,9 +270,18 @@ export class LearningService {
     const myCourseIds = Array.from(myCourseIdSet);
     const catalogEnrolledCourses = myCourseIds.length
       ? await this.prisma.course.findMany({
-          where: { id: { in: myCourseIds }, status: 'PUBLISHED' },
+          where: {
+            id: { in: myCourseIds },
+            publishedVersionId: { not: null },
+            OR: [
+              { status: 'PUBLISHED' },
+              ...(persistentAccessCourseIds.length > 0
+                ? [{ id: { in: persistentAccessCourseIds } }]
+                : []),
+            ],
+          },
           include: {
-            category: { select: { nameAr: true } },
+            category: { select: { nameAr: true, nameEn: true } },
             instructor: { select: { fullName: true } },
             publishedVersion: {
               include: {
@@ -267,7 +290,7 @@ export class LearningService {
                   include: {
                     lessons: {
                       orderBy: { sortOrder: 'asc' },
-                      select: { stableKey: true, titleAr: true },
+                      select: { stableKey: true, titleAr: true, titleEn: true },
                     },
                   },
                 },
@@ -287,11 +310,13 @@ export class LearningService {
         courseId: c.id,
         slug: c.slug,
         titleAr: c.publishedVersion?.titleAr || c.slug,
+        titleEn: c.publishedVersion?.titleEn ?? null,
         thumbnailUrl: c.publishedVersion?.thumbnailUrl ?? null,
         coverFocalX: c.publishedVersion?.coverFocalX ?? 50,
         coverFocalY: c.publishedVersion?.coverFocalY ?? 50,
         coverFitMode: c.publishedVersion?.coverFitMode ?? 'COVER',
         categoryName: c.category?.nameAr ?? null,
+        categoryNameEn: c.category?.nameEn ?? null,
         instructorName: c.instructor?.fullName ?? null,
         isFree: c.isFree,
         completedLessons: existingProgress?.completedLessons ?? 0,
@@ -320,11 +345,16 @@ export class LearningService {
               id: true,
               slug: true,
               titleAr: true,
+              titleEn: true,
               thumbnailUrl: true,
               categoryLabelAr: true,
+              categoryLabelEn: true,
               cityAr: true,
+              cityEn: true,
               venueNameAr: true,
+              venueNameEn: true,
               venueAddressAr: true,
+              venueAddressEn: true,
               startsAt: true,
               endsAt: true,
               status: true,
@@ -335,25 +365,65 @@ export class LearningService {
         take: 30,
       }),
       this.listMyCompetencyRequests(userId),
-      myCourseIds.length
-        ? this.prisma.trainingSession.findMany({
+      (async () => {
+        const [activeCohorts, freeCourses, paidAdminEnrollments] = await Promise.all([
+          this.prisma.cohortEnrollment.findMany({
+            where: { userId, status: 'ACTIVE' },
+            select: { cohortId: true, cohort: { select: { courseId: true } } },
+          }),
+          this.prisma.course.findMany({
+            where: { status: 'PUBLISHED', isFree: true },
+            select: { id: true },
+          }),
+          this.prisma.courseEnrollment.findMany({
             where: {
-              courseId: { in: myCourseIds },
-              endsAt: { gte: startOfRecentWindow },
+              userId,
+              source: { in: ['DIRECT_ORDER', 'B2B_ORG_ENROLLMENT', 'ADMIN_GRANTED', 'ADMIN_GRANT'] },
             },
-            include: {
-              course: { select: { slug: true, publishedVersion: { select: { titleAr: true } } } },
-              instructor: { select: { fullName: true } },
-            },
-            orderBy: { startsAt: 'asc' },
-            take: 15,
-          })
-        : Promise.resolve([]),
+            select: { courseId: true, source: true },
+          }),
+        ]);
+        const scheduleCourseIds = Array.from(
+          new Set([
+            ...(membershipSummary?.entitledCourseIds ?? []),
+            ...activeCohorts.map((c) => c.cohort.courseId),
+            ...freeCourses.map((c) => c.id),
+            ...paidAdminEnrollments
+              .filter((e) => e.source !== 'B2B_ORG_ENROLLMENT')
+              .map((e) => e.courseId),
+          ]),
+        );
+        if (scheduleCourseIds.length === 0) return [];
+        const rows = await this.prisma.trainingSession.findMany({
+          where: {
+            courseId: { in: scheduleCourseIds },
+            endsAt: { gte: startOfRecentWindow },
+          },
+          include: {
+            course: { select: { slug: true, publishedVersion: { select: { titleAr: true, titleEn: true } } } },
+            instructor: { select: { fullName: true } },
+          },
+          orderBy: { startsAt: 'asc' },
+          take: 15,
+        });
+        const activeCohortSet = new Set(activeCohorts.map((c) => c.cohortId));
+        const entitledSet = new Set(membershipSummary?.entitledCourseIds ?? []);
+        const freeSet = new Set(freeCourses.map((c) => c.id));
+        return rows.map((s) => {
+          const canJoinSession =
+            (!s.cohortId || activeCohortSet.has(s.cohortId)) &&
+            (entitledSet.has(s.courseId) || freeSet.has(s.courseId) || activeCohortSet.has(s.cohortId ?? ''));
+          return {
+            ...s,
+            manualMeetingUrl: canJoinSession ? s.manualMeetingUrl : null,
+          };
+        });
+      })(),
       myCourseIds.length
         ? this.prisma.assignment.findMany({
             where: { courseId: { in: myCourseIds } },
             include: {
-              course: { select: { slug: true, publishedVersion: { select: { titleAr: true } } } },
+              course: { select: { slug: true, publishedVersion: { select: { titleAr: true, titleEn: true } } } },
               submissions: {
                 where: { userId },
                 select: { id: true, status: true, score: true, createdAt: true },
@@ -367,9 +437,9 @@ export class LearningService {
       this.prisma.recommendationRequest.findMany({
         where: { studentId: userId },
         include: {
-          instructor: { select: { id: true, fullName: true, headlineAr: true } },
-          course: { select: { slug: true, publishedVersion: { select: { titleAr: true } } } },
-          learningPath: { select: { slug: true, titleAr: true } },
+          instructor: { select: { id: true, fullName: true, headlineAr: true, headlineEn: true } },
+          course: { select: { slug: true, publishedVersion: { select: { titleAr: true, titleEn: true } } } },
+          learningPath: { select: { slug: true, titleAr: true, titleEn: true } },
         },
         orderBy: { requestedAt: 'desc' },
         take: 25,
@@ -454,10 +524,10 @@ export class LearningService {
       where: { slug },
       include: {
         category: true,
-        instructor: { select: { id: true, fullName: true, headlineAr: true, avatarUrl: true } },
+        instructor: { select: { id: true, fullName: true, headlineAr: true, headlineEn: true, avatarUrl: true } },
         instructorAssignments: {
           include: {
-            instructor: { select: { id: true, fullName: true, headlineAr: true, avatarUrl: true } },
+            instructor: { select: { id: true, fullName: true, headlineAr: true, headlineEn: true, avatarUrl: true } },
           },
           orderBy: { isPrimary: 'desc' },
         },
@@ -539,19 +609,23 @@ export class LearningService {
     const hasStartedCourse = Boolean(enrollment) || progress.length > 0;
 
     const version = course.publishedVersion;
-    if (
-      !version &&
-      !isAdminRole(userRole ?? undefined, userRoles) &&
-      (!userId || course.instructorId !== userId)
-    ) {
+    const isCourseActivelyPublished = course.status === 'PUBLISHED' && Boolean(version);
+    const isStaffOrOwner =
+      isAdminRole(userRole ?? undefined, userRoles) ||
+      (Boolean(userId) && course.instructorId === userId);
+    if (!version && !isStaffOrOwner) {
+      throw new ForbiddenException('هذا الكورس غير منشور حاليًا');
+    }
+    if (!isCourseActivelyPublished && !access.allowed && !isStaffOrOwner) {
       throw new ForbiddenException('هذا الكورس غير منشور حاليًا');
     }
 
-    // Filter full lesson payloads if user doesn't have course entitlement (except free previews)
+    // Filter full lesson payloads if user doesn't have course entitlement (free previews only when actively published)
     const sanitizedSections = (version?.sections ?? []).map((sec) => ({
       ...sec,
       lessons: sec.lessons.map((lesson) => {
-        const hasLessonAccess = access.allowed || lesson.isFreePreview;
+        const hasLessonAccess =
+          access.allowed || (isCourseActivelyPublished && lesson.isFreePreview);
         return {
           ...lesson,
           hasAccess: hasLessonAccess,
@@ -619,12 +693,14 @@ export class LearningService {
   async enrollInCourse(params: {
     userId: string;
     userRole: UserRole;
+    userRoles?: readonly SystemRoleCode[];
     courseId: string;
     source?: string;
   }) {
     const access = await this.membership.checkCourseAccessForUser({
       userId: params.userId,
       userRole: params.userRole,
+      userRoles: params.userRoles,
       courseId: params.courseId,
       isLessonFreePreview: false,
     });
@@ -647,6 +723,7 @@ export class LearningService {
   async saveLessonProgress(params: {
     userId: string;
     userRole: UserRole;
+    userRoles?: readonly SystemRoleCode[];
     lessonId: string;
     watchedSeconds: number;
     durationSeconds: number;
@@ -658,24 +735,41 @@ export class LearningService {
     const lesson = await this.prisma.lesson.findUnique({
       where: { id: params.lessonId },
       include: {
+        videoAsset: { select: { durationSeconds: true } },
         section: { include: { courseVersion: { include: { course: true } } } },
       },
     });
     if (!lesson) throw new NotFoundException('الدرس غير موجود');
 
     const course = lesson.section.courseVersion.course;
+    const isStaffOrOwner =
+      isAdminRole(params.userRole, params.userRoles) || course.instructorId === params.userId;
+    const isPublishedLesson =
+      Boolean(course.publishedVersionId) &&
+      course.publishedVersionId === lesson.section.courseVersion.id;
+    if (!isPublishedLesson && !isStaffOrOwner) {
+      throw new ForbiddenException('هذا الدرس مسودة غير منشورة ولا يمكن الوصول إليه');
+    }
+
     const access = await this.membership.checkCourseAccessForUser({
       userId: params.userId,
       userRole: params.userRole,
+      userRoles: params.userRoles,
       courseId: course.id,
-      isLessonFreePreview: lesson.isFreePreview,
+      isLessonFreePreview:
+        course.status === 'PUBLISHED' && isPublishedLesson ? lesson.isFreePreview : false,
     });
 
     if (!access.allowed) {
       throw new ForbiddenException('لا تملك صلاحية الوصول إلى هذا الدرس');
     }
 
-    const duration = Math.max(params.durationSeconds, lesson.durationSeconds, 1);
+    const duration = Math.max(
+      lesson.durationSeconds || 0,
+      lesson.videoAsset?.durationSeconds || 0,
+      params.durationSeconds || 0,
+      1,
+    );
     const existing = await this.prisma.lessonProgress.findUnique({
       where: {
         userId_courseId_lessonStableKey: {
@@ -685,6 +779,46 @@ export class LearningService {
         },
       },
     });
+
+    // AUD-SEC-07: Prevent forged VIDEO completion without playback initialization or with absurd watch jumps
+    let effectiveWatchedSeconds = params.watchedSeconds;
+    let effectiveRequestedCompleted = params.isCompleted;
+    if (lesson.type === 'VIDEO' && !params.resetPosition) {
+      const hasAbsurdJump =
+        Number.isFinite(params.watchedSeconds) &&
+        params.watchedSeconds > Math.round(duration * 1.25) + 30;
+      let hasVerifiedPlayback = true;
+      if (lesson.videoAssetId) {
+        const pbCount = await this.prisma.videoPlaybackSession.count({
+          where: {
+            userId: params.userId,
+            OR: [
+              { lessonId: lesson.id },
+              { videoAssetId: lesson.videoAssetId },
+            ],
+          },
+        });
+        hasVerifiedPlayback = pbCount > 0;
+      }
+      if (!hasVerifiedPlayback || hasAbsurdJump) {
+        effectiveWatchedSeconds = existing?.watchedSeconds ?? 0;
+        effectiveRequestedCompleted = false;
+      }
+    }
+
+    const quizPassed =
+      lesson.type === 'QUIZ' && lesson.quizId
+        ? Boolean(
+            await this.prisma.quizAttempt.findFirst({
+              where: {
+                userId: params.userId,
+                quizId: lesson.quizId,
+                passed: true,
+              },
+              select: { id: true },
+            }),
+          )
+        : false;
 
     const { resolveMonotonicLessonProgress } = await import('@bosla/shared');
     const resolved = resolveMonotonicLessonProgress(
@@ -696,14 +830,18 @@ export class LearningService {
             isCompleted: existing.isCompleted,
             completedAt: existing.completedAt,
             lastClientSequence: existing.lastClientSequence,
+            lastClientEventAt: existing.lastClientEventAt,
           }
         : null,
       {
-        watchedSeconds: params.watchedSeconds,
+        watchedSeconds: effectiveWatchedSeconds,
         durationSeconds: duration,
-        isCompleted: params.isCompleted,
+        isCompleted: effectiveRequestedCompleted,
         clientSequence: params.clientSequence,
+        clientEventAt: params.clientEventAt,
         resetPosition: params.resetPosition,
+        lessonType: lesson.type as 'VIDEO' | 'ARTICLE' | 'QUIZ',
+        quizPassed,
       },
     );
 
@@ -713,7 +851,8 @@ export class LearningService {
 
     const parsedEventAt = params.clientEventAt ? new Date(params.clientEventAt) : null;
     const validEventAt =
-      parsedEventAt && !Number.isNaN(parsedEventAt.getTime()) ? parsedEventAt : new Date();
+      resolved.lastClientEventAt ??
+      (parsedEventAt && !Number.isNaN(parsedEventAt.getTime()) ? parsedEventAt : new Date());
 
     const record = await this.prisma.lessonProgress.upsert({
       where: {
@@ -748,7 +887,10 @@ export class LearningService {
       },
     });
 
-    await this.ensureCourseEnrollment(params.userId, course.id, 'LESSON_PROGRESS');
+    // Separate free preview from full course enrollment so unpaid previewers never appear enrolled or receive Zoom links
+    if (access.reason !== 'FREE_PREVIEW') {
+      await this.ensureCourseEnrollment(params.userId, course.id, 'LESSON_PROGRESS');
+    }
 
     // Auto-check course, path & diploma certificate eligibility upon completion
     let issuedCertificate = null;
@@ -767,6 +909,7 @@ export class LearningService {
   async submitQuizAttempt(params: {
     userId: string;
     userRole: UserRole;
+    userRoles?: readonly SystemRoleCode[];
     quizId: string;
     answers: Record<string, string>;
     idempotencyKey?: string | null;
@@ -784,15 +927,28 @@ export class LearningService {
     });
     if (!quiz) throw new NotFoundException('الاختبار غير موجود');
 
-    // Enforce entitlement on linked lesson's course
-    const linkedLesson = quiz.lessons[0];
+    // Enforce entitlement on published lesson's course (reject draft-only quizzes for students)
+    const publishedLessons = quiz.lessons.filter(
+      (l) => l.section.courseVersion.course.publishedVersionId === l.section.courseVersion.id,
+    );
+    const linkedLesson = publishedLessons[0] ?? quiz.lessons[0];
     if (linkedLesson) {
       const course = linkedLesson.section.courseVersion.course;
+      const isStaffOrOwner =
+        isAdminRole(params.userRole, params.userRoles) || course.instructorId === params.userId;
+      const isPublishedQuizLesson = publishedLessons.length > 0;
+      if (!isPublishedQuizLesson && !isStaffOrOwner) {
+        throw new ForbiddenException('هذا الاختبار تابع لمسودة غير منشورة ولا يمكن أداؤه حالياً');
+      }
       const access = await this.membership.checkCourseAccessForUser({
         userId: params.userId,
         userRole: params.userRole,
+        userRoles: params.userRoles,
         courseId: course.id,
-        isLessonFreePreview: linkedLesson.isFreePreview,
+        isLessonFreePreview:
+          course.status === 'PUBLISHED' && isPublishedQuizLesson
+            ? linkedLesson.isFreePreview
+            : false,
       });
       if (!access.allowed) {
         throw new ForbiddenException('لا تملك صلاحية أداء هذا الاختبار');
@@ -1169,9 +1325,9 @@ export class LearningService {
       where: { userId, revokedAt: null },
       include: {
         template: true,
-        course: { select: { slug: true, instructor: { select: { fullName: true } }, publishedVersion: { select: { titleAr: true } } } },
-        learningPath: { select: { slug: true, titleAr: true } },
-        diploma: { select: { slug: true, titleAr: true } },
+        course: { select: { slug: true, instructor: { select: { fullName: true } }, publishedVersion: { select: { titleAr: true, titleEn: true } } } },
+        learningPath: { select: { slug: true, titleAr: true, titleEn: true } },
+        diploma: { select: { slug: true, titleAr: true, titleEn: true } },
       },
       orderBy: { issuedAt: 'desc' },
     });
@@ -1187,9 +1343,9 @@ export class LearningService {
       where: { id: certificateId },
       include: {
         template: true,
-        course: { select: { slug: true, instructor: { select: { fullName: true } }, publishedVersion: { select: { titleAr: true } } } },
-        learningPath: { select: { slug: true, titleAr: true } },
-        diploma: { select: { slug: true, titleAr: true } },
+        course: { select: { slug: true, instructor: { select: { fullName: true } }, publishedVersion: { select: { titleAr: true, titleEn: true } } } },
+        learningPath: { select: { slug: true, titleAr: true, titleEn: true } },
+        diploma: { select: { slug: true, titleAr: true, titleEn: true } },
       },
     });
     if (!cert) throw new NotFoundException('الشهادة غير موجودة');
@@ -1207,9 +1363,9 @@ export class LearningService {
     const cert = await this.prisma.certificate.findUnique({
       where: { certificateCode: code },
       include: {
-        course: { select: { slug: true, publishedVersion: { select: { titleAr: true } } } },
-        learningPath: { select: { slug: true, titleAr: true } },
-        diploma: { select: { slug: true, titleAr: true } },
+        course: { select: { slug: true, publishedVersion: { select: { titleAr: true, titleEn: true } } } },
+        learningPath: { select: { slug: true, titleAr: true, titleEn: true } },
+        diploma: { select: { slug: true, titleAr: true, titleEn: true } },
       },
     });
     if (!cert) {
@@ -1286,8 +1442,9 @@ export class LearningService {
     }
 
     const course = attachment.lesson.section.courseVersion.course;
-    const isVersionPublished =
-      course.status === 'PUBLISHED' &&
+    const isCourseActivelyPublished =
+      course.status === 'PUBLISHED' && Boolean(course.publishedVersionId);
+    const isInPublishedVersion =
       Boolean(course.publishedVersionId) &&
       course.publishedVersionId === attachment.lesson.section.courseVersion.id;
     const isOwnerOrAdmin =
@@ -1297,7 +1454,7 @@ export class LearningService {
         course.instructorId === params.userId);
 
     if (!isOwnerOrAdmin) {
-      if (!isVersionPublished) {
+      if (!isInPublishedVersion) {
         throw new ForbiddenException('هذا الكورس غير منشور بعد');
       }
       if (!attachment.isDownloadable) {
@@ -1308,7 +1465,7 @@ export class LearningService {
         userRole: params.userRole ?? null,
         userRoles: params.userRoles,
         courseId: course.id,
-        isLessonFreePreview: isVersionPublished ? attachment.lesson.isFreePreview : false,
+        isLessonFreePreview: isCourseActivelyPublished ? attachment.lesson.isFreePreview : false,
       });
       if (!access.allowed) {
         throw new ForbiddenException('يجب أن تكون عضويتك سارية للوصول إلى مرفقات هذا الدرس');
@@ -1339,11 +1496,11 @@ export class LearningService {
           select: {
             id: true,
             slug: true,
-            publishedVersion: { select: { titleAr: true } },
+            publishedVersion: { select: { titleAr: true, titleEn: true } },
           },
         },
-        learningPath: { select: { id: true, slug: true, titleAr: true } },
-        diploma: { select: { id: true, slug: true, titleAr: true } },
+        learningPath: { select: { id: true, slug: true, titleAr: true, titleEn: true } },
+        diploma: { select: { id: true, slug: true, titleAr: true, titleEn: true } },
         reviewedBy: { select: { id: true, fullName: true, role: true } },
         certificate: true,
       },
@@ -1453,7 +1610,158 @@ export class LearningService {
       return created;
     }
 
-    // LEARNING_PATH or DIPLOMA competency request
+    // LEARNING_PATH or DIPLOMA competency request: verify existence, entitlement, completion, and deduplication
+    if (parsed.targetType === 'LEARNING_PATH') {
+      if (!parsed.learningPathId) {
+        throw new BadRequestException('معرف المسار التعليمي مطلوب لطلب شهادة الكفاءة');
+      }
+      const lp = await this.prisma.learningPath.findUnique({
+        where: { id: parsed.learningPathId },
+        include: {
+          courses: {
+            include: {
+              course: {
+                include: {
+                  publishedVersion: {
+                    include: { sections: { include: { lessons: { select: { stableKey: true } } } } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+      if (!lp || lp.status !== 'PUBLISHED') {
+        throw new NotFoundException('المسار التعليمي غير موجود أو غير منشور');
+      }
+
+      const [completedRows, membershipSummary, existing] = await Promise.all([
+        this.prisma.lessonProgress.findMany({
+          where: { userId, isCompleted: true },
+          select: { courseId: true, lessonStableKey: true },
+        }),
+        this.membership.getMyMembershipSummary(userId),
+        this.prisma.competencyCertificateRequest.findFirst({
+          where: {
+            userId,
+            targetType: 'LEARNING_PATH',
+            learningPathId: lp.id,
+            status: { in: ['PENDING', 'APPROVED'] },
+          },
+        }),
+      ]);
+
+      const completedByCourse = new Map<string, Set<string>>();
+      for (const r of completedRows) {
+        if (!completedByCourse.has(r.courseId)) completedByCourse.set(r.courseId, new Set());
+        completedByCourse.get(r.courseId)!.add(r.lessonStableKey);
+      }
+
+      const required = lp.courses.filter((c) => c.isRequired);
+      const hasAccess =
+        lp.courses.length > 0 &&
+        lp.courses.every(
+          (c) =>
+            c.course.isFree ||
+            membershipSummary.entitledPathIds.includes(lp.id) ||
+            membershipSummary.entitledCourseIds.includes(c.courseId),
+        );
+      if (!hasAccess) {
+        throw new ForbiddenException('يجب الاشتراك في المسار التعليمي قبل طلب شهادة الكفاءة');
+      }
+      const allDone =
+        required.length > 0 &&
+        required.every((c) => {
+          const keys =
+            c.course.publishedVersion?.sections.flatMap((s) => s.lessons.map((l) => l.stableKey)) ?? [];
+          const done = completedByCourse.get(c.courseId);
+          return keys.length > 0 && Boolean(done && keys.every((k) => done.has(k)));
+        });
+      if (!allDone) {
+        throw new BadRequestException(
+          'يجب إتمام جميع الدورات الإجبارية في المسار التعليمي بنسبة 100% أولاً',
+        );
+      }
+      if (existing) return existing;
+    } else {
+      if (!parsed.diplomaId) {
+        throw new BadRequestException('معرف الدبلومة مطلوب لطلب شهادة الكفاءة');
+      }
+      const dip = await this.prisma.diploma.findUnique({
+        where: { id: parsed.diplomaId },
+        include: {
+          courses: {
+            include: {
+              course: {
+                include: {
+                  publishedVersion: {
+                    include: { sections: { include: { lessons: { select: { stableKey: true } } } } },
+                  },
+                },
+              },
+            },
+          },
+          assessments: {
+            include: { submissions: { where: { userId, passed: true }, select: { id: true } } },
+          },
+        },
+      });
+      if (!dip || dip.status !== 'PUBLISHED') {
+        throw new NotFoundException('الدبلومة غير موجودة أو غير منشورة');
+      }
+
+      const [completedRows, membershipSummary, existing] = await Promise.all([
+        this.prisma.lessonProgress.findMany({
+          where: { userId, isCompleted: true },
+          select: { courseId: true, lessonStableKey: true },
+        }),
+        this.membership.getMyMembershipSummary(userId),
+        this.prisma.competencyCertificateRequest.findFirst({
+          where: {
+            userId,
+            targetType: 'DIPLOMA',
+            diplomaId: dip.id,
+            status: { in: ['PENDING', 'APPROVED'] },
+          },
+        }),
+      ]);
+
+      const completedByCourse = new Map<string, Set<string>>();
+      for (const r of completedRows) {
+        if (!completedByCourse.has(r.courseId)) completedByCourse.set(r.courseId, new Set());
+        completedByCourse.get(r.courseId)!.add(r.lessonStableKey);
+      }
+
+      const required = dip.courses.filter((c) => c.isRequired);
+      const hasAccess =
+        dip.courses.length > 0 &&
+        dip.courses.every(
+          (c) =>
+            c.course.isFree ||
+            membershipSummary.entitledDiplomaIds.includes(dip.id) ||
+            membershipSummary.entitledCourseIds.includes(c.courseId),
+        );
+      if (!hasAccess) {
+        throw new ForbiddenException('يجب الاشتراك في الدبلومة قبل طلب شهادة الكفاءة');
+      }
+      const allCoursesDone =
+        required.length === 0 ||
+        required.every((c) => {
+          const keys =
+            c.course.publishedVersion?.sections.flatMap((s) => s.lessons.map((l) => l.stableKey)) ?? [];
+          const done = completedByCourse.get(c.courseId);
+          return keys.length > 0 && Boolean(done && keys.every((k) => done.has(k)));
+        });
+      const passedAssessments =
+        dip.assessments.length === 0 || dip.assessments.some((a) => a.submissions.length > 0);
+      if (!allCoursesDone || !passedAssessments) {
+        throw new BadRequestException(
+          'يجب إتمام مقررات الدبلومة واجتياز مشروع التقييم قبل طلب شهادة الكفاءة',
+        );
+      }
+      if (existing) return existing;
+    }
+
     const created = await this.prisma.competencyCertificateRequest.create({
       data: {
         userId,
@@ -1519,19 +1827,57 @@ export class LearningService {
 
   /**
    * Rule 6: Every review is linked to both the Instructor and the Program/Course.
+   * Requires genuine active entitlement/enrollment (never anonymous or unenrolled review bombing).
    */
-  async submitProgramInstructorReview(userId: string, rawInput: unknown) {
+  async submitProgramInstructorReview(
+    userId: string,
+    rawInput: unknown,
+    userRole: UserRole = 'STUDENT',
+    userRoles?: readonly SystemRoleCode[],
+  ) {
     const parsed = courseInstructorReviewSchema.parse(rawInput);
 
     const course = await this.prisma.course.findUnique({
       where: { id: parsed.courseId },
-      select: { id: true, instructorId: true },
+      include: {
+        instructorAssignments: { select: { instructorId: true } },
+      },
     });
-    if (!course) {
-      throw new NotFoundException('الكورس غير موجود');
+    if (!course || !course.publishedVersionId) {
+      throw new NotFoundException('الكورس غير موجود أو غير منشور');
     }
 
+    const access = await this.membership.checkCourseAccessForUser({
+      userId,
+      userRole,
+      userRoles,
+      courseId: course.id,
+      isLessonFreePreview: false,
+    });
+    if (!access.allowed) {
+      throw new ForbiddenException('لا يمكنك تقييم كورس أو مدرب قبل الاشتراك أو الشراء الفعلي');
+    }
+    if (access.reason === 'FREE_COURSE') {
+      const [enrollment, progressCount] = await Promise.all([
+        this.prisma.courseEnrollment.findUnique({
+          where: { userId_courseId: { userId, courseId: course.id } },
+          select: { id: true },
+        }),
+        this.prisma.lessonProgress.count({ where: { userId, courseId: course.id } }),
+      ]);
+      if (!enrollment && progressCount === 0) {
+        throw new ForbiddenException('يلزم البدء في دراسة الكورس قبل تقييمه');
+      }
+    }
+
+    const allowedInstructors = new Set<string>([
+      course.instructorId,
+      ...course.instructorAssignments.map((a) => a.instructorId),
+    ]);
     const targetInstructorId = parsed.instructorId || course.instructorId;
+    if (!allowedInstructors.has(targetInstructorId)) {
+      throw new BadRequestException('المدرب المحدد غير مرتبط بهذا الكورس');
+    }
     const targetInstructorRating = parsed.instructorRating ?? parsed.rating;
 
     const saved = await this.prisma.courseReview.upsert({

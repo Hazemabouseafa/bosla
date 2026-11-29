@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useI18n } from '@/i18n/I18nProvider';
 export interface BoslaHeroVideoProps {
   motionPaused: boolean;
 }
@@ -13,6 +14,7 @@ export interface BoslaHeroVideoProps {
  * - Pauses automatically offscreen (IntersectionObserver), when the tab is hidden, or under Save-Data / Reduced-Motion.
  */
 export function BoslaHeroVideo({ motionPaused }: BoslaHeroVideoProps) {
+  const { isEn } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -138,7 +140,11 @@ export function BoslaHeroVideo({ motionPaused }: BoslaHeroVideoProps) {
           />
           <img
             src="/images/homepage/bosla-hero-poster-desktop.webp"
-            alt="استوديو بوصلة للتشخيص المخبري والدقة الميدانية"
+            alt={
+              isEn
+                ? 'BOSLA Academy Veterinary & Agricultural Precision Studio'
+                : 'استوديو بوصلة للتشخيص المخبري والدقة الميدانية'
+            }
             width={1920}
             height={1080}
             fetchPriority="high"

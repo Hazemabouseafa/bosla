@@ -2,10 +2,6 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ArrowDown,
-  ArrowUp,
-  Eye,
-  EyeOff,
   History,
   Layout,
   Loader2,
@@ -21,13 +17,19 @@ import {
   Upload,
 } from 'lucide-react';
 import {
-  apiFetch,
-  API_BASE_URL,
-  ensureCsrfToken,
-  formatEgp,
-  formatNumber,
-} from '@/lib/api';
+  buildCanonicalSectionsFromLayout,
+  type BoslaLocale,
+  type LiveSectionType,
+} from '@bosla/shared';
+import { apiFetch, API_BASE_URL, ensureCsrfToken } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
+import {
+  ADMIN_PANEL_THEME,
+  CustomSectionInspector,
+  ModularSectionsManager,
+} from '@/components/live-editor/LiveEditorBilingualControls';
+import { uploadLiveEditorImage } from '@/components/live-editor/BoslaLiveInspectorPanels';
 import {
   AlertBanner,
   Badge,
@@ -41,6 +43,7 @@ import {
 
 type EditorTargetArea =
   | 'sections'
+  | 'section_item'
   | 'header'
   | 'hero'
   | 'courses'
@@ -55,19 +58,6 @@ type EditorTargetArea =
   | 'footer'
   | 'history';
 
-const SECTION_LABELS_AR: Record<string, string> = {
-  hero: 'المشهد الافتتاحي (Hero)',
-  courses: 'الكورسات والمسارات والدبلومات',
-  pricing: 'الباقات والأسعار',
-  trainers: 'المدربون والخبراء',
-  testimonials: 'آراء المتدربين (يُخفى تلقائياً عند عدم النشر)',
-  partners: 'شركاؤنا',
-  partner_apply: 'انضم كشريك نجاح',
-  careers: 'الوظائف والانضمام',
-  faq: 'الأسئلة الشائعة',
-  contact: 'التواصل المباشر',
-};
-
 type ViewportSize = 'DESKTOP' | 'TABLET' | 'MOBILE';
 
 export function AdminLiveSiteEditorPanel({
@@ -76,12 +66,15 @@ export function AdminLiveSiteEditorPanel({
   onNavigateToPlansManagement?: () => void;
 }) {
   const { pushToast } = useAuth();
+  const { isEn, formatEgp, formatNumber, formatDateTime } = useI18n();
 
   const [loading, setLoading] = useState(true);
   const [stateData, setStateData] = useState<any | null>(null);
   const [draftConfig, setDraftConfig] = useState<any | null>(null);
   const [baseVersion, setBaseVersion] = useState<number>(1);
   const [activeArea, setActiveArea] = useState<EditorTargetArea>('hero');
+  const [selectedSectionId, setSelectedSectionId] = useState<string | null>('hero');
+  const [contentLocale, setContentLocale] = useState<BoslaLocale>('ar');
   const [viewport, setViewport] = useState<ViewportSize>('DESKTOP');
 
   const [savingDraft, setSavingDraft] = useState(false);
@@ -90,14 +83,19 @@ export function AdminLiveSiteEditorPanel({
   const [publishSummary, setPublishSummary] = useState('');
   const [conflictError, setConflictError] = useState<string | null>(null);
   const [uploadingImageKey, setUploadingImageKey] = useState<string | null>(null);
+  const [copyingLocale, setCopyingLocale] = useState(false);
 
   const loadEditorState = useCallback(async () => {
     setLoading(true);
     setConflictError(null);
     try {
-      const res = await apiFetch<any>('/admin/live-editor/state?pageKey=home');
+      const res = await apiFetch<any>(`/admin/live-editor/state?pageKey=home&locale=${contentLocale}`);
       setStateData(res);
-      const cfg = res?.draft?.config ?? res?.draftConfig ?? res?.publishedConfig ?? {};
+      const rawCfg = res?.draft?.config ?? res?.draftConfig ?? res?.publishedConfig ?? {};
+      const cfg = {
+        ...rawCfg,
+        sections: buildCanonicalSectionsFromLayout(rawCfg),
+      };
       setDraftConfig(structuredClone(cfg));
       setBaseVersion(
         res?.draft?.versionNumber ??
@@ -110,7 +108,7 @@ export function AdminLiveSiteEditorPanel({
     } finally {
       setLoading(false);
     }
-  }, [pushToast]);
+  }, [contentLocale, pushToast]);
 
   useEffect(() => {
     void loadEditorState();
@@ -125,9 +123,13 @@ export function AdminLiveSiteEditorPanel({
         method: 'PUT',
         body: JSON.stringify({
           pageKey: 'home',
+          locale: contentLocale,
           baseVersion,
-          summaryAr: publishSummary.trim() || 'حفظ مسودة تخصيص الموقع',
+          summaryAr: publishSummary.trim() || `حفظ مسودة تخصيص الموقع (${contentLocale.toUpperCase()})`,
           config: draftConfig,
+          textOverrides: draftConfig?.textOverrides,
+          sharedTextOverrides: draftConfig?.sharedTextOverrides,
+          syncSharedChrome: true,
         }),
       });
       const cfg = res?.draft?.config ?? res?.draftConfig ?? draftConfig;
@@ -140,7 +142,7 @@ export function AdminLiveSiteEditorPanel({
         ...res,
         hasUnpublishedChanges: true,
       }));
-      pushToast('تم حفظ المسودة بنجاح (لم تُنشر للزوار بعد)', 'success');
+      pushToast(`تم حفظ مسودة (${contentLocale.toUpperCase()}) بنجاح (لم تُنشر للزوار بعد)`, 'success');
     } catch (err: any) {
       if (err?.status === 409 || String(err?.message || '').includes('تعارض')) {
         setConflictError(
@@ -165,9 +167,13 @@ export function AdminLiveSiteEditorPanel({
         method: 'PUT',
         body: JSON.stringify({
           pageKey: 'home',
+          locale: contentLocale,
           baseVersion,
-          summaryAr: publishSummary.trim() || 'تحديث قبل النشر',
+          summaryAr: publishSummary.trim() || `تحديث قبل النشر (${contentLocale.toUpperCase()})`,
           config: draftConfig,
+          textOverrides: draftConfig?.textOverrides,
+          sharedTextOverrides: draftConfig?.sharedTextOverrides,
+          syncSharedChrome: true,
         }),
       });
       const currentBase =
@@ -179,9 +185,11 @@ export function AdminLiveSiteEditorPanel({
         method: 'POST',
         body: JSON.stringify({
           pageKey: 'home',
+          locale: contentLocale,
           baseVersion: currentBase,
+          publishShared: true,
           summaryAr:
-            publishSummary.trim() || 'نشر تعديلات واجهة الموقع من المحرر المباشر',
+            publishSummary.trim() || `نشر تعديلات واجهة الموقع (${contentLocale.toUpperCase()})`,
         }),
       });
       const nextBase =
@@ -199,7 +207,7 @@ export function AdminLiveSiteEditorPanel({
       await fetch('/api/revalidate', { method: 'POST', credentials: 'include' }).catch(
         () => {},
       );
-      pushToast('تم نشر التعديلات للزوار بنجاح!', 'success');
+      pushToast(`تم نشر تعديلات اللغة (${contentLocale.toUpperCase()}) للزوار بنجاح!`, 'success');
     } catch (err: any) {
       if (err?.status === 409 || String(err?.message || '').includes('تعارض')) {
         setConflictError(
@@ -219,7 +227,7 @@ export function AdminLiveSiteEditorPanel({
     setRollingBackId(revisionId);
     try {
       await apiFetch<any>(
-        `/admin/live-editor/rollback/${revisionId}?pageKey=home`,
+        `/admin/live-editor/rollback/${revisionId}?pageKey=home&locale=${contentLocale}`,
         { method: 'POST' },
       );
       await fetch('/api/revalidate', { method: 'POST', credentials: 'include' }).catch(
@@ -231,6 +239,32 @@ export function AdminLiveSiteEditorPanel({
       pushToast(err?.message || 'تعذر استعادة الإصدار السابق', 'error');
     } finally {
       setRollingBackId(null);
+    }
+  };
+
+  const handleCopyFromOtherLocale = async () => {
+    if (copyingLocale) return;
+    setCopyingLocale(true);
+    const fromLoc: BoslaLocale = contentLocale === 'en' ? 'ar' : 'en';
+    try {
+      await apiFetch<any>('/admin/live-editor/copy-locale', {
+        method: 'POST',
+        body: JSON.stringify({
+          pageKey: 'home',
+          sourceLocale: fromLoc,
+          targetLocale: contentLocale,
+          includeSharedChrome: true,
+        }),
+      });
+      await loadEditorState();
+      pushToast(
+        `تم نسخ تخطيط (${fromLoc.toUpperCase()}) إلى مسودة (${contentLocale.toUpperCase()})`,
+        'success',
+      );
+    } catch (err: any) {
+      pushToast(err?.message || 'تعذر النسخ من اللغة الأخرى', 'error');
+    } finally {
+      setCopyingLocale(false);
     }
   };
 
@@ -304,38 +338,41 @@ export function AdminLiveSiteEditorPanel({
   const availablePlans: any[] = stateData?.availablePlans ?? [];
   const historyList: any[] = stateData?.revisions ?? stateData?.history ?? [];
 
-  const moveSection = (index: number, direction: 'UP' | 'DOWN') => {
-    const secs = [...(draftConfig.sections ?? [])];
-    const targetIdx = direction === 'UP' ? index - 1 : index + 1;
-    if (targetIdx < 0 || targetIdx >= secs.length) return;
-    const [moved] = secs.splice(index, 1);
-    secs.splice(targetIdx, 0, moved);
-    setDraftConfig({ ...draftConfig, sections: secs });
-  };
-
-  const toggleSectionVisibility = (key: string) => {
-    const secs = (draftConfig.sections ?? []).map((s: any) =>
-      s.key === key ? { ...s, visible: !s.visible } : s,
-    );
-    setDraftConfig({ ...draftConfig, sections: secs });
-  };
-
   const AREA_TABS: Array<{ id: EditorTargetArea; label: string }> = [
-    { id: 'hero', label: 'الـ Hero والمشهد' },
-    { id: 'sections', label: 'ترتيب وإظهار الأقسام' },
-    { id: 'header', label: 'الهيدر والإعلان' },
-    { id: 'courses', label: 'الكورسات المميزة' },
-    { id: 'trainers', label: 'شريط المدربين' },
-    { id: 'testimonials', label: 'آراء المتدربين' },
-    { id: 'pricing', label: 'الباقات والأسعار' },
-    { id: 'partners', label: 'الشركاء' },
-    { id: 'careers', label: 'الوظائف' },
-    { id: 'faqs', label: 'الأسئلة الشائعة' },
-    { id: 'social', label: 'التواصل الاجتماعي' },
-    { id: 'contact', label: 'بيانات التواصل' },
-    { id: 'footer', label: 'الفوتر والتحقق' },
-    { id: 'history', label: `سجل الإصدارات (${formatNumber(historyList.length)})` },
+    { id: 'hero', label: isEn ? 'Hero & Door Video' : 'الـ Hero والمشهد' },
+    { id: 'sections', label: isEn ? 'Page Sections' : 'أقسام الصفحة' },
+    { id: 'section_item', label: isEn ? 'Custom Block' : 'العنصر المخصص' },
+    { id: 'header', label: isEn ? 'Header' : 'الهيدر والإعلان' },
+    { id: 'courses', label: isEn ? 'Featured Courses' : 'الكورسات المميزة' },
+    { id: 'trainers', label: isEn ? 'Instructors' : 'شريط المدربين' },
+    { id: 'testimonials', label: isEn ? 'Testimonials' : 'آراء المتدربين' },
+    { id: 'pricing', label: isEn ? 'Pricing & Plans' : 'الباقات والأسعار' },
+    { id: 'partners', label: isEn ? 'Partners' : 'الشركاء' },
+    { id: 'careers', label: isEn ? 'Careers' : 'الوظائف' },
+    { id: 'faqs', label: isEn ? 'FAQs' : 'الأسئلة الشائعة' },
+    { id: 'social', label: isEn ? 'Social' : 'التواصل الاجتماعي' },
+    { id: 'contact', label: isEn ? 'Contact Info' : 'بيانات التواصل' },
+    { id: 'footer', label: isEn ? 'Footer' : 'الفوتر والتحقق' },
+    { id: 'history', label: `${isEn ? 'Revisions' : 'سجل الإصدارات'} (${formatNumber(historyList.length)})` },
   ];
+
+  const handlePanelUploadImage = async (
+    file: File | null,
+    key: string,
+    onDone: (url: string) => void,
+  ) => {
+    if (!file) return;
+    setUploadingImageKey(key);
+    try {
+      const url = await uploadLiveEditorImage(file);
+      onDone(url);
+      pushToast(isEn ? 'Image uploaded successfully' : 'تم رفع الصورة وتحديث المعاينة الحية', 'success');
+    } catch (err: any) {
+      pushToast(err?.message || (isEn ? 'Image upload failed' : 'تعذر رفع الصورة'), 'error');
+    } finally {
+      setUploadingImageKey(null);
+    }
+  };
 
   const previewWidthClass =
     viewport === 'MOBILE'
@@ -370,20 +407,64 @@ export function AdminLiveSiteEditorPanel({
                 <span>فتح المحرر التفاعلي فوق الموقع (WYSIWYG)</span>
               </a>
             </div>
-            <h2 className="mt-1 text-lg font-extrabold text-slate-100">
-              إدارة الصفحة الرئيسية والهيدر والفوتر والباقات بمعاينة فورية
+            <h2 className="mt-1 text-lg font-extrabold text-[var(--bosla-color-white)]">
+              {isEn
+                ? 'Manage Homepage, Header, Footer & Plans With Live Preview'
+                : 'إدارة الصفحة الرئيسية والهيدر والفوتر والباقات بمعاينة فورية'}
             </h2>
-            <p className="text-xs text-slate-400">
-              عدّل النصوص والصور والأزرار وترتيب الأقسام في المسودة دون التأثير على الزوار، ثم اضغط «نشر التعديلات» عند الاعتماد.
+            <p className="text-xs text-[var(--bosla-color-ink-muted)]">
+              {isEn
+                ? 'Edit copy, assets, and section ordering in draft mode without affecting live visitors, then click Publish.'
+                : 'عدّل النصوص والصور والأزرار وترتيب الأقسام في المسودة دون التأثير على الزوار، ثم اضغط «نشر التعديلات» عند الاعتماد.'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Content Language Toggle (AR / EN) */}
+            <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--bosla-color-border-subtle)] bg-[var(--bosla-color-surface)] p-1">
+              <button
+                type="button"
+                data-testid="live-editor-content-locale-ar"
+                onClick={() => setContentLocale('ar')}
+                className={`rounded-lg px-2.5 py-1 text-xs font-extrabold cursor-pointer ${
+                  contentLocale === 'ar'
+                    ? 'bg-[var(--bosla-color-purple-royal)] text-white'
+                    : 'text-[var(--bosla-color-ink-muted)] hover:text-[var(--bosla-color-white)]'
+                }`}
+              >
+                AR
+              </button>
+              <button
+                type="button"
+                data-testid="live-editor-content-locale-en"
+                onClick={() => setContentLocale('en')}
+                className={`rounded-lg px-2.5 py-1 text-xs font-extrabold cursor-pointer ${
+                  contentLocale === 'en'
+                    ? 'bg-[var(--bosla-color-purple-royal)] text-white'
+                    : 'text-[var(--bosla-color-ink-muted)] hover:text-[var(--bosla-color-white)]'
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                disabled={copyingLocale}
+                onClick={() => void handleCopyFromOtherLocale()}
+                className="rounded-lg border border-white/10 px-2 py-1 text-[11px] font-bold text-[var(--bosla-color-ink-muted)] hover:text-[var(--bosla-color-white)] cursor-pointer disabled:opacity-40"
+              >
+                {copyingLocale
+                  ? '...'
+                  : isEn
+                    ? `Copy ${contentLocale === 'en' ? 'AR' : 'EN'}`
+                    : `نسخ من ${contentLocale === 'en' ? 'AR' : 'EN'}`}
+              </button>
+            </div>
+
             {/* Viewport Switcher: Desktop / Tablet / Mobile */}
             <div
-              className="inline-flex rounded-xl border border-slate-800 bg-slate-900 p-1"
+              className="inline-flex rounded-xl border border-[var(--bosla-color-border-subtle)] bg-[var(--bosla-color-surface)] p-1"
               role="group"
-              aria-label="حجم شاشة المعاينة"
+              aria-label={isEn ? 'Preview Viewport' : 'حجم شاشة المعاينة'}
             >
               <button
                 type="button"
@@ -391,12 +472,12 @@ export function AdminLiveSiteEditorPanel({
                 onClick={() => setViewport('DESKTOP')}
                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold ${
                   viewport === 'DESKTOP'
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-[var(--bosla-color-purple-royal)] text-white'
+                    : 'text-[var(--bosla-color-ink-muted)] hover:text-[var(--bosla-color-white)]'
                 }`}
               >
                 <Monitor className="h-3.5 w-3.5" />
-                <span>ديسكتوب</span>
+                <span>{isEn ? 'Desktop' : 'ديسكتوب'}</span>
               </button>
               <button
                 type="button"
@@ -404,12 +485,12 @@ export function AdminLiveSiteEditorPanel({
                 onClick={() => setViewport('TABLET')}
                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold ${
                   viewport === 'TABLET'
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-[var(--bosla-color-purple-royal)] text-white'
+                    : 'text-[var(--bosla-color-ink-muted)] hover:text-[var(--bosla-color-white)]'
                 }`}
               >
                 <Tablet className="h-3.5 w-3.5" />
-                <span>تابلت</span>
+                <span>{isEn ? 'Tablet' : 'تابلت'}</span>
               </button>
               <button
                 type="button"
@@ -417,12 +498,12 @@ export function AdminLiveSiteEditorPanel({
                 onClick={() => setViewport('MOBILE')}
                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold ${
                   viewport === 'MOBILE'
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-[var(--bosla-color-purple-royal)] text-white'
+                    : 'text-[var(--bosla-color-ink-muted)] hover:text-[var(--bosla-color-white)]'
                 }`}
               >
                 <Smartphone className="h-3.5 w-3.5" />
-                <span>موبايل</span>
+                <span>{isEn ? 'Mobile' : 'موبايل'}</span>
               </button>
             </div>
 
@@ -492,10 +573,10 @@ export function AdminLiveSiteEditorPanel({
                   type="button"
                   data-testid={`live-editor-tab-${t.id}`}
                   onClick={() => setActiveArea(t.id)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition-colors ${
+                  className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
                     activeArea === t.id
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
+                      ? 'bg-[var(--bosla-color-purple-royal)] text-white'
+                      : 'bg-[var(--bosla-color-surface)] text-[var(--bosla-color-ink-muted)] hover:text-[var(--bosla-color-white)]'
                   }`}
                 >
                   {t.label}
@@ -508,44 +589,75 @@ export function AdminLiveSiteEditorPanel({
             {/* 1. HERO SETTINGS */}
             {activeArea === 'hero' && (
               <div className="space-y-4" data-testid="live-editor-panel-hero">
-                <h3 className="text-sm font-extrabold text-slate-100">
-                  تعديل قسم الـ Hero والمشهد الانتقالي
+                <h3 className="text-sm font-extrabold text-[var(--bosla-color-white)]">
+                  {isEn ? 'Hero & Scroll-Door Settings' : 'تعديل قسم الـ Hero والمشهد الانتقالي'} (
+                  {contentLocale.toUpperCase()})
                 </h3>
-                <Field label="الشارة العلوية (Badge)">
+                <Field label={contentLocale === 'en' ? 'Hero Badge (EN)' : 'الشارة العلوية (Badge)'}>
                   <input
+                    dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
                     data-testid="live-editor-hero-badge"
-                    value={draftConfig.hero?.badgeAr ?? ''}
+                    value={
+                      contentLocale === 'en'
+                        ? draftConfig.hero?.badgeEn ?? ''
+                        : draftConfig.hero?.badgeAr ?? ''
+                    }
                     onChange={(e) =>
                       setDraftConfig({
                         ...draftConfig,
-                        hero: { ...draftConfig.hero, badgeAr: e.target.value },
+                        hero: {
+                          ...draftConfig.hero,
+                          ...(contentLocale === 'en'
+                            ? { badgeEn: e.target.value }
+                            : { badgeAr: e.target.value }),
+                        },
                       })
                     }
                     className={inputClassName}
                   />
                 </Field>
-                <Field label="العنوان الرئيسي في الـ Hero">
+                <Field label={contentLocale === 'en' ? 'Hero Headline (EN)' : 'العنوان الرئيسي في الـ Hero'}>
                   <input
+                    dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
                     data-testid="live-editor-hero-title"
-                    value={draftConfig.hero?.titleAr ?? ''}
+                    value={
+                      contentLocale === 'en'
+                        ? draftConfig.hero?.titleEn ?? ''
+                        : draftConfig.hero?.titleAr ?? ''
+                    }
                     onChange={(e) =>
                       setDraftConfig({
                         ...draftConfig,
-                        hero: { ...draftConfig.hero, titleAr: e.target.value },
+                        hero: {
+                          ...draftConfig.hero,
+                          ...(contentLocale === 'en'
+                            ? { titleEn: e.target.value }
+                            : { titleAr: e.target.value }),
+                        },
                       })
                     }
                     className={inputClassName}
                   />
                 </Field>
-                <Field label="الوصف الفرعي في الـ Hero">
+                <Field label={contentLocale === 'en' ? 'Hero Subtitle (EN)' : 'الوصف الفرعي في الـ Hero'}>
                   <textarea
                     rows={3}
+                    dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
                     data-testid="live-editor-hero-subtitle"
-                    value={draftConfig.hero?.subtitleAr ?? ''}
+                    value={
+                      contentLocale === 'en'
+                        ? draftConfig.hero?.subtitleEn ?? ''
+                        : draftConfig.hero?.subtitleAr ?? ''
+                    }
                     onChange={(e) =>
                       setDraftConfig({
                         ...draftConfig,
-                        hero: { ...draftConfig.hero, subtitleAr: e.target.value },
+                        hero: {
+                          ...draftConfig.hero,
+                          ...(contentLocale === 'en'
+                            ? { subtitleEn: e.target.value }
+                            : { subtitleAr: e.target.value }),
+                        },
                       })
                     }
                     className={textareaClassName}
@@ -973,107 +1085,68 @@ export function AdminLiveSiteEditorPanel({
               </div>
             )}
 
-            {/* 2. SECTIONS ORDER & VISIBILITY */}
-            {activeArea === 'sections' && (() => {
-              const hiddenLegacyKeys = new Set(['storytelling', 'scene2', 'pillars', 'thesis', 'elevation']);
-              const sectionList: Array<{ key: string; labelAr: string; visible: boolean }> =
-                (Array.isArray(draftConfig.sections) && draftConfig.sections.length > 0
-                  ? draftConfig.sections
-                  : (Array.isArray(draftConfig.sectionOrder) ? draftConfig.sectionOrder : []).map((k: string) => ({
-                      key: k,
-                      labelAr: SECTION_LABELS_AR[k] || k,
-                      visible: draftConfig[k]?.visible !== false,
-                    }))
-                ).filter((s: any) => !hiddenLegacyKeys.has(s.key));
-              const moveAnySection = (index: number, direction: 'UP' | 'DOWN') => {
-                if (Array.isArray(draftConfig.sections) && draftConfig.sections.length > 0) {
-                  moveSection(index, direction);
-                  return;
-                }
-                const order = [...(draftConfig.sectionOrder ?? [])];
-                const targetIdx = direction === 'UP' ? index - 1 : index + 1;
-                if (targetIdx < 0 || targetIdx >= order.length) return;
-                const [moved] = order.splice(index, 1);
-                order.splice(targetIdx, 0, moved);
-                setDraftConfig({ ...draftConfig, sectionOrder: order });
-              };
-              const toggleAnyVisibility = (key: string) => {
-                if (Array.isArray(draftConfig.sections) && draftConfig.sections.length > 0) {
-                  toggleSectionVisibility(key);
-                  return;
-                }
-                const currentObj = draftConfig[key] && typeof draftConfig[key] === 'object' ? draftConfig[key] : {};
-                setDraftConfig({
-                  ...draftConfig,
-                  [key]: { ...currentObj, visible: currentObj.visible === false },
-                });
-              };
-              return (
-                <div className="space-y-3" data-testid="live-editor-panel-sections">
-                  <h3 className="text-sm font-extrabold text-slate-100">
-                    ترتيب أقسام الصفحة الرئيسية وإظهارها أو إخفاؤها
-                  </h3>
-                  <div className="space-y-2">
-                    {sectionList.map((sec, idx) => (
-                      <div
-                        key={sec.key}
-                        data-testid={`live-editor-section-row-${sec.key}`}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2.5 text-xs"
-                      >
-                        <div className="flex items-center gap-2">
-                          <div className="flex flex-col gap-0.5">
-                            <button
-                              type="button"
-                              disabled={idx === 0}
-                              onClick={() => moveAnySection(idx, 'UP')}
-                              aria-label="تحريك القسم لأعلى"
-                              className="rounded bg-slate-800 p-0.5 text-slate-300 hover:bg-slate-700 disabled:opacity-30"
-                            >
-                              <ArrowUp className="h-3 w-3" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={idx === sectionList.length - 1}
-                              onClick={() => moveAnySection(idx, 'DOWN')}
-                              aria-label="تحريك القسم لأسفل"
-                              className="rounded bg-slate-800 p-0.5 text-slate-300 hover:bg-slate-700 disabled:opacity-30"
-                            >
-                              <ArrowDown className="h-3 w-3" />
-                            </button>
-                          </div>
-                          <span className="font-extrabold text-slate-100">
-                            {formatNumber(idx + 1)}. {sec.labelAr}
-                          </span>
-                        </div>
+            {/* 2. SECTIONS ORDER, TEMPLATES & VISIBILITY */}
+            {activeArea === 'sections' && (
+              <div data-testid="live-editor-panel-sections">
+                <ModularSectionsManager
+                  draftConfig={draftConfig}
+                  updateDraft={(updater) =>
+                    setDraftConfig((prev: any) => (prev ? updater(prev) : prev))
+                  }
+                  selectedSectionId={selectedSectionId}
+                  uiIsEn={isEn}
+                  theme={ADMIN_PANEL_THEME}
+                  testIdPrefix="live-editor"
+                  onSelectSection={(secId, secType) => {
+                    setSelectedSectionId(secId);
+                    const builtinTabMap: Partial<Record<LiveSectionType, EditorTargetArea>> = {
+                      hero: 'hero',
+                      courses: 'courses',
+                      trainers: 'trainers',
+                      pricing: 'pricing',
+                      partners: 'partners',
+                      testimonials: 'testimonials',
+                      faq: 'faqs',
+                      contact: 'contact',
+                    };
+                    setActiveArea(
+                      secId === secType && builtinTabMap[secType]
+                        ? builtinTabMap[secType]!
+                        : 'section_item',
+                    );
+                  }}
+                />
+              </div>
+            )}
 
-                        <button
-                          type="button"
-                          data-testid={`live-editor-toggle-sec-${sec.key}`}
-                          onClick={() => toggleAnyVisibility(sec.key)}
-                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-bold ${
-                            sec.visible
-                              ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/30'
-                              : 'bg-slate-800 text-slate-400'
-                          }`}
-                        >
-                          {sec.visible ? (
-                            <>
-                              <Eye className="h-3.5 w-3.5" />
-                              <span>ظاهر</span>
-                            </>
-                          ) : (
-                            <>
-                              <EyeOff className="h-3.5 w-3.5" />
-                              <span>مخفي</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })()}
+            {/* 2.5 CUSTOM SECTION ITEM INSPECTOR */}
+            {activeArea === 'section_item' && (
+              <CustomSectionInspector
+                draftConfig={draftConfig}
+                sectionId={selectedSectionId}
+                contentLocale={contentLocale}
+                updateDraft={(updater) =>
+                  setDraftConfig((prev: any) => (prev ? updater(prev) : prev))
+                }
+                onUploadImage={handlePanelUploadImage}
+                uploadingKey={uploadingImageKey}
+                uiIsEn={isEn}
+                theme={ADMIN_PANEL_THEME}
+                onJumpToBuiltinTab={(tp) => {
+                  const map: Record<string, EditorTargetArea> = {
+                    hero: 'hero',
+                    courses: 'courses',
+                    trainers: 'trainers',
+                    pricing: 'pricing',
+                    partners: 'partners',
+                    testimonials: 'testimonials',
+                    faq: 'faqs',
+                    contact: 'contact',
+                  };
+                  if (map[tp]) setActiveArea(map[tp]);
+                }}
+              />
+            )}
 
             {/* 3. HEADER SETTINGS */}
             {activeArea === 'header' && (
@@ -1084,30 +1157,44 @@ export function AdminLiveSiteEditorPanel({
                 <label className="flex items-center gap-2 text-xs font-bold text-slate-200">
                   <input
                     type="checkbox"
-                    checked={Boolean(draftConfig.header?.showAnnouncement)}
+                    checked={Boolean(
+                      draftConfig.header?.announcementEnabled ?? draftConfig.header?.showAnnouncement,
+                    )}
                     onChange={(e) =>
                       setDraftConfig({
                         ...draftConfig,
                         header: {
                           ...draftConfig.header,
                           showAnnouncement: e.target.checked,
+                          announcementEnabled: e.target.checked,
                         },
                       })
                     }
                     className="h-4 w-4 rounded accent-indigo-600"
                   />
-                  <span>إظهار شريط الإعلان العلوي فوق الهيدر</span>
+                  <span>
+                    {contentLocale === 'en'
+                      ? 'Show Top Announcement Bar (EN)'
+                      : 'إظهار شريط الإعلان العلوي فوق الهيدر (AR)'}
+                  </span>
                 </label>
 
-                <Field label="نص شريط الإعلان العلوي">
+                <Field label={contentLocale === 'en' ? 'Announcement Text (EN)' : 'نص شريط الإعلان العلوي (AR)'}>
                   <input
-                    value={draftConfig.header?.announcementTextAr ?? ''}
+                    dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
+                    value={
+                      contentLocale === 'en'
+                        ? draftConfig.header?.announcementTextEn ?? draftConfig.header?.announcementEn ?? ''
+                        : draftConfig.header?.announcementTextAr ?? draftConfig.header?.announcementAr ?? ''
+                    }
                     onChange={(e) =>
                       setDraftConfig({
                         ...draftConfig,
                         header: {
                           ...draftConfig.header,
-                          announcementTextAr: e.target.value,
+                          ...(contentLocale === 'en'
+                            ? { announcementTextEn: e.target.value, announcementEn: e.target.value }
+                            : { announcementTextAr: e.target.value, announcementAr: e.target.value }),
                         },
                       })
                     }
@@ -1220,27 +1307,47 @@ export function AdminLiveSiteEditorPanel({
                   </div>
                 )}
 
-                <Field label="عنوان قسم الأسعار">
+                <Field label={contentLocale === 'en' ? 'Pricing Heading (EN)' : 'عنوان قسم الأسعار'}>
                   <input
+                    dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
                     data-testid="live-editor-pricing-title"
-                    value={draftConfig.pricing?.titleAr ?? ''}
+                    value={
+                      contentLocale === 'en'
+                        ? draftConfig.pricing?.titleEn ?? ''
+                        : draftConfig.pricing?.titleAr ?? ''
+                    }
                     onChange={(e) =>
                       setDraftConfig({
                         ...draftConfig,
-                        pricing: { ...draftConfig.pricing, titleAr: e.target.value },
+                        pricing: {
+                          ...draftConfig.pricing,
+                          ...(contentLocale === 'en'
+                            ? { titleEn: e.target.value }
+                            : { titleAr: e.target.value }),
+                        },
                       })
                     }
                     className={inputClassName}
                   />
                 </Field>
 
-                <Field label="الوصف الفرعي لقسم الأسعار">
+                <Field label={contentLocale === 'en' ? 'Pricing Subtitle (EN)' : 'الوصف الفرعي لقسم الأسعار'}>
                   <input
-                    value={draftConfig.pricing?.subtitleAr ?? ''}
+                    dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
+                    value={
+                      contentLocale === 'en'
+                        ? draftConfig.pricing?.subtitleEn ?? ''
+                        : draftConfig.pricing?.subtitleAr ?? ''
+                    }
                     onChange={(e) =>
                       setDraftConfig({
                         ...draftConfig,
-                        pricing: { ...draftConfig.pricing, subtitleAr: e.target.value },
+                        pricing: {
+                          ...draftConfig.pricing,
+                          ...(contentLocale === 'en'
+                            ? { subtitleEn: e.target.value }
+                            : { subtitleAr: e.target.value }),
+                        },
                       })
                     }
                     className={inputClassName}
@@ -1639,11 +1746,10 @@ export function AdminLiveSiteEditorPanel({
                             {rev.summaryAr || 'إصدار منشور'}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-400">
-                          نُشر بواسطة: {rev.publishedBy?.fullName || 'النظام'} •{' '}
-                          {rev.publishedAt
-                            ? new Date(rev.publishedAt).toLocaleString('ar-EG')
-                            : ''}
+                        <p className="text-[11px] text-[var(--bosla-color-ink-muted)]">
+                          {isEn ? 'Published by:' : 'نُشر بواسطة:'}{' '}
+                          {rev.publishedBy?.fullName || (isEn ? 'System' : 'النظام')} •{' '}
+                          {rev.publishedAt ? formatDateTime(rev.publishedAt) : ''}
                         </p>
                       </div>
 
@@ -1681,80 +1787,112 @@ export function AdminLiveSiteEditorPanel({
 
         {/* Left/End Column in RTL: Interactive Live Preview Frame */}
         <div className="lg:col-span-7">
-          <Card className="p-4 bg-slate-950 border-slate-800">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5 text-xs">
+          <Card className="bosla-preserve-dark p-4 bg-[#070D2B] border-[#D8CEFF]/25">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-2.5 text-xs">
               <div className="flex items-center gap-2">
-                <Layout className="h-4 w-4 text-indigo-400" />
-                <span className="font-extrabold text-slate-200">
-                  المعاينة الحية المباشرة (انقر على أي قسم في المعاينة لتعديله فوراً)
+                <Layout className="h-4 w-4 text-[#D8CEFF]" />
+                <span className="font-extrabold text-[#EDEDFD]">
+                  {isEn
+                    ? `Live Preview (${contentLocale.toUpperCase()} — Click any section to edit)`
+                    : `المعاينة الحية المباشرة (${contentLocale.toUpperCase()} — انقر على أي قسم لتعديله فوراً)`}
                 </span>
               </div>
               <Badge tone="info">
                 {viewport === 'DESKTOP'
-                  ? 'عرض ديسكتوب (100%)'
+                  ? isEn
+                    ? 'Desktop (100%)'
+                    : 'عرض ديسكتوب (100%)'
                   : viewport === 'TABLET'
-                  ? 'عرض تابلت (768px)'
+                  ? isEn
+                    ? 'Tablet (768px)'
+                    : 'عرض تابلت (768px)'
+                  : isEn
+                  ? 'Mobile (375px)'
                   : 'عرض موبايل (375px)'}
               </Badge>
             </div>
 
             {/* Interactive Responsive Preview Container */}
             <div
+              dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
               data-testid="live-editor-preview-pane"
-              className={`${previewWidthClass} overflow-hidden rounded-2xl border border-[#4A1FB0]/30 bg-[#ADD5F0] text-[#17243D] shadow-2xl transition-all duration-200`}
+              className={`${previewWidthClass} overflow-hidden rounded-2xl border border-[#D8CEFF]/30 bg-[#080F3A] text-[#EDEDFD] shadow-2xl transition-all duration-200`}
             >
               {/* Preview Header & Announcement */}
               <div
                 onClick={() => setActiveArea('header')}
-                className={`cursor-pointer border-b border-[#4A1FB0]/15 transition-colors hover:ring-2 hover:ring-[#4A1FB0] ${
-                  activeArea === 'header' ? 'ring-2 ring-[#4A1FB0]' : ''
+                className={`cursor-pointer border-b border-white/15 transition-colors hover:ring-2 hover:ring-[#5E22DC] ${
+                  activeArea === 'header' ? 'ring-2 ring-[#5E22DC]' : ''
                 }`}
               >
                 {draftConfig.header?.showAnnouncement &&
-                  draftConfig.header?.announcementTextAr && (
-                    <div className="bg-gradient-to-r from-[#4A1FB0] to-[#7046C8] px-3 py-1.5 text-center text-[11px] font-extrabold text-white">
-                      {draftConfig.header.announcementTextAr}
+                  (contentLocale === 'en'
+                    ? draftConfig.header?.announcementTextEn || draftConfig.header?.announcementTextAr
+                    : draftConfig.header?.announcementTextAr) && (
+                    <div className="bg-gradient-to-r from-[#5E22DC] to-[#3002A5] px-3 py-1.5 text-center text-[11px] font-extrabold text-white">
+                      {contentLocale === 'en'
+                        ? draftConfig.header?.announcementTextEn || draftConfig.header?.announcementTextAr
+                        : draftConfig.header.announcementTextAr}
                     </div>
                   )}
-                <div className="flex items-center justify-between bg-[#C6E2F5] px-4 py-3">
+                <div className="flex items-center justify-between bg-[#0C1444] px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#17243D] p-1">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#142660] p-1">
                       <img
                         src="/images/brand/bosla-logo.webp"
                         alt="BOSLA"
                         className="h-5 w-auto object-contain"
                       />
                     </span>
-                    <span className="text-xs font-extrabold text-[#17243D]">
-                      أكاديمية بوصلة
+                    <span className="text-xs font-extrabold text-white">
+                      {contentLocale === 'en'
+                        ? draftConfig.header?.brandNameEn || draftConfig.header?.brandNameAr || 'BOSLA Academy'
+                        : draftConfig.header?.brandNameAr || 'أكاديمية بوصلة'}
                     </span>
                   </div>
-                  <span className="rounded-lg bg-[#4A1FB0] px-3 py-1 text-xs font-bold text-white">
-                    {draftConfig.header?.ctaLabelAr || draftConfig.header?.primaryCtaLabelAr || 'ابدأ التعلم الآن'}
+                  <span className="rounded-lg bg-[#5E22DC] px-3 py-1 text-xs font-bold text-white">
+                    {contentLocale === 'en'
+                      ? draftConfig.header?.ctaLabelEn || draftConfig.header?.ctaLabelAr || 'Start Now'
+                      : draftConfig.header?.ctaLabelAr || draftConfig.header?.primaryCtaLabelAr || 'ابدأ التعلم الآن'}
                   </span>
                 </div>
               </div>
 
-              {/* Ordered Homepage Sections Preview */}
-              {(Array.isArray(draftConfig.sections) && draftConfig.sections.length > 0
-                ? draftConfig.sections
-                : (Array.isArray(draftConfig.sectionOrder) ? draftConfig.sectionOrder : ['hero', 'courses', 'pricing', 'trainers', 'partners', 'faq', 'contact']).map((k: string) => ({
-                    key: k,
-                    visible: draftConfig[k]?.visible !== false,
-                  }))
-              ).map((sec: any) => {
+              {/* Ordered Homepage Sections Preview (Schema v2 + Legacy Normalized) */}
+              {buildCanonicalSectionsFromLayout(draftConfig).map((sec) => {
                 if (!sec.visible) return null;
+                const secKey = sec.id;
+                const secType = sec.type;
 
-                if (sec.key === 'hero') {
+                if (secType === 'hero') {
                   const previewPosterUrl =
                     draftConfig.hero?.heroImage1Url &&
                     draftConfig.hero.heroImage1Url !== '/images/homepage/bosla-light-hero-studio.webp'
                       ? draftConfig.hero.heroImage1Url
                       : '/images/homepage/bosla-door-poster-desktop.webp';
+                  const heroTitle =
+                    contentLocale === 'en'
+                      ? draftConfig.hero?.titleEn || draftConfig.hero?.titleAr
+                      : draftConfig.hero?.titleAr;
+                  const heroSubtitle =
+                    contentLocale === 'en'
+                      ? draftConfig.hero?.subtitleEn || draftConfig.hero?.subtitleAr
+                      : draftConfig.hero?.subtitleAr;
+                  const heroPrimary =
+                    contentLocale === 'en'
+                      ? draftConfig.hero?.primaryCtaLabelEn || draftConfig.hero?.primaryCtaLabelAr || 'Explore Courses'
+                      : draftConfig.hero?.primaryCtaLabelAr || 'استكشف الكورسات';
+                  const heroSecondary =
+                    contentLocale === 'en'
+                      ? draftConfig.hero?.secondaryCtaLabelEn || draftConfig.hero?.secondaryCtaLabelAr
+                      : draftConfig.hero?.secondaryCtaLabelAr;
                   return (
                     <div
-                      key="hero"
-                      onClick={() => setActiveArea('hero')}
+                      key={secKey}
+                      onClick={() => {
+                        setSelectedSectionId(secKey);
+                        setActiveArea('hero');
+                      }}
                       style={{
                         backgroundImage: 'linear-gradient(180deg, #0C1444 0%, #080F3A 100%)',
                       }}
@@ -1765,71 +1903,90 @@ export function AdminLiveSiteEditorPanel({
                       <div className="mx-auto max-w-md overflow-hidden rounded-xl border border-[#D8CEFF]/25 bg-[#080F3A] shadow-sm">
                         <img
                           src={previewPosterUrl}
-                          alt="معاينة بوابة الهيرو"
+                          alt="Hero Door Preview"
                           className="aspect-video w-full object-cover"
                         />
                       </div>
                       <div className="mt-3 text-center space-y-2 max-w-xl mx-auto rounded-xl border border-[#D8CEFF]/25 bg-[#142660]/90 px-4 py-3">
                         <h3 className="text-base sm:text-lg font-black text-white leading-snug">
-                          {draftConfig.hero?.titleAr}
+                          {heroTitle}
                         </h3>
                         <p className="text-[11px] text-[#C2C9EC] leading-relaxed">
-                          {draftConfig.hero?.subtitleAr}
+                          {heroSubtitle}
                         </p>
                         <div className="flex flex-wrap justify-center gap-2 pt-0.5">
                           <span className="rounded-lg bg-[#5E22DC] px-3 py-1 text-[11px] font-extrabold text-white">
-                            {draftConfig.hero?.primaryCtaLabelAr || 'استكشف الكورسات'}
+                            {heroPrimary}
                           </span>
-                          <span className="rounded-lg border border-white/25 bg-[#0C1444] px-3 py-1 text-[11px] font-bold text-[#EDEDFD]">
-                            {draftConfig.hero?.secondaryCtaLabelAr}
-                          </span>
+                          {heroSecondary && (
+                            <span className="rounded-lg border border-white/25 bg-[#0C1444] px-3 py-1 text-[11px] font-bold text-[#EDEDFD]">
+                              {heroSecondary}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
                   );
                 }
 
-                if (sec.key === 'trainers') {
+                if (secType === 'trainers') {
                   return (
                     <div
-                      key="trainers"
-                      onClick={() => setActiveArea('trainers')}
+                      key={secKey}
+                      onClick={() => {
+                        setSelectedSectionId(secKey);
+                        setActiveArea('trainers');
+                      }}
                       className={`cursor-pointer bg-gradient-to-b from-[#0C1444] to-[#080F3A] p-5 text-xs space-y-1 hover:ring-2 hover:ring-[#5E22DC] ${
                         activeArea === 'trainers' ? 'ring-2 ring-[#5E22DC]' : ''
                       }`}
                     >
                       <h4 className="text-sm font-extrabold text-[#EDEDFD]">
-                        {draftConfig.trainers?.titleAr || 'نخبة المدربين وخبراء الميدان'}
+                        {(contentLocale === 'en'
+                          ? draftConfig.trainers?.titleEn || draftConfig.trainers?.titleAr
+                          : draftConfig.trainers?.titleAr) ||
+                          (contentLocale === 'en' ? 'Field Instructors' : 'نخبة المدربين وخبراء الميدان')}
                       </h4>
                       <p className="text-[#C2C9EC]">
-                        شريط أفقي متواصل (Marquee) • سرعة {draftConfig.trainers?.autoSpeedSeconds ?? 32} ثانية
+                        Marquee • {draftConfig.trainers?.autoSpeedSeconds ?? 32}s
                       </p>
                     </div>
                   );
                 }
 
-                if (sec.key === 'partners') {
+                if (secType === 'partners') {
                   return (
                     <div
-                      key="partners"
-                      onClick={() => setActiveArea('partners')}
+                      key={secKey}
+                      onClick={() => {
+                        setSelectedSectionId(secKey);
+                        setActiveArea('partners');
+                      }}
                       className={`cursor-pointer bg-gradient-to-b from-[#080F3A] to-[#0C1444] p-5 text-xs flex items-center justify-between gap-2 hover:ring-2 hover:ring-[#5E22DC] ${
                         activeArea === 'partners' ? 'ring-2 ring-[#5E22DC]' : ''
                       }`}
                     >
                       <div>
                         <h4 className="text-sm font-extrabold text-[#EDEDFD]">
-                          {(!Array.isArray(draftConfig.partners) && draftConfig.partners?.titleAr) || 'شركاؤنا'}
+                          {(!Array.isArray(draftConfig.partners) &&
+                            (contentLocale === 'en'
+                              ? draftConfig.partners?.titleEn || draftConfig.partners?.titleAr
+                              : draftConfig.partners?.titleAr)) ||
+                            (contentLocale === 'en' ? 'Success Partners' : 'شركاؤنا')}
                         </h4>
                       </div>
                       <span className="rounded-lg bg-[#5E22DC] px-2.5 py-1 text-[11px] font-bold text-white">
-                        {(!Array.isArray(draftConfig.partners) && draftConfig.partners?.ctaLabelAr) || 'انضم كشريك نجاح'}
+                        {(!Array.isArray(draftConfig.partners) &&
+                          (contentLocale === 'en'
+                            ? draftConfig.partners?.ctaLabelEn || draftConfig.partners?.ctaLabelAr
+                            : draftConfig.partners?.ctaLabelAr)) ||
+                          (contentLocale === 'en' ? 'Become a Partner' : 'انضم كشريك نجاح')}
                       </span>
                     </div>
                   );
                 }
 
-                if (sec.key === 'courses') {
+                if (secType === 'courses') {
                   const chosenIds: string[] = draftConfig.featuredCourseIds ?? [];
                   const previewCourses =
                     chosenIds.length > 0
@@ -1837,19 +1994,23 @@ export function AdminLiveSiteEditorPanel({
                       : availableCourses.slice(0, 3);
                   return (
                     <div
-                      key="courses"
-                      onClick={() => setActiveArea('courses')}
+                      key={secKey}
+                      onClick={() => {
+                        setSelectedSectionId(secKey);
+                        setActiveArea('courses');
+                      }}
                       className={`cursor-pointer bg-gradient-to-b from-[#080F3A] to-[#0C1444] p-5 space-y-3 hover:ring-2 hover:ring-[#5E22DC] ${
                         activeArea === 'courses' ? 'ring-2 ring-[#5E22DC]' : ''
                       }`}
                     >
                       <div className="flex items-center justify-between">
                         <h4 className="text-sm font-extrabold text-[#EDEDFD]">
-                          الكورسات والمسارات والدبلومات ({formatNumber(previewCourses.length)})
+                          {(contentLocale === 'en'
+                            ? draftConfig.courses?.titleEn || draftConfig.courses?.titleAr
+                            : draftConfig.courses?.titleAr) ||
+                            (contentLocale === 'en' ? 'Courses & Diplomas' : 'الكورسات والمسارات والدبلومات')}{' '}
+                          ({formatNumber(previewCourses.length)})
                         </h4>
-                        <span className="rounded-full bg-[#142660] px-2.5 py-0.5 text-[11px] font-bold text-[#D8CEFF]">
-                          انقر لتخصيص الكورسات
-                        </span>
                       </div>
                       <div className="grid gap-2.5 sm:grid-cols-2">
                         {previewCourses.slice(0, 4).map((c) => (
@@ -1857,9 +2018,11 @@ export function AdminLiveSiteEditorPanel({
                             key={c.id}
                             className="rounded-xl border border-white/15 bg-[#142660] p-3 text-xs space-y-1"
                           >
-                            <p className="font-extrabold text-[#EDEDFD] truncate">{c.titleAr}</p>
+                            <p className="font-extrabold text-[#EDEDFD] truncate">
+                              {contentLocale === 'en' ? c.titleEn || c.titleAr : c.titleAr}
+                            </p>
                             <p className="text-[11px] font-bold text-[#D8CEFF]">
-                              {c.isFree ? 'مجاني' : formatEgp(c.priceCents)}
+                              {c.isFree ? (contentLocale === 'en' ? 'Free' : 'مجاني') : formatEgp(c.priceCents)}
                             </p>
                           </div>
                         ))}
@@ -1868,7 +2031,7 @@ export function AdminLiveSiteEditorPanel({
                   );
                 }
 
-                if (sec.key === 'pricing') {
+                if (secType === 'pricing') {
                   const selectedIds: string[] =
                     draftConfig.pricing?.selectedPlanIds ?? [];
                   const activePlans = availablePlans.filter(
@@ -1879,18 +2042,26 @@ export function AdminLiveSiteEditorPanel({
                   );
                   return (
                     <div
-                      key="pricing"
-                      onClick={() => setActiveArea('pricing')}
+                      key={secKey}
+                      onClick={() => {
+                        setSelectedSectionId(secKey);
+                        setActiveArea('pricing');
+                      }}
                       className={`cursor-pointer bg-gradient-to-b from-[#0C1444] to-[#080F3A] p-5 space-y-3 hover:ring-2 hover:ring-[#5E22DC] ${
                         activeArea === 'pricing' ? 'ring-2 ring-[#5E22DC]' : ''
                       }`}
                     >
                       <div className="text-center space-y-1">
                         <h4 className="text-base font-extrabold text-[#EDEDFD]">
-                          {draftConfig.pricing?.titleAr || 'الباقات والأسعار'}
+                          {(contentLocale === 'en'
+                            ? draftConfig.pricing?.titleEn || draftConfig.pricing?.titleAr
+                            : draftConfig.pricing?.titleAr) ||
+                            (contentLocale === 'en' ? 'Plans & Pricing' : 'الباقات والأسعار')}
                         </h4>
                         <p className="text-xs text-[#C2C9EC]">
-                          {draftConfig.pricing?.subtitleAr}
+                          {contentLocale === 'en'
+                            ? draftConfig.pricing?.subtitleEn || draftConfig.pricing?.subtitleAr
+                            : draftConfig.pricing?.subtitleAr}
                         </p>
                       </div>
                       {activePlans.length === 0 ? (
@@ -1915,12 +2086,14 @@ export function AdminLiveSiteEditorPanel({
                               >
                                 <div className="flex items-center justify-between">
                                   <span className="font-extrabold">
-                                    {pl.nameAr}
+                                    {contentLocale === 'en' ? pl.nameEn || pl.nameAr : pl.nameAr}
                                   </span>
                                   {isFeat && (
                                     <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#3002A5]">
-                                      {draftConfig.pricing?.featuredBadgeAr ||
-                                        'الأكثر اختياراً'}
+                                      {(contentLocale === 'en'
+                                        ? draftConfig.pricing?.featuredBadgeEn ||
+                                          draftConfig.pricing?.featuredBadgeAr
+                                        : draftConfig.pricing?.featuredBadgeAr) || 'الأكثر اختياراً'}
                                     </span>
                                   )}
                                 </div>
@@ -1936,52 +2109,100 @@ export function AdminLiveSiteEditorPanel({
                   );
                 }
 
-                if (sec.key === 'faqs') {
+                if (secType === 'faq') {
                   return (
                     <div
-                      key="faqs"
-                      onClick={() => setActiveArea('faqs')}
+                      key={secKey}
+                      onClick={() => {
+                        setSelectedSectionId(secKey);
+                        setActiveArea('faqs');
+                      }}
                       className={`cursor-pointer bg-gradient-to-b from-[#080F3A] to-[#0C1444] p-5 space-y-2 hover:ring-2 hover:ring-[#5E22DC] ${
                         activeArea === 'faqs' ? 'ring-2 ring-[#5E22DC]' : ''
                       }`}
                     >
                       <h4 className="text-sm font-extrabold text-[#EDEDFD]">
-                        الأسئلة الشائعة ({formatNumber((draftConfig.faqs ?? []).length)})
+                        {(contentLocale === 'en'
+                          ? draftConfig.faq?.titleEn || draftConfig.faq?.titleAr
+                          : draftConfig.faq?.titleAr) ||
+                          (contentLocale === 'en' ? 'Frequently Asked Questions' : 'الأسئلة الشائعة')}{' '}
+                        ({formatNumber((draftConfig.faqs ?? []).length)})
                       </h4>
                       {(draftConfig.faqs ?? []).slice(0, 2).map((f: any, i: number) => (
                         <div
                           key={f.id || i}
                           className="rounded-xl border border-white/15 bg-[#142660] p-2.5 text-xs"
                         >
-                          <p className="font-bold text-[#EDEDFD]">{f.questionAr}</p>
-                          <p className="text-[11px] text-[#C2C9EC] truncate">{f.answerAr}</p>
+                          <p className="font-bold text-[#EDEDFD]">
+                            {contentLocale === 'en' ? f.questionEn || f.questionAr : f.questionAr}
+                          </p>
+                          <p className="text-[11px] text-[#C2C9EC] truncate">
+                            {contentLocale === 'en' ? f.answerEn || f.answerAr : f.answerAr}
+                          </p>
                         </div>
                       ))}
                     </div>
                   );
                 }
 
-                if (sec.key === 'contact') {
+                if (secType === 'contact') {
                   return (
                     <div
-                      key="contact"
-                      onClick={() => setActiveArea('contact')}
+                      key={secKey}
+                      onClick={() => {
+                        setSelectedSectionId(secKey);
+                        setActiveArea('contact');
+                      }}
                       className={`cursor-pointer bg-gradient-to-b from-[#0C1444] to-[#080F3A] p-5 text-xs space-y-1 hover:ring-2 hover:ring-[#5E22DC] ${
                         activeArea === 'contact' ? 'ring-2 ring-[#5E22DC]' : ''
                       }`}
                     >
                       <h4 className="text-sm font-extrabold text-[#EDEDFD]">
-                        التواصل المباشر
+                        {(contentLocale === 'en'
+                          ? draftConfig.contact?.titleEn || draftConfig.contact?.titleAr
+                          : draftConfig.contact?.titleAr) ||
+                          (contentLocale === 'en' ? 'Contact Us' : 'التواصل المباشر')}
                       </h4>
                       <p className="text-[#C2C9EC]">
                         {draftConfig.contact?.email} • {draftConfig.contact?.phone} •{' '}
-                        {draftConfig.contact?.addressAr}
+                        {contentLocale === 'en'
+                          ? draftConfig.contact?.addressEn || draftConfig.contact?.addressAr
+                          : draftConfig.contact?.addressAr}
                       </p>
                     </div>
                   );
                 }
 
-                return null;
+                // Custom Modular Sections Preview inside Admin Split Preview
+                const d = (sec.data || {}) as Record<string, any>;
+                const blockTitle =
+                  (contentLocale === 'en' ? d.titleEn || d.titleAr : d.titleAr) || secType;
+                const blockSub = contentLocale === 'en' ? d.subtitleEn || d.subtitleAr : d.subtitleAr;
+                return (
+                  <div
+                    key={secKey}
+                    onClick={() => {
+                      setSelectedSectionId(sec.id);
+                      setActiveArea('section_item');
+                    }}
+                    className={`cursor-pointer border-y border-white/10 bg-[#142660]/70 p-5 text-xs space-y-1.5 hover:ring-2 hover:ring-[#5E22DC] ${
+                      activeArea === 'section_item' && selectedSectionId === sec.id
+                        ? 'ring-2 ring-[#5E22DC]'
+                        : ''
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded bg-[#5E22DC] px-2 py-0.5 text-[10px] font-bold text-white">
+                        {secType}
+                      </span>
+                      <span className="text-[10px] text-[#9CA7D6]" dir="ltr">
+                        #{sec.id}
+                      </span>
+                    </div>
+                    <h4 className="text-sm font-extrabold text-white">{blockTitle}</h4>
+                    {blockSub && <p className="text-[#C2C9EC] line-clamp-2">{blockSub}</p>}
+                  </div>
+                );
               })}
 
               {/* Preview Footer */}
@@ -1992,9 +2213,17 @@ export function AdminLiveSiteEditorPanel({
                 }`}
               >
                 <p className="font-bold text-[#EDEDFD]">
-                  {draftConfig.footer?.taglineAr}
+                  {contentLocale === 'en'
+                    ? draftConfig.footer?.taglineEn || draftConfig.footer?.taglineAr
+                    : draftConfig.footer?.taglineAr}
                 </p>
-                <p className="text-[#C2C9EC]">{draftConfig.footer?.copyrightTextAr || draftConfig.footer?.copyrightAr}</p>
+                <p className="text-[#C2C9EC]">
+                  {contentLocale === 'en'
+                    ? draftConfig.footer?.copyrightEn ||
+                      draftConfig.footer?.copyrightTextAr ||
+                      draftConfig.footer?.copyrightAr
+                    : draftConfig.footer?.copyrightTextAr || draftConfig.footer?.copyrightAr}
+                </p>
               </div>
             </div>
           </Card>

@@ -10,9 +10,10 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react';
-import { apiFetch, formatDate } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { getVideoStatusMeta } from '@/lib/labels';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import { AlertBanner, Badge, Button, Card, SkeletonBlock } from '@/components/ui/primitives';
 
 function formatBytes(bytes: number): string {
@@ -29,6 +30,7 @@ function formatBytes(bytes: number): string {
  */
 export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: any }) {
   const { pushToast } = useAuth();
+  const { locale, isEn, formatNumber, formatDate, pick } = useI18n();
   const [videos, setVideos] = useState<any[]>([]);
   const [images, setImages] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,11 +48,14 @@ export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: an
       setVideos(Array.isArray(vids) ? vids : []);
       setImages(Array.isArray(imgs) ? imgs : []);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحميل مكتبة الوسائط', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Failed to load media library' : 'تعذر تحميل مكتبة الوسائط'),
+        'error',
+      );
     } finally {
       setLoading(false);
     }
-  }, [pushToast]);
+  }, [isEn, pushToast]);
 
   useEffect(() => {
     void loadMedia();
@@ -61,11 +66,14 @@ export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: an
       await apiFetch(`/admin/media/videos/${videoId}${force ? '?force=true' : ''}`, {
         method: 'DELETE',
       });
-      pushToast('تم حذف أصل الفيديو وملفاته من الخادم بنجاح', 'success');
+      pushToast(
+        isEn ? 'Video asset & files deleted from server' : 'تم حذف أصل الفيديو وملفاته من الخادم بنجاح',
+        'success',
+      );
       setConfirmVideoId(null);
       await loadMedia();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حذف الفيديو', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to delete video' : 'تعذر حذف الفيديو'), 'error');
     }
   };
 
@@ -74,10 +82,10 @@ export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: an
       await apiFetch(`/admin/media/images/${encodeURIComponent(filename)}`, {
         method: 'DELETE',
       });
-      pushToast('تم حذف ملف الصورة من الخادم', 'success');
+      pushToast(isEn ? 'Image file deleted from server' : 'تم حذف ملف الصورة من الخادم', 'success');
       await loadMedia();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حذف الصورة', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to delete image' : 'تعذر حذف الصورة'), 'error');
     }
   };
 
@@ -85,10 +93,15 @@ export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: an
     try {
       await navigator.clipboard.writeText(url);
       setCopiedUrl(url);
-      pushToast('تم نسخ رابط الصورة لاستخدامه في أي كورس أو مسار', 'success');
+      pushToast(
+        isEn
+          ? 'Image URL copied — paste into any course or path'
+          : 'تم نسخ رابط الصورة لاستخدامه في أي كورس أو مسار',
+        'success',
+      );
       setTimeout(() => setCopiedUrl(null), 2000);
     } catch {
-      pushToast('انسخ الرابط يدوياً من المعاينة', 'info');
+      pushToast(isEn ? 'Copy the URL manually from preview' : 'انسخ الرابط يدوياً من المعاينة', 'info');
     }
   };
 
@@ -105,34 +118,41 @@ export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: an
         <Card className="p-5 border-[#22307A]">
           <p className="text-xs text-[#A9B1E0] flex items-center gap-1.5">
             <HardDrive className="h-4 w-4 text-[#8CA2FF]" />
-            المساحة المتاحة على القرص
+            {isEn ? 'Available Disk Storage' : 'المساحة المتاحة على القرص'}
           </p>
           <p className="mt-2 text-2xl font-extrabold text-[#77E2B5]">
-            {disk?.freeBytes ? formatBytes(disk.freeBytes) : 'مستقرة'}
+            {disk?.freeBytes ? formatBytes(disk.freeBytes) : isEn ? 'Healthy' : 'مستقرة'}
           </p>
           {disk?.usedPercent !== undefined && (
-            <p className="text-xs text-[#A9B1E0] mt-1">مستخدم {disk.usedPercent}% من السعة</p>
+            <p className="text-xs text-[#A9B1E0] mt-1">
+              {isEn
+                ? `${formatNumber(disk.usedPercent)}% capacity used`
+                : `مستخدم ${formatNumber(disk.usedPercent)}% من السعة`}
+            </p>
           )}
         </Card>
         <Card className="p-5 border-[#22307A]">
           <p className="text-xs text-[#A9B1E0] flex items-center gap-1.5">
             <Film className="h-4 w-4 text-[#8CA2FF]" />
-            إجمالي الفيديوهات المرفوعة
+            {isEn ? 'Total Uploaded Videos' : 'إجمالي الفيديوهات المرفوعة'}
           </p>
-          <p className="mt-2 text-2xl font-extrabold text-[#EEF0FF]">{videos.length}</p>
+          <p className="mt-2 text-2xl font-extrabold text-[#EEF0FF]">{formatNumber(videos.length)}</p>
           <p className="text-xs text-[#A9B1E0] mt-1">
-            جاهز للبث: {videos.filter((v) => v.status === 'READY').length} • متعثر:{' '}
-            {videos.filter((v) => v.status === 'FAILED').length}
+            {isEn ? 'Ready:' : 'جاهز للبث:'}{' '}
+            {formatNumber(videos.filter((v) => v.status === 'READY').length)} •{' '}
+            {isEn ? 'Failed:' : 'متعثر:'}{' '}
+            {formatNumber(videos.filter((v) => v.status === 'FAILED').length)}
           </p>
         </Card>
         <Card className="p-5 border-[#22307A]">
           <p className="text-xs text-[#A9B1E0] flex items-center gap-1.5">
             <ImageIcon className="h-4 w-4 text-[#8CA2FF]" />
-            صور الأغلفة المخزنة محلياً
+            {isEn ? 'Locally Stored Cover Images' : 'صور الأغلفة المخزنة محلياً'}
           </p>
-          <p className="mt-2 text-2xl font-extrabold text-[#EEF0FF]">{images.length}</p>
+          <p className="mt-2 text-2xl font-extrabold text-[#EEF0FF]">{formatNumber(images.length)}</p>
           <p className="text-xs text-[#A9B1E0] mt-1">
-            غير مستخدمة: {images.filter((i) => !i.inUse).length}
+            {isEn ? 'Unused:' : 'غير مستخدمة:'}{' '}
+            {formatNumber(images.filter((i) => !i.inUse).length)}
           </p>
         </Card>
       </div>
@@ -143,15 +163,19 @@ export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: an
           <div>
             <h2 className="text-lg font-extrabold text-[#EEF0FF] flex items-center gap-2">
               <ImageIcon className="h-5 w-5 text-[#8CA2FF]" />
-              مكتبة الصور المرفوعة من الجهاز ({images.length})
+              {isEn
+                ? `Uploaded Image Library (${formatNumber(images.length)})`
+                : `مكتبة الصور المرفوعة من الجهاز (${formatNumber(images.length)})`}
             </h2>
             <p className="text-xs text-[#A9B1E0] mt-0.5">
-              استعرض الصور المرفوعة، انسخ روابطها، أو احذف الصور غير المرتبطة بأي كورس
+              {isEn
+                ? 'Browse uploaded cover assets, copy URLs, or remove unused files'
+                : 'استعرض الصور المرفوعة، انسخ روابطها، أو احذف الصور غير المرتبطة بأي كورس'}
             </p>
           </div>
           <Button variant="outline" size="sm" onClick={() => void loadMedia()}>
             <RefreshCw className="h-4 w-4" />
-            تحديث المكتبة
+            {isEn ? 'Refresh Library' : 'تحديث المكتبة'}
           </Button>
         </div>
 
@@ -163,7 +187,9 @@ export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: an
           </div>
         ) : images.length === 0 ? (
           <AlertBanner tone="info">
-            لا توجد صور مرفوعة من الجهاز حتى الآن. يمكنك الرفع مباشرة من لوحة تعديل أي كورس.
+            {isEn
+              ? 'No images uploaded yet. You can upload directly inside any course editor.'
+              : 'لا توجد صور مرفوعة من الجهاز حتى الآن. يمكنك الرفع مباشرة من لوحة تعديل أي كورس.'}
           </AlertBanner>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -183,11 +209,17 @@ export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: an
                       {img.filename}
                     </span>
                     <Badge tone={img.inUse ? 'success' : 'neutral'}>
-                      {img.inUse ? `مستخدم (${img.usedBy.length})` : 'غير مستخدم'}
+                      {img.inUse
+                        ? isEn
+                          ? `In Use (${formatNumber(img.usedBy.length)})`
+                          : `مستخدم (${formatNumber(img.usedBy.length)})`
+                        : isEn
+                          ? 'Unused'
+                          : 'غير مستخدم'}
                     </Badge>
                   </div>
                   <p className="text-[#A9B1E0] tabular-nums">
-                    الحجم: {formatBytes(img.sizeBytes)} •{' '}
+                    {isEn ? 'Size:' : 'الحجم:'} {formatBytes(img.sizeBytes)} •{' '}
                     {formatDate(img.uploadedAt)}
                   </p>
                   {img.inUse && (
@@ -206,7 +238,13 @@ export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: an
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
-                    {copiedUrl === img.url ? 'تم النسخ' : 'نسخ الرابط'}
+                    {copiedUrl === img.url
+                      ? isEn
+                        ? 'Copied'
+                        : 'تم النسخ'
+                      : isEn
+                        ? 'Copy URL'
+                        : 'نسخ الرابط'}
                   </Button>
                   {!img.inUse && (
                     <Button
@@ -215,7 +253,7 @@ export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: an
                       onClick={() => void handleDeleteImage(img.filename)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      حذف
+                      {isEn ? 'Delete' : 'حذف'}
                     </Button>
                   )}
                 </div>
@@ -231,32 +269,38 @@ export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: an
           <div>
             <h2 className="text-lg font-extrabold text-[#EEF0FF] flex items-center gap-2">
               <Film className="h-5 w-5 text-[#8CA2FF]" />
-              جميع ملفات الفيديو والأصول التعليمية ({filteredVideos.length})
+              {isEn
+                ? `All Video Assets (${formatNumber(filteredVideos.length)})`
+                : `جميع ملفات الفيديو والأصول التعليمية (${formatNumber(filteredVideos.length)})`}
             </h2>
             <p className="text-xs text-[#A9B1E0] mt-0.5">
-              إدارة الفيديوهات المرفوعة ومعالجة البث، وتنظيف الملفات المتعثرة أو غير المستخدمة
+              {isEn
+                ? 'Manage uploaded videos, HLS transcoding, and clean up failed or unlinked assets'
+                : 'إدارة الفيديوهات المرفوعة ومعالجة البث، وتنظيف الملفات المتعثرة أو غير المستخدمة'}
             </p>
           </div>
           <select
-            aria-label="تصفية الفيديوهات حسب الحالة"
+            aria-label={isEn ? 'Filter videos by status' : 'تصفية الفيديوهات حسب الحالة'}
             value={videoFilter}
             onChange={(e) => setVideoFilter(e.target.value)}
             className="min-h-[42px] rounded-xl border border-[#22307A] bg-[#0B1440] px-3 text-xs font-bold text-[#EEF0FF] focus:border-[#8CA2FF] focus:outline-none"
           >
-            <option value="ALL">جميع الحالات</option>
-            <option value="READY">جاهز للبث</option>
-            <option value="PROCESSING">قيد المعالجة</option>
-            <option value="UPLOADED">تم الرفع</option>
-            <option value="FAILED">متعثر / فشل</option>
+            <option value="ALL">{isEn ? 'All Statuses' : 'جميع الحالات'}</option>
+            <option value="READY">{isEn ? 'Ready for Stream' : 'جاهز للبث'}</option>
+            <option value="PROCESSING">{isEn ? 'Processing' : 'قيد المعالجة'}</option>
+            <option value="UPLOADED">{isEn ? 'Uploaded' : 'تم الرفع'}</option>
+            <option value="FAILED">{isEn ? 'Failed' : 'متعثر / فشل'}</option>
           </select>
         </div>
 
         {filteredVideos.length === 0 ? (
-          <p className="text-sm text-[#A9B1E0]">لا توجد فيديوهات مطابقة للتصفية الحالية.</p>
+          <p className="text-sm text-[#A9B1E0]">
+            {isEn ? 'No videos match the selected filter.' : 'لا توجد فيديوهات مطابقة للتصفية الحالية.'}
+          </p>
         ) : (
           <div className="space-y-3 text-xs">
             {filteredVideos.map((v) => {
-              const vMeta = getVideoStatusMeta(v.status);
+              const vMeta = getVideoStatusMeta(v.status, locale);
               const linkedTotal = (v._count?.lessons ?? 0) + (v._count?.introForCourse ?? 0);
               const confirming = confirmVideoId === v.id;
               return (
@@ -266,18 +310,28 @@ export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: an
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-extrabold text-sm text-[#EEF0FF]">{v.titleAr}</span>
+                      <span className="font-extrabold text-sm text-[#EEF0FF]">{pick(v, 'title').text}</span>
                       <Badge tone={vMeta.tone}>{vMeta.label}</Badge>
                       <Badge tone={linkedTotal > 0 ? 'info' : 'neutral'}>
-                        {linkedTotal > 0 ? `مرتبط بـ ${linkedTotal} موضع` : 'غير مرتبط'}
+                        {linkedTotal > 0
+                          ? isEn
+                            ? `Linked (${formatNumber(linkedTotal)})`
+                            : `مرتبط بـ ${formatNumber(linkedTotal)} موضع`
+                          : isEn
+                            ? 'Unlinked'
+                            : 'غير مرتبط'}
                       </Badge>
                     </div>
                     <p className="text-[#A9B1E0]">
-                      المدرب: {v.instructor?.fullName || 'غير محدد'} • الأصلي:{' '}
-                      {formatBytes(v.sourceSizeBytes)} • HLS: {formatBytes(v.hlsTotalBytes)}
+                      {isEn ? 'Instructor:' : 'المدرب:'}{' '}
+                      {v.instructor?.fullName || (isEn ? 'Unspecified' : 'غير محدد')} •{' '}
+                      {isEn ? 'Source:' : 'الأصلي:'} {formatBytes(v.sourceSizeBytes)} • HLS:{' '}
+                      {formatBytes(v.hlsTotalBytes)}
                     </p>
                     {v.processingError && (
-                      <p className="text-[#FF9CAA]">سبب التعثر: {v.processingError}</p>
+                      <p className="text-[#FF9CAA]">
+                        {isEn ? 'Failure reason:' : 'سبب التعثر:'} {v.processingError}
+                      </p>
                     )}
                   </div>
 
@@ -289,14 +343,20 @@ export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: an
                           size="sm"
                           onClick={() => void handleDeleteVideo(v.id, true)}
                         >
-                          {linkedTotal > 0 ? 'فك الارتباط والحذف نهائياً' : 'تأكيد الحذف نهائياً'}
+                          {linkedTotal > 0
+                            ? isEn
+                              ? 'Unlink & Delete Permanently'
+                              : 'فك الارتباط والحذف نهائياً'
+                            : isEn
+                              ? 'Confirm Permanent Delete'
+                              : 'تأكيد الحذف نهائياً'}
                         </Button>
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => setConfirmVideoId(null)}
                         >
-                          إلغاء
+                          {isEn ? 'Cancel' : 'إلغاء'}
                         </Button>
                       </>
                     ) : (
@@ -306,7 +366,7 @@ export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: an
                         onClick={() => setConfirmVideoId(v.id)}
                       >
                         <Trash2 className="h-3.5 w-3.5 text-[#FF9CAA]" />
-                        حذف من الخادم
+                        {isEn ? 'Delete from Server' : 'حذف من الخادم'}
                       </Button>
                     )}
                   </div>

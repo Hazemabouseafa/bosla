@@ -18,7 +18,7 @@ import {
   Users,
 } from 'lucide-react';
 import { slugifyTitle } from '@bosla/shared';
-import { apiFetch, formatDateTime, formatEgp } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv-export';
 import {
   COVER_IMAGE_PRESETS,
@@ -27,6 +27,7 @@ import {
   getPaymentStatusMeta,
 } from '@/lib/labels';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import { ImageUploadField } from '@/components/media/ImageUploadField';
 import {
   AlertBanner,
@@ -61,6 +62,7 @@ export function AdminOfflineEventsPanel({
   onReload: () => Promise<void>;
 }) {
   const { pushToast } = useAuth();
+  const { locale, isEn, pick, formatNumber, formatDate, formatEgp } = useI18n();
   const [search, setSearch] = useState('');
   const [editorMode, setEditorMode] = useState<'list' | 'form' | 'registrations'>('list');
   const [editingEvent, setEditingEvent] = useState<any | null>(null);
@@ -107,8 +109,11 @@ export function AdminOfflineEventsPanel({
     return events.filter(
       (ev) =>
         (ev.titleAr || '').toLowerCase().includes(q) ||
+        (ev.titleEn || '').toLowerCase().includes(q) ||
         (ev.cityAr || '').toLowerCase().includes(q) ||
+        (ev.cityEn || '').toLowerCase().includes(q) ||
         (ev.venueNameAr || '').toLowerCase().includes(q) ||
+        (ev.venueNameEn || '').toLowerCase().includes(q) ||
         (ev.slug || '').toLowerCase().includes(q),
     );
   }, [events, search]);
@@ -185,7 +190,7 @@ export function AdminOfflineEventsPanel({
     try {
       const priceNum = Number(priceEgp);
       if (Number.isNaN(priceNum) || priceNum < 0) {
-        throw new Error('أدخل سعراً صحيحاً بالجنيه المصري');
+        throw new Error(isEn ? 'Enter a valid price in EGP' : 'أدخل سعراً صحيحاً بالجنيه المصري');
       }
       const compareNum = compareAtEgp.trim() ? Number(compareAtEgp) : null;
       const safeSlug =
@@ -223,19 +228,29 @@ export function AdminOfflineEventsPanel({
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
-        pushToast('تم تحديث بيانات وسعر الفعالية الأوفلاين بنجاح', 'success');
+        pushToast(
+          isEn
+            ? 'Offline event details and price updated successfully'
+            : 'تم تحديث بيانات وسعر الفعالية الأوفلاين بنجاح',
+          'success',
+        );
       } else {
         await apiFetch('/admin/events', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        pushToast('تم إنشاء الفعالية الأوفلاين وتفعيل سعرها المستقل والحجز الإلكتروني!', 'success');
+        pushToast(
+          isEn
+            ? 'Offline event created with independent pricing and online booking enabled!'
+            : 'تم إنشاء الفعالية الأوفلاين وتفعيل سعرها المستقل والحجز الإلكتروني!',
+          'success',
+        );
       }
       setEditorMode('list');
       setEditingEvent(null);
       await onReload();
     } catch (err: any) {
-      setError(err?.message || 'تعذر حفظ الفعالية');
+      setError(err?.message || (isEn ? 'Unable to save event' : 'تعذر حفظ الفعالية'));
     } finally {
       setBusy(false);
     }
@@ -247,10 +262,10 @@ export function AdminOfflineEventsPanel({
         method: 'POST',
         body: JSON.stringify({ status: nextStatus }),
       });
-      pushToast('تم تحديث حالة الفعالية بنجاح', 'success');
+      pushToast(isEn ? 'Event status updated successfully' : 'تم تحديث حالة الفعالية بنجاح', 'success');
       await onReload();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث الحالة', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to update status' : 'تعذر تحديث الحالة'), 'error');
     }
   };
 
@@ -258,10 +273,10 @@ export function AdminOfflineEventsPanel({
     try {
       await apiFetch(`/admin/events/${eventId}`, { method: 'DELETE' });
       setConfirmDeleteId(null);
-      pushToast('تم حذف الفعالية بنجاح', 'success');
+      pushToast(isEn ? 'Event deleted successfully' : 'تم حذف الفعالية بنجاح', 'success');
       await onReload();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حذف الفعالية', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to delete event' : 'تعذر حذف الفعالية'), 'error');
     }
   };
 
@@ -275,7 +290,7 @@ export function AdminOfflineEventsPanel({
       );
       setRegistrations(res.registrations ?? []);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحميل سجل الحجوزات', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to load registrations list' : 'تعذر تحميل سجل الحجوزات'), 'error');
     } finally {
       setLoadingRoster(false);
     }
@@ -287,11 +302,11 @@ export function AdminOfflineEventsPanel({
         method: 'PATCH',
         body: JSON.stringify({ status: nextStatus }),
       });
-      pushToast('تم تحديث حالة التذكرة بنجاح', 'success');
+      pushToast(isEn ? 'Ticket status updated successfully' : 'تم تحديث حالة التذكرة بنجاح', 'success');
       if (rosterEvent) await openRoster(rosterEvent);
       await onReload();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث حالة الحجز', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to update booking status' : 'تعذر تحديث حالة الحجز'), 'error');
     }
   };
 
@@ -300,17 +315,25 @@ export function AdminOfflineEventsPanel({
       <Card className="p-6 space-y-6 border-[#8CA2FF]/45">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#22307A] pb-4">
           <div>
-            <Badge tone="purple">إدارة حصرية لمدير المنصة</Badge>
+            <Badge tone="purple">{isEn ? 'Platform Admin Exclusive' : 'إدارة حصرية لمدير المنصة'}</Badge>
             <h2 className="mt-1.5 text-xl font-extrabold text-[#EEF0FF]">
-              {editingEvent ? `تعديل الفعالية: ${editingEvent.titleAr}` : 'إنشاء فعالية / كورس أوفلاين جديد'}
+              {editingEvent
+                ? isEn
+                  ? `Edit Event: ${pick(editingEvent, 'title', editingEvent.titleAr).text}`
+                  : `تعديل الفعالية: ${editingEvent.titleAr}`
+                : isEn
+                  ? 'Create New Offline Event / Course'
+                  : 'إنشاء فعالية / كورس أوفلاين جديد'}
             </h2>
             <p className="text-xs sm:text-sm text-[#A9B1E0]">
-              يتم تسعير الفعالية بشكل مستقل ويُتاح السداد إلكترونياً عبر البطاقة أو المحفظة.
+              {isEn
+                ? 'The event is priced independently with online payment available via card or wallet.'
+                : 'يتم تسعير الفعالية بشكل مستقل ويُتاح السداد إلكترونياً عبر البطاقة أو المحفظة.'}
             </p>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={() => setEditorMode('list')}>
             <ArrowRight className="h-4 w-4" />
-            العودة لقائمة الفعاليات
+            {isEn ? 'Back to Events List' : 'العودة لقائمة الفعاليات'}
           </Button>
         </div>
 
@@ -318,7 +341,7 @@ export function AdminOfflineEventsPanel({
           {error && <AlertBanner tone="danger">{error}</AlertBanner>}
 
           <div className="grid gap-4 md:grid-cols-2">
-            <Field id="ev-title" label="عنوان الفعالية / الكورس الأوفلاين" required>
+            <Field id="ev-title" label={isEn ? 'Offline Event / Course Title' : 'عنوان الفعالية / الكورس الأوفلاين'} required>
               <input
                 id="ev-title"
                 className={inputClassName}
@@ -331,11 +354,11 @@ export function AdminOfflineEventsPanel({
                     setSlug(slugifyTitle(val));
                   }
                 }}
-                placeholder="مثال: معسكر إدارة عنابر التسمين — القاهرة"
+                placeholder={isEn ? 'e.g., Broiler House Management Bootcamp — Cairo' : 'مثال: معسكر إدارة عنابر التسمين — القاهرة'}
               />
             </Field>
 
-            <Field id="ev-slug" label="الرابط المختصر (Slug بالإنجليزية)" required>
+            <Field id="ev-slug" label={isEn ? 'URL Slug (English)' : 'الرابط المختصر (Slug بالإنجليزية)'} required>
               <input
                 id="ev-slug"
                 dir="ltr"
@@ -352,29 +375,29 @@ export function AdminOfflineEventsPanel({
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
-            <Field id="ev-subtitle" label="عنوان فرعي مختصر (اختياري)">
+            <Field id="ev-subtitle" label={isEn ? 'Short Subtitle (optional)' : 'عنوان فرعي مختصر (اختياري)'}>
               <input
                 id="ev-subtitle"
                 className={inputClassName}
                 value={subtitleAr}
                 onChange={(e) => setSubtitleAr(e.target.value)}
-                placeholder="ورشة تطبيقية داخل المزرعة + شهادة حضور معتمدة"
+                placeholder={isEn ? 'Hands-on farm workshop + accredited attendance certificate' : 'ورشة تطبيقية داخل المزرعة + شهادة حضور معتمدة'}
               />
             </Field>
 
-            <Field id="ev-category" label="نوع الفعالية">
+            <Field id="ev-category" label={isEn ? 'Event Category' : 'نوع الفعالية'}>
               <input
                 id="ev-category"
                 className={inputClassName}
                 value={categoryLabelAr}
                 onChange={(e) => setCategoryLabelAr(e.target.value)}
-                placeholder="تدريب ميداني / ورشة معملية / ملتقى"
+                placeholder={isEn ? 'Field Training / Lab Workshop / Forum' : 'تدريب ميداني / ورشة معملية / ملتقى'}
               />
             </Field>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field id="ev-price-egp" label="سعر التذكرة المستقل (بالجنيه المصري)" required>
+            <Field id="ev-price-egp" label={isEn ? 'Standalone Ticket Price (EGP)' : 'سعر التذكرة المستقل (بالجنيه المصري)'} required>
               <input
                 id="ev-price-egp"
                 dir="ltr"
@@ -387,7 +410,7 @@ export function AdminOfflineEventsPanel({
               />
             </Field>
 
-            <Field id="ev-compare-egp" label="السعر قبل الخصم (اختياري)">
+            <Field id="ev-compare-egp" label={isEn ? 'Compare-at Price (optional)' : 'السعر قبل الخصم (اختياري)'}>
               <input
                 id="ev-compare-egp"
                 dir="ltr"
@@ -396,11 +419,11 @@ export function AdminOfflineEventsPanel({
                 className={inputClassName}
                 value={compareAtEgp}
                 onChange={(e) => setCompareAtEgp(e.target.value)}
-                placeholder="مثال: 1500"
+                placeholder={isEn ? 'e.g., 1500' : 'مثال: 1500'}
               />
             </Field>
 
-            <Field id="ev-capacity" label="السعة الاستيعابية (عدد المقاعد)" required>
+            <Field id="ev-capacity" label={isEn ? 'Seat Capacity' : 'السعة الاستيعابية (عدد المقاعد)'} required>
               <input
                 id="ev-capacity"
                 dir="ltr"
@@ -415,42 +438,42 @@ export function AdminOfflineEventsPanel({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field id="ev-city" label="المدينة / المحافظة" required>
+            <Field id="ev-city" label={isEn ? 'City / Governorate' : 'المدينة / المحافظة'} required>
               <input
                 id="ev-city"
                 className={inputClassName}
                 required
                 value={cityAr}
                 onChange={(e) => setCityAr(e.target.value)}
-                placeholder="القاهرة / الجيزة / الإسكندرية"
+                placeholder={isEn ? 'Cairo / Giza / Alexandria' : 'القاهرة / الجيزة / الإسكندرية'}
               />
             </Field>
 
-            <Field id="ev-venue" label="اسم المكان / القاعة / المزرعة" required>
+            <Field id="ev-venue" label={isEn ? 'Venue / Hall / Farm Name' : 'اسم المكان / القاعة / المزرعة'} required>
               <input
                 id="ev-venue"
                 className={inputClassName}
                 required
                 value={venueNameAr}
                 onChange={(e) => setVenueNameAr(e.target.value)}
-                placeholder="فندق تريومف / مزرعة العاشر"
+                placeholder={isEn ? 'Triumph Hotel / 10th of Ramadan Farm' : 'فندق تريومف / مزرعة العاشر'}
               />
             </Field>
 
-            <Field id="ev-address" label="العنوان التفصيلي" required>
+            <Field id="ev-address" label={isEn ? 'Detailed Address' : 'العنوان التفصيلي'} required>
               <input
                 id="ev-address"
                 className={inputClassName}
                 required
                 value={venueAddressAr}
                 onChange={(e) => setVenueAddressAr(e.target.value)}
-                placeholder="شارع ... متفرع من ..."
+                placeholder={isEn ? 'Street ..., off ...' : 'شارع ... متفرع من ...'}
               />
             </Field>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field id="ev-starts-at" label="تاريخ ووقت البدء" required>
+            <Field id="ev-starts-at" label={isEn ? 'Start Date & Time' : 'تاريخ ووقت البدء'} required>
               <input
                 id="ev-starts-at"
                 dir="ltr"
@@ -462,7 +485,7 @@ export function AdminOfflineEventsPanel({
               />
             </Field>
 
-            <Field id="ev-ends-at" label="وقت الانتهاء (اختياري)">
+            <Field id="ev-ends-at" label={isEn ? 'End Date & Time (optional)' : 'وقت الانتهاء (اختياري)'}>
               <input
                 id="ev-ends-at"
                 dir="ltr"
@@ -473,40 +496,40 @@ export function AdminOfflineEventsPanel({
               />
             </Field>
 
-            <Field id="ev-status" label="حالة النشر والحجز">
+            <Field id="ev-status" label={isEn ? 'Publishing & Booking Status' : 'حالة النشر والحجز'}>
               <select
                 id="ev-status"
                 className={inputClassName}
                 value={status}
                 onChange={(e) => setStatus(e.target.value as any)}
               >
-                <option value="PUBLISHED">منشورة ومتاحة للحجز الإلكتروني</option>
-                <option value="DRAFT">مسودة إدارية (مخفية)</option>
-                <option value="COMPLETED">منتهية</option>
-                <option value="CANCELLED">ملغاة</option>
+                <option value="PUBLISHED">{isEn ? 'Published & Open for Online Booking' : 'منشورة ومتاحة للحجز الإلكتروني'}</option>
+                <option value="DRAFT">{isEn ? 'Admin Draft (Hidden)' : 'مسودة إدارية (مخفية)'}</option>
+                <option value="COMPLETED">{isEn ? 'Completed' : 'منتهية'}</option>
+                <option value="CANCELLED">{isEn ? 'Cancelled' : 'ملغاة'}</option>
               </select>
             </Field>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field id="ev-speaker" label="اسم المحاضر الرئيسي">
+            <Field id="ev-speaker" label={isEn ? 'Lead Speaker Name' : 'اسم المحاضر الرئيسي'}>
               <input
                 id="ev-speaker"
                 className={inputClassName}
                 value={speakerNameAr}
                 onChange={(e) => setSpeakerNameAr(e.target.value)}
-                placeholder="مثال: د. أحمد فوزي الشرقاوي"
+                placeholder={isEn ? 'e.g., Dr. Ahmed Fawzy El-Sharkawy' : 'مثال: د. أحمد فوزي الشرقاوي'}
               />
             </Field>
 
-            <Field id="ev-instructor-id" label="ربط بملف مدرب مسجل (اختياري)">
+            <Field id="ev-instructor-id" label={isEn ? 'Link Registered Instructor Profile (optional)' : 'ربط بملف مدرب مسجل (اختياري)'}>
               <select
                 id="ev-instructor-id"
                 className={inputClassName}
                 value={instructorId}
                 onChange={(e) => setInstructorId(e.target.value)}
               >
-                <option value="">— بدون ربط —</option>
+                <option value="">{isEn ? '— Unlinked —' : '— بدون ربط —'}</option>
                 {instructors.map((inst) => (
                   <option key={inst.id} value={inst.id}>
                     {inst.fullName}
@@ -515,7 +538,7 @@ export function AdminOfflineEventsPanel({
               </select>
             </Field>
 
-            <Field id="ev-map-url" label="رابط خرائط Google (اختياري)">
+            <Field id="ev-map-url" label={isEn ? 'Google Maps Link (optional)' : 'رابط خرائط Google (اختياري)'}>
               <input
                 id="ev-map-url"
                 dir="ltr"
@@ -528,7 +551,7 @@ export function AdminOfflineEventsPanel({
             </Field>
           </div>
 
-          <Field id="ev-description" label="الوصف الكامل والبرنامج التدريبي" required>
+          <Field id="ev-description" label={isEn ? 'Full Description & Training Agenda' : 'الوصف الكامل والبرنامج التدريبي'} required>
             <textarea
               id="ev-description"
               rows={4}
@@ -536,41 +559,55 @@ export function AdminOfflineEventsPanel({
               required
               value={descriptionAr}
               onChange={(e) => setDescriptionAr(e.target.value)}
-              placeholder="اشرح تفاصيل اليوم التدريبي الأوفلاين والفئة المستهدفة وما يشمله السعر..."
+              placeholder={
+                isEn
+                  ? 'Describe the offline training day, target audience, and what the ticket covers...'
+                  : 'اشرح تفاصيل اليوم التدريبي الأوفلاين والفئة المستهدفة وما يشمله السعر...'
+              }
             />
           </Field>
 
-          <Field id="ev-highlights" label="محاور التطبيق العملي (نقطة واحدة في كل سطر)">
+          <Field id="ev-highlights" label={isEn ? 'Hands-on Highlights (one point per line)' : 'محاور التطبيق العملي (نقطة واحدة في كل سطر)'}>
             <textarea
               id="ev-highlights"
               rows={3}
               className={textareaClassName}
               value={highlightsText}
               onChange={(e) => setHighlightsText(e.target.value)}
-              placeholder="تطبيق عملي على أجهزة قياس جودة الهواء\nملفات تشغيل متكاملة وشهادة حضور"
+              placeholder={
+                isEn
+                  ? 'Hands-on practice with air quality meters\nComplete SOP templates & attendance certificate'
+                  : 'تطبيق عملي على أجهزة قياس جودة الهواء\nملفات تشغيل متكاملة وشهادة حضور'
+              }
             />
           </Field>
 
           <ImageUploadField
             inputId="ev-image-file"
             urlInputId="ev-thumb"
-            label="صورة غلاف الفعالية الأوفلاين (رفع مباشر من جهازك)"
+            label={isEn ? 'Offline Event Cover Image (direct upload from device)' : 'صورة غلاف الفعالية الأوفلاين (رفع مباشر من جهازك)'}
             value={thumbnailUrl}
             onChange={setThumbnailUrl}
-            presets={COVER_IMAGE_PRESETS}
+            presets={COVER_IMAGE_PRESETS.map((p) => ({ ...p, label: isEn ? p.labelEn : p.label }))}
           />
 
           <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#22307A] pt-4">
             <Button type="button" variant="outline" onClick={() => setEditorMode('list')}>
-              إلغاء
+              {isEn ? 'Cancel' : 'إلغاء'}
             </Button>
             <Button type="submit" variant="primary" disabled={busy}>
               <CheckCircle2 className="h-4 w-4" />
               {busy
-                ? 'جاري الحفظ...'
+                ? isEn
+                  ? 'Saving...'
+                  : 'جاري الحفظ...'
                 : editingEvent
-                  ? 'حفظ تعديلات الفعالية'
-                  : 'إنشاء وتفعيل الحجز الإلكتروني'}
+                  ? isEn
+                    ? 'Save Event Changes'
+                    : 'حفظ تعديلات الفعالية'
+                  : isEn
+                    ? 'Create & Enable Online Booking'
+                    : 'إنشاء وتفعيل الحجز الإلكتروني'}
             </Button>
           </div>
         </form>
@@ -583,13 +620,16 @@ export function AdminOfflineEventsPanel({
       <Card className="p-6 space-y-5 border-[#8CA2FF]/45">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#22307A] pb-4">
           <div>
-            <Badge tone="info">سجل التذاكر والحضور</Badge>
+            <Badge tone="info">{isEn ? 'Tickets & Attendance Roster' : 'سجل التذاكر والحضور'}</Badge>
             <h2 className="mt-1.5 text-xl font-extrabold text-[#EEF0FF]">
-              المسجلون في: {rosterEvent.titleAr}
+              {isEn
+                ? `Registrations for: ${pick(rosterEvent, 'title', rosterEvent.titleAr).text}`
+                : `المسجلون في: ${rosterEvent.titleAr}`}
             </h2>
             <p className="text-xs sm:text-sm text-[#A9B1E0]">
-              السعر: {formatEgp(rosterEvent.priceCents)} • المقاعد المؤكدة:{' '}
-              {rosterEvent.seatsBooked} من {rosterEvent.capacity}
+              {isEn ? 'Price:' : 'السعر:'} {formatEgp(rosterEvent.priceCents)} •{' '}
+              {isEn ? 'Confirmed Seats:' : 'المقاعد المؤكدة:'}{' '}
+              {formatNumber(rosterEvent.seatsBooked)} {isEn ? 'of' : 'من'} {formatNumber(rosterEvent.capacity)}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -600,7 +640,17 @@ export function AdminOfflineEventsPanel({
               onClick={() =>
                 downloadCsv(
                   `bosla-event-${rosterEvent.slug}-attendees`,
-                  ['كود التذكرة', 'الاسم', 'الهاتف', 'المقاعد', 'المبلغ (ج.م)', 'حالة الحجز', 'مرجع الدفع'],
+                  isEn
+                    ? [
+                        'Ticket Code',
+                        'Attendee Name',
+                        'Phone',
+                        'Seats',
+                        'Amount (EGP)',
+                        'Booking Status',
+                        'Payment Reference',
+                      ]
+                    : ['كود التذكرة', 'الاسم', 'الهاتف', 'المقاعد', 'المبلغ (ج.م)', 'حالة الحجز', 'مرجع الدفع'],
                   registrations.map((r) => [
                     r.ticketCode,
                     r.attendeeNameAr,
@@ -614,27 +664,29 @@ export function AdminOfflineEventsPanel({
               }
             >
               <Download className="h-4 w-4" />
-              تصدير المشاركين CSV
+              {isEn ? 'Export Attendees CSV' : 'تصدير المشاركين CSV'}
             </Button>
             <Button type="button" variant="outline" size="sm" onClick={() => setEditorMode('list')}>
               <ArrowRight className="h-4 w-4" />
-              العودة للفعاليات
+              {isEn ? 'Back to Events' : 'العودة للفعاليات'}
             </Button>
           </div>
         </div>
 
         {loadingRoster ? (
-          <p className="py-8 text-center text-sm text-[#A9B1E0]">جاري تحميل قائمة الحجوزات...</p>
+          <p className="py-8 text-center text-sm text-[#A9B1E0]">
+            {isEn ? 'Loading registrations list...' : 'جاري تحميل قائمة الحجوزات...'}
+          </p>
         ) : registrations.length === 0 ? (
           <p className="py-8 text-center text-sm text-[#A9B1E0]">
-            لا توجد حجوزات مسجلة لهذه الفعالية بعد.
+            {isEn ? 'No registrations recorded for this event yet.' : 'لا توجد حجوزات مسجلة لهذه الفعالية بعد.'}
           </p>
         ) : (
           <div className="space-y-3">
             {registrations.map((reg) => {
-              const rMeta = getEventRegistrationStatusMeta(reg.status);
+              const rMeta = getEventRegistrationStatusMeta(reg.status, locale);
               const pMeta = reg.paymentTransaction
-                ? getPaymentStatusMeta(reg.paymentTransaction.status)
+                ? getPaymentStatusMeta(reg.paymentTransaction.status, locale)
                 : null;
               return (
                 <div
@@ -649,16 +701,20 @@ export function AdminOfflineEventsPanel({
                       <span className="font-bold text-[#EEF0FF]">{reg.attendeeNameAr}</span>
                       <Badge tone={rMeta.tone} className="bosla-admin-pill-nowrap">{rMeta.label}</Badge>
                       {pMeta && (
-                        <Badge tone={pMeta.tone} className="bosla-admin-pill-nowrap">السداد: {pMeta.label}</Badge>
+                        <Badge tone={pMeta.tone} className="bosla-admin-pill-nowrap">
+                          {isEn ? `Payment: ${pMeta.label}` : `السداد: ${pMeta.label}`}
+                        </Badge>
                       )}
                     </div>
                     <p className="text-xs text-[#A9B1E0]">
                       <span dir="ltr">{reg.attendeePhoneE164 || reg.user?.phoneE164 || '—'}</span> •{' '}
-                      {reg.seatsCount} مقعد • الإجمالي: {formatEgp(reg.amountCents)}
+                      {formatNumber(reg.seatsCount)}{' '}
+                      {isEn ? (reg.seatsCount === 1 ? 'seat' : 'seats') : 'مقعد'} •{' '}
+                      {isEn ? 'Total:' : 'الإجمالي:'} {formatEgp(reg.amountCents)}
                       {reg.paymentTransaction?.merchantOrderId && (
                         <>
                           {' '}
-                          • الطلب: <code dir="ltr">{reg.paymentTransaction.merchantOrderId}</code>
+                          • {isEn ? 'Order:' : 'الطلب:'} <code dir="ltr">{reg.paymentTransaction.merchantOrderId}</code>
                         </>
                       )}
                     </p>
@@ -672,7 +728,7 @@ export function AdminOfflineEventsPanel({
                         size="sm"
                         onClick={() => void handleRegistrationStatus(reg.id, 'ATTENDED')}
                       >
-                        تسجيل حضور
+                        {isEn ? 'Mark Attended' : 'تسجيل حضور'}
                       </Button>
                     )}
                     {reg.status !== 'CANCELLED' && (
@@ -682,7 +738,7 @@ export function AdminOfflineEventsPanel({
                         size="sm"
                         onClick={() => void handleRegistrationStatus(reg.id, 'CANCELLED')}
                       >
-                        إلغاء الحجز
+                        {isEn ? 'Cancel Booking' : 'إلغاء الحجز'}
                       </Button>
                     )}
                   </div>
@@ -700,15 +756,19 @@ export function AdminOfflineEventsPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-extrabold text-[#EEF0FF]">
-            الفعاليات والكورسات الأوفلاين ({events.length})
+            {isEn
+              ? `Offline Events & Courses (${formatNumber(events.length)})`
+              : `الفعاليات والكورسات الأوفلاين (${events.length})`}
           </h2>
           <p className="text-sm text-[#A9B1E0] mt-0.5">
-            صلاحية الإنشاء والتسعير وإدارة المقاعد مخصصة لمدير المنصة فقط، مع السداد الإلكتروني.
+            {isEn
+              ? 'Creating, pricing, and seat management are restricted to Platform Admins with online checkout.'
+              : 'صلاحية الإنشاء والتسعير وإدارة المقاعد مخصصة لمدير المنصة فقط، مع السداد الإلكتروني.'}
           </p>
         </div>
         <Button type="button" variant="primary" size="sm" onClick={openCreateForm}>
           <Plus className="h-4 w-4" />
-          إضافة فعالية أو كورس أوفلاين
+          {isEn ? 'Add Offline Event or Course' : 'إضافة فعالية أو كورس أوفلاين'}
         </Button>
       </div>
 
@@ -719,8 +779,10 @@ export function AdminOfflineEventsPanel({
             <Calendar className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-xs font-bold text-[#A9B1E0]">الفعاليات المنشورة للحجز</p>
-            <p className="text-xl font-extrabold text-[#EEF0FF]">{publishedCount}</p>
+            <p className="text-xs font-bold text-[#A9B1E0]">
+              {isEn ? 'Published Events for Booking' : 'الفعاليات المنشورة للحجز'}
+            </p>
+            <p className="text-xl font-extrabold text-[#EEF0FF]">{formatNumber(publishedCount)}</p>
           </div>
         </Card>
         <Card className="p-4 flex items-center gap-3">
@@ -728,8 +790,10 @@ export function AdminOfflineEventsPanel({
             <Ticket className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-xs font-bold text-[#A9B1E0]">المقاعد المحجوزة والمؤكدة</p>
-            <p className="text-xl font-extrabold text-[#EEF0FF]">{totalBooked}</p>
+            <p className="text-xs font-bold text-[#A9B1E0]">
+              {isEn ? 'Booked & Confirmed Seats' : 'المقاعد المحجوزة والمؤكدة'}
+            </p>
+            <p className="text-xl font-extrabold text-[#EEF0FF]">{formatNumber(totalBooked)}</p>
           </div>
         </Card>
         <Card className="p-4 flex items-center gap-3">
@@ -737,7 +801,9 @@ export function AdminOfflineEventsPanel({
             <CreditCard className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-xs font-bold text-[#A9B1E0]">إيرادات الفعاليات الإلكترونية</p>
+            <p className="text-xs font-bold text-[#A9B1E0]">
+              {isEn ? 'Online Event Revenue' : 'إيرادات الفعاليات الإلكترونية'}
+            </p>
             <p className="text-xl font-extrabold text-[#77E2B5]">{formatEgp(totalEventRevenueCents)}</p>
           </div>
         </Card>
@@ -745,7 +811,7 @@ export function AdminOfflineEventsPanel({
 
       <div className="relative max-w-md">
         <label htmlFor="admin-events-search" className="visually-hidden">
-          ابحث في الفعاليات الأوفلاين
+          {isEn ? 'Search offline events' : 'ابحث في الفعاليات الأوفلاين'}
         </label>
         <input
           id="admin-events-search"
@@ -753,44 +819,52 @@ export function AdminOfflineEventsPanel({
           className={`${inputClassName} ps-9`}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="ابحث بعنوان الفعالية أو المدينة أو المكان..."
+          placeholder={isEn ? 'Search by event title, city, or venue...' : 'ابحث بعنوان الفعالية أو المدينة أو المكان...'}
         />
         <Search className="pointer-events-none absolute start-3 top-3 h-4 w-4 text-[#A9B1E0]" />
       </div>
 
       {filteredEvents.length === 0 ? (
         <Card className="p-8 text-center space-y-3">
-          <p className="text-base font-extrabold text-[#EEF0FF]">لا توجد فعاليات أوفلاين حالياً</p>
+          <p className="text-base font-extrabold text-[#EEF0FF]">
+            {isEn ? 'No offline events available right now' : 'لا توجد فعاليات أوفلاين حالياً'}
+          </p>
           <p className="text-sm text-[#A9B1E0]">
-            ابدأ بإنشاء أول ورشة أو معسكر أوفلاين مع تحديد السعر المستقل وتفعيل الحجز والدفع الإلكتروني.
+            {isEn
+              ? 'Start by creating your first offline workshop or bootcamp with standalone pricing and online booking.'
+              : 'ابدأ بإنشاء أول ورشة أو معسكر أوفلاين مع تحديد السعر المستقل وتفعيل الحجز والدفع الإلكتروني.'}
           </p>
           <div className="flex justify-center">
             <Button type="button" variant="primary" onClick={openCreateForm}>
               <Plus className="h-4 w-4" />
-              إضافة أول فعالية أوفلاين
+              {isEn ? 'Add First Offline Event' : 'إضافة أول فعالية أوفلاين'}
             </Button>
           </div>
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {filteredEvents.map((ev) => {
-            const st = getOfflineEventStatusMeta(ev.status);
+            const st = getOfflineEventStatusMeta(ev.status, locale);
+            const evTitle = isEn ? pick(ev, 'title', ev.titleAr).text : ev.titleAr;
+            const evCategory = isEn ? pick(ev, 'categoryLabel', ev.categoryLabelAr).text : ev.categoryLabelAr;
+            const evCity = isEn ? pick(ev, 'city', ev.cityAr).text : ev.cityAr;
+            const evVenue = isEn ? pick(ev, 'venueName', ev.venueNameAr).text : ev.venueNameAr;
             return (
               <Card key={ev.id} className="p-5 space-y-4 bosla-card-hover">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
                     <img
                       src={ev.thumbnailUrl || '/images/brand/course-farm-management.webp'}
-                      alt={ev.titleAr}
+                      alt={evTitle}
                       className="h-16 w-24 shrink-0 rounded-xl object-cover border border-[#22307A] bg-[#0B1440]"
                     />
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge tone={st.tone}>{st.label}</Badge>
-                        <Badge tone="purple">{ev.categoryLabelAr}</Badge>
+                        <Badge tone="purple">{evCategory}</Badge>
                       </div>
                       <h3 className="text-base font-extrabold text-[#EEF0FF] line-clamp-2">
-                        {ev.titleAr}
+                        {evTitle}
                       </h3>
                     </div>
                   </div>
@@ -798,27 +872,27 @@ export function AdminOfflineEventsPanel({
 
                 <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-xs">
                   <div>
-                    <p className="text-[#A9B1E0]">السعر المستقل</p>
+                    <p className="text-[#A9B1E0]">{isEn ? 'Standalone Price' : 'السعر المستقل'}</p>
                     <p className="font-extrabold text-[#F5B94A] text-sm mt-0.5">
-                      {ev.priceCents === 0 ? 'مجاناً' : formatEgp(ev.priceCents)}
+                      {ev.priceCents === 0 ? (isEn ? 'Free' : 'مجاناً') : formatEgp(ev.priceCents)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[#A9B1E0]">المقاعد المحجوزة</p>
+                    <p className="text-[#A9B1E0]">{isEn ? 'Booked Seats' : 'المقاعد المحجوزة'}</p>
                     <p className="font-extrabold text-[#8CA2FF] text-sm mt-0.5">
-                      {ev.seatsBooked} / {ev.capacity}
+                      {formatNumber(ev.seatsBooked)} / {formatNumber(ev.capacity)}
                     </p>
                   </div>
                   <div className="col-span-2 flex items-center gap-1.5 text-[#A9B1E0]">
                     <MapPin className="h-3.5 w-3.5 text-[#8CA2FF]" />
                     <span>
-                      {ev.cityAr} — {ev.venueNameAr}
+                      {evCity} — {evVenue}
                     </span>
                   </div>
                   <div className="col-span-2 flex items-center gap-1.5 text-[#A9B1E0]">
                     <Calendar className="h-3.5 w-3.5 text-[#8CA2FF]" />
                     <span className="tabular-nums">
-                      {formatDateTime(ev.startsAt, {
+                      {formatDate(ev.startsAt, {
                         dateStyle: 'medium',
                         timeStyle: 'short',
                       })}
@@ -829,11 +903,13 @@ export function AdminOfflineEventsPanel({
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="button" variant="outline" size="sm" onClick={() => openEditForm(ev)}>
                     <Edit3 className="h-3.5 w-3.5" />
-                    تعديل
+                    {isEn ? 'Edit' : 'تعديل'}
                   </Button>
                   <Button type="button" variant="outline" size="sm" onClick={() => void openRoster(ev)}>
                     <Users className="h-3.5 w-3.5" />
-                    الحجوزات ({ev._count?.registrations ?? 0})
+                    {isEn
+                      ? `Bookings (${formatNumber(ev._count?.registrations ?? 0)})`
+                      : `الحجوزات (${ev._count?.registrations ?? 0})`}
                   </Button>
                   {ev.status !== 'PUBLISHED' ? (
                     <Button
@@ -842,7 +918,7 @@ export function AdminOfflineEventsPanel({
                       size="sm"
                       onClick={() => void handleStatusChange(ev.id, 'PUBLISHED')}
                     >
-                      نشر للحجز
+                      {isEn ? 'Publish for Booking' : 'نشر للحجز'}
                     </Button>
                   ) : (
                     <Button
@@ -851,13 +927,13 @@ export function AdminOfflineEventsPanel({
                       size="sm"
                       onClick={() => void handleStatusChange(ev.id, 'DRAFT')}
                     >
-                      تحويل لمسودة
+                      {isEn ? 'Move to Draft' : 'تحويل لمسودة'}
                     </Button>
                   )}
                   <Link href={`/events/${ev.slug}`} target="_blank">
                     <Button type="button" variant="ghost" size="sm">
                       <ExternalLink className="h-3.5 w-3.5" />
-                      معاينة
+                      {isEn ? 'Preview' : 'معاينة'}
                     </Button>
                   </Link>
                   {confirmDeleteId === ev.id ? (
@@ -868,7 +944,7 @@ export function AdminOfflineEventsPanel({
                         size="sm"
                         onClick={() => void handleDelete(ev.id)}
                       >
-                        تأكيد الحذف
+                        {isEn ? 'Confirm Delete' : 'تأكيد الحذف'}
                       </Button>
                       <Button
                         type="button"
@@ -876,7 +952,7 @@ export function AdminOfflineEventsPanel({
                         size="sm"
                         onClick={() => setConfirmDeleteId(null)}
                       >
-                        تراجع
+                        {isEn ? 'Cancel' : 'تراجع'}
                       </Button>
                     </div>
                   ) : (
@@ -887,7 +963,7 @@ export function AdminOfflineEventsPanel({
                       onClick={() => setConfirmDeleteId(ev.id)}
                     >
                       <Trash2 className="h-3.5 w-3.5 text-[#FF9CAA]" />
-                      حذف
+                      {isEn ? 'Delete' : 'حذف'}
                     </Button>
                   )}
                 </div>

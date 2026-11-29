@@ -1,0 +1,32 @@
+
+> bosla-academy@1.0.0 typecheck
+> npm run typecheck --workspace=@bosla/shared && npm run typecheck --workspace=@bosla/config && npm run typecheck --workspace=@bosla/db && npm run typecheck --workspace=@bosla/ui && npm run typecheck --workspace=@bosla/api && npm run typecheck --workspace=@bosla/worker && npm run typecheck --workspace=@bosla/web
+
+
+> @bosla/shared@1.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @bosla/config@1.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @bosla/db@1.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @bosla/ui@1.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @bosla/api@1.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @bosla/worker@1.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @bosla/web@1.0.0 typecheck
+> tsc --noEmit
+

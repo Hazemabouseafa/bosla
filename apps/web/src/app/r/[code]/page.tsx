@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { CheckCircle2, Compass, ShieldAlert } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { useI18n } from '@/i18n/I18nProvider';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { AlertBanner, Button, Card } from '@/components/ui/primitives';
 
@@ -12,6 +13,7 @@ export default function SellerReferralLandingPage() {
   const params = useParams<{ code: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { isEn, formatNumber } = useI18n();
   const [status, setStatus] = useState<'loading' | 'valid' | 'invalid'>('loading');
   const [sellerCode, setSellerCode] = useState<string>('');
   const [sellerName, setSellerName] = useState<string>('');
@@ -23,7 +25,11 @@ export default function SellerReferralLandingPage() {
     const rawCode = decodeURIComponent(params?.code || '');
     if (!rawCode) {
       setStatus('invalid');
-      setErrorMessage('كود الإحالة غير صالح أو غير متاح حالياً');
+      setErrorMessage(
+        isEn
+          ? 'Referral code is invalid or unavailable right now'
+          : 'كود الإحالة غير صالح أو غير متاح حالياً',
+      );
       return;
     }
 
@@ -51,12 +57,21 @@ export default function SellerReferralLandingPage() {
           setStatus('valid');
         } else {
           setStatus('invalid');
-          setErrorMessage(res.message || 'كود الإحالة غير صالح أو غير متاح حالياً');
+          setErrorMessage(
+            res.message ||
+              (isEn
+                ? 'Referral code is invalid or unavailable right now'
+                : 'كود الإحالة غير صالح أو غير متاح حالياً'),
+          );
         }
       } catch {
         if (!cancelled) {
           setStatus('invalid');
-          setErrorMessage('كود الإحالة غير صالح أو غير متاح حالياً');
+          setErrorMessage(
+            isEn
+              ? 'Referral code is invalid or unavailable right now'
+              : 'كود الإحالة غير صالح أو غير متاح حالياً',
+          );
         }
       }
     })();
@@ -64,7 +79,7 @@ export default function SellerReferralLandingPage() {
     return () => {
       cancelled = true;
     };
-  }, [params?.code, nextPath, searchParams]);
+  }, [params?.code, nextPath, searchParams, isEn]);
 
   return (
     <PublicPageLayout>
@@ -75,8 +90,14 @@ export default function SellerReferralLandingPage() {
               <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#7C95FF]/20 text-[#8CA2FF]">
                 <Compass className="h-7 w-7 animate-spin" />
               </div>
-              <h1 className="text-xl font-extrabold text-[#EEF0FF]">جاري توثيق رابط الإحالة...</h1>
-              <p className="text-sm text-[#A9B1E0]">سيتم حفظ كود البائع تلقائياً لتسهيل إتمام التسجيل.</p>
+              <h1 className="text-xl font-extrabold text-[#EEF0FF]">
+                {isEn ? 'Verifying referral link...' : 'جاري توثيق رابط الإحالة...'}
+              </h1>
+              <p className="text-sm text-[#A9B1E0]">
+                {isEn
+                  ? 'The seller referral code will be saved automatically for your checkout.'
+                  : 'سيتم حفظ كود البائع تلقائياً لتسهيل إتمام التسجيل.'}
+              </p>
             </div>
           )}
 
@@ -87,19 +108,25 @@ export default function SellerReferralLandingPage() {
               </div>
               <div className="space-y-2">
                 <h1 className="text-2xl font-extrabold text-[#EEF0FF]">
-                  أهلاً بك في أكاديمية بوصلة!
+                  {isEn ? 'Welcome to BOSLA Academy!' : 'أهلاً بك في أكاديمية بوصلة!'}
                 </h1>
                 <p className="text-sm text-[#A9B1E0]">
-                  تم حفظ كود الإحالة <span dir="ltr" className="font-mono font-bold text-[#8CA2FF]">{sellerCode}</span>
-                  {sellerName ? ` (${sellerName})` : ''} لمدة 30 يوماً، وسيظهر تلقائياً عند إتمام الطلب مع إمكانية تعديله أو إزالته في أي وقت.
+                  {isEn ? 'Referral code ' : 'تم حفظ كود الإحالة '}
+                  <span dir="ltr" className="font-mono font-bold text-[#8CA2FF]">{sellerCode}</span>
+                  {sellerName ? ` (${sellerName})` : ''}
+                  {isEn
+                    ? ` has been saved for ${formatNumber(30)} days and will auto-apply at checkout (you can modify or clear it anytime).`
+                    : ` لمدة ${formatNumber(30)} يوماً، وسيظهر تلقائياً عند إتمام الطلب مع إمكانية تعديله أو إزالته في أي وقت.`}
                 </p>
               </div>
               <div className="flex flex-wrap justify-center gap-3 pt-2">
                 <Button variant="primary" onClick={() => router.push(nextPath.startsWith('/') ? nextPath : '/courses')}>
-                  استعراض الكورسات الآن
+                  {isEn ? 'Explore Courses Now' : 'استعراض الكورسات الآن'}
                 </Button>
                 <Link href="/cart">
-                  <Button variant="outline">الانتقال لسلة الشراء</Button>
+                  <Button variant="outline">
+                    {isEn ? 'Go to Shopping Cart' : 'الانتقال لسلة الشراء'}
+                  </Button>
                 </Link>
               </div>
             </div>
@@ -110,11 +137,16 @@ export default function SellerReferralLandingPage() {
               <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-300">
                 <ShieldAlert className="h-7 w-7" />
               </div>
-              <AlertBanner tone="warning" title="رابط إحالة غير نشط">
+              <AlertBanner
+                tone="warning"
+                title={isEn ? 'Inactive Referral Link' : 'رابط إحالة غير نشط'}
+              >
                 {errorMessage}
               </AlertBanner>
               <Link href="/courses">
-                <Button variant="primary">تصفح الكورسات المتاحة</Button>
+                <Button variant="primary">
+                  {isEn ? 'Browse Available Courses' : 'تصفح الكورسات المتاحة'}
+                </Button>
               </Link>
             </div>
           )}

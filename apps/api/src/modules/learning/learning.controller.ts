@@ -63,6 +63,7 @@ export class LearningController {
     return this.learning.enrollInCourse({
       userId: user.id,
       userRole: resolveEffectiveRoleForLegacyCheck(user),
+      userRoles: user.roles,
       courseId,
       source: 'PLAYER_START',
     });
@@ -79,6 +80,7 @@ export class LearningController {
     return this.learning.saveLessonProgress({
       userId: user.id,
       userRole: resolveEffectiveRoleForLegacyCheck(user),
+      userRoles: user.roles,
       lessonId,
       watchedSeconds: body.watchedSeconds,
       durationSeconds: body.durationSeconds,
@@ -100,6 +102,7 @@ export class LearningController {
     return this.learning.submitQuizAttempt({
       userId: user.id,
       userRole: resolveEffectiveRoleForLegacyCheck(user),
+      userRoles: user.roles,
       quizId,
       answers: body.answers,
       idempotencyKey: body.idempotencyKey ?? null,
@@ -205,12 +208,17 @@ export class LearningController {
 
   @Post('reviews')
   @UseGuards(SessionAuthGuard, CsrfGuard)
-  @ApiOperation({ summary: 'Submit or update review linked to both Instructor and Program/Course' })
+  @ApiOperation({ summary: 'Submit or update review linked to both Instructor and Program/Course (entitled learners only)' })
   submitReview(
     @CurrentUser() user: AuthenticatedContextUser,
     @Body() body: unknown,
   ) {
-    return this.learning.submitProgramInstructorReview(user.id, body);
+    return this.learning.submitProgramInstructorReview(
+      user.id,
+      body,
+      resolveEffectiveRoleForLegacyCheck(user),
+      user.roles,
+    );
   }
 
   @Get('certificates/verify/:code')

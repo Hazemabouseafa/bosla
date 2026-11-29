@@ -247,7 +247,7 @@ export class VideoCaptionsAndAnalyticsService {
       include: {
         section: {
           include: {
-            courseVersion: { select: { courseId: true } },
+            courseVersion: { include: { course: true } },
           },
         },
       },
@@ -256,7 +256,30 @@ export class VideoCaptionsAndAnalyticsService {
       throw new NotFoundException('درس الفيديو غير موجود');
     }
 
-    const courseId = lesson.section.courseVersion.courseId;
+    const course = lesson.section.courseVersion.course;
+    const isPublishedLesson =
+      Boolean(course.publishedVersionId) &&
+      course.publishedVersionId === lesson.section.courseVersion.id;
+    const isAdmin = this.isAdminUser(user);
+    const isOwner = course.instructorId === user.id;
+
+    if (!isPublishedLesson && !isAdmin && !isOwner) {
+      throw new ForbiddenException('هذا الدرس ما زال مسودة غير منشورة');
+    }
+
+    const access = await this.membership.checkCourseAccessForUser({
+      userId: user.id,
+      userRole: user.role,
+      userRoles: user.roles,
+      courseId: course.id,
+      isLessonFreePreview:
+        course.status === 'PUBLISHED' && isPublishedLesson ? lesson.isFreePreview : false,
+    });
+    if (!access.allowed && !isOwner && !isAdmin) {
+      throw new ForbiddenException('غير مصرح لك بتسجيل مشاهدة لهذا الدرس');
+    }
+
+    const courseId = course.id;
     const now = new Date();
 
     let session = input.playbackSessionId
@@ -673,16 +696,20 @@ export class VideoCaptionsAndAnalyticsService {
       const summary = await this.membership.getMyMembershipSummary(user.id);
       let entitled = false;
       for (const lesson of asset.lessons) {
-        const course = lesson.section?.courseVersion?.course;
-        if (!course) continue;
+        const version = lesson.section?.courseVersion;
+        const course = version?.course;
+        if (!course || !version) continue;
+        if (course.publishedVersionId !== version.id) continue;
         const decision = evaluateCourseAccess({
-          isCoursePublished: course.status === 'PUBLISHED',
+          isCoursePublished: course.status === 'PUBLISHED' && Boolean(course.publishedVersionId),
+          hasPublishedVersion: Boolean(course.publishedVersionId),
           isCourseFree: course.isFree,
-          isLessonFreePreview: lesson.isFreePreview,
+          isLessonFreePreview: course.status === 'PUBLISHED' ? lesson.isFreePreview : false,
           isAdmin: false,
           isCourseOwnerInstructor: course.instructorId === user.id,
-          directPurchasedCourseIds: summary.entitledCourseIds,
-          activeSubscriptions: summary.activeSubscription
+          directPurchasedCourseIds: summary.directPurchasedCourseIds ?? [],
+          organizationEntitledCourseIds: summary.b2bEntitledCourseIds ?? [],
+          activeSubscriptions: course.includedInMembership && summary.activeSubscription
             ? [
                 {
                   status: 'ACTIVE',

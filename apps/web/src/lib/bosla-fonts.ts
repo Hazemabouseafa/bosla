@@ -2,6 +2,7 @@ import {
   Cairo,
   IBM_Plex_Sans_Arabic,
   Noto_Kufi_Arabic,
+  Plus_Jakarta_Sans,
   Readex_Pro,
   Tajawal,
 } from 'next/font/google';
@@ -14,6 +15,14 @@ import {
   resolveBoslaThemeConfig,
   resolveBoslaTypographyConfig,
 } from '@bosla/shared';
+
+export const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-plus-jakarta',
+  display: 'swap',
+  preload: true,
+});
 
 export const ibmArabic = IBM_Plex_Sans_Arabic({
   subsets: ['arabic', 'latin'],
@@ -65,6 +74,7 @@ export const BOSLA_FONT_VAR_CLASS_MAP: Readonly<Record<BoslaFontKey, string>> = 
 
 export const ALL_BOSLA_FONT_VAR_CLASSES = [
   ibmArabic.variable,
+  plusJakarta.variable,
   tajawal.variable,
   cairo.variable,
   notoKufi.variable,
@@ -75,7 +85,7 @@ export function getActiveFontVarClasses(typographyRaw?: unknown): string {
   const typo = resolveBoslaTypographyConfig(typographyRaw);
   const headingCls = BOSLA_FONT_VAR_CLASS_MAP[typo.headingFont];
   const bodyCls = BOSLA_FONT_VAR_CLASS_MAP[typo.bodyFont];
-  return Array.from(new Set([ibmArabic.variable, headingCls, bodyCls])).join(' ');
+  return Array.from(new Set([ibmArabic.variable, plusJakarta.variable, headingCls, bodyCls])).join(' ');
 }
 
 export function getFontFamilyStackCss(fontKeyRaw: unknown): string {

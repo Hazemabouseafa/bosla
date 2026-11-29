@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
+  ArrowRight,
   Award,
   BookOpen,
   Clock,
@@ -14,7 +15,9 @@ import {
   RefreshCw,
   Route,
 } from 'lucide-react';
-import { apiFetch, difficultyLabelAr, formatEgp, formatNumber } from '@/lib/api';
+import { apiFetch, difficultyLabelAr } from '@/lib/api';
+import { useI18n } from '@/i18n/I18nProvider';
+import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
 import type { LearningPathCardData } from '@/components/catalog/LearningPathCard';
 import type { HomepagePartner } from './BoslaPartnersSection';
 import type { HeroCollectionTarget } from './BoslaHeroEditorial';
@@ -34,15 +37,18 @@ export interface HomepageShowcaseCourse {
   coverFocalX?: number | null;
   coverFocalY?: number | null;
   coverFitMode?: string | null;
-  category: { id: string; slug: string; nameAr: string } | null;
+  category: { id: string; slug: string; nameAr: string; nameEn?: string | null } | null;
   instructor: {
     id: string;
     fullName: string;
     headlineAr: string | null;
+    headlineEn?: string | null;
     avatarUrl: string | null;
   };
   titleAr: string;
+  titleEn?: string | null;
   subtitleAr: string | null;
+  subtitleEn?: string | null;
   thumbnailUrl: string | null;
   durationMinutes: number;
   lessonCount: number;
@@ -52,7 +58,9 @@ export interface HomepageDiplomaItem {
   id: string;
   slug: string;
   titleAr: string;
+  titleEn?: string | null;
   descriptionAr: string;
+  descriptionEn?: string | null;
   totalHours: number;
   thumbnailUrl: string | null;
   coverFocalX?: number | null;
@@ -64,6 +72,7 @@ export interface HomepageDiplomaItem {
       slug?: string;
       publishedVersion?: {
         titleAr: string;
+        titleEn?: string | null;
       } | null;
     };
   }>;
@@ -71,7 +80,7 @@ export interface HomepageDiplomaItem {
 
 export interface HomepageCoursesPayload {
   courses: HomepageShowcaseCourse[];
-  categories: Array<{ id: string; slug: string; nameAr: string }>;
+  categories: Array<{ id: string; slug: string; nameAr: string; nameEn?: string | null }>;
   partners?: HomepagePartner[];
   stats: {
     publishedCoursesCount: number;
@@ -98,36 +107,40 @@ interface UnifiedMarqueeItem {
   footerAvatarUrl: string | null;
 }
 
-function formatCourseAccessLabel(course: HomepageShowcaseCourse): {
+function formatCourseAccessLabel(
+  course: HomepageShowcaseCourse,
+  isEn: boolean,
+  fmtEgp: (cents: number) => string,
+): {
   label: string;
   tone: 'free' | 'membership' | 'paid';
 } {
   if (course.isFree) {
-    return { label: 'مجاني بالكامل', tone: 'free' };
+    return { label: isEn ? 'Free Access' : 'مجاني بالكامل', tone: 'free' };
   }
   if (course.includedInMembership === false) {
     return {
-      label: course.priceCents > 0 ? `شراء منفرد · ${formatEgp(course.priceCents)}` : 'خارج العضوية',
+      label:
+        course.priceCents > 0
+          ? `${isEn ? 'Standalone' : 'شراء منفرد'} · ${fmtEgp(course.priceCents)}`
+          : isEn
+            ? 'Not in Membership'
+            : 'خارج العضوية',
       tone: 'paid',
     };
   }
   if (course.allowIndividualPurchase !== false && course.priceCents > 0) {
     return {
-      label: `ضمن العضوية أو ${formatEgp(course.priceCents)}`,
+      label: isEn
+        ? `Membership or ${fmtEgp(course.priceCents)}`
+        : `ضمن العضوية أو ${fmtEgp(course.priceCents)}`,
       tone: 'membership',
     };
   }
-  return { label: 'متاح ضمن العضوية', tone: 'membership' };
-}
-
-function formatDurationArabic(minutes: number): string {
-  const safeMins = Math.max(0, Math.round(minutes || 0));
-  if (safeMins >= 60) {
-    const hrs = Math.floor(safeMins / 60);
-    const rem = safeMins % 60;
-    return rem > 0 ? `${formatNumber(hrs)} س ${formatNumber(rem)} د` : `${formatNumber(hrs)} ساعة`;
-  }
-  return `${formatNumber(safeMins)} دقيقة`;
+  return {
+    label: isEn ? 'Included in Membership' : 'متاح ضمن العضوية',
+    tone: 'membership',
+  };
 }
 
 export function BoslaCoursesShowcase({
@@ -136,8 +149,14 @@ export function BoslaCoursesShowcase({
   learningPaths = [],
   diplomas = [],
   featuredCourseIds = [],
+  badgeAr,
   titleAr,
   subtitleAr,
+  ctaLabelAr,
+  coursesTabAr,
+  pathsTabAr,
+  diplomasTabAr,
+  editorActive = false,
   motionPaused = false,
 }: {
   initialData: HomepageCoursesPayload | null;
@@ -145,12 +164,23 @@ export function BoslaCoursesShowcase({
   learningPaths?: LearningPathCardData[];
   diplomas?: HomepageDiplomaItem[];
   featuredCourseIds?: string[];
+  badgeAr?: string | null;
   titleAr?: string | null;
   subtitleAr?: string | null;
+  ctaLabelAr?: string | null;
+  coursesTabAr?: string | null;
+  pathsTabAr?: string | null;
+  diplomasTabAr?: string | null;
+  editorActive?: boolean;
   motionPaused?: boolean;
   collectionTab?: HeroCollectionTarget;
   onCollectionTabChange?: (tab: HeroCollectionTarget) => void;
 }) {
+  const { locale: uiLocale, formatEgp, formatNumber, formatDuration, t } = useI18n();
+  const { editorContentLocale } = useBoslaLiveTheme();
+  const activeLocale = editorContentLocale ?? uiLocale;
+  const isEn = activeLocale === 'en';
+  const ArrowIcon = isEn ? ArrowRight : ArrowLeft;
   const [data, setData] = useState<HomepageCoursesPayload | null>(initialData);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(initialFailed && !initialData);
@@ -205,22 +235,28 @@ export function BoslaCoursesShowcase({
     for (const c of courses) {
       if (!c.slug || seen.has(`course:${c.slug}`)) continue;
       seen.add(`course:${c.slug}`);
-      const access = formatCourseAccessLabel(c);
+      const access = formatCourseAccessLabel(c, isEn, formatEgp);
       out.push({
         uid: `course:${c.id}`,
         kind: 'course',
         href: `/courses/${c.slug}`,
-        titleAr: c.titleAr,
-        subtitleAr: c.subtitleAr,
+        titleAr: isEn ? c.titleEn || c.titleAr : c.titleAr,
+        subtitleAr: isEn ? c.subtitleEn || c.subtitleAr : c.subtitleAr,
         thumbnailUrl: c.thumbnailUrl || '/images/brand/course-biosecurity.webp',
         coverFocalX: c.coverFocalX ?? 50,
         coverFocalY: c.coverFocalY ?? 50,
         coverFitMode: c.coverFitMode ?? 'COVER',
-        primaryBadgeAr: c.category?.nameAr || 'كورس تطبيقي',
+        primaryBadgeAr: c.category
+          ? isEn
+            ? c.category.nameEn || c.category.nameAr
+            : c.category.nameAr
+          : isEn
+            ? 'Applied Course'
+            : 'كورس تطبيقي',
         accessLabelAr: access.label,
         accessTone: access.tone,
-        durationLabelAr: formatDurationArabic(c.durationMinutes),
-        secondaryMetaAr: `${formatNumber(c.lessonCount)} درس`,
+        durationLabelAr: formatDuration(c.durationMinutes),
+        secondaryMetaAr: `${formatNumber(c.lessonCount)} ${isEn ? 'lessons' : 'درس'}`,
         footerNameAr: c.instructor.fullName,
         footerAvatarUrl: c.instructor.avatarUrl || '/images/brand/instructor-1.webp',
       });
@@ -238,18 +274,20 @@ export function BoslaCoursesShowcase({
         uid: `path:${p.id}`,
         kind: 'path',
         href: `/learning-paths/${p.slug}`,
-        titleAr: p.titleAr,
-        subtitleAr: p.subtitleAr || p.descriptionAr,
+        titleAr: isEn ? (p as any).titleEn || p.titleAr : p.titleAr,
+        subtitleAr: isEn
+          ? (p as any).subtitleEn || (p as any).descriptionEn || p.subtitleAr || p.descriptionAr
+          : p.subtitleAr || p.descriptionAr,
         thumbnailUrl: p.thumbnailUrl || '/images/brand/track-poultry.webp',
         coverFocalX: p.coverFocalX ?? 50,
         coverFocalY: p.coverFocalY ?? 50,
         coverFitMode: p.coverFitMode ?? 'COVER',
-        primaryBadgeAr: 'مسار تعليمي',
-        accessLabelAr: 'مسار متدرج',
+        primaryBadgeAr: isEn ? 'Learning Path' : 'مسار تعليمي',
+        accessLabelAr: isEn ? 'Structured Path' : 'مسار متدرج',
         accessTone: 'program',
-        durationLabelAr: `${formatNumber(totalHours)} ساعة`,
-        secondaryMetaAr: `${formatNumber(p.courses?.length ?? 0)} كورسات`,
-        footerNameAr: 'مسار بوصلة التطبيقي',
+        durationLabelAr: `${formatNumber(totalHours)} ${t('common.hoursShort')}`,
+        secondaryMetaAr: `${formatNumber(p.courses?.length ?? 0)} ${isEn ? 'courses' : 'كورسات'}`,
+        footerNameAr: isEn ? 'BOSLA Applied Path' : 'مسار بوصلة التطبيقي',
         footerAvatarUrl: null,
       });
     }
@@ -261,26 +299,26 @@ export function BoslaCoursesShowcase({
         uid: `diploma:${d.id}`,
         kind: 'diploma',
         href: `/diplomas/${d.slug}`,
-        titleAr: d.titleAr,
-        subtitleAr: d.descriptionAr,
+        titleAr: isEn ? d.titleEn || d.titleAr : d.titleAr,
+        subtitleAr: isEn ? d.descriptionEn || d.descriptionAr : d.descriptionAr,
         thumbnailUrl: d.thumbnailUrl || '/images/brand/course-vet-marketing.webp',
         coverFocalX: d.coverFocalX ?? 50,
         coverFocalY: d.coverFocalY ?? 50,
         coverFitMode: d.coverFitMode ?? 'COVER',
-        primaryBadgeAr: 'دبلومة مهنية',
-        accessLabelAr: 'شهادة معتمدة',
+        primaryBadgeAr: isEn ? 'Professional Diploma' : 'دبلومة مهنية',
+        accessLabelAr: isEn ? 'Accredited Certificate' : 'شهادة معتمدة',
         accessTone: 'paid',
-        durationLabelAr: `${formatNumber(d.totalHours || 0)} ساعة`,
+        durationLabelAr: `${formatNumber(d.totalHours || 0)} ${t('common.hoursShort')}`,
         secondaryMetaAr: Array.isArray(d.courses)
-          ? `${formatNumber(d.courses.length)} مقررات`
-          : difficultyLabelAr('INTERMEDIATE').split('—')[0].trim(),
-        footerNameAr: 'دبلومة أكاديمية بوصلة',
+          ? `${formatNumber(d.courses.length)} ${isEn ? 'modules' : 'مقررات'}`
+          : difficultyLabelAr('INTERMEDIATE', activeLocale).split('—')[0].trim(),
+        footerNameAr: isEn ? 'BOSLA Professional Diploma' : 'دبلومة أكاديمية بوصلة',
         footerAvatarUrl: null,
       });
     }
 
     return out;
-  }, [courses, diplomas, learningPaths]);
+  }, [activeLocale, courses, diplomas, formatDuration, formatEgp, formatNumber, isEn, learningPaths, t]);
 
   const effectivePaused = ribbonPaused || motionPaused;
   const useInfiniteMarquee = marqueeItems.length >= 2 && !effectivePaused;
@@ -392,8 +430,8 @@ export function BoslaCoursesShowcase({
               </div>
 
               <span className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--bosla-color-purple-royal)] px-3.5 text-xs font-extrabold text-[var(--bosla-color-white)] transition-colors group-hover:bg-[var(--bosla-color-purple-support)]">
-                <span>التفاصيل</span>
-                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('common.details')}</span>
+                <ArrowIcon className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
             </div>
           </div>
@@ -444,17 +482,20 @@ export function BoslaCoursesShowcase({
           <div className="max-w-[66ch] space-y-2.5">
             <div className="inline-flex items-center gap-2 text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
               <Compass className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
-              <span>بوصلة المحتوى التعليمي المعتمد</span>
+              <span data-bosla-live-field="courses.badge">{badgeAr?.trim() || t('courses.badge')}</span>
             </div>
             <h2
               id="courses-showcase-heading"
+              data-bosla-live-field="courses.title"
               className="text-[clamp(1.85rem,3.4vw,2.9rem)] font-black leading-[1.24] text-[var(--bosla-color-ink)] bosla-display-font"
             >
-              {titleAr || 'البرامج والكورسات التطبيقية المعتمدة'}
+              {titleAr?.trim() || t('courses.title')}
             </h2>
-            <p className="text-sm sm:text-base leading-[1.78] font-medium text-[var(--bosla-color-ink-muted)]">
-              {subtitleAr ||
-                'مناهج تطبيقية منشورة ومعتمدة في الطب البيطري، تغذية الحيوان، إنتاج الدواجن، والمبيعات التخصصية.'}
+            <p
+              data-bosla-live-field="courses.subtitle"
+              className="text-sm sm:text-base leading-[1.78] font-medium text-[var(--bosla-color-ink-muted)]"
+            >
+              {subtitleAr?.trim() || t('courses.subtitle')}
             </p>
           </div>
 
@@ -475,35 +516,43 @@ export function BoslaCoursesShowcase({
                 ) : (
                   <Pause className="h-3.5 w-3.5 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
                 )}
-                <span>{effectivePaused ? 'تشغيل الشريط' : 'إيقاف الشريط'}</span>
+                <span>
+                  {effectivePaused ? t('home.courses.resumeRibbon') : t('home.courses.pauseRibbon')}
+                </span>
               </button>
             )}
             <Link
               href="/courses"
+              data-bosla-live-field="courses.ctaLabel"
+              onClick={(e) => e.stopPropagation()}
               className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--bosla-color-purple-royal)] px-5 text-sm font-extrabold text-[var(--bosla-color-white)] transition-colors hover:bg-[var(--bosla-color-purple-support)] shadow-sm"
             >
-              <span>كل الكورسات</span>
+              <span>{ctaLabelAr?.trim() || coursesTabAr?.trim() || t('courses.exploreAll')}</span>
               {courses.length > 0 && (
                 <span className="rounded-md bg-white/18 px-2 py-0.5 text-xs font-bold tabular-nums">
                   {formatNumber(courses.length)}
                 </span>
               )}
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <ArrowIcon className="h-4 w-4" aria-hidden="true" />
             </Link>
             {learningPaths.length > 0 && (
               <Link
                 href="/learning-paths"
+                data-bosla-live-field="courses.pathsTab"
+                onClick={(e) => e.stopPropagation()}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-4 text-xs sm:text-sm font-bold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)]"
               >
-                المسارات ({formatNumber(learningPaths.length)})
+                {pathsTabAr?.trim() || t('nav.learningPaths')} ({formatNumber(learningPaths.length)})
               </Link>
             )}
             {diplomas.length > 0 && (
               <Link
                 href="/diplomas"
+                data-bosla-live-field="courses.diplomasTab"
+                onClick={(e) => e.stopPropagation()}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-4 text-xs sm:text-sm font-bold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)]"
               >
-                الدبلومات ({formatNumber(diplomas.length)})
+                {diplomasTabAr?.trim() || t('nav.diplomas')} ({formatNumber(diplomas.length)})
               </Link>
             )}
           </div>
@@ -532,10 +581,10 @@ export function BoslaCoursesShowcase({
           >
             <div className="space-y-1.5">
               <h3 className="text-lg font-bold text-[var(--bosla-color-ink)] bosla-display-font">
-                تعذر تحميل قائمة الكورسات حالياً
+                {t('home.courses.loadErrorTitle')}
               </h3>
               <p className="text-sm text-[var(--bosla-color-ink-muted)]">
-                يمكنك إعادة المحاولة أو الانتقال مباشرة إلى صفحة الكتالوج الكاملة.
+                {t('home.courses.loadErrorDesc')}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -545,28 +594,38 @@ export function BoslaCoursesShowcase({
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--bosla-color-purple-royal)] px-5 text-sm font-bold text-[var(--bosla-color-white)] transition-colors hover:bg-[var(--bosla-color-purple-support)] cursor-pointer"
               >
                 <RefreshCw className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-                <span>إعادة المحاولة</span>
+                <span>{t('common.retry')}</span>
               </button>
               <Link
                 href="/courses"
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] px-5 text-sm font-bold text-[var(--bosla-color-ink)] hover:border-[var(--bosla-home-border-strong)]"
               >
-                فتح الكتالوج
+                {t('home.courses.openCatalog')}
               </Link>
             </div>
           </div>
         )}
 
         {!loading && !error && marqueeItems.length === 0 && (
-          <div className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-6 py-12 text-center space-y-4">
+          <div
+            data-section-state={editorActive ? 'enabled-empty' : undefined}
+            className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-6 py-12 text-center space-y-4"
+          >
+            {editorActive && (
+              <p className="text-xs font-extrabold text-[#F5B94A]">
+                {isEn
+                  ? 'Section Enabled — No Published Courses in DB Yet'
+                  : 'هذا القسم مفعّل ومُظهر — لا توجد كورسات منشورة في قاعدة البيانات حالياً'}
+              </p>
+            )}
             <h3 className="text-xl font-bold text-[var(--bosla-color-ink)] bosla-display-font">
-              لا توجد برامج أو كورسات منشورة للعرض العام حالياً
+              {t('courses.noCourses')}
             </h3>
             <Link
               href="/courses"
               className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] px-5 text-sm font-bold text-[var(--bosla-color-ink)] hover:border-[var(--bosla-home-border-strong)]"
             >
-              الانتقال لصفحة الكورسات
+              {t('courses.exploreAll')}
             </Link>
           </div>
         )}

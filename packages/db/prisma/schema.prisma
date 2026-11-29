@@ -265,6 +265,30 @@ enum NotificationType {
   INSTRUCTOR_TASK_ASSIGNED
   INSTRUCTOR_TASK_UPDATED
   INSTRUCTOR_CHAT_MESSAGE
+  CAREER_APPLICATION_RECEIVED
+}
+
+enum CareerWorkMode {
+  ONSITE
+  REMOTE
+  HYBRID
+}
+
+enum CareerEmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  FREELANCE
+  INTERNSHIP
+}
+
+enum JobApplicationStatus {
+  NEW
+  IN_REVIEW
+  SHORTLISTED
+  INTERVIEW
+  ACCEPTED
+  REJECTED
 }
 
 // ============================================================
@@ -287,9 +311,13 @@ model User {
   lockedUntil         DateTime?
   avatarUrl             String?
   headlineAr            String?
+  headlineEn            String?
   bioAr                 String?
+  bioEn                 String?
   emailVerifiedAt       DateTime?
   preferredPlaybackRate Float      @default(1)
+  preferredLocale       String     @default("ar")
+  preferredTheme        String     @default("light")
   createdAt             DateTime   @default(now())
   updatedAt           DateTime   @updatedAt
 
@@ -545,7 +573,9 @@ model Category {
   id            String   @id @default(cuid())
   slug          String   @unique
   nameAr        String
+  nameEn        String?
   descriptionAr String?
+  descriptionEn String?
   thumbnailUrl  String?
   isAvailable   Boolean  @default(true)
   sortOrder     Int      @default(0)
@@ -641,8 +671,11 @@ model CourseVersion {
   versionNumber      Int
   status             EditorialStatus @default(DRAFT)
   titleAr            String
+  titleEn            String?
   subtitleAr         String?
+  subtitleEn         String?
   descriptionAr      String
+  descriptionEn      String?
   thumbnailUrl       String?
   posterUrl          String?
   coverFocalX        Int             @default(50)
@@ -650,8 +683,10 @@ model CourseVersion {
   coverFitMode       CoverFitMode    @default(COVER)
   introVideoId       String?
   durationMinutes    Int             @default(0)
-  learningObjectives String[]
-  requirements       String[]
+  learningObjectives   String[]
+  learningObjectivesEn String[]      @default([])
+  requirements         String[]
+  requirementsEn       String[]      @default([])
   submittedAt        DateTime?
   reviewedById       String?
   reviewedAt         DateTime?
@@ -678,7 +713,9 @@ model CourseSection {
   id              String   @id @default(cuid())
   courseVersionId String
   titleAr         String
+  titleEn         String?
   descriptionAr   String?
+  descriptionEn   String?
   sortOrder       Int
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -694,13 +731,16 @@ model Lesson {
   sectionId        String
   stableKey        String
   titleAr          String
+  titleEn          String?
   descriptionAr    String?
+  descriptionEn    String?
   type             LessonType @default(VIDEO)
   isFreePreview    Boolean    @default(false)
   durationSeconds  Int        @default(0)
   sortOrder        Int
   videoAssetId     String?
   articleContentAr String?
+  articleContentEn String?
   quizId           String?
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
@@ -778,13 +818,17 @@ model LearningPath {
   id                 String          @id @default(cuid())
   slug               String          @unique
   titleAr            String
+  titleEn            String?
   subtitleAr         String?
+  subtitleEn         String?
   descriptionAr      String
+  descriptionEn      String?
   thumbnailUrl       String?
   coverFocalX        Int             @default(50)
   coverFocalY        Int             @default(50)
   coverFitMode       CoverFitMode    @default(COVER)
   learningObjectives      String[]
+  learningObjectivesEn    String[]        @default([])
   completionCriteria      Json
   priceCents              Int             @default(95000)
   compareAtPriceCents     Int?
@@ -833,8 +877,11 @@ model Diploma {
   id                     String          @id @default(cuid())
   slug                   String          @unique
   titleAr                String
+  titleEn                String?
   subtitleAr             String?
+  subtitleEn             String?
   descriptionAr          String
+  descriptionEn          String?
   thumbnailUrl           String?
   coverFocalX            Int             @default(50)
   coverFocalY            Int             @default(50)
@@ -1016,10 +1063,13 @@ model MembershipPlan {
   slug                String             @unique
   interval            MembershipInterval
   nameAr              String
+  nameEn              String?
   descriptionAr       String
+  descriptionEn       String?
   priceCents          Int
   compareAtPriceCents Int?
   discountLabelAr     String?
+  discountLabelEn     String?
   currency            String                    @default("EGP")
   accountingType      AccountingClassification  @default(MONTHLY_MEMBERSHIP)
   isActive            Boolean                   @default(true)
@@ -1171,13 +1221,20 @@ model OfflineEvent {
   id                  String             @id @default(cuid())
   slug                String             @unique
   titleAr             String
+  titleEn             String?
   subtitleAr          String?
+  subtitleEn          String?
   descriptionAr       String
+  descriptionEn       String?
   thumbnailUrl        String?
   categoryLabelAr     String             @default("ورشة تطبيقية")
+  categoryLabelEn     String?
   cityAr              String
+  cityEn              String?
   venueNameAr         String
+  venueNameEn         String?
   venueAddressAr      String
+  venueAddressEn      String?
   mapUrl              String?
   startsAt            DateTime
   endsAt              DateTime?
@@ -1188,6 +1245,7 @@ model OfflineEvent {
   status              OfflineEventStatus @default(DRAFT)
   highlights          String[]
   speakerNameAr       String?
+  speakerNameEn       String?
   instructorId        String?
   createdById         String
   featuredOrder       Int?
@@ -1370,8 +1428,11 @@ model CmsPage {
   id               String   @id @default(cuid())
   slug             String   @unique
   titleAr          String
+  titleEn          String?
   seoTitleAr       String?
+  seoTitleEn       String?
   seoDescriptionAr String?
+  seoDescriptionEn String?
   sections         Json
   isPublished      Boolean  @default(true)
   updatedById      String?
@@ -1384,9 +1445,13 @@ model CmsPage {
 model CmsTestimonial {
   id            String   @id @default(cuid())
   studentNameAr String
+  studentNameEn String?
   roleTitleAr   String
+  roleTitleEn   String?
   companyAr     String?
+  companyEn     String?
   quoteAr       String
+  quoteEn       String?
   avatarUrl     String?
   rating        Int      @default(5)
   isPublished   Boolean  @default(true)
@@ -1397,9 +1462,11 @@ model CmsTestimonial {
 model CmsPartner {
   id            String   @id @default(cuid())
   nameAr        String
+  nameEn        String?
   logoUrl       String?
   websiteUrl    String?
   descriptionAr String?
+  descriptionEn String?
   isPublished   Boolean  @default(true)
   sortOrder     Int      @default(0)
   createdAt     DateTime @default(now())
@@ -1408,8 +1475,11 @@ model CmsPartner {
 model CmsFaq {
   id          String   @id @default(cuid())
   questionAr  String
+  questionEn  String?
   answerAr    String
+  answerEn    String?
   categoryAr  String   @default("عام")
+  categoryEn  String?
   isPublished Boolean  @default(true)
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
@@ -1668,7 +1738,9 @@ model Notification {
   userId    String
   type      NotificationType
   titleAr   String
+  titleEn   String?
   bodyAr    String
+  bodyEn    String?
   actionUrl String
   dedupKey  String?
   courseId  String?
@@ -1719,9 +1791,9 @@ model DirectPurchase {
   updatedAt            DateTime              @updatedAt
 
   user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  course             Course?             @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  learningPath       LearningPath?       @relation(fields: [learningPathId], references: [id], onDelete: Cascade)
-  diploma            Diploma?            @relation(fields: [diplomaId], references: [id], onDelete: Cascade)
+  course             Course?             @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  learningPath       LearningPath?       @relation(fields: [learningPathId], references: [id], onDelete: Restrict)
+  diploma            Diploma?            @relation(fields: [diplomaId], references: [id], onDelete: Restrict)
   paymentTransaction PaymentTransaction? @relation(fields: [paymentTransactionId], references: [id], onDelete: SetNull)
 
   @@index([userId, status])
@@ -3322,6 +3394,7 @@ enum PaymentGatewayMode {
 model SiteLayoutRevision {
   id            String                   @id @default(cuid())
   pageKey       String                   @default("home")
+  locale        String                   @default("ar")
   versionNumber Int                      @default(1)
   status        SiteLayoutRevisionStatus @default(DRAFT)
   config        Json
@@ -3334,8 +3407,9 @@ model SiteLayoutRevision {
   createdAt     DateTime                 @default(now())
   updatedAt     DateTime                 @updatedAt
 
-  @@index([pageKey, status, versionNumber])
-  @@index([pageKey, createdAt])
+  @@unique([pageKey, locale, versionNumber])
+  @@index([pageKey, locale, status, versionNumber])
+  @@index([pageKey, locale, createdAt])
 }
 
 model PaymentGatewayConfig {
@@ -3460,21 +3534,118 @@ model RecommendationRequest {
 }
 
 model CareerOpportunity {
-  id               String   @id @default(cuid())
-  titleAr          String
-  departmentAr     String?
-  locationAr       String?
-  employmentTypeAr String?
-  summaryAr        String
-  applyUrl         String?
-  applyEmail       String?
-  isPublished      Boolean  @default(false)
-  sortOrder        Int      @default(0)
-  createdById      String?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id                   String               @id @default(cuid())
+  slug                 String               @unique
+  titleAr              String
+  titleEn              String?
+  departmentAr         String?
+  departmentEn         String?
+  locationAr           String?
+  locationEn           String?
+  workMode             CareerWorkMode       @default(ONSITE)
+  employmentTypeCode   CareerEmploymentType @default(FULL_TIME)
+  employmentTypeAr     String?
+  employmentTypeEn     String?
+  summaryAr            String
+  summaryEn            String?
+  responsibilitiesAr   String?
+  responsibilitiesEn   String?
+  requirementsAr       String?
+  requirementsEn       String?
+  experienceRequiredAr String?
+  experienceRequiredEn String?
+  salaryMin            Int?
+  salaryMax            Int?
+  salaryCurrency       String               @default("EGP")
+  salaryVisible        Boolean              @default(false)
+  applicationDeadline  DateTime?
+  headcount            Int                  @default(1)
+  applyUrl             String?
+  applyEmail           String?
+  arPublished          Boolean              @default(false)
+  enPublished          Boolean              @default(false)
+  isPublished          Boolean              @default(false)
+  isClosed             Boolean              @default(false)
+  closedAt             DateTime?
+  isArchived           Boolean              @default(false)
+  archivedAt           DateTime?
+  sortOrder            Int                  @default(0)
+  createdById          String?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  applications JobApplication[]
 
   @@index([isPublished, sortOrder])
+  @@index([isArchived, isClosed, arPublished, enPublished, sortOrder])
+}
+
+model JobApplication {
+  id                      String               @id @default(cuid())
+  referenceCode           String               @unique
+  jobId                   String
+  applicantName           String
+  applicantEmail          String
+  emailNormalized         String
+  phone                   String
+  portfolioUrl            String?
+  coverMessage            String?
+  submissionLocale        String               @default("ar")
+  privacyConsentAccepted  Boolean              @default(true)
+  privacyConsentAt        DateTime             @default(now())
+  idempotencyKey          String?
+  status                  JobApplicationStatus @default(NEW)
+  cvStorageKey            String
+  cvOriginalName          String
+  cvMimeType              String
+  cvSizeBytes             Int
+  cvSha256                String
+  statusUpdatedAt         DateTime?
+  statusUpdatedById       String?
+  statusUpdatedByName     String?
+  confirmationEmailSentAt DateTime?
+  adminEmailSentAt        DateTime?
+  submittedIp             String?
+  createdAt               DateTime             @default(now())
+  updatedAt               DateTime             @updatedAt
+
+  job        CareerOpportunity         @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  notes      JobApplicationNote[]
+  statusLogs JobApplicationStatusLog[]
+
+  @@unique([jobId, emailNormalized])
+  @@unique([jobId, idempotencyKey])
+  @@index([jobId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
+
+model JobApplicationNote {
+  id            String   @id @default(cuid())
+  applicationId String
+  authorId      String
+  authorName    String
+  noteText      String
+  createdAt     DateTime @default(now())
+
+  application JobApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
+}
+
+model JobApplicationStatusLog {
+  id            String                @id @default(cuid())
+  applicationId String
+  fromStatus    JobApplicationStatus?
+  toStatus      JobApplicationStatus
+  actorId       String
+  actorName     String
+  noteText      String?
+  createdAt     DateTime              @default(now())
+
+  application JobApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
 }
 
 model WishlistItem {

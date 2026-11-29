@@ -23,7 +23,20 @@ async function loginWithPhone(page: Page, phone: string, password: string) {
   await page.goto('/login');
   await page.fill('#login-phone', phone);
   await page.fill('#login-pass', password);
-  await page.getByRole('button', { name: 'دخول برقم الموبايل وكلمة المرور' }).click();
+  await page.getByRole('button', { name: 'دخول', exact: true }).click();
+}
+
+async function clickAdminNavLink(page: Page, groupPattern: RegExp, linkPattern: RegExp) {
+  await page.locator('aside nav button[aria-expanded]').first().waitFor({ state: 'visible', timeout: 15_000 });
+  const link = page.getByRole('link', { name: linkPattern }).first();
+  if (!(await link.isVisible().catch(() => false))) {
+    const groupBtn = page.locator('aside nav button[aria-expanded]').filter({ hasText: groupPattern }).first();
+    if (await groupBtn.count()) {
+      await groupBtn.click();
+    }
+  }
+  await link.waitFor({ state: 'visible', timeout: 10_000 });
+  await link.click();
 }
 
 async function logoutFromHeader(page: Page) {
@@ -97,66 +110,74 @@ test.describe('BOSLA Academy Course Community & Lesson Q&A E2E', () => {
 
     await page.goto('/instructor/videos');
     const videoTitle = `فيديو سؤال الدرس ${Date.now()}`;
-    await page.fill('#vid-title', videoTitle);
-    await page.setInputFiles('#vid-file', sampleMp4Path);
-    await page.getByRole('button', { name: /بدء الرفع المجزأ/ }).click();
-    await expect(page.getByText(/الفيديو مسجل برقم:/)).toBeVisible();
+    await page.getByTestId('video-chunk-file-input').setInputFiles(sampleMp4Path);
+    await page.getByLabel('عنوان الفيديو 1').fill(videoTitle);
+    await page.getByTestId('start-video-upload-btn').click();
+    await expect(page.getByTestId('status-ready-for-playback')).toBeVisible({ timeout: 45_000 });
 
     await expect(async () => {
       await page.getByRole('button', { name: 'تحديث حالة المعالجة' }).click();
-      await expect(page.getByText('جاهز للعرض').first()).toBeVisible();
-    }).toPass({ timeout: 45_000, intervals: [1500] });
+      await expect(page.locator('div.rounded-2xl', { hasText: videoTitle }).first()).toContainText('جاهز للعرض');
+    }).toPass({ timeout: 25_000, intervals: [1500] });
 
     await page.goto('/instructor');
-    await page.getByRole('button', { name: /إنشاء كورس جديد|إضافة كورس/ }).first().click();
+    await page.getByTestId('instructor-new-course-wizard-btn').click();
 
     const courseSlug = `e2e-comm-hls-${Date.now()}`;
     const courseTitle = `كورس مجتمع وأسئلة الدروس ${Date.now()}`;
-    await page.fill('#nc-title', courseTitle);
-    await page.fill('#nc-slug', courseSlug);
-    await page.fill(
-      '#nc-desc',
-      'كورس يختبر أسئلة الدروس المرتبطة بوقت الفيديو ومجتمع الكورس الموحد ولوحة المدرب والإدارة.',
-    );
-    await page.getByRole('button', { name: 'إنشاء وفتح محرر الكورس' }).click();
-    await expect(page).toHaveURL(/\/instructor\/courses\//);
+    await page.getByTestId('wizard-input-title').fill(courseTitle);
+    await page.locator('details summary', { hasText: 'إعدادات متقدمة' }).click();
+    await page.getByTestId('wizard-input-slug').fill(courseSlug);
+    await page
+      .getByTestId('wizard-input-description')
+      .fill(
+        'كورس يختبر أسئلة الدروس المرتبطة بوقت الفيديو ومجتمع الكورس الموحد ولوحة المدرب والإدارة.',
+      );
+    await page.getByTestId('wizard-next-to-step-2').click();
+    await page.waitForURL(/\/instructor\/courses\/.+\?step=2/);
+    await expect(page.getByTestId('wizard-step-2-panel')).toBeVisible();
 
-    await page.getByRole('button', { name: 'إضافة قسم' }).click();
-    await page.getByRole('button', { name: 'إضافة درس' }).first().click();
+    await page
+      .getByTestId('wizard-input-thumbnail-url')
+      .fill('/images/brand/course-biosecurity.webp');
+    await page.getByTestId('wizard-next-to-step-3').click();
+    await expect(page.getByTestId('wizard-step-3-panel')).toBeVisible();
 
+    await page.getByTestId('wizard-new-lesson-title').fill('الدرس الأول: أساسيات المتابعة');
     const videoOptionValue = await page
-      .locator('select option', { hasText: videoTitle })
+      .getByTestId('wizard-new-lesson-video')
+      .locator('option', { hasText: videoTitle })
       .first()
       .getAttribute('value');
     expect(videoOptionValue).toBeTruthy();
-    await page
-      .locator('select')
-      .filter({ has: page.locator(`option[value="${videoOptionValue}"]`) })
-      .first()
-      .selectOption(videoOptionValue!);
+    await page.getByTestId('wizard-new-lesson-video').selectOption(videoOptionValue!);
+    await page.getByTestId('wizard-add-lesson-btn').click();
+    await expect(page.getByText('الدرس الأول: أساسيات المتابعة').first()).toBeVisible();
 
-    await page.getByRole('button', { name: /حفظ المسودة/ }).click();
-    await expect(page.getByText(/تم حفظ المسودة بنجاح/)).toBeVisible();
-
-    await page.getByRole('button', { name: 'إرسال للمراجعة الإدارية' }).click();
-    await expect(page.getByText(/تم إرسال الكورس للإدارة/)).toBeVisible();
+    await page.getByTestId('wizard-next-to-step-4').click();
+    await expect(page.getByTestId('wizard-step-4-panel')).toBeVisible();
+    await page.getByTestId('wizard-primary-publish-or-submit-btn').click();
+    await expect(page.getByText(/تم إرسال الكورس/).first()).toBeVisible();
 
     // Admin approves, publishes, and adds course to Annual plan (used by demo student)
     await logoutFromHeader(page);
     await loginWithPhone(page, '01000000001', 'BoslaAdmin#2026');
     await expect(page).toHaveURL(/\/admin/);
 
-    await page.getByRole('button', { name: /مراجعة الكورسات/ }).click();
+    await page.getByRole('link', { name: /إدارة ومراجعة الكورسات/ }).first().click();
+    await expect(page).toHaveURL(/\/admin\/courses/);
     const editorialCard = page
       .locator('div.rounded-2xl', { hasText: courseTitle })
       .filter({ has: page.getByRole('button', { name: 'اعتماد الكورس' }) })
       .first();
     await expect(editorialCard).toBeVisible();
     await editorialCard.getByRole('button', { name: 'اعتماد الكورس' }).click();
+    await expect(editorialCard.getByRole('button', { name: 'نشر فوري للطلاب' })).toBeVisible();
     await editorialCard.getByRole('button', { name: 'نشر فوري للطلاب' }).click();
     await expect(page.getByText(/تم نشر الكورس للطلاب بنجاح/)).toBeVisible();
 
-    await page.getByRole('button', { name: 'العضويات والاشتراكات' }).click();
+    await clickAdminNavLink(page, /العضويات والمبيعات والمالية/, /العضويات والاشتراكات/);
+    await expect(page).toHaveURL(/\/admin\/memberships/);
     const editPlanButtons = page.getByRole('button', { name: 'تعديل السعر والمحتوى المشمول' });
     await editPlanButtons.last().click();
     const annualCheckbox = page
@@ -231,7 +252,8 @@ test.describe('BOSLA Academy Course Community & Lesson Q&A E2E', () => {
     await loginWithPhone(page, '01000000101', 'BoslaInstructor#2026');
     await expect(page).toHaveURL(/\/instructor/);
 
-    await expect(page.getByRole('heading', { name: 'مجتمعات كورساتي' })).toBeVisible();
+    await page.getByRole('button', { name: /مجتمعات كورساتي/ }).first().click();
+    await expect(page.getByRole('heading', { name: 'مجتمعات كورساتي', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'أسئلة بدون إجابة' }).click();
 
     const instCard = page
@@ -267,7 +289,8 @@ test.describe('BOSLA Academy Course Community & Lesson Q&A E2E', () => {
     await loginWithPhone(page, '01000000001', 'BoslaAdmin#2026');
     await expect(page).toHaveURL(/\/admin/);
 
-    await page.getByRole('button', { name: 'إدارة المجتمعات' }).click();
+    await clickAdminNavLink(page, /التدريب والفعاليات والمجتمعات/, /إدارة المجتمعات/);
+    await expect(page).toHaveURL(/\/admin\/communities/);
     const adminCourseRow = page
       .locator('div.rounded-xl', { hasText: courseTitle })
       .filter({ has: page.getByRole('button', { name: 'تعطيل المجتمع' }) })

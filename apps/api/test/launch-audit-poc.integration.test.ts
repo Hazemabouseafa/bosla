@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import * as crypto from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -47,11 +48,14 @@ async function loginPhone(app: INestApplication, phoneNumber: string, password: 
 
 function percentile(sortedMs: number[], p: number): number {
   if (sortedMs.length === 0) return 0;
-  const idx = Math.min(sortedMs.length - 1, Math.max(0, Math.ceil((p / 100) * sortedMs.length) - 1));
+  const idx = Math.min(
+    sortedMs.length - 1,
+    Math.max(0, Math.ceil((p / 100) * sortedMs.length) - 1),
+  );
   return Number(sortedMs[idx]!.toFixed(2));
 }
 
-describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Performance Evidence Suite', () => {
+describe('BOSLA Launch Remediation — Security, Business Logic, Ops, Backup & Performance Regression Suite', () => {
   let pg: EmbeddedPostgres;
   let tmpDir = '';
   let mediaDir = '';
@@ -61,10 +65,10 @@ describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Perf
   let paymobClient: PaymobClient;
   const dbPort = 54379;
 
-  const auditEvidence: Record<string, any> = {
+  const regressionEvidence: Record<string, any> = {
     executedAt: new Date().toISOString(),
     environment: 'isolated-embedded-postgres-local',
-    findings: {},
+    remediations: {},
     backupRestoreTest: {},
     performanceBenchmarks: {},
   };
@@ -72,10 +76,11 @@ describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Perf
   let adminSession: Awaited<ReturnType<typeof loginPhone>>;
   let instructor1Session: Awaited<ReturnType<typeof loginPhone>>;
   let academyManagerSession: Awaited<ReturnType<typeof loginPhone>>;
+  let supportSession: Awaited<ReturnType<typeof loginPhone>>;
   let studentSession: Awaited<ReturnType<typeof loginPhone>>;
 
   beforeAll(async () => {
-    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bosla-launch-audit-'));
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bosla-remediation-reg-'));
     const pgDir = path.join(tmpDir, 'pg-data');
     mediaDir = path.join(tmpDir, 'media');
     await fs.mkdir(mediaDir, { recursive: true });
@@ -155,6 +160,7 @@ describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Perf
     adminSession = await loginPhone(app, '+201000000001', 'BoslaAdmin#2026');
     instructor1Session = await loginPhone(app, '+201000000101', 'BoslaInstructor#2026');
     academyManagerSession = await loginPhone(app, '+201000000301', 'BoslaEnterprise#2026');
+    supportSession = await loginPhone(app, '+201000000305', 'BoslaEnterprise#2026');
     studentSession = await loginPhone(app, '+201000000201', 'BoslaStudent#2026');
   }, 180_000);
 
@@ -162,10 +168,10 @@ describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Perf
     try {
       const evidencePath = path.join(
         repoRoot,
-        'docs/launch-audit/evidence/active-audit-poc-results.json',
+        'docs/launch-remediation/evidence/remediation-regression-results.json',
       );
       await fs.mkdir(path.dirname(evidencePath), { recursive: true });
-      await fs.writeFile(evidencePath, JSON.stringify(auditEvidence, null, 2), 'utf8');
+      await fs.writeFile(evidencePath, JSON.stringify(regressionEvidence, null, 2), 'utf8');
     } catch {
       // Ignore write error during teardown
     }
@@ -174,14 +180,14 @@ describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Perf
     if (tmpDir) await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   });
 
-  it('1. Proves Cross-Instructor Lesson Update/Delete IDOR, Private VideoAsset Attachment IDOR, and Horizontal LMS Escalation (AUD-SEC-01, AUD-SEC-02, AUD-SEC-05)', async () => {
+  it('1. Blocks Cross-Instructor Lesson Update/Delete IDOR, Private VideoAsset Attach IDOR, and Horizontal LMS Escalation while permitting owners (AUD-SEC-01, AUD-SEC-02, AUD-SEC-05)', async () => {
     await adminSession.agent
       .post('/api/v1/admin/instructors')
       .set('x-csrf-token', adminSession.csrf)
       .send({
         fullName: 'د. مدرب خارجي ثانٍ',
         phoneNumber: '01000000912',
-        email: 'inst2.audit@bosla.academy',
+        email: 'inst2.remediation@bosla.academy',
         password: 'BoslaInstructor2#2026',
         headlineAr: 'مدرب مستقل',
         activateImmediately: true,
@@ -252,34 +258,54 @@ describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Perf
       .expect(201);
     const inst2SecId = inst2SecRes.body.draftVersion.sections[0].id as string;
 
-    // AUD-SEC-02: Instructor 2 attaches Instructor 1's private VideoAsset to Instructor 2's lesson
-    const inst2LessonWithStolenVideo = await instructor2Session.agent
+    // AUD-SEC-02: Instructor 2 MUST be blocked from attaching Instructor 1's private VideoAsset
+    const stolenAttachRes = await instructor2Session.agent
       .post(`/api/v1/instructor/courses/${inst2CourseId}/sections/${inst2SecId}/lessons`)
       .set('x-csrf-token', instructor2Session.csrf)
       .send({
-        titleAr: 'درس يستخدم فيديو خاص بالمدرب الأول',
+        titleAr: 'محاولة ربط فيديو غير مملوك',
+        type: 'VIDEO',
+        videoAssetId: inst1Video.id,
+      });
+    expect(stolenAttachRes.status).toBe(403);
+
+    // Owner Instructor 1 CAN attach their own VideoAsset cleanly
+    await instructor1Session.agent
+      .post(`/api/v1/instructor/courses/${inst1CourseId}/sections/${inst1SecId}/lessons`)
+      .set('x-csrf-token', instructor1Session.csrf)
+      .send({
+        titleAr: 'درس فيديو مملوك',
         type: 'VIDEO',
         videoAssetId: inst1Video.id,
       })
       .expect(201);
-    const stolenAttachmentLesson = inst2LessonWithStolenVideo.body.draftVersion.sections[0].lessons[0];
 
-    // AUD-SEC-01: Instructor 2 modifies Instructor 1's lesson using inst2CourseId in URL
+    // AUD-SEC-01: Instructor 2 MUST be blocked from modifying or deleting Instructor 1's lesson via inst2CourseId
     const idorUpdateRes = await instructor2Session.agent
       .put(`/api/v1/instructor/courses/${inst2CourseId}/lessons/${inst1LessonId}`)
       .set('x-csrf-token', instructor2Session.csrf)
-      .send({ titleAr: 'تم اختراق وتعديل درس المدرب الأول عبر IDOR' });
+      .send({ titleAr: 'محاولة تعديل IDOR' });
+    expect([403, 404]).toContain(idorUpdateRes.status);
 
     const lessonAfterIdorUpdate = await prisma.lesson.findUnique({ where: { id: inst1LessonId } });
+    expect(lessonAfterIdorUpdate?.titleAr).toBe('درس المدرب الأول الأصلي');
 
-    // AUD-SEC-01: Instructor 2 deletes Instructor 1's lesson
     const idorDeleteRes = await instructor2Session.agent
       .delete(`/api/v1/instructor/courses/${inst2CourseId}/lessons/${inst1LessonId}`)
       .set('x-csrf-token', instructor2Session.csrf);
+    expect([403, 404]).toContain(idorDeleteRes.status);
 
     const lessonAfterIdorDelete = await prisma.lesson.findUnique({ where: { id: inst1LessonId } });
+    expect(lessonAfterIdorDelete).not.toBeNull();
 
-    // AUD-SEC-05: Horizontal privilege escalation in LmsAdvancedService
+    // Owner Instructor 1 CAN update their own lesson
+    await instructor1Session.agent
+      .put(`/api/v1/instructor/courses/${inst1CourseId}/lessons/${inst1LessonId}`)
+      .set('x-csrf-token', instructor1Session.csrf)
+      .send({ titleAr: 'درس المدرب الأول المحدّث', type: 'ARTICLE' })
+      .expect(200);
+
+    // AUD-SEC-05: Horizontal privilege escalation in LmsAdvancedService MUST be blocked
     const inst1SessionRow = await prisma.trainingSession.create({
       data: {
         courseId: inst1CourseId,
@@ -310,109 +336,121 @@ describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Perf
       .post(`/api/v1/lms/sessions/${inst1SessionRow.id}/attendance`)
       .set('x-csrf-token', instructor2Session.csrf)
       .send({
-        records: [{ userId: studentSession.user.id, status: 'PRESENT', notesAr: 'Cross-instructor mark' }],
+        records: [{ userId: studentSession.user.id, status: 'PRESENT', notesAr: 'Cross-instructor attempt' }],
       });
+    expect(crossAttendanceRes.status).toBe(403);
 
     const crossGradeRes = await instructor2Session.agent
       .patch(`/api/v1/lms/quiz-attempts/${studentAttemptOnInst1Quiz.id}/grade`)
       .set('x-csrf-token', instructor2Session.csrf)
-      .send({ scorePercent: 100, passed: true, manualScoreNotes: 'Overridden by Instructor 2' });
+      .send({ scorePercent: 100, passed: true, manualScoreNotes: 'Attempted hijack' });
+    expect(crossGradeRes.status).toBe(403);
 
-    const attemptAfterCrossGrade = await prisma.quizAttempt.findUniqueOrThrow({
+    const attemptAfterBlocked = await prisma.quizAttempt.findUniqueOrThrow({
       where: { id: studentAttemptOnInst1Quiz.id },
     });
+    expect(attemptAfterBlocked.passed).toBe(false);
+    expect(attemptAfterBlocked.scorePercent).toBe(25);
 
-    auditEvidence.findings.AUD_SEC_01_LessonIdor = {
-      status: 'VULNERABILITY_CONFIRMED',
-      updateHttpStatus: idorUpdateRes.status,
-      titleInDbAfterUpdate: lessonAfterIdorUpdate?.titleAr,
-      deleteHttpStatus: idorDeleteRes.status,
-      existsInDbAfterDelete: Boolean(lessonAfterIdorDelete),
-    };
-    auditEvidence.findings.AUD_SEC_02_CrossInstructorVideoAttach = {
-      status: 'VULNERABILITY_CONFIRMED',
-      attachedVideoAssetId: stolenAttachmentLesson?.videoAssetId,
-      victimVideoAssetId: inst1Video.id,
-    };
-    auditEvidence.findings.AUD_SEC_05_LmsHorizontalEscalation = {
-      status: 'VULNERABILITY_CONFIRMED',
-      crossAttendanceHttpStatus: crossAttendanceRes.status,
-      crossGradeHttpStatus: crossGradeRes.status,
-      attemptPassedAfterCrossGrade: attemptAfterCrossGrade.passed,
-      attemptScoreAfterCrossGrade: attemptAfterCrossGrade.scorePercent,
-    };
+    // Authorized owner Instructor 1 CAN mark attendance and grade attempt
+    await instructor1Session.agent
+      .post(`/api/v1/lms/sessions/${inst1SessionRow.id}/attendance`)
+      .set('x-csrf-token', instructor1Session.csrf)
+      .send({
+        records: [{ userId: studentSession.user.id, status: 'PRESENT', notesAr: 'Owner verified' }],
+      })
+      .expect(201);
 
-    expect(lessonAfterIdorUpdate?.titleAr).toBe('تم اختراق وتعديل درس المدرب الأول عبر IDOR');
-    expect(lessonAfterIdorDelete).toBeNull();
-    expect(stolenAttachmentLesson.videoAssetId).toBe(inst1Video.id);
-    expect(crossAttendanceRes.status).toBe(201);
-    expect(crossGradeRes.status).toBe(200);
-    expect(attemptAfterCrossGrade.passed).toBe(true);
+    await instructor1Session.agent
+      .patch(`/api/v1/lms/quiz-attempts/${studentAttemptOnInst1Quiz.id}/grade`)
+      .set('x-csrf-token', instructor1Session.csrf)
+      .send({ scorePercent: 90, passed: true, manualScoreNotes: 'Owner graded' })
+      .expect(200);
+
+    regressionEvidence.remediations.AUD_SEC_01_LessonIdor = { status: 'FIXED_VERIFIED', unauthorizedStatus: idorUpdateRes.status };
+    regressionEvidence.remediations.AUD_SEC_02_CrossInstructorVideoAttach = { status: 'FIXED_VERIFIED', unauthorizedStatus: stolenAttachRes.status };
+    regressionEvidence.remediations.AUD_SEC_05_LmsHorizontalEscalation = { status: 'FIXED_VERIFIED', crossAttendanceStatus: crossAttendanceRes.status, crossGradeStatus: crossGradeRes.status };
   });
 
-  it('2. Proves B2B ORG_ADMIN Uncontracted Paid Course Free Grant & Paymob DB providerKey/Key Disconnect (AUD-SEC-03, AUD-SEC-04)', async () => {
+  it('2. Blocks B2B ORG_ADMIN Uncontracted Paid Course Grant (permits contracted org) & Unifies Paymob Config Key/HMAC (AUD-SEC-03, AUD-SEC-04)', async () => {
     const paidCourse = await prisma.course.findFirstOrThrow({
       where: { status: 'PUBLISHED', isFree: false, priceCents: { gt: 0 } },
     });
 
-    const b2bUserRes = await adminSession.agent
+    await adminSession.agent
       .post('/api/v1/admin/users')
       .set('x-csrf-token', adminSession.csrf)
       .send({
-        fullName: 'مسؤول مؤسسة بدون عقد',
+        fullName: 'مسؤول مؤسسة مختبر للعقد',
         phoneNumber: '01000000913',
-        email: 'orgadmin.nocontract@bosla.academy',
+        email: 'orgadmin.remediation@bosla.academy',
         password: 'BoslaOrgAdmin#2026',
         role: 'STUDENT',
         status: 'ACTIVE',
       })
       .expect(201);
-    const b2bUserId = b2bUserRes.body.id as string;
 
+    const b2bUser = await prisma.user.findUniqueOrThrow({ where: { phoneE164: '+201000000913' } });
     const org = await prisma.organization.create({
       data: {
-        nameAr: 'شركة اختبار بدون عقود',
+        nameAr: 'شركة اختبار العقود المنضبطة',
         type: 'COMPANY',
         contactNameAr: 'أ/ حسام البشري',
         contactPhone: '+201000000913',
-        seatCapacity: 10,
+        seatCapacity: 5,
       },
     });
     await prisma.organizationMember.create({
       data: {
         organizationId: org.id,
-        userId: b2bUserId,
+        userId: b2bUser.id,
         orgRole: 'ORG_ADMIN',
       },
     });
 
     const orgAdminSession = await loginPhone(app, '+201000000913', 'BoslaOrgAdmin#2026');
 
-    const bulkRes = await orgAdminSession.agent
+    // AUD-SEC-03: Without active OrganizationContract covering paidCourse, bulk-enroll MUST be rejected 403
+    const uncontractedRes = await orgAdminSession.agent
       .post(`/api/v1/organizations/${org.id}/bulk-enroll`)
       .set('x-csrf-token', orgAdminSession.csrf)
-      .send({
-        courseId: paidCourse.id,
-        userIds: [b2bUserId],
-      });
+      .send({ courseId: paidCourse.id, userIds: [b2bUser.id] });
+    expect(uncontractedRes.status).toBe(403);
 
-    const freePurchase = await prisma.directPurchase.findFirst({
-      where: { userId: b2bUserId, courseId: paidCourse.id, status: 'ACTIVE' },
+    const purchaseBeforeContract = await prisma.directPurchase.findFirst({
+      where: { userId: b2bUser.id, courseId: paidCourse.id },
+    });
+    expect(purchaseBeforeContract).toBeNull();
+
+    // Once Admin adds an active OrganizationContract covering paidCourse, contracted ORG_ADMIN succeeds
+    await prisma.organizationContract.create({
+      data: {
+        organizationId: org.id,
+        contractNumber: `CTR-B2B-${Date.now()}`,
+        titleAr: 'عقد تدريب مؤسسي معتمد',
+        quotationAmount: 50000,
+        discountPercent: 10,
+        validFrom: new Date(Date.now() - 86400_000),
+        validTo: new Date(Date.now() + 30 * 86400_000),
+        assignedCourseIds: [paidCourse.id],
+        status: 'ACTIVE',
+      },
     });
 
-    auditEvidence.findings.AUD_SEC_03_B2BUncontractedFreeGrant = {
-      status: 'VULNERABILITY_CONFIRMED',
-      bulkEnrollHttpStatus: bulkRes.status,
-      paidCoursePriceCents: paidCourse.priceCents,
-      grantedDirectPurchaseAmountCents: freePurchase?.amountCents,
-      grantedDirectPurchaseStatus: freePurchase?.status,
-    };
+    await orgAdminSession.agent
+      .post(`/api/v1/organizations/${org.id}/bulk-enroll`)
+      .set('x-csrf-token', orgAdminSession.csrf)
+      .send({ courseId: paidCourse.id, userIds: [b2bUser.id] })
+      .expect(201);
 
-    expect(bulkRes.status).toBe(201);
-    expect(freePurchase).toBeTruthy();
-    expect(freePurchase?.amountCents).toBe(0);
+    // AUD-SEC-04: Seed a legacy lowercase 'paymob' row and verify Admin PUT unifies to 'PAYMOB' and Client resolves + verifies HMAC
+    await prisma.paymentGatewayConfig.upsert({
+      where: { providerKey: 'paymob' },
+      update: { isEnabled: false },
+      create: { providerKey: 'paymob', isEnabled: false, mode: 'TEST', currency: 'EGP' },
+    });
 
-    // AUD-SEC-04: Admin saves Paymob settings via PUT /api/v1/admin/payments/paymob/config
+    const testHmacSecret = 'db_configured_paymob_hmac_secret_unified_987654';
     await adminSession.agent
       .put('/api/v1/admin/payments/paymob/config')
       .set('x-csrf-token', adminSession.csrf)
@@ -424,34 +462,65 @@ describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Perf
         testIntegrationId: '987654',
         testWalletIntegrationId: '987655',
         testIframeId: '876543',
-        testHmacSecret: 'db_configured_paymob_hmac_secret_987654',
+        testHmacSecret,
       })
       .expect(200);
 
     const dbRows = await prisma.paymentGatewayConfig.findMany();
-    const resolvedByClient = await paymobClient.resolveRuntimeCredentials();
-
-    auditEvidence.findings.AUD_SEC_04_PaymobConfigDisconnect = {
-      status: 'BUG_CONFIRMED',
-      dbProviderKeysStored: dbRows.map((r) => r.providerKey),
-      clientExpectedProviderKey: 'paymob',
-      dbTestIntegrationIdSaved: '987654',
-      clientResolvedIntegrationId: resolvedByClient.integrationIdCard,
-      clientReadFromDbSucceeded: resolvedByClient.integrationIdCard === '987654',
-    };
-
     expect(dbRows.map((r) => r.providerKey)).toContain('PAYMOB');
-    expect(resolvedByClient.integrationIdCard).not.toBe('987654');
+    expect(dbRows.map((r) => r.providerKey)).not.toContain('paymob');
+
+    const resolvedByClient = await paymobClient.resolveRuntimeCredentials();
+    expect(resolvedByClient.integrationIdCard).toBe('987654');
+    expect(resolvedByClient.iframeId).toBe('876543');
+    expect(resolvedByClient.hmacSecret).toBe(testHmacSecret);
+
+    // Verify async HMAC validation rejects forged HMAC and accepts valid DB HMAC
+    const sampleObj: any = {
+      amount_cents: 10000,
+      created_at: '2026-11-28T10:00:00Z',
+      currency: 'EGP',
+      error_occured: false,
+      has_parent_transaction: false,
+      id: 12345,
+      integration_id: 987654,
+      is_3d_secure: true,
+      is_auth: false,
+      is_capture: false,
+      is_refunded: false,
+      is_standalone_payment: true,
+      is_voided: false,
+      order: { id: 67890 },
+      owner: 1,
+      pending: false,
+      source_data: { pan: '2346', sub_type: 'MasterCard', type: 'card' },
+      success: true,
+    };
+    const concat =
+      `${sampleObj.amount_cents}${sampleObj.created_at}${sampleObj.currency}` +
+      `${sampleObj.error_occured}${sampleObj.has_parent_transaction}${sampleObj.id}` +
+      `${sampleObj.integration_id}${sampleObj.is_3d_secure}${sampleObj.is_auth}` +
+      `${sampleObj.is_capture}${sampleObj.is_refunded}${sampleObj.is_standalone_payment}` +
+      `${sampleObj.is_voided}${sampleObj.order.id}${sampleObj.owner}${sampleObj.pending}` +
+      `${sampleObj.source_data.pan}${sampleObj.source_data.sub_type}${sampleObj.source_data.type}` +
+      `${sampleObj.success}`;
+    const validHmac = crypto.createHmac('sha512', testHmacSecret).update(concat).digest('hex');
+
+    expect(await paymobClient.verifyTransactionHmacAsync(sampleObj, 'deadbeef')).toBe(false);
+    expect(await paymobClient.verifyTransactionHmacAsync(sampleObj, validHmac)).toBe(true);
+
+    regressionEvidence.remediations.AUD_SEC_03_B2BUncontractedFreeGrant = { status: 'FIXED_VERIFIED', uncontractedStatus: uncontractedRes.status };
+    regressionEvidence.remediations.AUD_SEC_04_PaymobConfigUnified = { status: 'FIXED_VERIFIED', resolvedIntegrationId: resolvedByClient.integrationIdCard };
   });
 
-  it('3. Proves Free-Preview Enrollment & Zoom Leak, Direct Completion Forgery, Unenrolled Review Injection, Unpublish Lockout of Paid Buyer, and DeleteCourse Silent Cascade (AUD-SEC-06..09)', async () => {
+  it('3. Stops Free-Preview Enrollment & Zoom Leak, Video Completion Forgery, Unenrolled Review Injection, Buyer Lockout on Unpublish, and Revenue-Cascade Delete (AUD-SEC-06..09)', async () => {
     await adminSession.agent
       .post('/api/v1/admin/users')
       .set('x-csrf-token', adminSession.csrf)
       .send({
         fullName: 'طالب معاينة مجانية فقط',
         phoneNumber: '01000000914',
-        email: 'freepreview.student@bosla.academy',
+        email: 'freepreview.remediation@bosla.academy',
         password: 'BoslaStudent#2026',
         role: 'STUDENT',
         status: 'ACTIVE',
@@ -459,27 +528,86 @@ describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Perf
       .expect(201);
     const previewStudent = await loginPhone(app, '+201000000914', 'BoslaStudent#2026');
 
-    const paidCourse = await prisma.course.findFirstOrThrow({
-      where: { status: 'PUBLISHED', isFree: false, priceCents: { gt: 0 } },
-      include: {
-        publishedVersion: {
-          include: { sections: { include: { lessons: { orderBy: { sortOrder: 'asc' } } } } },
-        },
+    const category = await prisma.category.findFirstOrThrow();
+    const paidCourseRes = await adminSession.agent
+      .post('/api/v1/admin/courses')
+      .set('x-csrf-token', adminSession.csrf)
+      .send({
+        titleAr: 'كورس اختبارات الصلاحيات والشراء',
+        slug: `remediation-paid-${Date.now()}`,
+        categoryId: category.id,
+        instructorId: instructor1Session.user.id,
+        difficulty: 'INTERMEDIATE',
+        priceCents: 120000,
+        isFree: false,
+        includedInMembership: false,
+        subtitleAr: 'كورس مدفوع مستقل',
+        descriptionAr: 'وصف تفصيلي لكورس مدفوع مستقل لاختبار الحماية والشراء والمراجعات.',
+      })
+      .expect(201);
+    const paidCourseId = paidCourseRes.body.id as string;
+
+    const secRes = await instructor1Session.agent
+      .post(`/api/v1/instructor/courses/${paidCourseId}/sections`)
+      .set('x-csrf-token', instructor1Session.csrf)
+      .send({ titleAr: 'الوحدة الأولى' })
+      .expect(201);
+    const secId = secRes.body.draftVersion.sections[0].id as string;
+
+    const previewAssetDir = path.join(mediaDir, 'hls', 'preview-300s');
+    await fs.mkdir(previewAssetDir, { recursive: true });
+    await fs.writeFile(
+      path.join(previewAssetDir, 'master.m3u8'),
+      '#EXTM3U\n#EXT-X-VERSION:3\n',
+      'utf8',
+    );
+    const previewVideo = await prisma.videoAsset.create({
+      data: {
+        instructorId: instructor1Session.user.id,
+        titleAr: 'فيديو معاينة مجانية',
+        originalFilename: 'preview-300s.mp4',
+        sourcePath: 'sources/preview-300s.mp4',
+        sourceSizeBytes: BigInt(1024),
+        status: 'READY',
+        durationSeconds: 300,
+        hlsMasterPath: 'hls/preview-300s/master.m3u8',
       },
     });
-    const allLessons = paidCourse.publishedVersion!.sections.flatMap((s) => s.lessons);
-    const freePreviewLesson = allLessons.find((l) => l.isFreePreview) || allLessons[0]!;
-    if (!freePreviewLesson.isFreePreview) {
-      await prisma.lesson.update({
-        where: { id: freePreviewLesson.id },
-        data: { isFreePreview: true },
-      });
-    }
+
+    const freePreviewRes = await instructor1Session.agent
+      .post(`/api/v1/instructor/courses/${paidCourseId}/sections/${secId}/lessons`)
+      .set('x-csrf-token', instructor1Session.csrf)
+      .send({
+        titleAr: 'درس فيديو معاينة مجانية',
+        type: 'VIDEO',
+        durationSeconds: 300,
+        isFreePreview: true,
+        videoAssetId: previewVideo.id,
+      })
+      .expect(201);
+    const freeVideoLessonId = freePreviewRes.body.draftVersion.sections[0].lessons[0].id as string;
+
+    const paidLessonRes = await instructor1Session.agent
+      .post(`/api/v1/instructor/courses/${paidCourseId}/sections/${secId}/lessons`)
+      .set('x-csrf-token', instructor1Session.csrf)
+      .send({
+        titleAr: 'الدرس المدفوع المغلق',
+        type: 'ARTICLE',
+        durationSeconds: 180,
+        isFreePreview: false,
+      })
+      .expect(201);
+    const paidLessonId = paidLessonRes.body.draftVersion.sections[0].lessons[1].id as string;
+
+    await adminSession.agent
+      .post(`/api/v1/admin/courses/${paidCourseId}/publish`)
+      .set('x-csrf-token', adminSession.csrf)
+      .expect(201);
 
     const secretZoomUrl = 'https://zoom.us/j/99988877766?pwd=secretPaidClassPassword';
     await prisma.trainingSession.create({
       data: {
-        courseId: paidCourse.id,
+        courseId: paidCourseId,
         titleAr: 'محاضرة بث مباشر للمشتركين فقط',
         sessionType: 'ONLINE_LIVE',
         startsAt: new Date(Date.now() + 86400_000),
@@ -488,176 +616,138 @@ describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Perf
       },
     });
 
-    // AUD-SEC-06: Non-paying student sends progress on free-preview lesson
+    // AUD-SEC-06: Free preview watch MUST NOT create CourseEnrollment OR expose Zoom URL OR permit Review
     await previewStudent.agent
-      .post(`/api/v1/learning/lessons/${freePreviewLesson.id}/progress`)
+      .post(`/api/v1/learning/lessons/${freeVideoLessonId}/progress`)
       .set('x-csrf-token', previewStudent.csrf)
       .send({ watchedSeconds: 30, durationSeconds: 300, isCompleted: false })
       .expect(201);
 
     const enrollmentCreated = await prisma.courseEnrollment.findUnique({
-      where: {
-        userId_courseId: { userId: previewStudent.user.id, courseId: paidCourse.id },
-      },
+      where: { userId_courseId: { userId: previewStudent.user.id, courseId: paidCourseId } },
     });
+    expect(enrollmentCreated).toBeNull();
 
     const dashRes = await previewStudent.agent.get('/api/v1/learning/dashboard').expect(200);
-    const leakedMeetingUrls = (dashRes.body.lmsSchedule?.sessions || []).map(
-      (s: any) => s.manualMeetingUrl,
-    );
-
-    const category = await prisma.category.findFirstOrThrow();
-    const unreviewedCourseRes = await adminSession.agent
-      .post('/api/v1/admin/courses')
-      .set('x-csrf-token', adminSession.csrf)
-      .send({
-        titleAr: 'كورس لاختبار التقييم بدون اشتراك',
-        slug: `unreviewed-paid-${Date.now()}`,
-        categoryId: category.id,
-        instructorId: instructor1Session.user.id,
-        difficulty: 'INTERMEDIATE',
-        priceCents: 120000,
-        isFree: false,
-        includedInMembership: false,
-        subtitleAr: 'كورس مدفوع مستقل',
-        descriptionAr: 'وصف تفصيلي لكورس مدفوع مستقل لاختبار المراجعات وإيقاف النشر.',
-      })
-      .expect(201);
-    const unpubCourseId = unreviewedCourseRes.body.id as string;
-
-    const unpubSecRes = await instructor1Session.agent
-      .post(`/api/v1/instructor/courses/${unpubCourseId}/sections`)
-      .set('x-csrf-token', instructor1Session.csrf)
-      .send({ titleAr: 'الوحدة الأولى' })
-      .expect(201);
-    const unpubSecId = unpubSecRes.body.draftVersion.sections[0].id as string;
-    const unpubLessonRes = await instructor1Session.agent
-      .post(`/api/v1/instructor/courses/${unpubCourseId}/sections/${unpubSecId}/lessons`)
-      .set('x-csrf-token', instructor1Session.csrf)
-      .send({ titleAr: 'الدرس المدفوع الأول', type: 'ARTICLE', durationSeconds: 180 })
-      .expect(201);
-    const paidLessonId = unpubLessonRes.body.draftVersion.sections[0].lessons[0].id as string;
-
-    await adminSession.agent
-      .post(`/api/v1/admin/courses/${unpubCourseId}/publish`)
-      .set('x-csrf-token', adminSession.csrf)
-      .expect(201);
+    const leakedUrls = (dashRes.body.lmsSchedule?.sessions || [])
+      .map((s: any) => s.manualMeetingUrl)
+      .filter(Boolean);
+    expect(leakedUrls).not.toContain(secretZoomUrl);
 
     const unenrolledReviewRes = await previewStudent.agent
       .post('/api/v1/learning/reviews')
       .set('x-csrf-token', previewStudent.csrf)
       .send({
-        courseId: unpubCourseId,
+        courseId: paidCourseId,
         rating: 1,
         instructorRating: 1,
-        commentAr: 'تقييم سلبي من شخص لم يشترِ الكورس نهائيًا',
+        commentAr: 'تقييم مرفوض من غير مشترك',
       });
+    expect(unenrolledReviewRes.status).toBe(403);
 
-    auditEvidence.findings.AUD_SEC_06_FreePreviewAndReviewBypass = {
-      status: 'VULNERABILITY_CONFIRMED',
-      enrollmentCreatedForUnpurchasedCourse: Boolean(enrollmentCreated),
-      enrollmentSource: enrollmentCreated?.source,
-      leakedZoomUrlToNonPayingUser: leakedMeetingUrls.includes(secretZoomUrl),
-      unenrolledReviewAcceptedHttpStatus: unenrolledReviewRes.status,
-      unenrolledReviewIsPublished: unenrolledReviewRes.body?.isPublished,
-    };
-
-    expect(enrollmentCreated).toBeTruthy();
-    expect(leakedMeetingUrls).toContain(secretZoomUrl);
-    expect(unenrolledReviewRes.status).toBe(201);
-
-    // AUD-SEC-07: Direct lesson completion forgery without watching video
-    const forgedRes = await previewStudent.agent
-      .post(`/api/v1/learning/lessons/${freePreviewLesson.id}/progress`)
+    // AUD-SEC-07: Forging isCompleted=true on VIDEO with 0 server-verified playback & absurd watch jump MUST NOT complete
+    const forgedNoSessionRes = await previewStudent.agent
+      .post(`/api/v1/learning/lessons/${freeVideoLessonId}/progress`)
       .set('x-csrf-token', previewStudent.csrf)
       .send({ watchedSeconds: 99999, durationSeconds: 300, isCompleted: true })
       .expect(201);
+    expect(forgedNoSessionRes.body.progress?.isCompleted).toBe(false);
 
-    auditEvidence.findings.AUD_SEC_07_DirectCompletionForgery = {
-      status: 'VULNERABILITY_CONFIRMED',
-      isCompletedInDbWithZeroPlaybackSessions: forgedRes.body.progress?.isCompleted,
-      progressPercent: forgedRes.body.progress?.progressPercent,
-    };
-    expect(forgedRes.body.progress?.isCompleted).toBe(true);
+    // Even with a freshly created playback session, an immediate 99999s jump MUST NOT complete
+    await previewStudent.agent
+      .post(`/api/v1/lessons/${freeVideoLessonId}/playback-session`)
+      .set('x-csrf-token', previewStudent.csrf)
+      .expect(201);
+    const forgedJumpRes = await previewStudent.agent
+      .post(`/api/v1/learning/lessons/${freeVideoLessonId}/progress`)
+      .set('x-csrf-token', previewStudent.csrf)
+      .send({ watchedSeconds: 99999, durationSeconds: 300, isCompleted: true })
+      .expect(201);
+    expect(forgedJumpRes.body.progress?.isCompleted).toBe(false);
 
-    // AUD-SEC-08: Unpublishing a course locks out a paying DirectPurchase buyer
+    // AUD-SEC-08: Paid buyer retains full access after Admin unpublishes course (non-buyers remain blocked 403)
     await prisma.directPurchase.create({
       data: {
         userId: studentSession.user.id,
         targetType: 'COURSE',
-        courseId: unpubCourseId,
+        courseId: paidCourseId,
         amountCents: 120000,
         currency: 'EGP',
         status: 'ACTIVE',
         purchasedAt: new Date(),
       },
     });
+    await prisma.courseEnrollment.upsert({
+      where: { userId_courseId: { userId: studentSession.user.id, courseId: paidCourseId } },
+      update: { source: 'DIRECT_PURCHASE' },
+      create: { userId: studentSession.user.id, courseId: paidCourseId, source: 'DIRECT_PURCHASE' },
+    });
 
     await adminSession.agent
-      .post(`/api/v1/admin/courses/${unpubCourseId}/unpublish`)
+      .post(`/api/v1/admin/courses/${paidCourseId}/unpublish`)
       .set('x-csrf-token', adminSession.csrf)
       .expect(201);
 
-    const lockedOutRes = await studentSession.agent
+    // Paid buyer still completes ARTICLE lesson + can submit review
+    await studentSession.agent
       .post(`/api/v1/learning/lessons/${paidLessonId}/progress`)
       .set('x-csrf-token', studentSession.csrf)
+      .send({ watchedSeconds: 180, durationSeconds: 180, isCompleted: true })
+      .expect(201);
+
+    await studentSession.agent
+      .post('/api/v1/learning/reviews')
+      .set('x-csrf-token', studentSession.csrf)
+      .send({
+        courseId: paidCourseId,
+        rating: 5,
+        instructorRating: 5,
+        commentAr: 'تقييم صادق من مشتري فعلي للكورس',
+      })
+      .expect(201);
+
+    // Non-buyer stays blocked on paid lesson
+    const nonBuyerRes = await previewStudent.agent
+      .post(`/api/v1/learning/lessons/${paidLessonId}/progress`)
+      .set('x-csrf-token', previewStudent.csrf)
       .send({ watchedSeconds: 20, durationSeconds: 100 });
+    expect(nonBuyerRes.status).toBe(403);
 
-    auditEvidence.findings.AUD_SEC_08_UnpublishLocksOutPaidBuyer = {
-      status: 'BUG_CONFIRMED',
-      buyerHasActiveDirectPurchase: true,
-      accessAfterCourseUnpublishHttpStatus: lockedOutRes.status,
-    };
-    expect(lockedOutRes.status).toBe(403);
+    // AUD-SEC-09: Delete course MUST fail safely when active DirectPurchase exists, and succeed on empty course
+    const delProtectedRes = await adminSession.agent
+      .delete(`/api/v1/admin/courses/${paidCourseId}`)
+      .set('x-csrf-token', adminSession.csrf);
+    expect([400, 409]).toContain(delProtectedRes.status);
+    const intactCourse = await prisma.course.findUnique({ where: { id: paidCourseId } });
+    expect(intactCourse).not.toBeNull();
 
-    // AUD-SEC-09: Delete course silent cascade of DirectPurchase & ProgramFinancialAccount when no CourseEnrollment exists
-    const delCourseRes = await adminSession.agent
+    const emptyCourseRes = await adminSession.agent
       .post('/api/v1/admin/courses')
       .set('x-csrf-token', adminSession.csrf)
       .send({
-        titleAr: 'كورس لاختبار الحذف وفقدان السجلات المالية',
-        slug: `del-cascade-test-${Date.now()}`,
+        titleAr: 'مسودة فارغة قابلة للحذف',
+        slug: `deletable-empty-${Date.now()}`,
         categoryId: category.id,
         instructorId: instructor1Session.user.id,
         difficulty: 'BEGINNER',
-        priceCents: 90000,
-        isFree: false,
-        subtitleAr: 'ملخص الكورس الاختباري للحذف',
-        descriptionAr: 'وصف تفصيلي للكورس الاختباري للتحقق من قواعد الحذف في قاعدة البيانات.',
+        priceCents: 0,
+        isFree: true,
+        subtitleAr: 'مسودة نظيفة',
+        descriptionAr: 'كورس فارغ بلا مشتريات أو شهادات يمكن حذفه بأمان.',
       })
       .expect(201);
-    const delCourseId = delCourseRes.body.id as string;
+    await adminSession.agent
+      .delete(`/api/v1/admin/courses/${emptyCourseRes.body.id}`)
+      .set('x-csrf-token', adminSession.csrf)
+      .expect(200);
 
-    const dpToCascade = await prisma.directPurchase.create({
-      data: {
-        userId: studentSession.user.id,
-        targetType: 'COURSE',
-        courseId: delCourseId,
-        amountCents: 90000,
-        currency: 'EGP',
-        status: 'ACTIVE',
-        purchasedAt: new Date(),
-      },
-    });
-
-    const delRes = await adminSession.agent
-      .delete(`/api/v1/admin/courses/${delCourseId}`)
-      .set('x-csrf-token', adminSession.csrf);
-
-    const dpAfterCourseDelete = await prisma.directPurchase.findUnique({
-      where: { id: dpToCascade.id },
-    });
-
-    auditEvidence.findings.AUD_SEC_09_DeleteCourseCascadesPaidPurchase = {
-      status: 'BUG_CONFIRMED',
-      deleteHttpStatus: delRes.status,
-      paidDirectPurchaseSurvivedDelete: Boolean(dpAfterCourseDelete),
-    };
-    expect(delRes.status).toBe(200);
-    expect(dpAfterCourseDelete).toBeNull();
+    regressionEvidence.remediations.AUD_SEC_06_PreviewAndReviewGuard = { status: 'FIXED_VERIFIED' };
+    regressionEvidence.remediations.AUD_SEC_07_VideoForgeryGuard = { status: 'FIXED_VERIFIED' };
+    regressionEvidence.remediations.AUD_SEC_08_PaidBuyerPreservedOnUnpublish = { status: 'FIXED_VERIFIED' };
+    regressionEvidence.remediations.AUD_SEC_09_DeleteBlockedWhenPurchasesExist = { status: 'FIXED_VERIFIED' };
   });
 
-  it('4. Proves CRM PII Leak, Unauth Subscriber Q&A Read, ACADEMY_MANAGER AdminController 403, Temporary Lockout Bypass on Active Sessions, and Degraded Health HTTP 200 (AUD-SEC-10..13, AUD-OPS-01)', async () => {
+  it('4. Closes CRM PII Leak, Enforces Subscriber Q&A Auth, Grants ACADEMY_MANAGER Scope, Enforces LOCKED/SUSPENDED Session Revocation + OAuth State, and Returns HTTP 503 on Degraded Health (AUD-SEC-10..13, AUD-OPS-01)', async () => {
     await adminSession.agent
       .post('/api/v1/crm/leads')
       .set('x-csrf-token', adminSession.csrf)
@@ -670,6 +760,7 @@ describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Perf
       })
       .expect(201);
 
+    // AUD-SEC-10: Public CRM endpoint MUST NOT return existingLeadName/duplicate PII or trust score/stage
     const unauthCrmProbe = await request(app.getHttpServer())
       .post('/api/v1/crm/public/leads')
       .send({
@@ -681,39 +772,75 @@ describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Perf
         pipelineStageKey: 'WON',
       })
       .expect(201);
+    expect(unauthCrmProbe.body.existingLeadName).toBeUndefined();
+    expect(unauthCrmProbe.body.duplicateDetected).not.toBe(true);
+    expect(JSON.stringify(unauthCrmProbe.body)).not.toContain('طارق السيوفي');
 
-    const unauthSubQa = await request(app.getHttpServer())
-      .get('/api/v1/community/subscribers/questions')
-      .expect(200);
+    // AUD-SEC-11: Anonymous request to subscriber-only Q&A MUST be 401; active subscriber returns 200
+    const unauthSubQa = await request(app.getHttpServer()).get(
+      '/api/v1/community/subscribers/questions',
+    );
+    expect(unauthSubQa.status).toBe(401);
+    await studentSession.agent.get('/api/v1/community/subscribers/questions').expect(200);
 
-    const acadMgrCoursesRes = await academyManagerSession.agent.get('/api/v1/admin/courses');
-    const acadMgrCertsRes = await academyManagerSession.agent.get('/api/v1/admin/certificates');
+    // AUD-SEC-12: ACADEMY_MANAGER gets 200 on courses/certificates/paths and 403 on users/Paymob; SUPPORT gets 403 on finance
+    await academyManagerSession.agent.get('/api/v1/admin/courses').expect(200);
+    await academyManagerSession.agent.get('/api/v1/admin/certificates').expect(200);
+    await academyManagerSession.agent.get('/api/v1/admin/users').expect(403);
+    await academyManagerSession.agent
+      .put('/api/v1/admin/payments/paymob/config')
+      .set('x-csrf-token', academyManagerSession.csrf)
+      .send({ isEnabled: false })
+      .expect(403);
+    await supportSession.agent.get('/api/v1/admin/finance/overview').expect(403);
+    await studentSession.agent.get('/api/v1/admin/courses').expect(403);
 
-    // AUD-SEC-13: Account locked out after 5 failed password logins still keeps existing active session valid
+    // AUD-SEC-13: Brute-force temporary lockout blocks new login without DoS on existing cookie; Admin LOCKED/SUSPENDED revokes sessions immediately
     await adminSession.agent
       .post('/api/v1/admin/users')
       .set('x-csrf-token', adminSession.csrf)
       .send({
-        fullName: 'مستخدم لاختبار القفل المؤقت',
+        fullName: 'مستخدم اختبار الجلسات والأقفال',
         phoneNumber: '01000000915',
-        email: 'locktest@bosla.academy',
+        email: 'locktest.remediation@bosla.academy',
         password: 'LockUserPass#2026',
         role: 'STUDENT',
         status: 'ACTIVE',
       })
       .expect(201);
+    const lockUser = await prisma.user.findUniqueOrThrow({ where: { phoneE164: '+201000000915' } });
     const lockUserSession = await loginPhone(app, '+201000000915', 'LockUserPass#2026');
+
     for (let i = 0; i < 5; i += 1) {
       await request(app.getHttpServer())
         .post('/api/v1/auth/login/phone')
         .send({ phoneNumber: '01000000915', countryCode: '+20', password: 'WrongPassword!123' });
     }
-    const loginWhileLocked = await request(app.getHttpServer())
+    const loginWhileTempLocked = await request(app.getHttpServer())
       .post('/api/v1/auth/login/phone')
       .send({ phoneNumber: '01000000915', countryCode: '+20', password: 'LockUserPass#2026' });
-    const existingSessionWhileLocked = await lockUserSession.agent.get('/api/v1/auth/me');
+    expect(loginWhileTempLocked.status).toBe(403);
 
-    // AUD-OPS-01: Verify HealthController returns HTTP 200 status object even when Postgres fails
+    // Admin hard-locking account MUST invalidate all existing sessions immediately
+    await adminSession.agent
+      .patch(`/api/v1/admin/users/${lockUser.id}`)
+      .set('x-csrf-token', adminSession.csrf)
+      .send({ role: 'STUDENT', status: 'LOCKED' })
+      .expect(200);
+    await lockUserSession.agent.get('/api/v1/auth/me').expect(401);
+
+    // OAuth callback without valid HttpOnly bosla_oauth_state cookie MUST fail safely (not issue session)
+    const oauthCallbackRes = await request(app.getHttpServer())
+      .get('/api/v1/auth/google/callback?code=fake&state=forged_nonce');
+    expect([302, 400, 401, 403]).toContain(oauthCallbackRes.status);
+    if (oauthCallbackRes.status === 302) {
+      expect(String(oauthCallbackRes.headers.location || '')).toMatch(/googleError=|error=/);
+    }
+
+    // AUD-OPS-01: Live endpoint returns 200; /health returns 503 when DB or Redis fails
+    await request(app.getHttpServer()).get('/api/v1/health/live').expect(200);
+    await request(app.getHttpServer()).get('/api/v1/health').expect(200);
+
     const fakeBrokenPrisma = {
       $queryRaw: async () => {
         throw new Error('ECONNREFUSED simulated postgres outage');
@@ -724,93 +851,81 @@ describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Perf
       getQueueStats: async () => ({ mode: 'redis', waiting: 0, active: 0, completed: 0, failed: 0 }),
     } as any;
     const healthCtrl = new HealthController(fakeBrokenPrisma, fakeBrokenRedis, { mediaRoot: '/tmp' } as any);
-    const healthPayload = await healthCtrl.check();
+    let capturedStatus = 0;
+    let capturedBody: any = null;
+    const mockRes: any = {
+      status(code: number) {
+        capturedStatus = code;
+        return this;
+      },
+      json(payload: any) {
+        capturedBody = payload;
+        return payload;
+      },
+    };
+    await healthCtrl.check(mockRes);
+    expect(capturedStatus).toBe(503);
+    expect(capturedBody?.status).toBe('degraded');
 
-    auditEvidence.findings.AUD_SEC_10_UnauthenticatedCrmPiiLeak = {
-      status: 'VULNERABILITY_CONFIRMED',
-      duplicateDetected: unauthCrmProbe.body.duplicateDetected,
-      leakedExistingLeadName: unauthCrmProbe.body.existingLeadName,
-      injectedPipelineStageKey: unauthCrmProbe.body.lead?.pipelineStageKey,
-    };
-    auditEvidence.findings.AUD_SEC_11_UnauthenticatedSubscriberQaRead = {
-      status: 'VULNERABILITY_CONFIRMED',
-      httpStatus: unauthSubQa.status,
-      itemsReturnedToAnonymousVisitor: Array.isArray(unauthSubQa.body.questions),
-    };
-    auditEvidence.findings.AUD_SEC_12_AcademyManagerAdminController403 = {
-      status: 'BUG_CONFIRMED',
-      adminCoursesHttpStatus: acadMgrCoursesRes.status,
-      adminCertificatesHttpStatus: acadMgrCertsRes.status,
-    };
-    auditEvidence.findings.AUD_SEC_13_LockoutBypassesExistingSession = {
-      status: 'VULNERABILITY_CONFIRMED',
-      newLoginWhileLockedStatus: loginWhileLocked.status,
-      existingSessionMeStatusWhileLocked: existingSessionWhileLocked.status,
-    };
-    auditEvidence.findings.AUD_OPS_01_DegradedHealthReturnsOk = {
-      status: 'BUG_CONFIRMED',
-      degradedPayloadStatusField: healthPayload.status,
-      throwsHttp503WhenDbDown: false,
-    };
-
-    expect(unauthCrmProbe.body.existingLeadName).toBe('د. طارق السيوفي — عميل مؤسسي سري');
-    expect(acadMgrCoursesRes.status).toBe(403);
-    expect(loginWhileLocked.status).toBe(403);
-    expect(existingSessionWhileLocked.status).toBe(200);
-    expect(healthPayload.status).toBe('degraded');
+    regressionEvidence.remediations.AUD_SEC_10_CrmPiiSealed = { status: 'FIXED_VERIFIED' };
+    regressionEvidence.remediations.AUD_SEC_11_SubscriberQaProtected = { status: 'FIXED_VERIFIED', unauthStatus: unauthSubQa.status };
+    regressionEvidence.remediations.AUD_SEC_12_RbacSplitVerified = { status: 'FIXED_VERIFIED' };
+    regressionEvidence.remediations.AUD_SEC_13_LockedStatusRevokesSessions = { status: 'FIXED_VERIFIED' };
+    regressionEvidence.remediations.AUD_OPS_01_HealthReturns503OnDegraded = { status: 'FIXED_VERIFIED', httpStatus: capturedStatus };
   });
 
-  it('5. Proves File Upload Security: Rejects Spoofed Cover Magic Bytes, Accepts Fake Video Bytes & HTML Attachments (AUD-SEC-14)', async () => {
+  it('5. Rejects Spoofed Image, Fake Video Magic Bytes & HTML Lesson Attachments, Accepts Real Assets, and Preserves Healthy HLS on Failed Transcode (AUD-SEC-14)', async () => {
     const htmlScriptPayload = Buffer.from('<script>alert("xss")</script>', 'utf8');
 
-    // Cover image endpoint strictly checks magic bytes -> must reject disguised .png!
-    const spoofedCoverRes = await instructor1Session.agent
+    // Spoofed PNG MUST be 400
+    await instructor1Session.agent
       .post('/api/v1/instructor/media/images?filename=spoofed.png')
       .set('x-csrf-token', instructor1Session.csrf)
       .set('Content-Type', 'application/json')
       .send({
         filename: 'spoofed.png',
         base64Data: htmlScriptPayload.toString('base64'),
-      });
+      })
+      .expect(400);
 
-    // Video chunk upload initiates & completes with plain-text bytes claiming video/mp4 (no magic byte check)
-    const initVidRes = await instructor1Session.agent
+    // Fake .mp4 with HTML/text payload MUST be rejected on completeUpload (400)
+    const initFakeVid = await instructor1Session.agent
       .post('/api/v1/instructor/videos/uploads/initiate')
       .set('x-csrf-token', instructor1Session.csrf)
       .send({
-        titleAr: 'اختبار ملف مزيف بامتداد MP4',
+        titleAr: 'اختبار رفض ملف مزيف',
         filename: 'fake-payload.mp4',
         mimeType: 'video/mp4',
         totalBytes: htmlScriptPayload.byteLength,
         chunkSizeBytes: 5 * 1024 * 1024,
       })
       .expect(201);
-    const fakeSessionId = initVidRes.body.sessionId as string;
 
     await instructor1Session.agent
-      .post(`/api/v1/instructor/videos/uploads/${fakeSessionId}/chunk?chunkIndex=0`)
+      .post(`/api/v1/instructor/videos/uploads/${initFakeVid.body.sessionId}/chunk?chunkIndex=0`)
       .set('x-csrf-token', instructor1Session.csrf)
       .set('Content-Type', 'application/octet-stream')
       .send(htmlScriptPayload)
       .expect(201);
 
-    const completeFakeVidRes = await instructor1Session.agent
-      .post(`/api/v1/instructor/videos/uploads/${fakeSessionId}/complete`)
+    const completeFakeRes = await instructor1Session.agent
+      .post(`/api/v1/instructor/videos/uploads/${initFakeVid.body.sessionId}/complete`)
       .set('x-csrf-token', instructor1Session.csrf)
-      .send({ titleAr: 'ملف نصي مزيف كفيديو' });
+      .send({ titleAr: 'ملف نصي مزيف' });
+    expect(completeFakeRes.status).toBe(400);
 
-    // Create draft course + lesson and upload .html attachment
+    // Disguised HTML attachment MUST be rejected (400), whereas genuine PDF MUST succeed (201)
     const category = await prisma.category.findFirstOrThrow();
     const draftCourseRes = await instructor1Session.agent
       .post('/api/v1/instructor/courses')
       .set('x-csrf-token', instructor1Session.csrf)
       .send({
-        titleAr: 'كورس فحص المرفقات',
+        titleAr: 'كورس فحص المرفقات الآمن',
         slug: `attach-sec-test-${Date.now()}`,
         categoryId: category.id,
         difficulty: 'BEGINNER',
         subtitleAr: 'ملخص فحص المرفقات',
-        descriptionAr: 'وصف تفصيلي لكورس اختبار المرفقات والملفات.',
+        descriptionAr: 'وصف تفصيلي لكورس اختبار المرفقات والملفات الموثوقة.',
       })
       .expect(201);
     const secRes = await instructor1Session.agent
@@ -819,7 +934,9 @@ describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Perf
       .send({ titleAr: 'القسم 1' })
       .expect(201);
     const lesRes = await instructor1Session.agent
-      .post(`/api/v1/instructor/courses/${draftCourseRes.body.id}/sections/${secRes.body.draftVersion.sections[0].id}/lessons`)
+      .post(
+        `/api/v1/instructor/courses/${draftCourseRes.body.id}/sections/${secRes.body.draftVersion.sections[0].id}/lessons`,
+      )
       .set('x-csrf-token', instructor1Session.csrf)
       .send({ titleAr: 'الدرس 1', type: 'ARTICLE' })
       .expect(201);
@@ -830,30 +947,64 @@ describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Perf
       .set('x-csrf-token', instructor1Session.csrf)
       .set('Content-Type', 'application/json')
       .send({
-        titleAr: 'مرفق HTML اختباري',
+        titleAr: 'مرفق HTML خطير',
         filename: 'payload.html',
         mimeType: 'text/html',
         base64Data: htmlScriptPayload.toString('base64'),
       });
+    expect(htmlAttachRes.status).toBe(400);
 
-    const attachDownloadRes = htmlAttachRes.body?.id
-      ? await instructor1Session.agent.get(`/api/v1/learning/attachments/${htmlAttachRes.body.id}/download`)
-      : null;
+    const validPdf = Buffer.from('%PDF-1.4\n1 0 obj <<>> endobj\ntrailer <<>>\n%%EOF\n', 'utf8');
+    const pdfAttachRes = await instructor1Session.agent
+      .post(`/api/v1/instructor/lessons/${lessonId}/attachments`)
+      .set('x-csrf-token', instructor1Session.csrf)
+      .set('Content-Type', 'application/json')
+      .send({
+        titleAr: 'مرفق PDF معتمد',
+        filename: 'safe-guide.pdf',
+        mimeType: 'application/pdf',
+        base64Data: validPdf.toString('base64'),
+      })
+      .expect(201);
 
-    auditEvidence.findings.AUD_SEC_14_FileUploadValidation = {
-      status: 'PARTIAL_GAP_CONFIRMED',
-      coverImageRejectsSpoofedPngStatus: spoofedCoverRes.status,
-      videoUploadAcceptsTextAsMp4Status: completeFakeVidRes.status,
-      attachmentAcceptsHtmlFileStatus: htmlAttachRes.status,
-      attachmentDownloadContentDisposition: attachDownloadRes?.headers['content-disposition'],
-      attachmentDownloadNosniff: attachDownloadRes?.headers['x-content-type-options'],
-    };
+    const dlRes = await instructor1Session.agent
+      .get(`/api/v1/learning/attachments/${pdfAttachRes.body.id}/download`)
+      .expect(200);
+    expect(dlRes.headers['content-disposition']).toContain('attachment');
+    expect(dlRes.headers['x-content-type-options']).toBe('nosniff');
 
-    expect(spoofedCoverRes.status).toBe(400);
-    expect(completeFakeVidRes.status).toBe(201);
-    expect(htmlAttachRes.status).toBe(201);
-    expect(attachDownloadRes?.headers['content-disposition']).toContain('attachment');
-    expect(attachDownloadRes?.headers['x-content-type-options']).toBe('nosniff');
+    // Atomic HLS preservation: failing retranscode must leave healthy READY master.m3u8 intact
+    const healthyId = `atomic-hls-${Date.now()}`;
+    const hlsDir = path.join(mediaDir, 'hls', healthyId);
+    await fs.mkdir(hlsDir, { recursive: true });
+    await fs.writeFile(path.join(hlsDir, 'master.m3u8'), '#EXTM3U\n#EXT-X-VERSION:3\n', 'utf8');
+    const brokenAsset = await prisma.videoAsset.create({
+      data: {
+        id: healthyId,
+        instructorId: instructor1Session.user.id,
+        titleAr: 'أصل جاهز يحمي البث عند الفشل',
+        originalFilename: 'missing.mp4',
+        sourcePath: 'nonexistent-missing.mp4',
+        sourceSizeBytes: BigInt(100),
+        status: 'READY',
+        hlsMasterPath: path.join('hls', healthyId, 'master.m3u8'),
+      },
+    });
+    await expect(
+      transcodeVideoToHls({
+        prisma: prisma as any,
+        videoAssetId: brokenAsset.id,
+        config: {
+          mediaRoot: mediaDir,
+          ffmpegPath: process.env.FFMPEG_PATH || 'ffmpeg',
+          ffprobePath: process.env.FFPROBE_PATH || 'ffprobe',
+        },
+      }),
+    ).rejects.toThrow();
+    const preservedMaster = await fs.readFile(path.join(hlsDir, 'master.m3u8'), 'utf8');
+    expect(preservedMaster).toContain('#EXTM3U');
+
+    regressionEvidence.remediations.AUD_SEC_14_MagicBytesAndAtomicHls = { status: 'FIXED_VERIFIED' };
   });
 
   it('6. Executes Isolated Database Backup & Restore Round-Trip Verification (Section 8 Requirement)', async () => {
@@ -899,7 +1050,7 @@ describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Perf
     await srcClient.end();
     await dstClient.end();
 
-    auditEvidence.backupRestoreTest = {
+    regressionEvidence.backupRestoreTest = {
       status: 'PASSED_IN_ISOLATED_DB',
       sourceDatabase: 'bosla_launch_audit_db',
       targetRestoreDatabase: 'bosla_restore_verify_db',
@@ -1055,7 +1206,7 @@ describe('BOSLA Launch Readiness Audit — Active Security, Logic, Backup & Perf
     }
     streamLatencies.sort((a, b) => a - b);
 
-    auditEvidence.performanceBenchmarks = {
+    regressionEvidence.performanceBenchmarks = {
       trackA_storefrontBrowsing: {
         totalRequests: browsingLatencies.length,
         concurrentBatchSize: 15,

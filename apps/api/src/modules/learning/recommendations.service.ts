@@ -155,7 +155,7 @@ export class RecommendationsService {
 
     const instructor = await this.prisma.user.findUnique({
       where: { id: instructorId },
-      select: { id: true, fullName: true, email: true },
+      select: { id: true, fullName: true, email: true, preferredLocale: true },
     });
     if (!instructor) {
       throw new NotFoundException('حساب المدرب غير موجود');
@@ -175,10 +175,15 @@ export class RecommendationsService {
       },
       include: {
         instructor: { select: { id: true, fullName: true, headlineAr: true } },
-        course: { select: { id: true, slug: true, publishedVersion: { select: { titleAr: true } } } },
-        learningPath: { select: { id: true, slug: true, titleAr: true } },
+        course: { select: { id: true, slug: true, publishedVersion: { select: { titleAr: true, titleEn: true } } } },
+        learningPath: { select: { id: true, slug: true, titleAr: true, titleEn: true } },
       },
     });
+
+    const targetTitleEn =
+      created.course?.publishedVersion?.titleEn ||
+      created.learningPath?.titleEn ||
+      targetTitleAr;
 
     await this.prisma.notification
       .create({
@@ -186,7 +191,9 @@ export class RecommendationsService {
           userId: instructor.id,
           type: 'COMPETENCY_CERTIFICATE_REQUESTED',
           titleAr: `طلب خطاب توصية جديد من المتدرب ${student.fullName}`,
+          titleEn: `New recommendation letter request from ${student.fullName}`,
           bodyAr: `المحتوى: ${targetTitleAr} — يمكنك مراجعة الطلب وصياغة الخطاب واعتماده من لوحة المدرب.`,
+          bodyEn: `Program: ${targetTitleEn} — review, draft, and approve this request from your instructor portal.`,
           actionUrl: '/instructor?tab=recommendations',
           dedupKey: `rec_req_${created.id}`,
         },
@@ -195,15 +202,22 @@ export class RecommendationsService {
 
     if (this.mailIntegrations && instructor.email) {
       const webOrigin = (process.env.WEB_PUBLIC_URL || process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+      const isInstEn = instructor.preferredLocale === 'en';
       await this.mailIntegrations
         .dispatchEmail({
           dedupeKey: `rec_req_mail_${created.id}`,
           category: 'RECOMMENDATION_REQUESTED',
           recipientEmail: instructor.email,
           recipientName: instructor.fullName,
-          subjectAr: `طلب خطاب توصية جديد — ${targetTitleAr}`,
-          textAr: `تقدم المتدرب ${student.fullName} بطلب خطاب توصية بخصوص "${targetTitleAr}". يمكنك المراجعة والاعتماد عبر لوحة المدرب: ${webOrigin}/instructor?tab=recommendations`,
-          htmlAr: `<div dir="rtl" style="font-family:Arial,sans-serif;padding:20px;"><h2>طلب خطاب توصية جديد</h2><p>المتدرب: <strong>${student.fullName}</strong></p><p>المحتوى: <strong>${targetTitleAr}</strong></p><p><a href="${webOrigin}/instructor?tab=recommendations">مراجعة الطلب في لوحة المدرب</a></p></div>`,
+          subjectAr: isInstEn
+            ? `New Recommendation Request — ${targetTitleEn}`
+            : `طلب خطاب توصية جديد — ${targetTitleAr}`,
+          textAr: isInstEn
+            ? `Trainee ${student.fullName} requested a recommendation letter for "${targetTitleEn}". Review and approve it in your instructor portal: ${webOrigin}/instructor?tab=recommendations`
+            : `تقدم المتدرب ${student.fullName} بطلب خطاب توصية بخصوص "${targetTitleAr}". يمكنك المراجعة والاعتماد عبر لوحة المدرب: ${webOrigin}/instructor?tab=recommendations`,
+          htmlAr: isInstEn
+            ? `<div dir="ltr" style="font-family:Arial,sans-serif;padding:20px;"><h2>New Recommendation Letter Request</h2><p>Trainee: <strong>${student.fullName}</strong></p><p>Program: <strong>${targetTitleEn}</strong></p><p><a href="${webOrigin}/instructor?tab=recommendations">Review in Instructor Portal</a></p></div>`
+            : `<div dir="rtl" style="font-family:Arial,sans-serif;padding:20px;"><h2>طلب خطاب توصية جديد</h2><p>المتدرب: <strong>${student.fullName}</strong></p><p>المحتوى: <strong>${targetTitleAr}</strong></p><p><a href="${webOrigin}/instructor?tab=recommendations">مراجعة الطلب في لوحة المدرب</a></p></div>`,
         })
         .catch(() => {});
     }
@@ -345,10 +359,10 @@ export class RecommendationsService {
     const existing = await this.prisma.recommendationRequest.findUnique({
       where: { id: requestId },
       include: {
-        student: { select: { id: true, fullName: true, email: true } },
+        student: { select: { id: true, fullName: true, email: true, preferredLocale: true } },
         instructor: { select: { id: true, fullName: true, headlineAr: true } },
-        course: { select: { id: true, slug: true, publishedVersion: { select: { titleAr: true } } } },
-        learningPath: { select: { id: true, slug: true, titleAr: true } },
+        course: { select: { id: true, slug: true, publishedVersion: { select: { titleAr: true, titleEn: true } } } },
+        learningPath: { select: { id: true, slug: true, titleAr: true, titleEn: true } },
       },
     });
     if (!existing) throw new NotFoundException('طلب التوصية غير موجود');
@@ -403,13 +417,20 @@ export class RecommendationsService {
       },
     });
 
+    const targetTitleEn =
+      existing.course?.publishedVersion?.titleEn ||
+      existing.learningPath?.titleEn ||
+      targetTitleAr;
+
     await this.prisma.notification
       .create({
         data: {
           userId: existing.studentId,
           type: 'COMPETENCY_CERTIFICATE_REVIEWED',
           titleAr: 'تم اعتماد خطاب التوصية الخاص بك!',
+          titleEn: 'Your recommendation letter has been approved!',
           bodyAr: `اعتمد المدرب ${existing.instructor.fullName} خطاب التوصية لـ "${targetTitleAr}" (رمز التحقق: ${existing.verificationCode}).`,
+          bodyEn: `${existing.instructor.fullName} approved your recommendation letter for "${targetTitleEn}" (Verification Code: ${existing.verificationCode}).`,
           actionUrl: '/student?tab=credentials',
           dedupKey: `rec_app_${existing.id}_v${nextVersion}`,
         },
@@ -418,15 +439,22 @@ export class RecommendationsService {
 
     if (this.mailIntegrations && existing.student.email) {
       const webOrigin = (process.env.WEB_PUBLIC_URL || process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+      const isStudentEn = existing.student.preferredLocale === 'en';
       await this.mailIntegrations
         .dispatchEmail({
           dedupeKey: `rec_app_mail_${existing.id}_v${nextVersion}`,
           category: 'RECOMMENDATION_APPROVED',
           recipientEmail: existing.student.email,
           recipientName: existing.student.fullName,
-          subjectAr: `تم اعتماد خطاب التوصية الخاص بك — ${targetTitleAr}`,
-          textAr: `تهانينا ${existing.student.fullName}، اعتمد المدرب ${existing.instructor.fullName} خطاب التوصية الخاص بك. رمز التحقق: ${existing.verificationCode}. يمكنك طباعته من: ${webOrigin}/student?tab=credentials`,
-          htmlAr: `<div dir="rtl" style="font-family:Arial,sans-serif;padding:20px;"><h2>تم اعتماد خطاب التوصية</h2><p>تهانينا <strong>${existing.student.fullName}</strong>،</p><p>اعتمد المدرب <strong>${existing.instructor.fullName}</strong> خطاب التوصية الخاص بك في "${targetTitleAr}".</p><p>رمز التحقق الفريد: <strong>${existing.verificationCode}</strong></p></div>`,
+          subjectAr: isStudentEn
+            ? `Your Recommendation Letter is Approved — ${targetTitleEn}`
+            : `تم اعتماد خطاب التوصية الخاص بك — ${targetTitleAr}`,
+          textAr: isStudentEn
+            ? `Congratulations ${existing.student.fullName}, ${existing.instructor.fullName} approved your recommendation letter. Verification code: ${existing.verificationCode}. Print it at: ${webOrigin}/student?tab=credentials`
+            : `تهانينا ${existing.student.fullName}، اعتمد المدرب ${existing.instructor.fullName} خطاب التوصية الخاص بك. رمز التحقق: ${existing.verificationCode}. يمكنك طباعته من: ${webOrigin}/student?tab=credentials`,
+          htmlAr: isStudentEn
+            ? `<div dir="ltr" style="font-family:Arial,sans-serif;padding:20px;"><h2>Recommendation Letter Approved</h2><p>Congratulations <strong>${existing.student.fullName}</strong>,</p><p>${existing.instructor.fullName} approved your recommendation letter for "${targetTitleEn}".</p><p>Verification code: <strong>${existing.verificationCode}</strong></p></div>`
+            : `<div dir="rtl" style="font-family:Arial,sans-serif;padding:20px;"><h2>تم اعتماد خطاب التوصية</h2><p>تهانينا <strong>${existing.student.fullName}</strong>،</p><p>اعتمد المدرب <strong>${existing.instructor.fullName}</strong> خطاب التوصية الخاص بك في "${targetTitleAr}".</p><p>رمز التحقق الفريد: <strong>${existing.verificationCode}</strong></p></div>`,
         })
         .catch(() => {});
     }

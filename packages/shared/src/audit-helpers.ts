@@ -68,6 +68,7 @@ export interface ExistingLessonProgressSnapshot {
   isCompleted: boolean;
   completedAt: Date | null;
   lastClientSequence: number;
+  lastClientEventAt?: Date | null;
 }
 
 export interface IncomingLessonProgressUpdate {
@@ -75,15 +76,20 @@ export interface IncomingLessonProgressUpdate {
   durationSeconds: number;
   isCompleted?: boolean;
   clientSequence?: number;
+  clientEventAt?: string | Date;
   resetPosition?: boolean;
+  lessonType?: 'VIDEO' | 'ARTICLE' | 'QUIZ';
+  quizPassed?: boolean;
 }
 
 /**
- * Monotonic lesson progress resolver:
+ * Monotonic lesson progress & server-derived completion resolver:
  * - Rejects out-of-order delayed network ticks (`clientSequence < existing.lastClientSequence`)
- *   unless `resetPosition: true` is explicitly requested.
- * - Allows learners to restart a completed lesson (`resetPosition: true`, `watchedSeconds: 0`)
- *   while preserving `isCompleted: true`.
+ *   and stale event timestamps unless `resetPosition: true` is explicitly requested.
+ * - Never trusts a raw client `isCompleted: true` flag to bypass incomplete VIDEO/QUIZ lessons:
+ *   - VIDEO completion requires watchedSeconds >= 90% of authoritative duration (or prior completion).
+ *   - QUIZ completion requires server-verified quizPassed === true (or prior completion).
+ *   - ARTICLE allows explicit completion acknowledgment.
  */
 export function resolveMonotonicLessonProgress(
   existing: ExistingLessonProgressSnapshot | null,
@@ -105,6 +111,22 @@ export function resolveMonotonicLessonProgress(
     };
   }
 
+  const incomingEventAt = incoming.clientEventAt ? new Date(incoming.clientEventAt) : null;
+  const validIncomingEventAt =
+    incomingEventAt && !Number.isNaN(incomingEventAt.getTime()) ? incomingEventAt : null;
+  if (
+    existing &&
+    !incoming.resetPosition &&
+    existing.lastClientEventAt &&
+    validIncomingEventAt &&
+    validIncomingEventAt.getTime() < existing.lastClientEventAt.getTime()
+  ) {
+    return {
+      ...existing,
+      ignoredOutOfOrder: true,
+    };
+  }
+
   const safeDuration = Math.max(
     1,
     incoming.durationSeconds || existing?.durationSeconds || 1,
@@ -115,20 +137,37 @@ export function resolveMonotonicLessonProgress(
 
   const rawPct = Math.min(100, Math.round((clampedWatched / safeDuration) * 100));
   const wasCompleted = Boolean(existing?.isCompleted);
-  const nowCompleted = Boolean(incoming.isCompleted) || rawPct >= 90 || wasCompleted;
+  const lessonType = incoming.lessonType ?? 'VIDEO';
+
+  let nowCompleted = wasCompleted;
+  if (!nowCompleted) {
+    if (lessonType === 'QUIZ') {
+      nowCompleted = Boolean(incoming.quizPassed);
+    } else if (lessonType === 'ARTICLE') {
+      nowCompleted = Boolean(incoming.isCompleted) || rawPct >= 90;
+    } else {
+      // VIDEO: derive strictly from >= 90% watched duration rather than client flag override
+      nowCompleted = rawPct >= 90;
+    }
+  }
+
+  const computedPct = wasCompleted
+    ? Math.max(rawPct, existing?.progressPercent ?? 0)
+    : nowCompleted && lessonType === 'ARTICLE' && incoming.isCompleted
+      ? 100
+      : nowCompleted && lessonType === 'QUIZ'
+        ? 100
+        : rawPct;
 
   return {
     watchedSeconds: clampedWatched,
     durationSeconds: safeDuration,
-    progressPercent: wasCompleted
-      ? Math.max(rawPct, existing?.progressPercent ?? 0)
-      : incoming.isCompleted
-        ? 100
-        : rawPct,
+    progressPercent: computedPct,
     isCompleted: nowCompleted,
     completedAt: nowCompleted ? existing?.completedAt ?? new Date() : null,
     lastClientSequence:
       typeof incomingSeq === 'number' && incomingSeq > prevSeq ? incomingSeq : prevSeq,
+    lastClientEventAt: validIncomingEventAt ?? existing?.lastClientEventAt ?? null,
     ignoredOutOfOrder: false,
   };
 }

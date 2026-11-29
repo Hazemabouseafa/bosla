@@ -6,6 +6,7 @@ import {
   BarChart3,
   BookCheck,
   Building2,
+  Briefcase,
   CreditCard,
   Eye,
   FileSearch,
@@ -45,14 +46,18 @@ export type AdminSectionKey =
   | 'certificates'
   | 'live_editor'
   | 'cms_leads'
+  | 'careers'
   | 'settings';
 
 export interface AdminNavDescriptor {
   section: AdminSectionKey;
   href: string;
   label: string;
+  labelEn: string;
   group: string;
+  groupEn: string;
   breadcrumbGroup: string;
+  breadcrumbGroupEn: string;
   requiredPerms?: string[];
   adminOnly?: boolean;
   icon: (opts: { queueCount: number; eventsCount: number; usersCount: number }) => React.ReactNode;
@@ -64,16 +69,22 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     section: 'overview',
     href: '/admin',
     label: 'نظرة عامة والبنية',
+    labelEn: 'Overview & Platform Health',
     group: 'الرئيسية والتقارير',
+    groupEn: 'Core & Executive Reports',
     breadcrumbGroup: 'الرئيسية والتقارير',
+    breadcrumbGroupEn: 'Core & Reports',
     icon: () => <LayoutDashboard className="h-4 w-4" />,
   },
   {
     section: 'analytics',
     href: '/admin/analytics',
     label: 'التحليلات والتقارير التنفيذية',
+    labelEn: 'Analytics & Executive BI',
     group: 'الرئيسية والتقارير',
+    groupEn: 'Core & Executive Reports',
     breadcrumbGroup: 'الرئيسية والتقارير',
+    breadcrumbGroupEn: 'Core & Reports',
     requiredPerms: ['audit.read'],
     icon: () => <BarChart3 className="h-4 w-4" />,
   },
@@ -81,8 +92,11 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     section: 'audit',
     href: '/admin/audit',
     label: 'سجل التدقيق المالي والإداري',
+    labelEn: 'Financial & Admin Audit Log',
     group: 'الرئيسية والتقارير',
+    groupEn: 'Core & Executive Reports',
     breadcrumbGroup: 'الرئيسية والتقارير',
+    breadcrumbGroupEn: 'Core & Reports',
     requiredPerms: ['audit.read'],
     icon: () => <FileSearch className="h-4 w-4" />,
   },
@@ -90,8 +104,11 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     section: 'editorial',
     href: '/admin/courses',
     label: 'إدارة ومراجعة الكورسات',
+    labelEn: 'Courses Management & Review',
     group: 'المحتوى الأكاديمي والبرامج',
+    groupEn: 'Academic Content & Programs',
     breadcrumbGroup: 'المحتوى الأكاديمي والبرامج',
+    breadcrumbGroupEn: 'Academic Content',
     requiredPerms: ['courses.manage', 'courses.publish'],
     icon: () => <BookCheck className="h-4 w-4" />,
     badge: ({ queueCount }) => (queueCount > 0 ? queueCount : undefined),
@@ -100,8 +117,11 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     section: 'paths_diplomas',
     href: '/admin/programs',
     label: 'المسارات والدبلومات',
+    labelEn: 'Learning Paths & Diplomas',
     group: 'المحتوى الأكاديمي والبرامج',
+    groupEn: 'Academic Content & Programs',
     breadcrumbGroup: 'المحتوى الأكاديمي والبرامج',
+    breadcrumbGroupEn: 'Academic Content',
     requiredPerms: ['courses.manage'],
     icon: () => <Layers className="h-4 w-4" />,
   },
@@ -109,8 +129,11 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     section: 'media',
     href: '/admin/media',
     label: 'مكتبة الوسائط والأصول',
+    labelEn: 'Media Library & Assets',
     group: 'المحتوى الأكاديمي والبرامج',
+    groupEn: 'Academic Content & Programs',
     breadcrumbGroup: 'المحتوى الأكاديمي والبرامج',
+    breadcrumbGroupEn: 'Academic Content',
     requiredPerms: ['courses.manage'],
     icon: () => <Film className="h-4 w-4" />,
   },
@@ -118,8 +141,11 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     section: 'lms',
     href: '/admin/lms',
     label: 'الجلسات وبنك الأسئلة والواجبات',
+    labelEn: 'Live Sessions, Question Bank & Grading',
     group: 'التدريب والفعاليات والمجتمعات',
+    groupEn: 'Training, Events & Communities',
     breadcrumbGroup: 'التدريب والفعاليات والمجتمعات',
+    breadcrumbGroupEn: 'Training & Events',
     requiredPerms: ['training.coordinate', 'lms.grade'],
     icon: () => <FileText className="h-4 w-4" />,
   },
@@ -127,8 +153,11 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     section: 'events',
     href: '/admin/events',
     label: 'الفعاليات الأوفلاين والحضور',
+    labelEn: 'Offline Events & Attendance',
     group: 'التدريب والفعاليات والمجتمعات',
+    groupEn: 'Training, Events & Communities',
     breadcrumbGroup: 'التدريب والفعاليات والمجتمعات',
+    breadcrumbGroupEn: 'Training & Events',
     requiredPerms: ['events.manage', 'training.coordinate'],
     icon: () => <Ticket className="h-4 w-4" />,
     badge: ({ eventsCount }) => (eventsCount > 0 ? eventsCount : undefined),
@@ -137,8 +166,11 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     section: 'communities',
     href: '/admin/communities',
     label: 'إدارة المجتمعات والبلاغات',
+    labelEn: 'Communities & Moderation',
     group: 'التدريب والفعاليات والمجتمعات',
+    groupEn: 'Training, Events & Communities',
     breadcrumbGroup: 'التدريب والفعاليات والمجتمعات',
+    breadcrumbGroupEn: 'Training & Events',
     requiredPerms: ['community.moderate'],
     icon: () => <MessageSquare className="h-4 w-4" />,
   },
@@ -146,8 +178,11 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     section: 'users',
     href: '/admin/users',
     label: 'المستخدمون والصلاحيات 360°',
+    labelEn: 'Users & Permissions 360°',
     group: 'المستخدمون والمدربون والدعم',
+    groupEn: 'Users, Instructors & Support',
     breadcrumbGroup: 'المستخدمون والمدربون والدعم',
+    breadcrumbGroupEn: 'Users & Support',
     requiredPerms: ['rbac.manage', 'users.manage'],
     adminOnly: false,
     icon: () => <Users className="h-4 w-4" />,
@@ -157,8 +192,11 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     section: 'instructor_collab',
     href: '/admin/instructors/tasks',
     label: 'التواصل ومهام المدربين',
+    labelEn: 'Instructor Tasks & Chat',
     group: 'المستخدمون والمدربون والدعم',
+    groupEn: 'Users, Instructors & Support',
     breadcrumbGroup: 'المستخدمون والمدربون والدعم',
+    breadcrumbGroupEn: 'Users & Support',
     requiredPerms: ['courses.manage', 'training.coordinate'],
     icon: () => <MessageSquare className="h-4 w-4" />,
   },
@@ -166,8 +204,11 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     section: 'support',
     href: '/admin/support',
     label: 'مكتب الدعم ومنح العضوية',
+    labelEn: 'Support Desk & Membership Grants',
     group: 'المستخدمون والمدربون والدعم',
+    groupEn: 'Users, Instructors & Support',
     breadcrumbGroup: 'المستخدمون والمدربون والدعم',
+    breadcrumbGroupEn: 'Users & Support',
     requiredPerms: ['support.manage', 'membership.grant'],
     icon: () => <LifeBuoy className="h-4 w-4" />,
   },
@@ -175,26 +216,35 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     section: 'memberships',
     href: '/admin/memberships',
     label: 'العضويات والاشتراكات',
+    labelEn: 'Memberships & Subscriptions',
     group: 'العضويات والمبيعات والمالية',
+    groupEn: 'Memberships, Sales & Finance',
     breadcrumbGroup: 'العضويات والمبيعات والمالية',
-    requiredPerms: ['orders.read', 'settings.manage'],
+    breadcrumbGroupEn: 'Sales & Finance',
+    requiredPerms: ['settings.manage', 'finance.dashboard.read'],
     icon: () => <CreditCard className="h-4 w-4" />,
   },
   {
     section: 'finance',
     href: '/admin/finance',
     label: 'المالية والطلبات والتسويات',
+    labelEn: 'Finance, Orders & Settlements',
     group: 'العضويات والمبيعات والمالية',
+    groupEn: 'Memberships, Sales & Finance',
     breadcrumbGroup: 'العضويات والمبيعات والمالية',
-    requiredPerms: ['finance.dashboard.read', 'orders.read', 'instructor.finance.manage'],
+    breadcrumbGroupEn: 'Sales & Finance',
+    requiredPerms: ['finance.dashboard.read', 'instructor.finance.manage', 'orders.manual_payment', 'orders.refund'],
     icon: () => <Wallet className="h-4 w-4" />,
   },
   {
     section: 'sellers',
     href: '/admin/sellers',
     label: 'البائعون وقواعد العمولات',
+    labelEn: 'Sellers & Commission Rules',
     group: 'العضويات والمبيعات والمالية',
+    groupEn: 'Memberships, Sales & Finance',
     breadcrumbGroup: 'العضويات والمبيعات والمالية',
+    breadcrumbGroupEn: 'Sales & Finance',
     requiredPerms: ['sellers.manage', 'commissions.rules.manage', 'commissions.approve'],
     icon: () => <UserCheck className="h-4 w-4" />,
   },
@@ -202,17 +252,23 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     section: 'coupons',
     href: '/admin/coupons',
     label: 'كوبونات الخصم والعروض',
+    labelEn: 'Coupons & Promotions',
     group: 'العضويات والمبيعات والمالية',
+    groupEn: 'Memberships, Sales & Finance',
     breadcrumbGroup: 'العضويات والمبيعات والمالية',
-    requiredPerms: ['courses.manage', 'orders.read'],
+    breadcrumbGroupEn: 'Sales & Finance',
+    requiredPerms: ['courses.manage', 'commissions.rules.manage', 'finance.dashboard.read', 'settings.manage'],
     icon: () => <Ticket className="h-4 w-4" />,
   },
   {
     section: 'crm',
     href: '/admin/crm',
     label: 'إدارة علاقات العملاء (CRM)',
+    labelEn: 'Customer Relations (CRM)',
     group: 'المؤسسات وعلاقات العملاء',
+    groupEn: 'Enterprise & CRM',
     breadcrumbGroup: 'المؤسسات وعلاقات العملاء',
+    breadcrumbGroupEn: 'Enterprise & CRM',
     requiredPerms: ['crm.manage'],
     icon: () => <TrendingUp className="h-4 w-4" />,
   },
@@ -220,8 +276,11 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     section: 'b2b',
     href: '/admin/b2b',
     label: 'المؤسسات والدفعات (B2B)',
+    labelEn: 'Organizations & Cohorts (B2B)',
     group: 'المؤسسات وعلاقات العملاء',
+    groupEn: 'Enterprise & CRM',
     breadcrumbGroup: 'المؤسسات وعلاقات العملاء',
+    breadcrumbGroupEn: 'Enterprise & CRM',
     requiredPerms: ['b2b.manage', 'b2b.org_admin'],
     icon: () => <Building2 className="h-4 w-4" />,
   },
@@ -229,8 +288,11 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     section: 'certificates',
     href: '/admin/certificates',
     label: 'الشهادات والقوالب والتوصيات',
+    labelEn: 'Certificates, Templates & Letters',
     group: 'الشهادات والاعتماد والتوصيات',
+    groupEn: 'Certificates & Credentials',
     breadcrumbGroup: 'الشهادات والاعتماد والتوصيات',
+    breadcrumbGroupEn: 'Credentials',
     requiredPerms: ['certificates.issue', 'certificates.revoke', 'recommendations.manage'],
     icon: () => <Award className="h-4 w-4" />,
   },
@@ -238,26 +300,47 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     section: 'live_editor',
     href: '/admin/live-editor',
     label: 'تخصيص الموقع (Live Editor)',
+    labelEn: 'Live Visual Site Editor',
     group: 'الموقع والمحتوى والتسويق',
+    groupEn: 'Website, CMS & Marketing',
     breadcrumbGroup: 'الموقع والمحتوى والتسويق',
+    breadcrumbGroupEn: 'Website & Marketing',
     requiredPerms: ['settings.manage'],
     icon: () => <Eye className="h-4 w-4" />,
   },
   {
     section: 'cms_leads',
     href: '/admin/cms',
-    label: 'الشركاء والآراء والوظائف والمدربون',
+    label: 'الشركاء والآراء والمدربون',
+    labelEn: 'Partners, Testimonials & Team',
     group: 'الموقع والمحتوى والتسويق',
+    groupEn: 'Website, CMS & Marketing',
     breadcrumbGroup: 'الموقع والمحتوى والتسويق',
-    requiredPerms: ['settings.manage', 'careers.manage'],
+    breadcrumbGroupEn: 'Website & Marketing',
+    requiredPerms: ['settings.manage'],
     icon: () => <FileText className="h-4 w-4" />,
+  },
+  {
+    section: 'careers',
+    href: '/admin/careers',
+    label: 'الوظائف وطلبات التوظيف',
+    labelEn: 'Careers & Job Applications',
+    group: 'الموقع والمحتوى والتسويق',
+    groupEn: 'Website, CMS & Marketing',
+    breadcrumbGroup: 'الموقع والمحتوى والتسويق',
+    breadcrumbGroupEn: 'Website & Marketing',
+    requiredPerms: ['careers.manage', 'careers.applications.manage'],
+    icon: () => <Briefcase className="h-4 w-4" />,
   },
   {
     section: 'settings',
     href: '/admin/settings',
     label: 'الإعدادات، Google، SMTP، وPaymob',
+    labelEn: 'Settings, Google, SMTP & Paymob',
     group: 'الإعدادات والتكاملات',
+    groupEn: 'Settings & Integrations',
     breadcrumbGroup: 'الإعدادات والتكاملات',
+    breadcrumbGroupEn: 'Settings',
     requiredPerms: ['settings.manage'],
     icon: () => <Settings className="h-4 w-4" />,
   },
@@ -292,11 +375,13 @@ export function canAccessAdminSection(section: AdminSectionKey, user: SessionUse
 export function buildAdminAccordionNavItems(params: {
   activeSection: AdminSectionKey;
   user: SessionUser | null;
+  locale?: 'ar' | 'en';
   queueCount?: number;
   eventsCount?: number;
   usersCount?: number;
   onItemNavigate?: () => void;
 }): DashboardNavItem[] {
+  const isEn = params.locale === 'en';
   const counts = {
     queueCount: params.queueCount ?? 0,
     eventsCount: params.eventsCount ?? 0,
@@ -306,8 +391,8 @@ export function buildAdminAccordionNavItems(params: {
   return ADMIN_NAV_DESCRIPTORS.filter((d) => canAccessAdminSection(d.section, params.user)).map(
     (d) => ({
       id: d.section,
-      label: d.label,
-      group: d.group,
+      label: isEn ? d.labelEn : d.label,
+      group: isEn ? d.groupEn : d.group,
       href: d.href,
       active: params.activeSection === d.section,
       badge: d.badge?.(counts),
@@ -374,6 +459,9 @@ export function resolveLegacyAdminRedirectUrl(searchParams: URLSearchParams): st
       break;
     case 'cms_leads':
       targetPath = '/admin/cms';
+      break;
+    case 'careers':
+      targetPath = '/admin/careers';
       break;
     case 'enterprise': {
       const sub = extraParams.get('section') || 'analytics';

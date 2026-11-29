@@ -1,0 +1,319 @@
+'use client';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import { Award, CheckCircle2, Star, Wallet } from 'lucide-react';
+import { apiFetch } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  SkeletonDashboardGrid,
+  StatCard,
+} from '@/components/ui/primitives';
+
+export function InstructorFinanceCompetencyPanel() {
+  const { pushToast } = useAuth();
+  const { isEn, formatDate, formatEgp, formatNumber, pick } = useI18n();
+  const [dashboard, setDashboard] = useState<any | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await apiFetch<any>('/instructor/dashboard');
+      setDashboard(res);
+    } catch (err: any) {
+      pushToast(
+        err?.message ||
+          (isEn
+            ? 'Failed to load financial statement and competency requests'
+            : 'تعذر تحميل كشف الحساب وطلبات الكفاءة'),
+        'error',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [pushToast, isEn]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const handleReviewCompetency = async (requestId: string, decision: 'APPROVE' | 'REJECT') => {
+    if (busyId) return;
+    setBusyId(requestId);
+    try {
+      await apiFetch(`/instructor/competency-requests/${encodeURIComponent(requestId)}/review`, {
+        method: 'POST',
+        body: JSON.stringify({
+          decision,
+          reviewNotesAr:
+            decision === 'APPROVE'
+              ? isEn
+                ? 'Practical competency requirements verified successfully'
+                : 'تم التحقق من استيفاء متطلبات الكفاءة العملية بنجاح'
+              : isEn
+                ? 'Practical requirements have not been met yet'
+                : 'لم يتم استيفاء المتطلبات العملية بعد',
+        }),
+      });
+      pushToast(
+        decision === 'APPROVE'
+          ? isEn
+            ? 'Competency certificate approved successfully'
+            : 'تم اعتماد شهادة الكفاءة بنجاح'
+          : isEn
+            ? 'Request status updated'
+            : 'تم تحديث حالة الطلب',
+        decision === 'APPROVE' ? 'success' : 'info',
+      );
+      await loadData();
+    } catch (err: any) {
+      pushToast(
+        err?.message || (isEn ? 'Failed to process review' : 'تعذر تنفيذ المراجعة'),
+        'error',
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  if (loading) {
+    return <SkeletonDashboardGrid />;
+  }
+
+  const account = dashboard?.financialStatement?.account;
+  const assignments: any[] = dashboard?.financialStatement?.programAssignments ?? [];
+  const entries: any[] = dashboard?.financialStatement?.entries ?? [];
+  const competencyRequests: any[] = dashboard?.competencyRequests ?? [];
+  const reviews: any[] = dashboard?.reviews ?? [];
+
+  return (
+    <div className="space-y-6" data-testid="instructor-finance-competency-panel">
+      {/* Financial Statement */}
+      <Card className="p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <h2 className="text-lg font-extrabold text-slate-100">
+              {isEn ? 'Instructor Independent Financial Statement' : 'كشف الحساب المالي المستقل للمدرب'}
+            </h2>
+            <p className="text-xs text-slate-400">
+              {isEn ? 'Account Code:' : 'رمز الحساب:'}{' '}
+              <span dir="ltr" className="font-mono">{account?.accountCode || '—'}</span>
+            </p>
+          </div>
+          <Badge tone="info">EGP</Badge>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <StatCard
+            label={isEn ? 'Total Earned' : 'إجمالي الأرباح المستحقة'}
+            value={formatEgp(Number(account?.totalEarnedCents ?? 0))}
+            icon={<Wallet className="h-5 w-5" />}
+          />
+          <StatCard
+            label={isEn ? 'Pending Payout Balance' : 'الرصيد المعلق للصرف'}
+            value={formatEgp(Number(account?.pendingBalanceCents ?? 0))}
+            icon={<Wallet className="h-5 w-5" />}
+          />
+          <StatCard
+            label={isEn ? 'Total Paid Out' : 'إجمالي المنصرف'}
+            value={formatEgp(Number(account?.totalPaidOutCents ?? 0))}
+            icon={<CheckCircle2 className="h-5 w-5" />}
+          />
+        </div>
+
+        {assignments.length > 0 && (
+          <div className="space-y-2">
+            <h3 className="text-sm font-bold text-indigo-300">
+              {isEn ? 'Approved Program Revenue Shares' : 'نسب المشاركة المعتمدة في البرامج'}
+            </h3>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {assignments.map((a: any) => (
+                <div
+                  key={a.id}
+                  className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 px-3.5 py-2.5 text-xs"
+                >
+                  <span className="font-semibold text-slate-200 truncate">
+                    {pick(a.course?.publishedVersion, 'title').text ||
+                      pick(a.learningPath, 'title').text ||
+                      pick(a.diploma, 'title').text ||
+                      (isEn ? 'Training Program' : 'برنامج تدريبي')}
+                  </span>
+                  <Badge tone="purple">{formatNumber(a.sharePercent)}%</Badge>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {entries.length > 0 && (
+          <div className="space-y-2 text-xs">
+            <h3 className="font-bold text-indigo-300">
+              {isEn ? 'Recent Financial Entries' : 'أحدث الحركات المالية'}
+            </h3>
+            {entries.slice(0, 10).map((entry: any) => (
+              <div
+                key={entry.id}
+                className="flex items-center justify-between rounded-xl border border-slate-800 px-3 py-2"
+              >
+                <span className="text-slate-300">
+                  {pick(entry, 'description').text || entry.entryType}
+                </span>
+                <span className="font-bold text-emerald-300">
+                  {formatEgp(Number(entry.amountCents ?? 0))}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* Competency Requests */}
+      <Card className="p-5 space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h2 className="text-lg font-extrabold text-slate-100">
+            {isEn ? 'Professional Competency Certificate Requests' : 'طلبات شهادات الكفاءة المهنية'} (
+            {formatNumber(competencyRequests.length)})
+          </h2>
+        </div>
+
+        {competencyRequests.length === 0 ? (
+          <EmptyState
+            icon={<Award className="h-7 w-7 text-indigo-400" />}
+            title={isEn ? 'No competency certificate requests yet' : 'لا توجد طلبات شهادات كفاءة حالياً'}
+            description={
+              isEn
+                ? 'When a trainee completes 100% of a course and submits a competency request, it will appear here for review and approval.'
+                : 'عند إتمام المتدرب 100% من الكورس وتقديم طلب الكفاءة سيظهر هنا للمراجعة والاعتماد.'
+            }
+          />
+        ) : (
+          <div className="space-y-3">
+            {competencyRequests.map((req: any) => {
+              const learnerNotes = pick(req, 'learnerNotes').text;
+              return (
+                <div
+                  key={req.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-xs"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-extrabold text-slate-100 text-sm">
+                        {req.user?.fullName || (isEn ? 'Trainee' : 'متدرب')}
+                      </span>
+                      <Badge
+                        tone={
+                          req.status === 'APPROVED'
+                            ? 'success'
+                            : req.status === 'REJECTED'
+                              ? 'danger'
+                              : 'warning'
+                        }
+                      >
+                        {req.status === 'APPROVED'
+                          ? isEn
+                            ? 'Approved'
+                            : 'تم الاعتماد'
+                          : req.status === 'REJECTED'
+                            ? isEn
+                              ? 'Rejected'
+                              : 'مرفوض'
+                            : isEn
+                              ? 'Under Review'
+                              : 'قيد المراجعة'}
+                      </Badge>
+                    </div>
+                    <p className="text-slate-300">
+                      {pick(req.course?.publishedVersion, 'title').text ||
+                        pick(req.learningPath, 'title').text ||
+                        pick(req.diploma, 'title').text}
+                    </p>
+                    {learnerNotes && (
+                      <p className="text-slate-400">
+                        {isEn ? 'Trainee note:' : 'ملاحظة المتدرب:'} {learnerNotes}
+                      </p>
+                    )}
+                  </div>
+
+                  {req.status === 'PENDING' && (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={busyId === req.id}
+                        onClick={() => void handleReviewCompetency(req.id, 'APPROVE')}
+                      >
+                        {isEn ? 'Approve Competency Certificate' : 'اعتماد شهادة الكفاءة'}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busyId === req.id}
+                        onClick={() => void handleReviewCompetency(req.id, 'REJECT')}
+                      >
+                        {isEn ? 'Reject' : 'رفض'}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+
+      {/* Dual Course & Instructor Reviews */}
+      <Card className="p-5 space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h2 className="text-lg font-extrabold text-slate-100">
+            {isEn
+              ? 'Trainee Reviews Linked to You and Your Programs'
+              : 'تقييمات المتدربين المرتبطة بك وبالبرامج'}{' '}
+            ({formatNumber(reviews.length)})
+          </h2>
+        </div>
+
+        {reviews.length === 0 ? (
+          <AlertBanner tone="info">
+            {isEn
+              ? 'No trainee reviews have been recorded yet.'
+              : 'لا توجد تقييمات مسجلة من المتدربين حتى الآن.'}
+          </AlertBanner>
+        ) : (
+          <div className="space-y-2.5">
+            {reviews.map((rev: any) => {
+              const commentText = pick(rev, 'comment').text;
+              const courseTitle = pick(rev.course?.publishedVersion, 'title').text;
+              return (
+                <div
+                  key={rev.id}
+                  className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 text-xs space-y-1.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-slate-100">
+                      {rev.user?.fullName || (isEn ? 'Trainee' : 'متدرب')} — {courseTitle}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-amber-300 font-bold">
+                      <Star className="h-3.5 w-3.5 fill-amber-300" />
+                      {isEn ? 'Program' : 'البرنامج'} {formatNumber(rev.rating)}/{formatNumber(5)} •{' '}
+                      {isEn ? 'Instructor' : 'المدرب'}{' '}
+                      {formatNumber(rev.instructorRating ?? rev.rating)}/{formatNumber(5)}
+                    </span>
+                  </div>
+                  {commentText && <p className="text-slate-300">{commentText}</p>}
+                  <p className="text-[11px] text-slate-500">{formatDate(rev.createdAt)}</p>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

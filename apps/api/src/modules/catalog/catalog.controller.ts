@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Header, Inject, Param, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { leadSubmissionSchema, partnerApplicationSchema } from '@bosla/shared';
+import { normalizeBoslaLocale, leadSubmissionSchema, partnerApplicationSchema } from '@bosla/shared';
 import { SkipCsrf } from '../../core/decorators';
 import { ZodValidationPipe } from '../../core/zod-validation.pipe';
 import { LiveEditorAndPaymobService } from '../admin/live-editor-paymob.service';
@@ -18,15 +18,19 @@ export class CatalogController {
 
   @Get('live-layout')
   @Header('Cache-Control', 'no-store, must-revalidate')
-  @ApiOperation({ summary: 'Get published Live Editor layout, ordered pricing plans, partners, and FAQs (never exposes drafts)' })
-  getPublicLiveLayout(@Query('pageKey') pageKey?: string) {
-    return this.liveEditor.getPublicLiveLayout(pageKey || 'home');
+  @ApiOperation({ summary: 'Get published Live Editor layout per (pageKey, locale), ordered pricing plans, partners, FAQs, and data counts (never exposes drafts)' })
+  getPublicLiveLayout(
+    @Query('pageKey') pageKey?: string,
+    @Query('locale') locale?: string,
+  ) {
+    return this.liveEditor.getPublicLiveLayout(pageKey || 'home', normalizeBoslaLocale(locale));
   }
 
   @Get('home')
+  @Header('Cache-Control', 'no-store, must-revalidate')
   @ApiOperation({ summary: 'Get database-driven homepage CMS, featured courses, paths, diplomas, and specialization quiz' })
-  getHomeBundle() {
-    return this.catalog.getHomeBundle();
+  getHomeBundle(@Query('locale') locale?: string) {
+    return this.catalog.getHomeBundle(normalizeBoslaLocale(locale));
   }
 
   @Get('categories')
@@ -36,12 +40,14 @@ export class CatalogController {
   }
 
   @Get('section-visibility')
-  @ApiOperation({ summary: 'Get admin-controlled visibility flags for public storefront sections' })
-  getSectionVisibility() {
-    return this.catalog.getPublicSectionVisibility();
+  @Header('Cache-Control', 'no-store, must-revalidate')
+  @ApiOperation({ summary: 'Get admin-controlled explicit visibility flags per locale for public storefront sections' })
+  getSectionVisibility(@Query('locale') locale?: string) {
+    return this.catalog.getPublicSectionVisibility(normalizeBoslaLocale(locale));
   }
 
   @Get('homepage-courses')
+  @Header('Cache-Control', 'no-store, must-revalidate')
   @ApiOperation({
     summary:
       'Get narrowly scoped public metadata of admin-approved, published courses for the homepage showcase',
@@ -51,6 +57,7 @@ export class CatalogController {
   }
 
   @Get('courses')
+  @Header('Cache-Control', 'no-store, must-revalidate')
   @ApiOperation({ summary: 'List published courses with search and filtering' })
   listCourses(
     @Query('search') search?: string,
@@ -97,6 +104,7 @@ export class CatalogController {
   }
 
   @Get('pages/:slug')
+  @Header('Cache-Control', 'no-store, must-revalidate')
   @ApiOperation({ summary: 'Get CMS static/legal page by slug' })
   getPage(@Param('slug') slug: string) {
     return this.catalog.getCmsPage(slug);
@@ -129,12 +137,6 @@ export class CatalogController {
   @ApiOperation({ summary: 'Submit a validated partner application persisted cleanly to LeadSubmission' })
   submitPartnerApplication(@Body(new ZodValidationPipe(partnerApplicationSchema)) body: any) {
     return this.catalog.submitPartnerApplication(body);
-  }
-
-  @Get('careers')
-  @ApiOperation({ summary: 'List published career opportunities at BOSLA Academy' })
-  listCareers() {
-    return this.catalog.listPublishedCareers();
   }
 
   @Get('instructors/:id')

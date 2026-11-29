@@ -305,7 +305,7 @@ test.describe('BOSLA Scroll-Driven Door Video Hero Verification', () => {
     });
 
     // Mobile drawer lock/unlock check
-    await p2.getByRole('button', { name: 'فتح قائمة التنقل' }).click();
+    await p2.getByRole('button', { name: /فتح القائمة|فتح قائمة التنقل/ }).click();
     await expect(p2.locator('#home-mobile-drawer')).toBeVisible();
     await p2.getByRole('button', { name: 'إغلاق القائمة' }).click();
     await expect(p2.locator('#home-mobile-drawer')).toBeHidden();
@@ -358,7 +358,7 @@ test.describe('BOSLA Scroll-Driven Door Video Hero Verification', () => {
     await p2.goto('/login');
     await p2.fill('#login-phone', '01000000001');
     await p2.fill('#login-pass', 'BoslaAdmin#2026');
-    await p2.getByRole('button', { name: 'دخول برقم الموبايل وكلمة المرور' }).click();
+    await p2.getByRole('button', { name: 'دخول', exact: true }).click();
     await expect(p2).toHaveURL(/\/admin/, { timeout: 15_000 });
     await p2.goto('/admin/live-editor');
     await expect(p2.getByTestId('admin-live-site-editor')).toBeVisible();

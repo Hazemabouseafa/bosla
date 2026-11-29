@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -26,7 +26,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { slugifyTitle } from '@bosla/shared';
-import { apiFetch, formatDate, formatDateTime, formatEgp } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv-export';
 import {
   ALL_ASSIGNABLE_ROLES,
@@ -41,9 +41,11 @@ import {
   getUserStatusMeta,
 } from '@/lib/labels';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { DashboardShell, type DashboardNavItem } from '@/components/layout/DashboardShell';
 import { AdminCommunitiesPanel } from '@/components/community/AdminCommunitiesPanel';
 import { AdminCmsSettingsPanel } from '@/components/admin/AdminCmsSettingsPanel';
+import { AdminCareersWorkspacePanel } from '@/components/admin/AdminCareersWorkspacePanel';
 import { AdminAppearanceSettingsCard } from '@/components/admin/AdminAppearanceSettingsCard';
 import { AdminOfflineEventsPanel } from '@/components/admin/AdminOfflineEventsPanel';
 import { AdminOverviewLedger } from '@/components/admin/AdminOverviewLedger';
@@ -104,8 +106,12 @@ export function AdminControlCenterWorkspace({
 }) {
   const router = useRouter();
   const { user, isLoading: authLoading, pushToast } = useAuth();
+  const { locale, isEn, t, pick, formatNumber, formatDate, formatDateTime, formatEgp } =
+    useI18n();
+  useI18nScopes(['dashboard']);
   const [activeSection] = useState<AdminSectionKey>(initialSection);
   const [loading, setLoading] = useState(true);
+  const bootstrappedUserIdRef = useRef<string | null>(null);
 
   const [overview, setOverview] = useState<any | null>(null);
   const [queue, setQueue] = useState<any[]>([]);
@@ -221,7 +227,9 @@ export function AdminControlCenterWorkspace({
 
   const loadEverything = useCallback(async () => {
     if (!user) return;
-    setLoading(true);
+    if (!bootstrappedUserIdRef.current) {
+      setLoading(true);
+    }
     try {
       const safe = <T,>(promise: Promise<T>, fallback: T): Promise<T> =>
         promise.catch(() => fallback);
@@ -280,6 +288,7 @@ export function AdminControlCenterWorkspace({
       setCmsPages(Array.isArray(cmsRes) ? cmsRes : []);
       setAuditLogs(Array.isArray(auditRes) ? auditRes : []);
       setOfflineEvents(Array.isArray(eventsRes) ? eventsRes : []);
+      bootstrappedUserIdRef.current = user.id;
     } catch (err: any) {
       pushToast(err?.message || 'تعذر تحميل لوحة التحكم الإدارية', 'error');
     } finally {
@@ -344,10 +353,10 @@ export function AdminControlCenterWorkspace({
         method: 'POST',
         body: JSON.stringify({ decision, comment }),
       });
-      pushToast('تم تسجيل قرار المراجعة الإدارية', 'success');
+      pushToast(isEn ? 'Editorial review recorded' : 'تم تسجيل قرار المراجعة الإدارية', 'success');
       await loadEverything();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تنفيذ القرار', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to submit review' : 'تعذر تنفيذ القرار'), 'error');
     }
   };
 
@@ -356,20 +365,24 @@ export function AdminControlCenterWorkspace({
       await apiFetch(`/admin/editorial/versions/${versionId}/publish`, {
         method: 'POST',
       });
-      pushToast('تم نشر الكورس للطلاب بنجاح!', 'success');
+      pushToast(isEn ? 'Course published to students!' : 'تم نشر الكورس للطلاب بنجاح!', 'success');
       await loadEverything();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر النشر (تأكد من اعتماده أولاً)', 'error');
+      pushToast(
+        err?.message ||
+          (isEn ? 'Publish failed (ensure approved first)' : 'تعذر النشر (تأكد من اعتماده أولاً)'),
+        'error',
+      );
     }
   };
 
   const handleDirectCoursePublish = async (courseId: string) => {
     try {
       await apiFetch(`/admin/courses/${courseId}/publish`, { method: 'POST' });
-      pushToast('تم نشر الكورس للطلاب بنجاح!', 'success');
+      pushToast(isEn ? 'Course published to students!' : 'تم نشر الكورس للطلاب بنجاح!', 'success');
       await loadEverything();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر نشر الكورس', 'error');
+      pushToast(err?.message || (isEn ? 'Failed to publish course' : 'تعذر نشر الكورس'), 'error');
     }
   };
 
@@ -378,10 +391,10 @@ export function AdminControlCenterWorkspace({
       await apiFetch(`/admin/courses/${courseId}/unpublish`, {
         method: 'POST',
       });
-      pushToast('تم إيقاف نشر الكورس', 'info');
+      pushToast(isEn ? 'Course unpublished' : 'تم إيقاف نشر الكورس', 'info');
       await loadEverything();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إيقاف النشر', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to unpublish' : 'تعذر إيقاف النشر'), 'error');
     }
   };
 
@@ -390,20 +403,20 @@ export function AdminControlCenterWorkspace({
       await apiFetch(`/admin/courses/${courseId}`, { method: 'DELETE' });
       setConfirmDeleteCourseId(null);
       setSelectedCourseIds((prev) => prev.filter((id) => id !== courseId));
-      pushToast('تم حذف الكورس بنجاح', 'info');
+      pushToast(isEn ? 'Course deleted' : 'تم حذف الكورس بنجاح', 'info');
       await loadEverything();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حذف الكورس', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to delete course' : 'تعذر حذف الكورس'), 'error');
     }
   };
 
   const handleDuplicateCourse = async (courseId: string) => {
     try {
       await apiFetch(`/admin/courses/${courseId}/duplicate`, { method: 'POST' });
-      pushToast('تم نسخ الكورس كمسودة جديدة بنجاح', 'success');
+      pushToast(isEn ? 'Course duplicated as draft' : 'تم نسخ الكورس كمسودة جديدة بنجاح', 'success');
       await loadEverything();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر نسخ الكورس', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to duplicate course' : 'تعذر نسخ الكورس'), 'error');
     }
   };
 
@@ -415,10 +428,15 @@ export function AdminControlCenterWorkspace({
         body: JSON.stringify({ courseIds: selectedCourseIds, action }),
       });
       setSelectedCourseIds([]);
-      pushToast(`تم تنفيذ الإجراء الجماعي على ${res.processedCount} كورس بنجاح`, 'success');
+      pushToast(
+        isEn
+          ? `Bulk action applied to ${res.processedCount} courses`
+          : `تم تنفيذ الإجراء الجماعي على ${res.processedCount} كورس بنجاح`,
+        'success',
+      );
       await loadEverything();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تنفيذ الإجراء الجماعي', 'error');
+      pushToast(err?.message || (isEn ? 'Bulk action failed' : 'تعذر تنفيذ الإجراء الجماعي'), 'error');
     }
   };
 
@@ -426,10 +444,10 @@ export function AdminControlCenterWorkspace({
     try {
       await apiFetch(`/admin/learning-paths/${id}`, { method: 'DELETE' });
       setConfirmDeletePathId(null);
-      pushToast('تم حذف المسار التعليمي', 'info');
+      pushToast(isEn ? 'Learning path deleted' : 'تم حذف المسار التعليمي', 'info');
       await loadEverything();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حذف المسار', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to delete learning path' : 'تعذر حذف المسار'), 'error');
     }
   };
 
@@ -437,10 +455,10 @@ export function AdminControlCenterWorkspace({
     try {
       await apiFetch(`/admin/diplomas/${id}`, { method: 'DELETE' });
       setConfirmDeleteDiplomaId(null);
-      pushToast('تم حذف الدبلومة', 'info');
+      pushToast(isEn ? 'Diploma deleted' : 'تم حذف الدبلومة', 'info');
       await loadEverything();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حذف الدبلومة', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to delete diploma' : 'تعذر حذف الدبلومة'), 'error');
     }
   };
 
@@ -454,17 +472,17 @@ export function AdminControlCenterWorkspace({
         method: 'POST',
         body: JSON.stringify({ status, ...(extendDays ? { extendDays } : {}) }),
       });
-      pushToast('تم تحديث الاشتراك بنجاح', 'success');
+      pushToast(isEn ? 'Subscription updated' : 'تم تحديث الاشتراك بنجاح', 'success');
       await loadEverything();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث الاشتراك', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to update subscription' : 'تعذر تحديث الاشتراك'), 'error');
     }
   };
 
   const handleSchedule = async (courseId: string) => {
     const dt = scheduleTimes[courseId];
     if (!dt) {
-      pushToast('اختر تاريخاً ووقتاً مستقبلياً أولاً', 'error');
+      pushToast(isEn ? 'Select a future date and time first' : 'اختر تاريخاً ووقتاً مستقبلياً أولاً', 'error');
       return;
     }
     try {
@@ -472,10 +490,10 @@ export function AdminControlCenterWorkspace({
         method: 'POST',
         body: JSON.stringify({ scheduledPublishAt: new Date(dt).toISOString() }),
       });
-      pushToast('تم جدولة النشر بنجاح', 'success');
+      pushToast(isEn ? 'Publish scheduled successfully' : 'تم جدولة النشر بنجاح', 'success');
       await loadEverything();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر الجدولة', 'error');
+      pushToast(err?.message || (isEn ? 'Scheduling failed' : 'تعذر الجدولة'), 'error');
     }
   };
 
@@ -489,10 +507,10 @@ export function AdminControlCenterWorkspace({
         method: 'PATCH',
         body: JSON.stringify({ role, status }),
       });
-      pushToast('تم تحديث صلاحيات وحالة الحساب', 'success');
+      pushToast(isEn ? 'Account role and status updated' : 'تم تحديث صلاحيات وحالة الحساب', 'success');
       await loadEverything();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر التحديث', 'error');
+      pushToast(err?.message || (isEn ? 'Update failed' : 'تعذر التحديث'), 'error');
     }
   };
 
@@ -511,7 +529,10 @@ export function AdminControlCenterWorkspace({
           activateImmediately: true,
         }),
       });
-      pushToast('تم إنشاء حساب المدرب وتفعيله بنجاح', 'success');
+      pushToast(
+        isEn ? 'Instructor account created & activated' : 'تم إنشاء حساب المدرب وتفعيله بنجاح',
+        'success',
+      );
       setInstModalOpen(false);
       setInstName('');
       setInstPhone('');
@@ -520,7 +541,7 @@ export function AdminControlCenterWorkspace({
       setInstHeadline('');
       await loadEverything();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إنشاء المدرب', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to create instructor' : 'تعذر إنشاء المدرب'), 'error');
     }
   };
 
@@ -535,20 +556,20 @@ export function AdminControlCenterWorkspace({
       setCatSlug('');
       setCatName('');
       setCatSlugManual(false);
-      pushToast('تم حفظ القسم بنجاح', 'success');
+      pushToast(isEn ? 'Category saved successfully' : 'تم حفظ القسم بنجاح', 'success');
       await loadEverything();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر الحفظ', 'error');
+      pushToast(err?.message || (isEn ? 'Save failed' : 'تعذر الحفظ'), 'error');
     }
   };
 
   const handleDeleteCategory = async (categoryId: string) => {
     try {
       await apiFetch(`/admin/categories/${categoryId}`, { method: 'DELETE' });
-      pushToast('تم حذف القسم', 'info');
+      pushToast(isEn ? 'Category deleted' : 'تم حذف القسم', 'info');
       await loadEverything();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حذف القسم', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to delete category' : 'تعذر حذف القسم'), 'error');
     }
   };
 
@@ -563,13 +584,18 @@ export function AdminControlCenterWorkspace({
       });
       if (res.supportResetToken) {
         await navigator.clipboard?.writeText(res.supportResetToken).catch(() => {});
-        pushToast(`تمت الموافقة! رمز الاسترداد: ${res.supportResetToken}`, 'success');
+        pushToast(
+          isEn
+            ? `Approved! Reset token: ${res.supportResetToken}`
+            : `تمت الموافقة! رمز الاسترداد: ${res.supportResetToken}`,
+          'success',
+        );
       } else {
-        pushToast('تم تحديث حالة طلب الاسترداد', 'info');
+        pushToast(isEn ? 'Recovery request status updated' : 'تم تحديث حالة طلب الاسترداد', 'info');
       }
       await loadEverything();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر المعالجة', 'error');
+      pushToast(err?.message || (isEn ? 'Processing failed' : 'تعذر المعالجة'), 'error');
     }
   };
 
@@ -586,38 +612,52 @@ export function AdminControlCenterWorkspace({
     () => new Set<string>([user?.role || '', ...(user?.roles || [])].filter(Boolean)),
     [user],
   );
-  const roleDash = useMemo(() => getDefaultDashboardForUser(user), [user]);
+  const roleDash = useMemo(() => getDefaultDashboardForUser(user, locale), [user, locale]);
 
   const commandItems: CommandItem[] = useMemo(() => {
-    const navCmds: CommandItem[] = [
-      { id: 'tab-overview', label: 'نظرة عامة والبنية', category: 'تنقل سريع', onSelect: () => { navigateToSection('overview'); } },
-      { id: 'tab-instructor-collab', label: 'التواصل المباشر وشات ومهام المدربين', category: 'تنقل سريع', onSelect: () => { navigateToSection('instructor_collab'); } },
-      { id: 'tab-editorial', label: 'إدارة ومراجعة الكورسات', category: 'تنقل سريع', onSelect: () => { navigateToSection('editorial'); } },
-      { id: 'tab-finance', label: 'المالية والمدربون وطلبات الكفاءة', category: 'تنقل سريع', onSelect: () => { navigateToSection('finance'); } },
-      { id: 'tab-media', label: 'مكتبة الوسائط والأصول (صور وفيديو)', category: 'تنقل سريع', onSelect: () => { navigateToSection('media'); } },
-      { id: 'tab-events', label: 'الفعاليات والكورسات الأوفلاين', category: 'تنقل سريع', onSelect: () => { navigateToSection('events'); } },
-      { id: 'tab-sections', label: 'التحكم في إظهار وإخفاء أقسام الموقع', category: 'تنقل سريع', onSelect: () => { router.push('/admin/live-editor?area=sections'); } },
-      { id: 'tab-users', label: 'إدارة المستخدمين والصلاحيات 360°', category: 'تنقل سريع', onSelect: () => { navigateToSection('users'); } },
-      { id: 'tab-memberships', label: 'العضويات والاشتراكات والمدفوعات', category: 'تنقل سريع', onSelect: () => { navigateToSection('memberships'); } },
-      { id: 'tab-cms', label: 'إعدادات المنصة والتقييمات والإشعارات', category: 'تنقل سريع', onSelect: () => { navigateToSection('cms_leads'); } },
+    const canManageCourses = hasFullAdminAuthority(user) || hasPerm('courses.manage');
+    const canManageUsers = hasFullAdminAuthority(user) || hasPerm('users.manage');
+    const catNav = isEn ? ('Navigation' as const) : ('تنقل سريع' as const);
+    const catAction = isEn ? ('Quick Actions' as const) : ('إجراءات فورية' as const);
+    const catCourse = isEn ? ('Courses' as const) : ('كورسات' as const);
+    const catUser = isEn ? ('Users' as const) : ('حسابات المستخدمين' as const);
+
+    const candidateNavCmds: Array<{ section: AdminSectionKey; item: CommandItem }> = [
+      { section: 'overview', item: { id: 'tab-overview', label: isEn ? 'Overview & Health' : 'نظرة عامة والبنية', category: catNav, onSelect: () => { navigateToSection('overview'); } } },
+      { section: 'instructor_collab', item: { id: 'tab-instructor-collab', label: isEn ? 'Instructor Tasks & Chat' : 'التواصل المباشر وشات ومهام المدربين', category: catNav, onSelect: () => { navigateToSection('instructor_collab'); } } },
+      { section: 'editorial', item: { id: 'tab-editorial', label: isEn ? 'Courses Management & Review' : 'إدارة ومراجعة الكورسات', category: catNav, onSelect: () => { navigateToSection('editorial'); } } },
+      { section: 'finance', item: { id: 'tab-finance', label: isEn ? 'Finance, Instructors & Competency' : 'المالية والمدربون وطلبات الكفاءة', category: catNav, onSelect: () => { navigateToSection('finance'); } } },
+      { section: 'media', item: { id: 'tab-media', label: isEn ? 'Media Library & Assets' : 'مكتبة الوسائط والأصول (صور وفيديو)', category: catNav, onSelect: () => { navigateToSection('media'); } } },
+      { section: 'events', item: { id: 'tab-events', label: isEn ? 'Offline Events & Workshops' : 'الفعاليات والكورسات الأوفلاين', category: catNav, onSelect: () => { navigateToSection('events'); } } },
+      { section: 'live_editor', item: { id: 'tab-sections', label: isEn ? 'Homepage Section Visibility & Order' : 'التحكم في إظهار وإخفاء أقسام الموقع', category: catNav, onSelect: () => { router.push('/admin/live-editor?area=sections'); } } },
+      { section: 'users', item: { id: 'tab-users', label: isEn ? 'Users & Permissions 360°' : 'إدارة المستخدمين والصلاحيات 360°', category: catNav, onSelect: () => { navigateToSection('users'); } } },
+      { section: 'memberships', item: { id: 'tab-memberships', label: isEn ? 'Memberships & Subscriptions' : 'العضويات والاشتراكات والمدفوعات', category: catNav, onSelect: () => { navigateToSection('memberships'); } } },
+      { section: 'cms_leads', item: { id: 'tab-cms', label: isEn ? 'Platform Settings, Reviews & Alerts' : 'إعدادات المنصة والتقييمات والإشعارات', category: catNav, onSelect: () => { navigateToSection('cms_leads'); } } },
     ];
+    const navCmds: CommandItem[] = candidateNavCmds
+      .filter((c) => canAccessAdminSection(c.section, user))
+      .map((c) => c.item);
     const quickCmds: CommandItem[] = [
-      { id: 'act-new-course', label: 'إنشاء كورس جديد على المنصة', category: 'إجراءات فورية', onSelect: () => setCreateCourseOpen(true) },
-      { id: 'act-new-user', label: 'إنشاء حساب مستخدم جديد (طالب/مدرب/مدير)', category: 'إجراءات فورية', onSelect: () => setCreateUserOpen(true) },
-      { id: 'act-refresh', label: 'تحديث بيانات لوحة التحكم الآن', category: 'إجراءات فورية', onSelect: () => void loadEverything() },
+      ...(canManageCourses
+        ? [{ id: 'act-new-course', label: isEn ? 'Create New Course' : 'إنشاء كورس جديد على المنصة', category: catAction, onSelect: () => setCreateCourseOpen(true) }]
+        : []),
+      ...(canManageUsers
+        ? [{ id: 'act-new-user', label: isEn ? 'Create New User Account' : 'إنشاء حساب مستخدم جديد (طالب/مدرب/مدير)', category: catAction, onSelect: () => setCreateUserOpen(true) }]
+        : []),
+      { id: 'act-refresh', label: isEn ? 'Refresh Dashboard Data Now' : 'تحديث بيانات لوحة التحكم الآن', category: catAction, onSelect: () => void loadEverything() },
     ];
     const courseCmds: CommandItem[] = allCourses.slice(0, 30).map((c) => ({
       id: `course-${c.id}`,
-      label: c.publishedVersion?.titleAr || c.draftVersion?.titleAr || c.slug,
+      label: pick(c.publishedVersion || c.draftVersion, 'title').text || c.slug,
       subtitle: `${c.instructor?.fullName || ''} • /${c.slug}`,
-      category: 'كورسات',
+      category: catCourse,
       onSelect: () => openEditCoursePanel(c),
     }));
     const userCmds: CommandItem[] = users.slice(0, 30).map((u) => ({
       id: `user-${u.id}`,
       label: u.fullName,
-      subtitle: `${u.phoneE164 || u.email || ''} • ${getRoleLabel(u.role)}`,
-      category: 'حسابات المستخدمين',
+      subtitle: `${u.phoneE164 || u.email || ''} • ${getRoleLabel(u.role, locale)}`,
+      category: catUser,
       onSelect: () => {
         setEditingCourse(null);
         navigateToSection('users');
@@ -625,13 +665,14 @@ export function AdminControlCenterWorkspace({
       },
     }));
     return [...quickCmds, ...navCmds, ...courseCmds, ...userCmds];
-  }, [allCourses, users, loadEverything, openEditCoursePanel, navigateToSection, router]);
+  }, [allCourses, users, loadEverything, openEditCoursePanel, navigateToSection, router, isEn, locale, pick, user, hasPerm]);
 
   const navItems: DashboardNavItem[] = useMemo(
     () =>
       buildAdminAccordionNavItems({
         activeSection,
         user,
+        locale,
         queueCount: overview?.queues?.pendingEditorialReviews ?? queue.length,
         eventsCount: offlineEvents.length,
         usersCount: users.length,
@@ -640,40 +681,65 @@ export function AdminControlCenterWorkspace({
           setSelectedUserId(null);
         },
       }),
-    [activeSection, user, overview, queue.length, offlineEvents.length, users.length],
+    [activeSection, user, locale, overview, queue.length, offlineEvents.length, users.length],
   );
 
   if (authLoading || loading) {
     return (
-      <div className="bosla-admin-scope min-h-dvh bg-[#050A24] flex items-center justify-center px-4">
-        <div className="w-full max-w-md rounded-2xl border border-[#8CA2FF]/20 bg-[#0B1440] p-8 text-center space-y-3">
-          <div className="mx-auto h-10 w-10 rounded-xl border border-[#8CA2FF]/25 bg-[#0F1A4A] flex items-center justify-center">
+      <div className="bosla-dash-root bosla-admin-scope min-h-dvh bg-bosla-abyss text-bosla-ink flex items-center justify-center px-4">
+        <div className="w-full max-w-md rounded-2xl border border-bosla-line bg-bosla-surface p-8 text-center space-y-3 shadow-lg">
+          <div className="mx-auto h-10 w-10 rounded-xl border border-bosla-line bg-bosla-deep flex items-center justify-center">
             <img
               src="/images/brand/bosla-logo.webp"
-              alt="شعار بوصلة"
+              alt={isEn ? 'BOSLA Logo' : 'شعار بوصلة'}
               width={24}
               height={24}
               className="h-6 w-6 object-contain"
             />
           </div>
-          <p className="text-sm font-bold text-[#EEF0FF]">جاري تحميل لوحة التحكم الإدارية...</p>
-          <p className="text-xs text-[#A9B1E0]">تهيئة البيانات والصلاحيات والتقارير التشغيلية</p>
+          <p className="text-sm font-bold text-bosla-ink">
+            {isEn ? 'Loading Admin Control Center...' : 'جاري تحميل لوحة التحكم الإدارية...'}
+          </p>
+          <p className="text-xs text-bosla-muted">
+            {isEn ? 'Preparing data, permissions, and operational reports' : 'تهيئة البيانات والصلاحيات والتقارير التشغيلية'}
+          </p>
         </div>
       </div>
     );
   }
 
   const activeDescriptor = ADMIN_NAV_DESCRIPTORS.find((d) => d.section === activeSection);
+  const activeDescriptorLabel = activeDescriptor
+    ? isEn
+      ? activeDescriptor.labelEn
+      : activeDescriptor.label
+    : '';
+  const activeBreadcrumbGroup = activeDescriptor
+    ? isEn
+      ? activeDescriptor.breadcrumbGroupEn
+      : activeDescriptor.breadcrumbGroup
+    : isEn
+      ? 'Core & Reports'
+      : 'الرئيسية والتقارير';
+
   const dynamicTitle = editingCourse
-    ? `تعديل كورس: ${editingCourse.publishedVersion?.titleAr || editingCourse.draftVersion?.titleAr || editingCourse.slug}`
+    ? isEn
+      ? `Edit Course: ${pick(editingCourse.publishedVersion || editingCourse.draftVersion, 'title').text || editingCourse.slug}`
+      : `تعديل كورس: ${editingCourse.publishedVersion?.titleAr || editingCourse.draftVersion?.titleAr || editingCourse.slug}`
     : selectedUserId
-      ? 'ملف المستخدم وإدارة الصلاحيات 360°'
-      : activeDescriptor?.label || 'إدارة الأكاديمية';
+      ? isEn
+        ? 'User Profile & Permissions 360°'
+        : 'ملف المستخدم وإدارة الصلاحيات 360°'
+      : activeDescriptorLabel || (isEn ? 'Academy Management' : 'إدارة الأكاديمية');
   const dynamicBreadcrumb = editingCourse
-    ? 'لوحة الإدارة / المحتوى الأكاديمي / تعديل الكورس'
+    ? isEn
+      ? 'Admin Portal / Academic Content / Edit Course'
+      : 'لوحة الإدارة / المحتوى الأكاديمي / تعديل الكورس'
     : selectedUserId
-      ? 'لوحة الإدارة / المستخدمون والصلاحيات / ملف 360°'
-      : `لوحة الإدارة / ${activeDescriptor?.breadcrumbGroup || 'الرئيسية والتقارير'} / ${activeDescriptor?.label || ''}`;
+      ? isEn
+        ? 'Admin Portal / Users & Permissions / Profile 360°'
+        : 'لوحة الإدارة / المستخدمون والصلاحيات / ملف 360°'
+      : `${isEn ? 'Admin Portal' : 'لوحة الإدارة'} / ${activeBreadcrumbGroup} / ${activeDescriptorLabel}`;
 
   const studentCount = Number(overview?.usersByRole?.STUDENT ?? 0);
   const instructorCount = Number(overview?.usersByRole?.INSTRUCTOR ?? 0);
@@ -683,9 +749,15 @@ export function AdminControlCenterWorkspace({
     if (courseStatusFilter !== 'ALL' && c.status !== courseStatusFilter) return false;
     if (!courseSearch.trim()) return true;
     const q = courseSearch.trim().toLowerCase();
-    const title = (c.publishedVersion?.titleAr || c.draftVersion?.titleAr || '').toLowerCase();
+    const title = (
+      c.publishedVersion?.titleAr ||
+      c.publishedVersion?.titleEn ||
+      c.draftVersion?.titleAr ||
+      c.draftVersion?.titleEn ||
+      ''
+    ).toLowerCase();
     const inst = (c.instructor?.fullName || '').toLowerCase();
-    const cat = (c.category?.nameAr || '').toLowerCase();
+    const cat = (c.category?.nameAr || c.category?.nameEn || '').toLowerCase();
     return title.includes(q) || inst.includes(q) || cat.includes(q) || c.slug.includes(q);
   });
 
@@ -707,45 +779,73 @@ export function AdminControlCenterWorkspace({
   return (
     <DashboardShell
       variant="admin"
-      portalBadge={isFullAdmin ? 'بوابة الإدارة والتشغيل' : roleDash.portalBadgeAr}
+      portalBadge={isFullAdmin ? (isEn ? 'Operations & Admin Portal' : 'بوابة الإدارة والتشغيل') : roleDash.portalBadgeAr}
       breadcrumbLabel={dynamicBreadcrumb}
       portalTitle={dynamicTitle}
       portalSubtitle={
         isFullAdmin
-          ? 'مركز التحكم الإداري والرقابة التشغيلية لأكاديمية بوصلة'
+          ? isEn
+            ? 'Operational governance & academy control workspace for BOSLA Academy'
+            : 'مركز التحكم الإداري والرقابة التشغيلية لأكاديمية بوصلة'
           : `${user?.fullName || ''} — ${roleDash.portalSubtitleAr}`
       }
       navItems={navItems}
-      searchPlaceholder={isFullAdmin ? 'أوامر سريعة (Ctrl+K)' : undefined}
+      searchPlaceholder={isFullAdmin ? t('dash.commandPalette') : undefined}
       onSearchTrigger={isFullAdmin ? () => setCommandOpen(true) : undefined}
       headerActions={
         isFullAdmin ? (
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
-            <Button variant="outline" size="sm" onClick={() => setCommandOpen(true)} aria-label="أوامر سريعة (Ctrl+K)" className="!min-h-[38px] !px-2.5 xl:!px-3 text-xs whitespace-nowrap">
-              <Command className="h-3.5 w-3.5 text-[#8CA2FF]" />
-              <span className="hidden md:inline">أوامر سريعة (Ctrl+K)</span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCommandOpen(true)}
+              aria-label={t('dash.commandPalette')}
+              className="!min-h-[38px] !px-2.5 xl:!px-3 text-xs whitespace-nowrap"
+            >
+              <Command className="h-3.5 w-3.5 text-[var(--bosla-accent)]" />
+              <span className="hidden md:inline">{t('dash.commandPalette')}</span>
             </Button>
-            <Button variant="primary" size="sm" onClick={() => setCreateCourseOpen(true)} aria-label="إضافة كورس جديد" className="!min-h-[38px] !px-2.5 xl:!px-3 text-xs whitespace-nowrap">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setCreateCourseOpen(true)}
+              aria-label={isEn ? 'Create New Course' : 'إضافة كورس جديد'}
+              className="!min-h-[38px] !px-2.5 xl:!px-3 text-xs whitespace-nowrap"
+            >
               <BookPlus className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">إضافة كورس جديد</span>
-              <span className="sm:hidden">كورس</span>
+              <span className="hidden sm:inline">
+                {isEn ? 'Add New Course' : 'إضافة كورس جديد'}
+              </span>
+              <span className="sm:hidden">{isEn ? 'Course' : 'كورس'}</span>
             </Button>
-            <Button variant="outline" size="sm" onClick={() => void loadEverything()} aria-label="تحديث البيانات" className="!min-h-[38px] !px-2.5 xl:!px-3 text-xs whitespace-nowrap">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void loadEverything()}
+              aria-label={isEn ? 'Refresh Data' : 'تحديث البيانات'}
+              className="!min-h-[38px] !px-2.5 xl:!px-3 text-xs whitespace-nowrap"
+            >
               <RefreshCw className="h-3.5 w-3.5" />
-              <span className="hidden 2xl:inline">تحديث البيانات</span>
+              <span className="hidden 2xl:inline">
+                {isEn ? 'Refresh Data' : 'تحديث البيانات'}
+              </span>
             </Button>
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={getRoleBadgeTone(user?.role)}>{getRoleLabel(user?.role)}</Badge>
+            <Badge tone={getRoleBadgeTone(user?.role)}>{getRoleLabel(user?.role, locale)}</Badge>
             {effectiveUserRoles.has('AFFILIATE_SELLER') && (
               <Link href="/seller">
-                <Button variant="outline" size="sm">بوابة البائع المعتمد</Button>
+                <Button variant="outline" size="sm">
+                  {t('seller.portalBadge')}
+                </Button>
               </Link>
             )}
             {effectiveUserRoles.has('INSTRUCTOR') && (
               <Link href="/instructor">
-                <Button variant="outline" size="sm">بوابة المدرب</Button>
+                <Button variant="outline" size="sm">
+                  {t('instructor.portalBadge')}
+                </Button>
               </Link>
             )}
           </div>
@@ -754,15 +854,23 @@ export function AdminControlCenterWorkspace({
       sidebarFooter={
         isFullAdmin && overview ? (
           <div className="flex items-center justify-between gap-2">
-            <span className="font-bold text-bosla-muted">طابور المراجعة</span>
-            <span className="font-extrabold text-[#F5B94A]">
-              {overview.queues?.pendingEditorialReviews ?? queue.length} معلق
+            <span className="font-bold text-bosla-muted">
+              {isEn ? 'Review Queue' : 'طابور المراجعة'}
+            </span>
+            <span className="font-extrabold text-[var(--bosla-status-warning)] tabular-nums">
+              {isEn
+                ? `${formatNumber(overview.queues?.pendingEditorialReviews ?? queue.length)} pending`
+                : `${formatNumber(overview.queues?.pendingEditorialReviews ?? queue.length)} معلق`}
             </span>
           </div>
         ) : (
           <div className="space-y-1 text-[11px]">
-            <div className="font-extrabold text-bosla-ink">{getRoleLabel(user?.role)}</div>
-            <div className="text-bosla-muted">صلاحيات مفعّلة: {(user?.permissions || []).length} صلاحية</div>
+            <div className="font-extrabold text-bosla-ink">{getRoleLabel(user?.role, locale)}</div>
+            <div className="text-bosla-muted tabular-nums">
+              {isEn
+                ? `Active permissions: ${formatNumber((user?.permissions || []).length)}`
+                : `صلاحيات مفعّلة: ${formatNumber((user?.permissions || []).length)} صلاحية`}
+            </div>
           </div>
         )
       }
@@ -771,13 +879,17 @@ export function AdminControlCenterWorkspace({
         {!authLoading && user && !canViewSection ? (
           <Card className="p-8 text-center space-y-4 border-rose-500/30">
             <ShieldAlert className="h-10 w-10 text-rose-400 mx-auto" />
-            <h2 className="text-xl font-black text-bosla-ink">ليس لديك صلاحية للوصول إلى هذا القسم</h2>
+            <h2 className="text-xl font-black text-bosla-ink">
+              {isEn ? 'You do not have permission to view this section' : 'ليس لديك صلاحية للوصول إلى هذا القسم'}
+            </h2>
             <p className="text-xs text-bosla-muted max-w-md mx-auto">
-              تم رفض عرض صفحة «{activeDescriptor?.label || activeSection}» (403) لأن حسابك الحالي لا يمتلك الصلاحية المطلوبة.
+              {isEn
+                ? `Access to "${activeDescriptorLabel || activeSection}" was denied (403) because your current account lacks the required permission.`
+                : `تم رفض عرض صفحة «${activeDescriptorLabel || activeSection}» (403) لأن حسابك الحالي لا يمتلك الصلاحية المطلوبة.`}
             </p>
             <div className="flex flex-wrap justify-center gap-2 pt-2">
               <Button variant="primary" size="sm" onClick={() => router.push(navItems[0]?.href || '/admin')}>
-                العودة إلى القسم المتاح
+                {isEn ? 'Go to Available Section' : 'العودة إلى القسم المتاح'}
               </Button>
             </div>
           </Card>
@@ -835,7 +947,9 @@ export function AdminControlCenterWorkspace({
         {activeSection === 'overview' && !overview && !loading && (
           <Card className="p-6 space-y-4">
             <h2 className="text-lg font-extrabold text-bosla-ink">
-              مرحباً {user?.fullName || ''} — اختصارات الأقسام المصرح بها
+              {isEn
+                ? `Welcome, ${user?.fullName || ''} — Authorized Section Shortcuts`
+                : `مرحباً ${user?.fullName || ''} — اختصارات الأقسام المصرح بها`}
             </h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {navItems.filter((item) => item.id !== 'overview').map((item) => (
@@ -858,41 +972,49 @@ export function AdminControlCenterWorkspace({
             {/* Editorial Queue */}
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-xl font-extrabold text-bosla-ink">
-                  طابور المراجعة والنشر التحريري ({queue.length})
+                <h2 className="text-xl font-extrabold text-bosla-ink tabular-nums">
+                  {isEn
+                    ? `Editorial Review & Publishing Queue (${formatNumber(queue.length)})`
+                    : `طابور المراجعة والنشر التحريري (${formatNumber(queue.length)})`}
                 </h2>
                 <Button variant="primary" size="sm" onClick={() => setCreateCourseOpen(true)}>
                   <BookPlus className="h-4 w-4" />
-                  إضافة كورس جديد
+                  {isEn ? 'Add New Course' : 'إضافة كورس جديد'}
                 </Button>
               </div>
               {queue.length === 0 ? (
-                <div className="flex items-center gap-2.5 rounded-xl border border-[#8CA2FF]/16 bg-[#09123A] px-4 py-3 text-xs sm:text-sm text-[#A9B1E0]">
-                  <CheckCircle2 className="h-4 w-4 text-[#77E2B5] shrink-0" />
-                  <span>طابور المراجعة فارغ حالياً — جميع الطلبات تمت معالجتها.</span>
+                <div className="flex items-center gap-2.5 rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] px-4 py-3 text-xs sm:text-sm text-bosla-muted">
+                  <CheckCircle2 className="h-4 w-4 text-[var(--bosla-status-success)] shrink-0" />
+                  <span>
+                    {isEn
+                      ? 'The review queue is currently empty — all submissions have been processed.'
+                      : 'طابور المراجعة فارغ حالياً — جميع الطلبات تمت معالجتها.'}
+                  </span>
                 </div>
               ) : (
                 <div className="space-y-4">
                   {queue.map((ver) => {
-                    const st = getCourseStatusMeta(ver.status);
+                    const st = getCourseStatusMeta(ver.status, locale);
                     return (
                       <Card key={ver.id} className="p-5 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <div className="flex items-center gap-2">
                               <Badge tone={st.tone}>{st.label}</Badge>
-                              <span className="text-xs font-bold text-bosla-muted">
-                                الإصدار رقم {ver.versionNumber} • المدرب: {ver.course?.instructor?.fullName}
+                              <span className="text-xs font-bold text-bosla-muted tabular-nums">
+                                {isEn
+                                  ? `Version #${formatNumber(ver.versionNumber)} • Instructor: ${ver.course?.instructor?.fullName}`
+                                  : `الإصدار رقم ${formatNumber(ver.versionNumber)} • المدرب: ${ver.course?.instructor?.fullName}`}
                               </span>
                             </div>
                             <h3 className="mt-1 text-lg font-extrabold text-bosla-ink">
-                              {ver.titleAr}
+                              <bdi>{pick(ver, 'title').text || ver.titleAr}</bdi>
                             </h3>
                           </div>
                           <Link href={`/instructor/courses/${ver.courseId}`}>
                             <Button variant="ghost" size="sm">
                               <ExternalLink className="h-4 w-4" />
-                              معاينة الدروس
+                              {isEn ? 'Preview Lessons' : 'معاينة الدروس'}
                             </Button>
                           </Link>
                         </div>
@@ -900,7 +1022,11 @@ export function AdminControlCenterWorkspace({
                         <div className="grid gap-3 md:grid-cols-2">
                           <input
                             className={inputClassName}
-                            placeholder="ملاحظات المراجعة الإدارية (مطلوبة عند طلب تعديلات أو الرفض)"
+                            placeholder={
+                              isEn
+                                ? 'Admin review feedback (required for requesting changes or rejection)'
+                                : 'ملاحظات المراجعة الإدارية (مطلوبة عند طلب تعديلات أو الرفض)'
+                            }
                             value={reviewComments[ver.id] || ''}
                             onChange={(e) =>
                               setReviewComments((prev) => ({
@@ -916,21 +1042,21 @@ export function AdminControlCenterWorkspace({
                               onClick={() => handleReview(ver.id, 'APPROVE')}
                             >
                               <CheckCircle2 className="h-4 w-4" />
-                              اعتماد الكورس
+                              {isEn ? 'Approve Course' : 'اعتماد الكورس'}
                             </Button>
                             <Button
                               variant="outline"
                               size="sm"
                               onClick={() => handleReview(ver.id, 'REQUEST_CHANGES')}
                             >
-                              طلب تعديلات
+                              {isEn ? 'Request Changes' : 'طلب تعديلات'}
                             </Button>
                             <Button
                               variant="danger"
                               size="sm"
                               onClick={() => handleReview(ver.id, 'REJECT')}
                             >
-                              رفض
+                              {isEn ? 'Reject' : 'رفض'}
                             </Button>
                             {ver.status === 'APPROVED' && (
                               <Button
@@ -938,7 +1064,7 @@ export function AdminControlCenterWorkspace({
                                 size="sm"
                                 onClick={() => handlePublish(ver.id)}
                               >
-                                نشر فوري للطلاب
+                                {isEn ? 'Publish Now' : 'نشر فوري للطلاب'}
                               </Button>
                             )}
                           </div>
@@ -954,37 +1080,41 @@ export function AdminControlCenterWorkspace({
             <div className="space-y-4 pt-2 border-t border-bosla-line">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-xl font-extrabold text-bosla-ink">
-                    إدارة جميع الكورسات ({filteredCourses.length} من {allCourses.length})
+                  <h2 className="text-xl font-extrabold text-bosla-ink tabular-nums">
+                    {isEn
+                      ? `Manage All Courses (${formatNumber(filteredCourses.length)} of ${formatNumber(allCourses.length)})`
+                      : `إدارة جميع الكورسات (${formatNumber(filteredCourses.length)} من ${formatNumber(allCourses.length)})`}
                   </h2>
                   <p className="text-xs text-bosla-muted">
-                    أنشئ كورساً جديداً، عدّل بياناته، افتح محرر الدروس، أو تحكم في نشره وإيقافه
+                    {isEn
+                      ? 'Create a course, edit its curriculum and details, or manage publishing status'
+                      : 'أنشئ كورساً جديداً، عدّل بياناته، افتح محرر الدروس، أو تحكم في نشره وإيقافه'}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="relative">
-                    <Search className="h-4 w-4 text-[#A9B1E0] absolute top-3.5 start-3 pointer-events-none" />
+                    <Search className="h-4 w-4 text-bosla-muted absolute top-3.5 start-3 pointer-events-none" />
                     <input
                       type="search"
-                      aria-label="بحث في الكورسات"
-                      placeholder="ابحث باسم الكورس أو المدرب..."
+                      aria-label={isEn ? 'Search courses' : 'بحث في الكورسات'}
+                      placeholder={isEn ? 'Search course or instructor...' : 'ابحث باسم الكورس أو المدرب...'}
                       value={courseSearch}
                       onChange={(e) => setCourseSearch(e.target.value)}
-                      className="min-h-[44px] w-60 rounded-xl border border-[#22307A] bg-[#0B1440] ps-9 pe-3 text-sm text-[#EEF0FF] placeholder:text-[#A9B1E0]/70 focus:border-[#8CA2FF] focus:outline-none"
+                      className="min-h-[44px] w-60 rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)] ps-9 pe-3 text-sm text-bosla-ink placeholder:text-bosla-muted/70 focus:border-[var(--bosla-accent)] focus:outline-none"
                     />
                   </div>
                   <select
-                    aria-label="تصفية حسب الحالة"
+                    aria-label={isEn ? 'Filter by status' : 'تصفية حسب الحالة'}
                     value={courseStatusFilter}
                     onChange={(e) => setCourseStatusFilter(e.target.value)}
-                    className="min-h-[44px] rounded-xl border border-[#22307A] bg-[#0B1440] px-3 text-sm font-bold text-[#EEF0FF] focus:border-[#8CA2FF] focus:outline-none"
+                    className="min-h-[44px] rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)] px-3 text-sm font-bold text-bosla-ink focus:border-[var(--bosla-accent)] focus:outline-none"
                   >
-                    <option value="ALL">جميع الحالات</option>
-                    <option value="PUBLISHED">منشور للطلاب</option>
-                    <option value="DRAFT">مسودة</option>
-                    <option value="SUBMITTED_FOR_REVIEW">قيد المراجعة</option>
-                    <option value="UNPUBLISHED">موقوف</option>
-                    <option value="ARCHIVED">مؤرشف</option>
+                    <option value="ALL">{isEn ? 'All Statuses' : 'جميع الحالات'}</option>
+                    <option value="PUBLISHED">{isEn ? 'Published' : 'منشور للطلاب'}</option>
+                    <option value="DRAFT">{isEn ? 'Draft' : 'مسودة'}</option>
+                    <option value="SUBMITTED_FOR_REVIEW">{isEn ? 'In Review' : 'قيد المراجعة'}</option>
+                    <option value="UNPUBLISHED">{isEn ? 'Unpublished' : 'موقوف'}</option>
+                    <option value="ARCHIVED">{isEn ? 'Archived' : 'مؤرشف'}</option>
                   </select>
                   <Button
                     variant="outline"
@@ -992,7 +1122,9 @@ export function AdminControlCenterWorkspace({
                     onClick={() =>
                       downloadCsv(
                         'bosla-courses',
-                        ['المعرف', 'العنوان', 'الرابط', 'الحالة', 'المدرب', 'التخصص', 'مجاني', 'الطلاب'],
+                        isEn
+                          ? ['ID', 'Title', 'Slug', 'Status', 'Instructor', 'Category', 'Free', 'Learners']
+                          : ['المعرف', 'العنوان', 'الرابط', 'الحالة', 'المدرب', 'التخصص', 'مجاني', 'الطلاب'],
                         filteredCourses.map((c) => [
                           c.id,
                           c.publishedVersion?.titleAr || c.draftVersion?.titleAr || c.slug,
@@ -1000,22 +1132,24 @@ export function AdminControlCenterWorkspace({
                           c.status,
                           c.instructor?.fullName || '',
                           c.category?.nameAr || '',
-                          c.isFree ? 'نعم' : 'لا',
+                          c.isFree ? (isEn ? 'Yes' : 'نعم') : isEn ? 'No' : 'لا',
                           c._count?.enrollments ?? 0,
                         ]),
                       )
                     }
                   >
                     <Download className="h-4 w-4" />
-                    تصدير CSV
+                    {isEn ? 'Export CSV' : 'تصدير CSV'}
                   </Button>
                 </div>
               </div>
 
               {selectedCourseIds.length > 0 && (
-                <Card className="p-3.5 border-[#8CA2FF]/45 bg-[#0B1440] flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-extrabold text-[#8CA2FF]">
-                    تم تحديد {selectedCourseIds.length} كورس للإجراء الجماعي:
+                <Card className="p-3.5 border-[var(--bosla-accent)]/45 bg-[var(--bosla-surface-raised)] flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-[var(--bosla-accent)] tabular-nums">
+                    {isEn
+                      ? `${formatNumber(selectedCourseIds.length)} courses selected for bulk action:`
+                      : `تم تحديد ${formatNumber(selectedCourseIds.length)} كورس للإجراء الجماعي:`}
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
@@ -1023,14 +1157,14 @@ export function AdminControlCenterWorkspace({
                       size="sm"
                       onClick={() => void handleBulkCourseAction('PUBLISH')}
                     >
-                      نشر المحدد
+                      {isEn ? 'Publish Selected' : 'نشر المحدد'}
                     </Button>
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => void handleBulkCourseAction('UNPUBLISH')}
                     >
-                      إيقاف نشر المحدد
+                      {isEn ? 'Unpublish Selected' : 'إيقاف نشر المحدد'}
                     </Button>
                     <Button
                       variant="danger"
@@ -1038,14 +1172,14 @@ export function AdminControlCenterWorkspace({
                       onClick={() => void handleBulkCourseAction('ARCHIVE')}
                     >
                       <Archive className="h-3.5 w-3.5" />
-                      أرشفة المحدد
+                      {isEn ? 'Archive Selected' : 'أرشفة المحدد'}
                     </Button>
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => setSelectedCourseIds([])}
                     >
-                      إلغاء التحديد
+                      {isEn ? 'Clear Selection' : 'إلغاء التحديد'}
                     </Button>
                   </div>
                 </Card>
@@ -1054,18 +1188,20 @@ export function AdminControlCenterWorkspace({
               {filteredCourses.length === 0 ? (
                 <Card className="p-8 text-center space-y-3">
                   <BookOpen className="h-8 w-8 mx-auto text-bosla-muted" />
-                  <p className="text-sm font-bold text-bosla-muted">لا توجد كورسات مطابقة لبحثك.</p>
+                  <p className="text-sm font-bold text-bosla-muted">
+                    {isEn ? 'No courses match your search.' : 'لا توجد كورسات مطابقة لبحثك.'}
+                  </p>
                   <Button variant="primary" size="sm" onClick={() => setCreateCourseOpen(true)}>
                     <BookPlus className="h-4 w-4" />
-                    إضافة كورس جديد
+                    {isEn ? 'Add New Course' : 'إضافة كورس جديد'}
                   </Button>
                 </Card>
               ) : (
                 <div className="grid gap-4 md:grid-cols-2">
                   {filteredCourses.map((c) => {
-                    const st = getCourseStatusMeta(c.status);
+                    const st = getCourseStatusMeta(c.status, locale);
                     const ver = c.publishedVersion || c.draftVersion;
-                    const title = ver?.titleAr || c.slug;
+                    const title = pick(ver, 'title').text || c.slug;
                     const canDelete =
                       (c._count?.enrollments ?? 0) === 0 &&
                       (c._count?.certificates ?? 0) === 0;
@@ -1078,7 +1214,7 @@ export function AdminControlCenterWorkspace({
                           <div className="flex items-start gap-3 min-w-0">
                             <input
                               type="checkbox"
-                              aria-label={`تحديد كورس ${title}`}
+                              aria-label={isEn ? `Select ${title}` : `تحديد كورس ${title}`}
                               checked={isChecked}
                               onChange={(e) =>
                                 setSelectedCourseIds((prev) =>
@@ -1094,7 +1230,7 @@ export function AdminControlCenterWorkspace({
                                 className="h-16 w-24 shrink-0 rounded-xl object-cover border border-bosla-line"
                               />
                             ) : (
-                              <div className="h-16 w-24 shrink-0 rounded-xl bg-[#0B1440] border border-[#22307A] flex items-center justify-center text-[#8CA2FF]">
+                              <div className="h-16 w-24 shrink-0 rounded-xl bg-[var(--bosla-surface-raised)] border border-bosla-line flex items-center justify-center text-[var(--bosla-accent)]">
                                 <BookOpen className="h-6 w-6" />
                               </div>
                             )}
@@ -1102,19 +1238,30 @@ export function AdminControlCenterWorkspace({
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <Badge tone={st.tone}>{st.label}</Badge>
                                 <Badge tone={c.isFree ? 'success' : 'neutral'}>
-                                  {c.isFree ? 'مجاني' : getDifficultyLabel(c.difficulty)}
+                                  {c.isFree
+                                    ? isEn
+                                      ? 'Free'
+                                      : 'مجاني'
+                                    : getDifficultyLabel(c.difficulty, locale)}
                                 </Badge>
                                 {Number(c.featuredOrder ?? 0) > 0 && (
-                                  <Badge tone="info">أولوية #{c.featuredOrder}</Badge>
+                                  <Badge tone="info">
+                                    {isEn
+                                      ? `Priority #${formatNumber(c.featuredOrder)}`
+                                      : `أولوية #${formatNumber(c.featuredOrder)}`}
+                                  </Badge>
                                 )}
                               </div>
                               <h3 className="text-sm font-extrabold text-bosla-ink line-clamp-2">
-                                {title}
+                                <bdi>{title}</bdi>
                               </h3>
-                              <p className="text-[11px] text-bosla-muted">
-                                المدرب: {c.instructor?.fullName || 'غير محدد'}
-                                {c.category?.nameAr ? ` • ${c.category.nameAr}` : ''} •{' '}
-                                {c._count?.enrollments ?? 0} طالب مسجل
+                              <p className="text-[11px] text-bosla-muted tabular-nums">
+                                {isEn ? 'Instructor: ' : 'المدرب: '}
+                                <bdi>{c.instructor?.fullName || (isEn ? 'Unassigned' : 'غير محدد')}</bdi>
+                                {c.category ? ` • ${pick(c.category, 'name').text || c.category.nameAr}` : ''} •{' '}
+                                {isEn
+                                  ? `${formatNumber(c._count?.enrollments ?? 0)} learners`
+                                  : `${formatNumber(c._count?.enrollments ?? 0)} طالب مسجل`}
                               </p>
                             </div>
                           </div>
@@ -1124,7 +1271,7 @@ export function AdminControlCenterWorkspace({
                           <Link href={`/instructor/courses/${c.id}`}>
                             <Button variant="primary" size="sm">
                               <ExternalLink className="h-3.5 w-3.5" />
-                              فتح محرر المنهج
+                              {isEn ? 'Open Curriculum Builder' : 'فتح محرر المنهج'}
                             </Button>
                           </Link>
                           <Button
@@ -1133,7 +1280,7 @@ export function AdminControlCenterWorkspace({
                             onClick={() => openEditCoursePanel(c)}
                           >
                             <Edit3 className="h-3.5 w-3.5" />
-                            تعديل البيانات
+                            {isEn ? 'Edit Details' : 'تعديل البيانات'}
                           </Button>
                           <Button
                             variant="ghost"
@@ -1197,7 +1344,9 @@ export function AdminControlCenterWorkspace({
                             <input
                               type="datetime-local"
                               dir="ltr"
-                              aria-label={`موعد جدولة نشر ${title}`}
+                              aria-label={
+                                isEn ? `Schedule publish time for ${title}` : `موعد جدولة نشر ${title}`
+                              }
                               className="!w-48 min-h-[38px] rounded-lg border border-[#8CA2FF]/20 bg-[#0B1440] px-2.5 text-xs text-[#EEF0FF] focus:border-[#8CA2FF] focus:outline-none"
                               value={scheduleTimes[c.id] || ''}
                               onChange={(e) =>
@@ -1211,7 +1360,7 @@ export function AdminControlCenterWorkspace({
                               onClick={() => void handleSchedule(c.id)}
                             >
                               <CalendarClock className="h-3.5 w-3.5" />
-                              جدولة النشر
+                              {isEn ? 'Schedule Publish' : 'جدولة النشر'}
                             </Button>
                           </div>
                         </div>
@@ -1243,39 +1392,45 @@ export function AdminControlCenterWorkspace({
             ) : (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-xl font-extrabold text-bosla-ink">
-                إدارة الحسابات والأدوار ({filteredUsers.length})
+              <h2 className="text-xl font-extrabold text-bosla-ink tabular-nums">
+                {isEn
+                  ? `Accounts & Roles (${formatNumber(filteredUsers.length)})`
+                  : `إدارة الحسابات والأدوار (${formatNumber(filteredUsers.length)})`}
               </h2>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative">
                   <Search className="h-4 w-4 text-bosla-muted absolute top-3 start-3 pointer-events-none" />
                   <input
                     type="search"
-                    aria-label="بحث في الحسابات"
-                    placeholder="ابحث بالاسم أو الهاتف..."
+                    aria-label={isEn ? 'Search accounts' : 'بحث في الحسابات'}
+                    placeholder={isEn ? 'Search by name or phone...' : 'ابحث بالاسم أو الهاتف...'}
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
-                    className="min-h-[44px] w-56 rounded-xl border border-[#22307A] bg-[#0B1440] ps-9 pe-3 text-sm text-[#EEF0FF] placeholder:text-[#A9B1E0]/70 focus:border-[#8CA2FF] focus:outline-none"
+                    className="min-h-[44px] w-56 rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)] ps-9 pe-3 text-sm text-bosla-ink placeholder:text-bosla-muted/70 focus:border-[var(--bosla-accent)] focus:outline-none"
                   />
                 </div>
                 <select
-                  aria-label="تصفية حسب الدور"
+                  aria-label={isEn ? 'Filter by role' : 'تصفية حسب الدور'}
                   value={userRoleFilter}
                   onChange={(e) => setUserRoleFilter(e.target.value)}
-                  className="min-h-[44px] rounded-xl border border-[#22307A] bg-[#0B1440] px-3 text-xs font-bold text-[#EEF0FF] focus:border-[#8CA2FF] focus:outline-none"
+                  className="min-h-[44px] rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)] px-3 text-xs font-bold text-bosla-ink focus:border-[var(--bosla-accent)] focus:outline-none"
                 >
-                  <option value="ALL">جميع الأدوار ({users.length})</option>
+                  <option value="ALL">
+                    {isEn ? `All Roles (${formatNumber(users.length)})` : `جميع الأدوار (${formatNumber(users.length)})`}
+                  </option>
                   {ALL_ASSIGNABLE_ROLES.map((r) => (
-                    <option key={r.code} value={r.code}>{r.label}</option>
+                    <option key={r.code} value={r.code}>
+                      {getRoleLabel(r.code, locale)}
+                    </option>
                   ))}
                 </select>
                 <Button variant="outline" size="sm" onClick={() => setCreateUserOpen(true)}>
                   <Plus className="h-4 w-4" />
-                  إضافة مستخدم جديد
+                  {isEn ? 'Add User' : 'إضافة مستخدم جديد'}
                 </Button>
                 <Button variant="primary" size="sm" onClick={() => setInstModalOpen(true)}>
                   <UserPlus className="h-4 w-4" />
-                  إضافة مدرب جديد
+                  {isEn ? 'Add Instructor' : 'إضافة مدرب جديد'}
                 </Button>
                 <Button
                   variant="outline"
@@ -1283,7 +1438,9 @@ export function AdminControlCenterWorkspace({
                   onClick={() =>
                     downloadCsv(
                       'bosla-users',
-                      ['المعرف', 'الاسم', 'الهاتف', 'البريد', 'الدور', 'الحالة', 'تاريخ التسجيل'],
+                      isEn
+                        ? ['ID', 'Name', 'Phone', 'Email', 'Role', 'Status', 'Created']
+                        : ['المعرف', 'الاسم', 'الهاتف', 'البريد', 'الدور', 'الحالة', 'تاريخ التسجيل'],
                       filteredUsers.map((u) => [
                         u.id,
                         u.fullName,
@@ -1297,50 +1454,54 @@ export function AdminControlCenterWorkspace({
                   }
                 >
                   <Download className="h-4 w-4" />
-                  تصدير CSV
+                  {isEn ? 'Export CSV' : 'تصدير CSV'}
                 </Button>
               </div>
             </div>
 
-            <Card className="overflow-hidden p-0 border-[#8CA2FF]/18 bg-[#09123A]">
+            <Card className="overflow-hidden p-0 border-bosla-line bg-[var(--bosla-surface-card)]">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[780px] text-start text-sm">
                   <thead>
-                    <tr className="text-[#C5CEF9]">
-                      <th className="py-3.5 px-4 text-start">الاسم</th>
-                      <th className="py-3.5 px-4 text-start">الهاتف / البريد</th>
-                      <th className="py-3.5 px-4 text-start">الدور</th>
-                      <th className="py-3.5 px-4 text-start">الحالة</th>
-                      <th className="py-3.5 px-4 text-start">التحكم السريع</th>
+                    <tr className="text-bosla-muted">
+                      <th className="py-3.5 px-4 text-start">{isEn ? 'Name' : 'الاسم'}</th>
+                      <th className="py-3.5 px-4 text-start">{isEn ? 'Phone / Email' : 'الهاتف / البريد'}</th>
+                      <th className="py-3.5 px-4 text-start">{isEn ? 'Role' : 'الدور'}</th>
+                      <th className="py-3.5 px-4 text-start">{isEn ? 'Status' : 'الحالة'}</th>
+                      <th className="py-3.5 px-4 text-start">{isEn ? 'Quick Actions' : 'التحكم السريع'}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredUsers.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="py-10 text-center text-sm text-[#A9B1E0]">
-                          لا توجد حسابات مطابقة لمعايير البحث والتصفية الحالية.
+                        <td colSpan={5} className="py-10 text-center text-sm text-bosla-muted">
+                          {isEn
+                            ? 'No accounts match your search and filter criteria.'
+                            : 'لا توجد حسابات مطابقة لمعايير البحث والتصفية الحالية.'}
                         </td>
                       </tr>
                     ) : (
                       filteredUsers.map((u) => {
-                      const uMeta = getUserStatusMeta(u.status);
+                      const uMeta = getUserStatusMeta(u.status, locale);
                       return (
-                        <tr key={u.id} className="hover:bg-[#13205E]/55 transition-colors">
-                          <td className="py-3 px-4 font-bold text-[#EEF0FF] whitespace-nowrap">{u.fullName}</td>
-                          <td className="py-3 px-4 text-[#A9B1E0] font-mono text-xs whitespace-nowrap" dir="ltr">
+                        <tr key={u.id} className="hover:bg-[var(--bosla-surface-raised)] transition-colors">
+                          <td className="py-3 px-4 font-bold text-bosla-ink whitespace-nowrap">
+                            <bdi>{u.fullName}</bdi>
+                          </td>
+                          <td className="py-3 px-4 text-bosla-muted font-mono text-xs whitespace-nowrap" dir="ltr">
                             {u.phoneE164 || u.email || '—'}
                           </td>
                           <td className="py-3 px-4">
                             <div className="flex flex-wrap gap-1.5">
                               <Badge tone={getRoleBadgeTone(u.role)} className="bosla-admin-pill-nowrap">
-                                {getRoleLabel(u.role)}
+                                {getRoleLabel(u.role, locale)}
                               </Badge>
                               {(u.assignedUserRoles || [])
                                 .map((a: any) => a.role?.code)
                                 .filter((rc: string) => rc && rc !== u.role)
                                 .map((rc: string) => (
                                   <Badge key={rc} tone={getRoleBadgeTone(rc)} className="bosla-admin-pill-nowrap">
-                                    + {getRoleLabel(rc)}
+                                    + {getRoleLabel(rc, locale)}
                                   </Badge>
                                 ))}
                             </div>
@@ -1369,10 +1530,10 @@ export function AdminControlCenterWorkspace({
                                 onClick={() => setSelectedUserId(u.id)}
                               >
                                 <UserCog className="h-3.5 w-3.5 text-[#8CA2FF]" />
-                                إدارة 360°
+                                {isEn ? 'Manage 360°' : 'إدارة 360°'}
                               </Button>
                               <select
-                                aria-label={`تغيير دور ${u.fullName}`}
+                                aria-label={isEn ? `Change role for ${u.fullName}` : `تغيير دور ${u.fullName}`}
                                 value={u.role}
                                 disabled={u.id === user?.id}
                                 onChange={(e) =>
@@ -1381,7 +1542,9 @@ export function AdminControlCenterWorkspace({
                                 className="min-h-[36px] rounded-lg border border-[#8CA2FF]/20 bg-[#0B1440] px-2.5 text-xs font-bold text-[#EEF0FF] focus:border-[#8CA2FF] focus:outline-none"
                               >
                                 {ALL_ASSIGNABLE_ROLES.map((r) => (
-                                  <option key={r.code} value={r.code}>{r.label}</option>
+                                  <option key={r.code} value={r.code}>
+                                    {getRoleLabel(r.code, locale)}
+                                  </option>
                                 ))}
                               </select>
 
@@ -1432,11 +1595,13 @@ export function AdminControlCenterWorkspace({
           <div className="space-y-8">
             {/* Categories */}
             <Card className="p-6 space-y-4">
-              <h2 className="text-lg font-extrabold text-bosla-ink">الأقسام والتخصصات</h2>
+              <h2 className="text-lg font-extrabold text-bosla-ink">
+                {isEn ? 'Categories & Specialties' : 'الأقسام والتخصصات'}
+              </h2>
               <form onSubmit={handleCreateCategory} className="flex flex-wrap items-center gap-3">
                 <input
                   className={`${inputClassName} !w-full sm:!w-56`}
-                  placeholder="اسم القسم بالعربية"
+                  placeholder={isEn ? 'Category name (AR)' : 'اسم القسم بالعربية'}
                   value={catName}
                   onChange={(e) => {
                     const v = e.target.value;
@@ -1458,23 +1623,23 @@ export function AdminControlCenterWorkspace({
                 />
                 <Button type="submit" variant="primary" size="sm">
                   <Plus className="h-4 w-4" />
-                  إضافة قسم
+                  {isEn ? 'Add Category' : 'إضافة قسم'}
                 </Button>
               </form>
               <div className="flex flex-wrap gap-2">
                 {categories.map((cat) => (
                   <span
                     key={cat.id}
-                    className="inline-flex items-center gap-2 rounded-full border border-[#8CA2FF]/35 bg-[#0B1440] px-3.5 py-1.5 text-xs font-bold text-[#EEF0FF]"
+                    className="inline-flex items-center gap-2 rounded-full border border-bosla-line bg-[var(--bosla-surface-raised)] px-3.5 py-1.5 text-xs font-bold text-bosla-ink tabular-nums"
                   >
                     <span>
-                      {cat.nameAr} ({cat._count?.courses ?? 0})
+                      {pick(cat, 'name').text || cat.nameAr} ({formatNumber(cat._count?.courses ?? 0)})
                     </span>
                     <button
                       type="button"
                       onClick={() => void handleDeleteCategory(cat.id)}
-                      aria-label={`حذف قسم ${cat.nameAr}`}
-                      className="text-[#FF9CAA] hover:text-white cursor-pointer"
+                      aria-label={isEn ? `Delete category ${cat.nameAr}` : `حذف قسم ${cat.nameAr}`}
+                      className="text-[var(--bosla-status-danger)] hover:opacity-80 cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -1486,8 +1651,10 @@ export function AdminControlCenterWorkspace({
             {/* Learning Paths */}
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-xl font-extrabold text-bosla-ink">
-                  المسارات التعليمية ({paths.length})
+                <h2 className="text-xl font-extrabold text-bosla-ink tabular-nums">
+                  {isEn
+                    ? `Learning Paths (${formatNumber(paths.length)})`
+                    : `المسارات التعليمية (${formatNumber(paths.length)})`}
                 </h2>
                 <Button
                   variant="primary"
@@ -1498,12 +1665,12 @@ export function AdminControlCenterWorkspace({
                   }}
                 >
                   <Plus className="h-4 w-4" />
-                  إنشاء مسار تعلم
+                  {isEn ? 'Create Learning Path' : 'إنشاء مسار تعلم'}
                 </Button>
               </div>
               <div className="grid gap-4 md:grid-cols-2">
                 {paths.map((p) => {
-                  const st = getCourseStatusMeta(p.status);
+                  const st = getCourseStatusMeta(p.status, locale);
                   return (
                     <Card key={p.id} className="p-5 space-y-3 bosla-card-hover">
                       <div className="flex items-center justify-between gap-2">
@@ -1511,16 +1678,20 @@ export function AdminControlCenterWorkspace({
                           {p.thumbnailUrl ? (
                             <img
                               src={p.thumbnailUrl}
-                              alt={`غلاف ${p.titleAr}`}
+                              alt={pick(p, 'title').text || p.titleAr}
                               className="h-12 w-16 shrink-0 rounded-lg object-cover border border-bosla-line bg-bosla-bg"
                             />
                           ) : null}
-                          <h3 className="text-base font-extrabold text-bosla-ink truncate">{p.titleAr}</h3>
+                          <h3 className="text-base font-extrabold text-bosla-ink truncate">
+                            <bdi>{pick(p, 'title').text || p.titleAr}</bdi>
+                          </h3>
                         </div>
                         <Badge tone={st.tone}>{st.label}</Badge>
                       </div>
-                      <p className="text-xs text-bosla-muted">
-                        يضم {p.courses?.length ?? 0} كورسات
+                      <p className="text-xs text-bosla-muted tabular-nums">
+                        {isEn
+                          ? `Includes ${formatNumber(p.courses?.length ?? 0)} courses`
+                          : `يضم ${formatNumber(p.courses?.length ?? 0)} كورسات`}
                       </p>
                       <div className="flex flex-wrap gap-2">
                         <Button
@@ -1532,7 +1703,7 @@ export function AdminControlCenterWorkspace({
                           }}
                         >
                           <Edit3 className="h-3.5 w-3.5" />
-                          تعديل المسار
+                          {isEn ? 'Edit Path' : 'تعديل المسار'}
                         </Button>
                         {p.status !== 'PUBLISHED' ? (
                           <Button
@@ -1598,9 +1769,11 @@ export function AdminControlCenterWorkspace({
             {/* Diplomas & Submissions */}
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-xl font-extrabold text-[#EEF0FF] flex items-center gap-2">
-                  <GraduationCap className="h-5 w-5 text-[#F5B94A]" />
-                  الدبلومات التطبيقية وتقييم المشاريع ({diplomas.length})
+                <h2 className="text-xl font-extrabold text-bosla-ink flex items-center gap-2 tabular-nums">
+                  <GraduationCap className="h-5 w-5 text-[var(--bosla-status-warning)]" />
+                  {isEn
+                    ? `Applied Diplomas & Capstone Projects (${formatNumber(diplomas.length)})`
+                    : `الدبلومات التطبيقية وتقييم المشاريع (${formatNumber(diplomas.length)})`}
                 </h2>
                 <Button
                   variant="gold"
@@ -1611,22 +1784,25 @@ export function AdminControlCenterWorkspace({
                   }}
                 >
                   <Plus className="h-4 w-4" />
-                  إنشاء دبلومة جديدة
+                  {isEn ? 'Create New Diploma' : 'إنشاء دبلومة جديدة'}
                 </Button>
               </div>
               <div className="grid gap-4 md:grid-cols-2">
                 {diplomas.map((d) => {
-                  const st = getCourseStatusMeta(d.status);
+                  const st = getCourseStatusMeta(d.status, locale);
                   return (
                     <Card key={d.id} className="p-5 space-y-3 bosla-card-hover">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-base font-extrabold text-bosla-ink">
-                          {d.titleAr} ({d.totalHours} ساعة)
+                        <h3 className="text-base font-extrabold text-bosla-ink tabular-nums">
+                          <bdi>{pick(d, 'title').text || d.titleAr}</bdi> ({formatNumber(d.totalHours)}{' '}
+                          {isEn ? 'hrs' : 'ساعة'})
                         </h3>
                         <Badge tone={st.tone}>{st.label}</Badge>
                       </div>
-                      <p className="text-xs text-bosla-muted">
-                        تضم {d.courses?.length ?? 0} كورسات تدريبية
+                      <p className="text-xs text-bosla-muted tabular-nums">
+                        {isEn
+                          ? `Includes ${formatNumber(d.courses?.length ?? 0)} training courses`
+                          : `تضم ${formatNumber(d.courses?.length ?? 0)} كورسات تدريبية`}
                       </p>
                       <div className="flex flex-wrap gap-2">
                         <Button
@@ -1638,7 +1814,7 @@ export function AdminControlCenterWorkspace({
                           }}
                         >
                           <Edit3 className="h-3.5 w-3.5" />
-                          تعديل الدبلومة
+                          {isEn ? 'Edit Diploma' : 'تعديل الدبلومة'}
                         </Button>
                         {d.status !== 'PUBLISHED' ? (
                           <Button
@@ -1748,8 +1924,10 @@ export function AdminControlCenterWorkspace({
         {activeSection === 'memberships' && (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-xl font-extrabold text-bosla-ink">
-                خطط العضوية والمحتوى المشمول ({plans.length})
+              <h2 className="text-xl font-extrabold text-bosla-ink tabular-nums">
+                {isEn
+                  ? `Membership Plans & Included Content (${formatNumber(plans.length)})`
+                  : `خطط العضوية والمحتوى المشمول (${formatNumber(plans.length)})`}
               </h2>
               <Button
                 variant="primary"
@@ -1760,7 +1938,7 @@ export function AdminControlCenterWorkspace({
                 }}
               >
                 <Plus className="h-4 w-4" />
-                إضافة باقة عضوية جديدة
+                {isEn ? 'Add Membership Plan' : 'إضافة باقة عضوية جديدة'}
               </Button>
             </div>
 
@@ -1770,20 +1948,23 @@ export function AdminControlCenterWorkspace({
                 return (
                   <Card key={p.id} className="p-5 space-y-3 bosla-card-hover">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-lg font-extrabold text-bosla-ink">{p.nameAr}</h3>
+                      <h3 className="text-lg font-extrabold text-bosla-ink">
+                        <bdi>{pick(p, 'name').text || p.nameAr}</bdi>
+                      </h3>
                       <div className="flex items-center gap-1.5">
-                        <Badge tone="info">{getIntervalLabel(p.interval)}</Badge>
+                        <Badge tone="info">{getIntervalLabel(p.interval, locale)}</Badge>
                         <Badge tone={p.isActive ? 'success' : 'neutral'}>
-                          {p.isActive ? 'مفعّلة' : 'موقوفة'}
+                          {p.isActive ? (isEn ? 'Active' : 'مفعّلة') : isEn ? 'Paused' : 'موقوفة'}
                         </Badge>
                       </div>
                     </div>
-                    <p className="text-2xl font-extrabold text-[#EEF0FF]">
+                    <p className="text-2xl font-extrabold text-bosla-ink tabular-nums">
                       {formatEgp(p.priceCents)}
                     </p>
-                    <p className="text-xs text-bosla-muted">
-                      المشتركون: {p._count?.subscriptions ?? 0} • تشمل {rev?.courses?.length ?? 0} كورس،{' '}
-                      {rev?.learningPaths?.length ?? 0} مسار، و{rev?.diplomas?.length ?? 0} دبلومة
+                    <p className="text-xs text-bosla-muted tabular-nums">
+                      {isEn
+                        ? `Subscribers: ${formatNumber(p._count?.subscriptions ?? 0)} • Includes ${formatNumber(rev?.courses?.length ?? 0)} courses, ${formatNumber(rev?.learningPaths?.length ?? 0)} paths, ${formatNumber(rev?.diplomas?.length ?? 0)} diplomas`
+                        : `المشتركون: ${formatNumber(p._count?.subscriptions ?? 0)} • تشمل ${formatNumber(rev?.courses?.length ?? 0)} كورس، ${formatNumber(rev?.learningPaths?.length ?? 0)} مسار، و${formatNumber(rev?.diplomas?.length ?? 0)} دبلومة`}
                     </p>
                     <Button
                       variant="outline"
@@ -1793,7 +1974,7 @@ export function AdminControlCenterWorkspace({
                         setPlanModalOpen(true);
                       }}
                     >
-                      تعديل السعر والمحتوى المشمول
+                      {isEn ? 'Edit Pricing & Included Programs' : 'تعديل السعر والمحتوى المشمول'}
                     </Button>
                   </Card>
                 );
@@ -1804,8 +1985,10 @@ export function AdminControlCenterWorkspace({
               <div className="space-y-6">
                 <Card className="p-6 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-lg font-extrabold text-bosla-ink">
-                      الاشتراكات النشطة والسابقة ({(paymentsData.subscriptions ?? []).length})
+                    <h3 className="text-lg font-extrabold text-bosla-ink tabular-nums">
+                      {isEn
+                        ? `Active & Past Subscriptions (${formatNumber((paymentsData.subscriptions ?? []).length)})`
+                        : `الاشتراكات النشطة والسابقة (${formatNumber((paymentsData.subscriptions ?? []).length)})`}
                     </h3>
                     <Button
                       variant="outline"
@@ -1813,7 +1996,9 @@ export function AdminControlCenterWorkspace({
                       onClick={() =>
                         downloadCsv(
                           'bosla-subscriptions',
-                          ['المشترك', 'الهاتف', 'الباقة', 'الحالة', 'تاريخ الانتهاء'],
+                          isEn
+                            ? ['Subscriber', 'Phone', 'Plan', 'Status', 'Expires At']
+                            : ['المشترك', 'الهاتف', 'الباقة', 'الحالة', 'تاريخ الانتهاء'],
                           (paymentsData.subscriptions ?? []).map((s: any) => [
                             s.user?.fullName || '',
                             s.user?.phoneE164 || '',
@@ -1825,11 +2010,13 @@ export function AdminControlCenterWorkspace({
                       }
                     >
                       <Download className="h-4 w-4" />
-                      تصدير الاشتراكات CSV
+                      {isEn ? 'Export Subscriptions CSV' : 'تصدير الاشتراكات CSV'}
                     </Button>
                   </div>
                   {(paymentsData.subscriptions ?? []).length === 0 ? (
-                    <p className="text-xs text-bosla-muted">لا توجد اشتراكات مسجلة حتى الآن.</p>
+                    <p className="text-xs text-bosla-muted">
+                      {isEn ? 'No subscriptions recorded yet.' : 'لا توجد اشتراكات مسجلة حتى الآن.'}
+                    </p>
                   ) : (
                     <div className="space-y-2 text-xs">
                       {(paymentsData.subscriptions ?? []).slice(0, 25).map((sub: any) => (
@@ -1838,11 +2025,13 @@ export function AdminControlCenterWorkspace({
                           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line p-3"
                         >
                           <div>
-                            <p className="font-extrabold text-[#EEF0FF]">
-                              {sub.user?.fullName} — {sub.plan?.nameAr}
+                            <p className="font-extrabold text-bosla-ink">
+                              <bdi>{sub.user?.fullName}</bdi> —{' '}
+                              <bdi>{pick(sub.plan, 'name').text || sub.plan?.nameAr}</bdi>
                             </p>
-                            <p className="text-bosla-muted">
-                              <span dir="ltr">{sub.user?.phoneE164}</span> • ينتهي:{' '}
+                            <p className="text-bosla-muted tabular-nums">
+                              <span dir="ltr">{sub.user?.phoneE164}</span> •{' '}
+                              {isEn ? 'Expires: ' : 'ينتهي: '}
                               {formatDate(sub.currentPeriodEnd)}
                             </p>
                           </div>
@@ -1855,7 +2044,7 @@ export function AdminControlCenterWorkspace({
                               size="sm"
                               onClick={() => void handleUpdateSubscriptionStatus(sub.id, 'ACTIVE', 30)}
                             >
-                              تمديد +30 يوم
+                              {isEn ? 'Extend +30 Days' : 'تمديد +30 يوم'}
                             </Button>
                             {sub.status !== 'CANCELLED' ? (
                               <Button
@@ -1863,7 +2052,7 @@ export function AdminControlCenterWorkspace({
                                 size="sm"
                                 onClick={() => void handleUpdateSubscriptionStatus(sub.id, 'CANCELLED')}
                               >
-                                إلغاء
+                                {isEn ? 'Cancel' : 'إلغاء'}
                               </Button>
                             ) : (
                               <Button
@@ -1871,7 +2060,7 @@ export function AdminControlCenterWorkspace({
                                 size="sm"
                                 onClick={() => void handleUpdateSubscriptionStatus(sub.id, 'ACTIVE')}
                               >
-                                إعادة تفعيل
+                                {isEn ? 'Reactivate' : 'إعادة تفعيل'}
                               </Button>
                             )}
                           </div>
@@ -1883,8 +2072,10 @@ export function AdminControlCenterWorkspace({
 
                 <Card className="p-6 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-lg font-extrabold text-bosla-ink">
-                      أحدث معاملات الدفع ({(paymentsData.payments ?? []).length})
+                    <h3 className="text-lg font-extrabold text-bosla-ink tabular-nums">
+                      {isEn
+                        ? `Recent Payment Transactions (${formatNumber((paymentsData.payments ?? []).length)})`
+                        : `أحدث معاملات الدفع (${formatNumber((paymentsData.payments ?? []).length)})`}
                     </h3>
                     <div className="flex flex-wrap gap-2">
                       <Button
@@ -1893,7 +2084,13 @@ export function AdminControlCenterWorkspace({
                         onClick={() => setShowWebhooks((v) => !v)}
                       >
                         <Sliders className="h-4 w-4" />
-                        {showWebhooks ? 'إخفاء سجل Webhooks' : `فحص سجل Webhooks (${(paymentsData.webhooks ?? []).length})`}
+                        {showWebhooks
+                          ? isEn
+                            ? 'Hide Webhooks Log'
+                            : 'إخفاء سجل Webhooks'
+                          : isEn
+                            ? `Inspect Webhooks (${formatNumber((paymentsData.webhooks ?? []).length)})`
+                            : `فحص سجل Webhooks (${formatNumber((paymentsData.webhooks ?? []).length)})`}
                       </Button>
                       <Button
                         variant="outline"
@@ -1901,7 +2098,9 @@ export function AdminControlCenterWorkspace({
                         onClick={() =>
                           downloadCsv(
                             'bosla-payments',
-                            ['العميل', 'الباقة / الفعالية', 'رقم الطلب', 'المبلغ (جنيه)', 'الحالة'],
+                            isEn
+                              ? ['Customer', 'Plan / Event', 'Order ID', 'Amount (EGP)', 'Status']
+                              : ['العميل', 'الباقة / الفعالية', 'رقم الطلب', 'المبلغ (جنيه)', 'الحالة'],
                             (paymentsData.payments ?? []).map((tx: any) => [
                               tx.user?.fullName || '',
                               tx.plan?.nameAr || tx.event?.titleAr || '',
@@ -1913,27 +2112,39 @@ export function AdminControlCenterWorkspace({
                         }
                       >
                         <Download className="h-4 w-4" />
-                        تصدير المدفوعات CSV
+                        {isEn ? 'Export Payments CSV' : 'تصدير المدفوعات CSV'}
                       </Button>
                     </div>
                   </div>
                   {(paymentsData.payments ?? []).length === 0 ? (
-                    <p className="text-xs text-bosla-muted">لا توجد معاملات دفع مسجلة حتى الآن.</p>
+                    <p className="text-xs text-bosla-muted">
+                      {isEn ? 'No payment transactions recorded yet.' : 'لا توجد معاملات دفع مسجلة حتى الآن.'}
+                    </p>
                   ) : (
                     <div className="space-y-2 text-xs">
                       {(paymentsData.payments ?? []).slice(0, 20).map((tx: any) => {
-                        const pMeta = getPaymentStatusMeta(tx.status);
+                        const pMeta = getPaymentStatusMeta(tx.status, locale);
                         return (
                           <div
                             key={tx.id}
                             className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-bosla-line p-3"
                           >
                             <span>
-                              <strong>{tx.user?.fullName}</strong> — {tx.plan?.nameAr || tx.event?.titleAr || 'معاملة إلكترونية'} (
-                              <code dir="ltr">{tx.merchantOrderId}</code>)
+                              <strong>
+                                <bdi>{tx.user?.fullName}</bdi>
+                              </strong>{' '}
+                              —{' '}
+                              <bdi>
+                                {pick(tx.plan, 'name').text ||
+                                  pick(tx.event, 'title').text ||
+                                  tx.plan?.nameAr ||
+                                  tx.event?.titleAr ||
+                                  (isEn ? 'Online Transaction' : 'معاملة إلكترونية')}
+                              </bdi>{' '}
+                              (<code dir="ltr">{tx.merchantOrderId}</code>)
                             </span>
                             <div className="flex items-center gap-2">
-                              <span className="font-bold">{formatEgp(tx.amountCents)}</span>
+                              <span className="font-bold tabular-nums">{formatEgp(tx.amountCents)}</span>
                               <Badge tone={pMeta.tone}>{pMeta.label}</Badge>
                             </div>
                           </div>
@@ -1944,19 +2155,27 @@ export function AdminControlCenterWorkspace({
 
                   {showWebhooks && (
                     <div className="pt-3 border-t border-bosla-line space-y-2 text-xs">
-                      <p className="font-extrabold text-[#8CA2FF]">
-                        سجل استجابات بوابة الدفع (Webhook Events)
+                      <p className="font-extrabold text-[var(--bosla-accent)]">
+                        {isEn
+                          ? 'Payment Gateway Callback Log (Webhook Events)'
+                          : 'سجل استجابات بوابة الدفع (Webhook Events)'}
                       </p>
                       {(paymentsData.webhooks ?? []).slice(0, 20).map((wh: any) => (
                         <div
                           key={wh.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#22307A] bg-[#0B1440] px-3 py-2"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-bosla-line bg-[var(--bosla-surface-raised)] px-3 py-2"
                         >
-                          <span dir="ltr" className="font-mono text-[#A9B1E0]">
+                          <span dir="ltr" className="font-mono text-bosla-muted">
                             {wh.provider} • {wh.eventType} • {wh.externalId}
                           </span>
                           <Badge tone={wh.processed ? 'success' : 'warning'}>
-                            {wh.processed ? 'معالج' : 'معلق'}
+                            {wh.processed
+                              ? isEn
+                                ? 'Processed'
+                                : 'معالج'
+                              : isEn
+                                ? 'Pending'
+                                : 'معلق'}
                           </Badge>
                         </div>
                       ))}
@@ -1986,16 +2205,18 @@ export function AdminControlCenterWorkspace({
             />
             <Card className="p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-extrabold text-bosla-ink">
-                  سجل العمليات والأحداث الإدارية ({auditLogs.length})
+                <h2 className="text-lg font-extrabold text-bosla-ink tabular-nums">
+                  {isEn
+                    ? `Admin Operations & Audit Log (${formatNumber(auditLogs.length)})`
+                    : `سجل العمليات والأحداث الإدارية (${formatNumber(auditLogs.length)})`}
                 </h2>
                 <input
                   type="search"
-                  aria-label="تصفية سجل الأحداث"
-                  placeholder="صفّ بالعملية أو اسم المنفذ..."
+                  aria-label={isEn ? 'Filter audit log' : 'تصفية سجل الأحداث'}
+                  placeholder={isEn ? 'Filter by action or actor...' : 'صفّ بالعملية أو اسم المنفذ...'}
                   value={auditSearch}
                   onChange={(e) => setAuditSearch(e.target.value)}
-                  className="min-h-[40px] w-60 rounded-xl border border-[#22307A] bg-[#0B1440] px-3 text-xs text-[#EEF0FF] placeholder:text-[#A9B1E0]/70 focus:border-[#8CA2FF] focus:outline-none"
+                  className="min-h-[40px] w-60 rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)] px-3 text-xs text-bosla-ink placeholder:text-bosla-muted/70 focus:border-[var(--bosla-accent)] focus:outline-none"
                 />
               </div>
               <div className="space-y-1.5 max-h-96 overflow-y-auto text-xs">
@@ -2012,13 +2233,20 @@ export function AdminControlCenterWorkspace({
                   .map((log) => (
                   <div
                     key={log.id}
-                    className="flex flex-wrap items-center justify-between gap-2 border-b border-[#8CA2FF]/12 py-2.5 px-1 tabular-nums"
+                    className="flex flex-wrap items-center justify-between gap-2 border-b border-bosla-line py-2.5 px-1 tabular-nums"
                   >
                     <span className="flex flex-wrap items-center gap-2">
-                      <code dir="ltr" className="rounded bg-[#080F33] px-1.5 py-0.5 font-mono font-bold text-[#8CA2FF]">{log.action}</code>
-                      <span>{log.actor?.fullName || 'النظام'} ({log.entityType})</span>
+                      <code
+                        dir="ltr"
+                        className="rounded bg-[var(--bosla-surface-raised)] px-1.5 py-0.5 font-mono font-bold text-[var(--bosla-accent)]"
+                      >
+                        {log.action}
+                      </code>
+                      <span>
+                        <bdi>{log.actor?.fullName || (isEn ? 'System' : 'النظام')}</bdi> ({log.entityType})
+                      </span>
                     </span>
-                    <span className="text-[#A9B1E0]">
+                    <span className="text-bosla-muted">
                       {formatDateTime(log.createdAt)}
                     </span>
                   </div>
@@ -2061,16 +2289,20 @@ export function AdminControlCenterWorkspace({
             {(hasPerm('support.manage') || hasPerm('users.manage')) && (
               <>
             <Card className="p-6 space-y-4">
-              <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#EEF0FF]">
-                <ShieldAlert className="h-5 w-5 text-[#FF9CAA]" />
-                طلبات مساعدة استرداد الحساب ({recoveryRequests.length})
+              <h2 className="flex items-center gap-2 text-lg font-extrabold text-bosla-ink tabular-nums">
+                <ShieldAlert className="h-5 w-5 text-[var(--bosla-status-danger)]" />
+                {isEn
+                  ? `Account Recovery Help Requests (${formatNumber(recoveryRequests.length)})`
+                  : `طلبات مساعدة استرداد الحساب (${formatNumber(recoveryRequests.length)})`}
               </h2>
               {recoveryRequests.length === 0 ? (
-                <p className="text-xs text-bosla-muted">لا توجد طلبات استرداد معلقة.</p>
+                <p className="text-xs text-bosla-muted">
+                  {isEn ? 'No pending recovery requests.' : 'لا توجد طلبات استرداد معلقة.'}
+                </p>
               ) : (
                 <div className="space-y-3">
                   {recoveryRequests.map((req) => {
-                    const rMeta = getRecoveryStatusMeta(req.status);
+                    const rMeta = getRecoveryStatusMeta(req.status, locale);
                     return (
                       <div
                         key={req.id}
@@ -2078,9 +2310,11 @@ export function AdminControlCenterWorkspace({
                       >
                         <div>
                           <p className="font-extrabold text-bosla-ink">
-                            {req.fullName} — <span dir="ltr">{req.phoneE164}</span>
+                            <bdi>{req.fullName}</bdi> — <span dir="ltr">{req.phoneE164}</span>
                           </p>
-                          <p className="text-bosla-muted mt-1">{req.notes}</p>
+                          <p className="text-bosla-muted mt-1">
+                            <bdi>{req.notes}</bdi>
+                          </p>
                         </div>
                         <div className="flex items-center gap-2">
                           <Badge tone={rMeta.tone}>{rMeta.label}</Badge>
@@ -2091,14 +2325,14 @@ export function AdminControlCenterWorkspace({
                                 size="sm"
                                 onClick={() => void handleResolveRecovery(req.id, 'APPROVED')}
                               >
-                                اعتماد وإصدار رمز تعيين
+                                {isEn ? 'Approve & Issue Reset Code' : 'اعتماد وإصدار رمز تعيين'}
                               </Button>
                               <Button
                                 variant="danger"
                                 size="sm"
                                 onClick={() => void handleResolveRecovery(req.id, 'REJECTED')}
                               >
-                                رفض
+                                {isEn ? 'Reject' : 'رفض'}
                               </Button>
                             </>
                           )}
@@ -2133,7 +2367,7 @@ export function AdminControlCenterWorkspace({
                 onReload={loadEverything}
               />
             )}
-            {(isFullAdmin || hasPerm('finance.dashboard.read') || hasPerm('orders.read')) && (
+            {(isFullAdmin || hasPerm('finance.dashboard.read') || hasPerm('instructor.finance.manage')) && (
               <AdminEnterpriseSuitePanel
                 forcedSection="finance"
                 hideTopSubNav
@@ -2162,14 +2396,7 @@ export function AdminControlCenterWorkspace({
         )}
 
         {activeSection === 'crm' && (
-          <div className="space-y-8">
-            <AdminCrmProfessionalPanel courses={allCourses} />
-            <AdminEnterpriseSuitePanel
-              forcedSection="crm"
-              hideTopSubNav
-              courses={allCourses}
-            />
-          </div>
+          <AdminCrmProfessionalPanel courses={allCourses} />
         )}
 
         {activeSection === 'b2b' && (
@@ -2190,8 +2417,10 @@ export function AdminControlCenterWorkspace({
               plans={plans}
             />
             <Card className="p-6 space-y-4">
-              <h2 className="text-lg font-extrabold text-bosla-ink">
-                الشهادات الصادرة ({certificates.length})
+              <h2 className="text-lg font-extrabold text-bosla-ink tabular-nums">
+                {isEn
+                  ? `Issued Certificates (${formatNumber(certificates.length)})`
+                  : `الشهادات الصادرة (${formatNumber(certificates.length)})`}
               </h2>
               <div className="space-y-2 text-xs">
                 {certificates.map((cert) => (
@@ -2201,7 +2430,9 @@ export function AdminControlCenterWorkspace({
                   >
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-extrabold">{cert.recipientNameAr}</p>
+                        <p className="font-extrabold">
+                          <bdi>{cert.recipientNameAr}</bdi>
+                        </p>
                         <Badge
                           tone={
                             cert.kind === 'ACCREDITED_PROGRAM'
@@ -2212,19 +2443,26 @@ export function AdminControlCenterWorkspace({
                           }
                         >
                           {cert.kind === 'ACCREDITED_PROGRAM'
-                            ? 'شهادة برنامج معتمد'
+                            ? isEn
+                              ? 'Accredited Program Certificate'
+                              : 'شهادة برنامج معتمد'
                             : cert.kind === 'COMPETENCY'
-                              ? 'شهادة تدريب مهني وكفاءة'
-                              : 'شهادة إتمام وحضور'}
+                              ? isEn
+                                ? 'Competency Certificate'
+                                : 'شهادة تدريب مهني وكفاءة'
+                              : isEn
+                                ? 'Completion Certificate'
+                                : 'شهادة إتمام وحضور'}
                         </Badge>
                       </div>
                       <p className="text-bosla-muted">
-                        {cert.titleAr} • <code dir="ltr">{cert.certificateCode}</code>
+                        <bdi>{pick(cert, 'title').text || cert.titleAr}</bdi> •{' '}
+                        <code dir="ltr">{cert.certificateCode}</code>
                       </p>
                     </div>
                     {cert.revokedAt ? (
                       <div className="flex items-center gap-2">
-                        <Badge tone="danger">ملغاة</Badge>
+                        <Badge tone="danger">{isEn ? 'Revoked' : 'ملغاة'}</Badge>
                         <Button
                           variant="outline"
                           size="sm"
@@ -2234,7 +2472,7 @@ export function AdminControlCenterWorkspace({
                             }).then(loadEverything)
                           }
                         >
-                          استعادة الشهادة
+                          {isEn ? 'Restore Certificate' : 'استعادة الشهادة'}
                         </Button>
                       </div>
                     ) : (
@@ -2247,7 +2485,7 @@ export function AdminControlCenterWorkspace({
                           }).then(loadEverything)
                         }
                       >
-                        إلغاء الشهادة
+                        {isEn ? 'Revoke Certificate' : 'إلغاء الشهادة'}
                       </Button>
                     )}
                   </div>
@@ -2266,14 +2504,14 @@ export function AdminControlCenterWorkspace({
                 size="sm"
                 onClick={() => setLiveArea('editor')}
               >
-                محرر الموقع المباشر (Live Editor)
+                {t('admin.liveEditorBtn')}
               </Button>
               <Button
                 variant={liveArea === 'sections' ? 'primary' : 'outline'}
                 size="sm"
                 onClick={() => setLiveArea('sections')}
               >
-                إظهار وإخفاء الأقسام العامة
+                {isEn ? 'Public Section Visibility' : 'إظهار وإخفاء الأقسام العامة'}
               </Button>
             </div>
             {liveArea === 'editor' ? (
@@ -2291,8 +2529,10 @@ export function AdminControlCenterWorkspace({
             <AdminCmsExtrasPanel />
             <AdminCmsSettingsPanel courses={allCourses} />
             <Card className="p-6 space-y-4">
-              <h2 className="text-lg font-extrabold text-bosla-ink">
-                صفحات الموقع التعريفية ({cmsPages.length})
+              <h2 className="text-lg font-extrabold text-bosla-ink tabular-nums">
+                {isEn
+                  ? `Static & Info CMS Pages (${formatNumber(cmsPages.length)})`
+                  : `صفحات الموقع التعريفية (${formatNumber(cmsPages.length)})`}
               </h2>
               <div className="grid gap-3 sm:grid-cols-3 text-xs">
                 {cmsPages.map((pg) => (
@@ -2302,9 +2542,11 @@ export function AdminControlCenterWorkspace({
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <p className="font-extrabold text-bosla-ink">{pg.titleAr}</p>
+                        <p className="font-extrabold text-bosla-ink">
+                          <bdi>{pick(pg, 'title').text || pg.titleAr}</bdi>
+                        </p>
                         <Badge tone={pg.isPublished ? 'success' : 'neutral'}>
-                          {pg.isPublished ? 'منشورة' : 'مخفية'}
+                          {pg.isPublished ? (isEn ? 'Published' : 'منشورة') : isEn ? 'Hidden' : 'مخفية'}
                         </Badge>
                       </div>
                       <p dir="ltr" className="font-mono text-bosla-muted mt-1">
@@ -2317,7 +2559,7 @@ export function AdminControlCenterWorkspace({
                       onClick={() => setEditingPage(pg)}
                     >
                       <FileEdit className="h-3.5 w-3.5" />
-                      تعديل بيانات الصفحة
+                      {isEn ? 'Edit Page Data' : 'تعديل بيانات الصفحة'}
                     </Button>
                   </div>
                 ))}
@@ -2326,6 +2568,8 @@ export function AdminControlCenterWorkspace({
 
           </div>
         )}
+
+        {activeSection === 'careers' && <AdminCareersWorkspacePanel />}
 
         {activeSection === 'settings' && (
           <div className="space-y-8">
@@ -2357,10 +2601,10 @@ export function AdminControlCenterWorkspace({
         <NativeModal
           open={instModalOpen}
           onClose={() => setInstModalOpen(false)}
-          title="إنشاء حساب مدرب جديد"
+          title={isEn ? 'Create New Instructor Account' : 'إنشاء حساب مدرب جديد'}
         >
           <form onSubmit={handleCreateInstructor} className="space-y-4">
-            <Field id="ai-name" label="الاسم الكامل" required>
+            <Field id="ai-name" label={isEn ? 'Full Name' : 'الاسم الكامل'} required>
               <input
                 id="ai-name"
                 className={inputClassName}
@@ -2370,7 +2614,7 @@ export function AdminControlCenterWorkspace({
               />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field id="ai-phone" label="رقم الهاتف المحمول" required>
+              <Field id="ai-phone" label={isEn ? 'Mobile Phone' : 'رقم الهاتف المحمول'} required>
                 <input
                   id="ai-phone"
                   dir="ltr"
@@ -2381,7 +2625,7 @@ export function AdminControlCenterWorkspace({
                   required
                 />
               </Field>
-              <Field id="ai-email" label="البريد الإلكتروني (اختياري)">
+              <Field id="ai-email" label={isEn ? 'Email (optional)' : 'البريد الإلكتروني (اختياري)'}>
                 <input
                   id="ai-email"
                   type="email"
@@ -2392,7 +2636,7 @@ export function AdminControlCenterWorkspace({
                 />
               </Field>
             </div>
-            <Field id="ai-head" label="التخصص / المسمى الوظيفي">
+            <Field id="ai-head" label={isEn ? 'Specialty / Headline' : 'التخصص / المسمى الوظيفي'}>
               <input
                 id="ai-head"
                 className={inputClassName}
@@ -2400,7 +2644,7 @@ export function AdminControlCenterWorkspace({
                 onChange={(e) => setInstHeadline(e.target.value)}
               />
             </Field>
-            <Field id="ai-pass" label="كلمة المرور المؤقتة" required>
+            <Field id="ai-pass" label={isEn ? 'Temporary Password' : 'كلمة المرور المؤقتة'} required>
               <PasswordInput
                 id="ai-pass"
                 value={instPassword}
@@ -2409,7 +2653,7 @@ export function AdminControlCenterWorkspace({
               />
             </Field>
             <Button type="submit" variant="primary" className="w-full">
-              إنشاء حساب المدرب
+              {isEn ? 'Create Instructor Account' : 'إنشاء حساب المدرب'}
             </Button>
           </form>
         </NativeModal>

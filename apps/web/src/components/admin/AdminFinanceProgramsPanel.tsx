@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -17,8 +17,9 @@ import {
   Wallet,
   XCircle,
 } from 'lucide-react';
-import { apiFetch, formatDateTime, formatEgp } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import {
   AlertBanner,
   Badge,
@@ -49,6 +50,10 @@ export function AdminFinanceProgramsPanel({
   onReload: () => Promise<void> | void;
 }) {
   const { pushToast } = useAuth();
+  const { isEn, pick, formatDateTime, formatEgp, formatNumber } = useI18n();
+  const isEnRef = useRef(isEn);
+  isEnRef.current = isEn;
+
   const [subTab, setSubTab] = useState<
     'programs_shares' | 'instructor_statements' | 'payment_records' | 'competency' | 'audit'
   >('programs_shares');
@@ -65,7 +70,9 @@ export function AdminFinanceProgramsPanel({
   // Payout form state
   const [payoutInstructorId, setPayoutInstructorId] = useState('');
   const [payoutAmountEgp, setPayoutAmountEgp] = useState('500');
-  const [payoutMethod, setPayoutMethod] = useState('تحويل بنكي');
+  const [payoutMethod, setPayoutMethod] = useState(() =>
+    isEn ? 'Bank Transfer' : 'تحويل بنكي',
+  );
   const [payoutNotes, setPayoutNotes] = useState('');
   const [savingPayout, setSavingPayout] = useState(false);
 
@@ -81,7 +88,13 @@ export function AdminFinanceProgramsPanel({
       setFinanceData(fin);
       setCompetencyRequests(Array.isArray(comp) ? comp : []);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحميل البيانات المالية وطلبات الكفاءة', 'error');
+      pushToast(
+        err?.message ||
+          (isEnRef.current
+            ? 'Unable to load financial overview and competency requests'
+            : 'تعذر تحميل البيانات المالية وطلبات الكفاءة'),
+        'error',
+      );
     } finally {
       setLoading(false);
     }
@@ -108,7 +121,7 @@ export function AdminFinanceProgramsPanel({
       setAssignmentRows(
         existing.map((a: any) => ({
           instructorId: a.instructorId,
-          roleTitleAr: a.roleTitleAr || 'مدرب مشارك',
+          roleTitleAr: a.roleTitleAr || (isEnRef.current ? 'Co-Instructor' : 'مدرب مشارك'),
           revenueSharePercent: Number(a.revenueSharePercent ?? 0),
           isPrimary: Boolean(a.isPrimary),
         })),
@@ -117,7 +130,7 @@ export function AdminFinanceProgramsPanel({
       setAssignmentRows([
         {
           instructorId: matched.instructorId,
-          roleTitleAr: 'مدرب رئيسي',
+          roleTitleAr: isEnRef.current ? 'Lead Instructor' : 'مدرب رئيسي',
           revenueSharePercent: 35,
           isPrimary: true,
         },
@@ -126,7 +139,7 @@ export function AdminFinanceProgramsPanel({
       setAssignmentRows([
         {
           instructorId: instructors[0].id,
-          roleTitleAr: 'مدرب رئيسي',
+          roleTitleAr: isEnRef.current ? 'Lead Instructor' : 'مدرب رئيسي',
           revenueSharePercent: 30,
           isPrimary: true,
         },
@@ -145,7 +158,12 @@ export function AdminFinanceProgramsPanel({
     e.preventDefault();
     if (!targetId) return;
     if (totalSharePercent > 100) {
-      pushToast('مجموع نسب المدربين لا يمكن أن يتجاوز 100%', 'error');
+      pushToast(
+        isEn
+          ? 'Total instructor revenue shares cannot exceed 100%'
+          : 'مجموع نسب المدربين لا يمكن أن يتجاوز 100%',
+        'error',
+      );
       return;
     }
     setSavingShares(true);
@@ -154,10 +172,18 @@ export function AdminFinanceProgramsPanel({
         method: 'PUT',
         body: JSON.stringify({ assignments: assignmentRows }),
       });
-      pushToast('تم حفظ توزيع المدربين والنسب المئوية وتسجيله في السجل الإداري', 'success');
+      pushToast(
+        isEn
+          ? 'Instructor assignments and revenue shares saved and logged'
+          : 'تم حفظ توزيع المدربين والنسب المئوية وتسجيله في السجل الإداري',
+        'success',
+      );
       await Promise.all([loadFinance(), Promise.resolve(onReload())]);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ نسب المدربين', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to save instructor shares' : 'تعذر حفظ نسب المدربين'),
+        'error',
+      );
     } finally {
       setSavingShares(false);
     }
@@ -168,7 +194,10 @@ export function AdminFinanceProgramsPanel({
     if (!payoutInstructorId) return;
     const cents = Math.round((Number(payoutAmountEgp) || 0) * 100);
     if (cents <= 0) {
-      pushToast('أدخل مبلغاً أكبر من صفر', 'error');
+      pushToast(
+        isEn ? 'Please enter an amount greater than zero' : 'أدخل مبلغاً أكبر من صفر',
+        'error',
+      );
       return;
     }
     setSavingPayout(true);
@@ -177,15 +206,23 @@ export function AdminFinanceProgramsPanel({
         method: 'POST',
         body: JSON.stringify({
           amountCents: cents,
-          paymentMethodAr: payoutMethod.trim() || 'تحويل بنكي',
+          paymentMethodAr: payoutMethod.trim() || (isEn ? 'Bank Transfer' : 'تحويل بنكي'),
           notesAr: payoutNotes.trim() || undefined,
         }),
       });
-      pushToast('تم تسجيل صرف مستحقات المدرب وتحديث كشف حسابه المستقل', 'success');
+      pushToast(
+        isEn
+          ? 'Instructor payout recorded and statement updated'
+          : 'تم تسجيل صرف مستحقات المدرب وتحديث كشف حسابه المستقل',
+        'success',
+      );
       setPayoutNotes('');
       await loadFinance();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تسجيل الدفعة المالية', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to record financial payout' : 'تعذر تسجيل الدفعة المالية'),
+        'error',
+      );
     } finally {
       setSavingPayout(false);
     }
@@ -205,13 +242,20 @@ export function AdminFinanceProgramsPanel({
       });
       pushToast(
         decision === 'APPROVE'
-          ? 'تم اعتماد وإصدار شهادة الكفاءة المهنية بنجاح'
-          : 'تم تسجيل رفض الطلب مع ملاحظة المراجعة',
+          ? isEn
+            ? 'Competency certificate approved and issued successfully'
+            : 'تم اعتماد وإصدار شهادة الكفاءة المهنية بنجاح'
+          : isEn
+            ? 'Request rejected with review notes'
+            : 'تم تسجيل رفض الطلب مع ملاحظة المراجعة',
         'success',
       );
       await loadFinance();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تنفيذ المراجعة', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to submit review' : 'تعذر تنفيذ المراجعة'),
+        'error',
+      );
     }
   };
 
@@ -236,43 +280,73 @@ export function AdminFinanceProgramsPanel({
         <div>
           <h2 className="text-xl font-extrabold text-[#EEF0FF] flex items-center gap-2">
             <Wallet className="h-5 w-5 text-[#8CA2FF]" />
-            الإدارة المالية وتوزيع المدربين وشهادات الكفاءة
+            {isEn
+              ? 'Finance, Instructor Shares & Competency Certificates'
+              : 'الإدارة المالية وتوزيع المدربين وشهادات الكفاءة'}
           </h2>
           <p className="text-xs sm:text-sm text-[#A9B1E0] mt-0.5">
-            إدارة اشتراك أكثر من مدرب في كل برنامج بنسبة مئوية محددة، متابعة الحساب المستقل لكل برنامج ولكل مدرب، وسجل الدفعات المنفصلة.
+            {isEn
+              ? 'Manage multi-instructor revenue sharing per program, monitor independent program and instructor financial accounts, and track separate payment records.'
+              : 'إدارة اشتراك أكثر من مدرب في كل برنامج بنسبة مئوية محددة، متابعة الحساب المستقل لكل برنامج ولكل مدرب، وسجل الدفعات المنفصلة.'}
           </p>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={() => void loadFinance()} disabled={loading}>
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          تحديث السجل المالي
+          {isEn ? 'Refresh Financial Ledger' : 'تحديث السجل المالي'}
         </Button>
       </div>
 
       {/* Top Financial KPIs */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="p-4 tabular-nums">
-          <p className="text-xs font-bold text-[#A9B1E0]">حسابات البرامج المستقلة</p>
-          <p className="mt-1.5 text-2xl font-bold text-[#8CA2FF]">{programAccounts.length}</p>
+          <p className="text-xs font-bold text-[#A9B1E0]">
+            {isEn ? 'Independent Program Accounts' : 'حسابات البرامج المستقلة'}
+          </p>
+          <p className="mt-1.5 text-2xl font-bold text-[#8CA2FF]">
+            {formatNumber(programAccounts.length)}
+          </p>
           <p className="text-xs text-[#77E2B5] mt-1">
-            إجمالي الإيرادات: {formatEgp(totalProgramRevenueCents)}
+            {isEn
+              ? `Total revenue: ${formatEgp(totalProgramRevenueCents)}`
+              : `إجمالي الإيرادات: ${formatEgp(totalProgramRevenueCents)}`}
           </p>
         </Card>
         <Card className="p-4 tabular-nums">
-          <p className="text-xs font-bold text-[#A9B1E0]">حسابات المدربين المستقلة</p>
-          <p className="mt-1.5 text-2xl font-bold text-[#EEF0FF]">{instructorAccounts.length}</p>
+          <p className="text-xs font-bold text-[#A9B1E0]">
+            {isEn ? 'Independent Instructor Accounts' : 'حسابات المدربين المستقلة'}
+          </p>
+          <p className="mt-1.5 text-2xl font-bold text-[#EEF0FF]">
+            {formatNumber(instructorAccounts.length)}
+          </p>
           <p className="text-xs text-[#F5B94A] mt-1">
-            رصيد معلق للمدربين: {formatEgp(totalInstructorsPendingCents)}
+            {isEn
+              ? `Pending instructor balance: ${formatEgp(totalInstructorsPendingCents)}`
+              : `رصيد معلق للمدربين: ${formatEgp(totalInstructorsPendingCents)}`}
           </p>
         </Card>
         <Card className="p-4 tabular-nums">
-          <p className="text-xs font-bold text-[#A9B1E0]">سجلات الدفعات المنفصلة</p>
-          <p className="mt-1.5 text-2xl font-bold text-[#77E2B5]">{paymentRecords.length}</p>
-          <p className="text-xs text-[#A9B1E0] mt-1">دفعة موثقة مستقلة</p>
+          <p className="text-xs font-bold text-[#A9B1E0]">
+            {isEn ? 'Separate Payment Records' : 'سجلات الدفعات المنفصلة'}
+          </p>
+          <p className="mt-1.5 text-2xl font-bold text-[#77E2B5]">
+            {formatNumber(paymentRecords.length)}
+          </p>
+          <p className="text-xs text-[#A9B1E0] mt-1">
+            {isEn ? 'Verified standalone entries' : 'دفعة موثقة مستقلة'}
+          </p>
         </Card>
         <Card className="p-4 tabular-nums">
-          <p className="text-xs font-bold text-[#A9B1E0]">طلبات شهادة الكفاءة</p>
-          <p className="mt-1.5 text-2xl font-bold text-[#F5B94A]">{competencyRequests.length}</p>
-          <p className="text-xs text-[#A9B1E0] mt-1">قيد الانتظار: {pendingCompetencyCount}</p>
+          <p className="text-xs font-bold text-[#A9B1E0]">
+            {isEn ? 'Competency Certificate Requests' : 'طلبات شهادة الكفاءة'}
+          </p>
+          <p className="mt-1.5 text-2xl font-bold text-[#F5B94A]">
+            {formatNumber(competencyRequests.length)}
+          </p>
+          <p className="text-xs text-[#A9B1E0] mt-1">
+            {isEn
+              ? `Pending: ${formatNumber(pendingCompetencyCount)}`
+              : `قيد الانتظار: ${pendingCompetencyCount}`}
+          </p>
         </Card>
       </div>
 
@@ -280,11 +354,37 @@ export function AdminFinanceProgramsPanel({
       <div className="flex flex-wrap gap-2 border-b border-[#8CA2FF]/16 pb-3">
         {(
           [
-            { id: 'programs_shares', label: 'المدربون والنسب + حساب كل برنامج', icon: <Percent className="h-4 w-4" /> },
-            { id: 'instructor_statements', label: 'كشوف حسابات المدربين وصرف المستحقات', icon: <FileSpreadsheet className="h-4 w-4" /> },
-            { id: 'payment_records', label: 'سجل الدفعات المالية المنفصلة', icon: <DollarSign className="h-4 w-4" /> },
-            { id: 'competency', label: `طلبات شهادات الكفاءة (${pendingCompetencyCount})`, icon: <Award className="h-4 w-4" /> },
-            { id: 'audit', label: 'سجل التغييرات الإدارية والمالية', icon: <History className="h-4 w-4" /> },
+            {
+              id: 'programs_shares',
+              label: isEn
+                ? 'Instructors, Shares & Program Accounts'
+                : 'المدربون والنسب + حساب كل برنامج',
+              icon: <Percent className="h-4 w-4" />,
+            },
+            {
+              id: 'instructor_statements',
+              label: isEn
+                ? 'Instructor Statements & Payouts'
+                : 'كشوف حسابات المدربين وصرف المستحقات',
+              icon: <FileSpreadsheet className="h-4 w-4" />,
+            },
+            {
+              id: 'payment_records',
+              label: isEn ? 'Separate Payment Records' : 'سجل الدفعات المالية المنفصلة',
+              icon: <DollarSign className="h-4 w-4" />,
+            },
+            {
+              id: 'competency',
+              label: isEn
+                ? `Competency Requests (${formatNumber(pendingCompetencyCount)})`
+                : `طلبات شهادات الكفاءة (${pendingCompetencyCount})`,
+              icon: <Award className="h-4 w-4" />,
+            },
+            {
+              id: 'audit',
+              label: isEn ? 'Admin & Financial Audit Log' : 'سجل التغييرات الإدارية والمالية',
+              icon: <History className="h-4 w-4" />,
+            },
           ] as const
         ).map((item) => (
           <button
@@ -310,15 +410,19 @@ export function AdminFinanceProgramsPanel({
           <Card className="p-6 space-y-4 xl:col-span-6">
             <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
               <Users className="h-5 w-5 text-[#8CA2FF]" />
-              تعيين المدربين ونسبة كل مدرب في الدورة / البرنامج
+              {isEn
+                ? 'Assign Instructors & Revenue Share per Course / Program'
+                : 'تعيين المدربين ونسبة كل مدرب في الدورة / البرنامج'}
             </h3>
             <p className="text-xs text-[#A9B1E0]">
-              يمكن للمدرب تقديم عدة برامج، ويمكن للبرنامج أن يشترك فيه أكثر من مدرب مع تحديد النسبة المئوية لكل مدرب.
+              {isEn
+                ? 'An instructor can teach multiple programs, and each program can include multiple instructors with custom revenue share percentages.'
+                : 'يمكن للمدرب تقديم عدة برامج، ويمكن للبرنامج أن يشترك فيه أكثر من مدرب مع تحديد النسبة المئوية لكل مدرب.'}
             </p>
 
             <form onSubmit={handleSaveProgramInstructors} className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field id="fin-target-type" label="نوع البرنامج">
+                <Field id="fin-target-type" label={isEn ? 'Program Type' : 'نوع البرنامج'}>
                   <select
                     id="fin-target-type"
                     className={inputClassName}
@@ -328,12 +432,18 @@ export function AdminFinanceProgramsPanel({
                       setTargetId('');
                     }}
                   >
-                    <option value="COURSE">دورة / كورس تدريبي</option>
-                    <option value="LEARNING_PATH">مسار تعليمي</option>
-                    <option value="DIPLOMA">دبلومة تطبيقية</option>
+                    <option value="COURSE">
+                      {isEn ? 'Training Course' : 'دورة / كورس تدريبي'}
+                    </option>
+                    <option value="LEARNING_PATH">
+                      {isEn ? 'Learning Path' : 'مسار تعليمي'}
+                    </option>
+                    <option value="DIPLOMA">
+                      {isEn ? 'Applied Diploma' : 'دبلومة تطبيقية'}
+                    </option>
                   </select>
                 </Field>
-                <Field id="fin-target-id" label="اختر البرنامج">
+                <Field id="fin-target-id" label={isEn ? 'Select Program' : 'اختر البرنامج'}>
                   <select
                     id="fin-target-id"
                     className={inputClassName}
@@ -342,7 +452,16 @@ export function AdminFinanceProgramsPanel({
                   >
                     {currentTargets.map((item) => (
                       <option key={item.id} value={item.id}>
-                        {item.publishedVersion?.titleAr || item.draftVersion?.titleAr || item.titleAr || item.slug}
+                        {isEn
+                          ? pick(item.publishedVersion || item.draftVersion || item, 'title').text ||
+                            item.publishedVersion?.titleAr ||
+                            item.draftVersion?.titleAr ||
+                            item.titleAr ||
+                            item.slug
+                          : item.publishedVersion?.titleAr ||
+                            item.draftVersion?.titleAr ||
+                            item.titleAr ||
+                            item.slug}
                       </option>
                     ))}
                   </select>
@@ -351,9 +470,13 @@ export function AdminFinanceProgramsPanel({
 
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-xs font-extrabold">
-                  <span className="text-[#EEF0FF]">المدربون المشاركون في البرنامج:</span>
+                  <span className="text-[#EEF0FF]">
+                    {isEn ? 'Assigned Instructors:' : 'المدربون المشاركون في البرنامج:'}
+                  </span>
                   <span className={totalSharePercent > 100 ? 'text-[#FF9CAA]' : 'text-[#77E2B5]'}>
-                    إجمالي نسب المدربين: <span dir="ltr" className="inline-block tabular-nums">{totalSharePercent}%</span> (الأكاديمية:{' '}
+                    {isEn ? 'Total instructor shares: ' : 'إجمالي نسب المدربين: '}
+                    <span dir="ltr" className="inline-block tabular-nums">{totalSharePercent}%</span>{' '}
+                    ({isEn ? 'Academy: ' : 'الأكاديمية: '}
                     <span dir="ltr" className="inline-block tabular-nums">{Math.max(0, 100 - totalSharePercent)}%</span>)
                   </span>
                 </div>
@@ -366,7 +489,7 @@ export function AdminFinanceProgramsPanel({
                     <div className="grid gap-2 sm:grid-cols-2">
                       <select
                         className={inputClassName}
-                        aria-label="المدرب"
+                        aria-label={isEn ? 'Instructor' : 'المدرب'}
                         value={row.instructorId}
                         onChange={(e) =>
                           setAssignmentRows((prev) =>
@@ -382,7 +505,7 @@ export function AdminFinanceProgramsPanel({
                       </select>
                       <input
                         className={inputClassName}
-                        placeholder="الدور (مدرب مشارك)"
+                        placeholder={isEn ? 'Role (Co-Instructor)' : 'الدور (مدرب مشارك)'}
                         value={row.roleTitleAr}
                         onChange={(e) =>
                           setAssignmentRows((prev) =>
@@ -393,14 +516,16 @@ export function AdminFinanceProgramsPanel({
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-[#A9B1E0]">النسبة %</span>
+                        <span className="font-bold text-[#A9B1E0]">
+                          {isEn ? 'Share %' : 'النسبة %'}
+                        </span>
                         <input
                           type="number"
                           min={0}
                           max={100}
                           step="0.5"
                           dir="ltr"
-                          aria-label="النسبة المئوية"
+                          aria-label={isEn ? 'Share percentage' : 'النسبة المئوية'}
                           className={`${inputClassName} !w-24 text-center`}
                           value={row.revenueSharePercent}
                           onChange={(e) =>
@@ -413,7 +538,10 @@ export function AdminFinanceProgramsPanel({
                         />
                       </div>
                       <div className="flex items-center gap-3">
-                        <label className="flex items-center gap-1.5 font-bold text-[#EEF0FF] cursor-pointer" title="رئيسي">
+                        <label
+                          className="flex items-center gap-1.5 font-bold text-[#EEF0FF] cursor-pointer"
+                          title={isEn ? 'Primary' : 'رئيسي'}
+                        >
                           <input
                             type="checkbox"
                             checked={row.isPrimary}
@@ -426,14 +554,14 @@ export function AdminFinanceProgramsPanel({
                               )
                             }
                           />
-                          <span>رئيسي</span>
+                          <span>{isEn ? 'Primary' : 'رئيسي'}</span>
                         </label>
                         <button
                           type="button"
                           onClick={() =>
                             setAssignmentRows((prev) => prev.filter((_, i) => i !== idx))
                           }
-                          aria-label="حذف المدرب"
+                          aria-label={isEn ? 'Remove instructor' : 'حذف المدرب'}
                           className="p-2 text-[#FF9CAA] hover:bg-[#18266E] rounded-lg cursor-pointer"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -456,7 +584,7 @@ export function AdminFinanceProgramsPanel({
                         ...prev,
                         {
                           instructorId: nextInstructor.id,
-                          roleTitleAr: 'مدرب مشارك',
+                          roleTitleAr: isEn ? 'Co-Instructor' : 'مدرب مشارك',
                           revenueSharePercent: 15,
                           isPrimary: prev.length === 0,
                         },
@@ -465,7 +593,7 @@ export function AdminFinanceProgramsPanel({
                   }}
                 >
                   <Plus className="h-4 w-4" />
-                  إضافة مدرب آخر للبرنامج
+                  {isEn ? 'Add Another Instructor' : 'إضافة مدرب آخر للبرنامج'}
                 </Button>
               </div>
 
@@ -476,7 +604,13 @@ export function AdminFinanceProgramsPanel({
                 className="w-full"
                 disabled={savingShares}
               >
-                {savingShares ? 'جاري الحفظ...' : 'اعتماد توزيع المدربين والنسب المئوية'}
+                {savingShares
+                  ? isEn
+                    ? 'Saving...'
+                    : 'جاري الحفظ...'
+                  : isEn
+                    ? 'Approve Instructors & Revenue Shares'
+                    : 'اعتماد توزيع المدربين والنسب المئوية'}
               </Button>
             </form>
           </Card>
@@ -485,16 +619,30 @@ export function AdminFinanceProgramsPanel({
           <Card className="p-6 space-y-4 xl:col-span-6">
             <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
               <BookOpen className="h-5 w-5 text-[#77E2B5]" />
-              الحساب المالي المستقل لكل برنامج ({programAccounts.length})
+              {isEn
+                ? `Independent Program Financial Accounts (${formatNumber(programAccounts.length)})`
+                : `الحساب المالي المستقل لكل برنامج (${programAccounts.length})`}
             </h3>
             <div className="space-y-3 max-h-[540px] overflow-y-auto pe-1">
               {programAccounts.map((acc) => {
-                const title =
-                  acc.course?.publishedVersion?.titleAr ||
-                  acc.course?.draftVersion?.titleAr ||
-                  acc.learningPath?.titleAr ||
-                  acc.diploma?.titleAr ||
-                  acc.accountCode;
+                const title = isEn
+                  ? pick(
+                      acc.course?.publishedVersion ||
+                        acc.course?.draftVersion ||
+                        acc.learningPath ||
+                        acc.diploma,
+                      'title',
+                    ).text ||
+                    acc.course?.publishedVersion?.titleAr ||
+                    acc.course?.draftVersion?.titleAr ||
+                    acc.learningPath?.titleAr ||
+                    acc.diploma?.titleAr ||
+                    acc.accountCode
+                  : acc.course?.publishedVersion?.titleAr ||
+                    acc.course?.draftVersion?.titleAr ||
+                    acc.learningPath?.titleAr ||
+                    acc.diploma?.titleAr ||
+                    acc.accountCode;
                 const priceCents =
                   acc.course?.priceCents ??
                   acc.learningPath?.priceCents ??
@@ -519,7 +667,13 @@ export function AdminFinanceProgramsPanel({
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         <Badge tone={included ? 'info' : 'warning'}>
-                          {included ? 'شامل بالعضوية' : 'مستثنى — بيع مستقل فقط'}
+                          {included
+                            ? isEn
+                              ? 'Included in Membership'
+                              : 'شامل بالعضوية'
+                            : isEn
+                              ? 'Excluded — Standalone Only'
+                              : 'مستثنى — بيع مستقل فقط'}
                         </Badge>
                         <Badge tone="neutral">{formatEgp(priceCents)}</Badge>
                       </div>
@@ -527,19 +681,25 @@ export function AdminFinanceProgramsPanel({
 
                     <div className="grid grid-cols-3 gap-2 rounded-lg border border-[#22307A]/70 bg-[#0F1A4A] p-2.5 text-center">
                       <div>
-                        <p className="text-[11px] text-[#A9B1E0]">إجمالي المبيعات</p>
+                        <p className="text-[11px] text-[#A9B1E0]">
+                          {isEn ? 'Gross Sales' : 'إجمالي المبيعات'}
+                        </p>
                         <p className="font-extrabold text-[#EEF0FF]">
                           {formatEgp(acc.totalGrossRevenueCents)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[11px] text-[#A9B1E0]">حصص المدربين</p>
+                        <p className="text-[11px] text-[#A9B1E0]">
+                          {isEn ? 'Instructor Shares' : 'حصص المدربين'}
+                        </p>
                         <p className="font-extrabold text-[#F5B94A]">
                           {formatEgp(acc.totalInstructorShareCents)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[11px] text-[#A9B1E0]">صافي حساب البرنامج</p>
+                        <p className="text-[11px] text-[#A9B1E0]">
+                          {isEn ? 'Program Net Balance' : 'صافي حساب البرنامج'}
+                        </p>
                         <p className="font-extrabold text-[#77E2B5]">
                           {formatEgp(acc.netBalanceCents)}
                         </p>
@@ -557,9 +717,11 @@ export function AdminFinanceProgramsPanel({
       {subTab === 'instructor_statements' && (
         <div className="grid gap-6 xl:grid-cols-12 items-start">
           <Card className="p-6 space-y-4 xl:col-span-4">
-            <h3 className="text-base font-extrabold text-[#EEF0FF]">صرف دفعة من مستحقات مدرب</h3>
+            <h3 className="text-base font-extrabold text-[#EEF0FF]">
+              {isEn ? 'Record Instructor Payout' : 'صرف دفعة من مستحقات مدرب'}
+            </h3>
             <form onSubmit={handleRecordPayout} className="space-y-3">
-              <Field id="po-inst" label="اختر المدرب">
+              <Field id="po-inst" label={isEn ? 'Select Instructor' : 'اختر المدرب'}>
                 <select
                   id="po-inst"
                   className={inputClassName}
@@ -567,7 +729,7 @@ export function AdminFinanceProgramsPanel({
                   onChange={(e) => setPayoutInstructorId(e.target.value)}
                   required
                 >
-                  <option value="">— اختر مدرباً —</option>
+                  <option value="">{isEn ? '— Select an instructor —' : '— اختر مدرباً —'}</option>
                   {instructors.map((inst) => (
                     <option key={inst.id} value={inst.id}>
                       {inst.fullName}
@@ -575,7 +737,11 @@ export function AdminFinanceProgramsPanel({
                   ))}
                 </select>
               </Field>
-              <Field id="po-amt" label="المبلغ بالجنيه المصري (ج.م)" required>
+              <Field
+                id="po-amt"
+                label={isEn ? 'Amount in Egyptian Pounds (EGP)' : 'المبلغ بالجنيه المصري (ج.م)'}
+                required
+              >
                 <input
                   id="po-amt"
                   type="number"
@@ -587,7 +753,7 @@ export function AdminFinanceProgramsPanel({
                   required
                 />
               </Field>
-              <Field id="po-method" label="وسيلة الصرف">
+              <Field id="po-method" label={isEn ? 'Payment Method' : 'وسيلة الصرف'}>
                 <input
                   id="po-method"
                   className={inputClassName}
@@ -595,24 +761,32 @@ export function AdminFinanceProgramsPanel({
                   onChange={(e) => setPayoutMethod(e.target.value)}
                 />
               </Field>
-              <Field id="po-notes" label="ملاحظات القيد المالي">
+              <Field id="po-notes" label={isEn ? 'Ledger Notes' : 'ملاحظات القيد المالي'}>
                 <input
                   id="po-notes"
                   className={inputClassName}
                   value={payoutNotes}
                   onChange={(e) => setPayoutNotes(e.target.value)}
-                  placeholder="مثال: تسوية عوائد الربع الحالي"
+                  placeholder={isEn ? 'e.g. Q4 revenue settlement' : 'مثال: تسوية عوائد الربع الحالي'}
                 />
               </Field>
               <Button type="submit" variant="primary" className="w-full" disabled={savingPayout}>
-                {savingPayout ? 'جاري التسجيل...' : 'تسجيل دفعة الصرف في كشف المدرب'}
+                {savingPayout
+                  ? isEn
+                    ? 'Recording...'
+                    : 'جاري التسجيل...'
+                  : isEn
+                    ? 'Record Payout in Instructor Ledger'
+                    : 'تسجيل دفعة الصرف في كشف المدرب'}
               </Button>
             </form>
           </Card>
 
           <Card className="p-6 space-y-4 xl:col-span-8">
             <h3 className="text-base font-extrabold text-[#EEF0FF]">
-              كشوف الحسابات المستقلة لجميع المدربين ({instructorAccounts.length})
+              {isEn
+                ? `Independent Statements for All Instructors (${formatNumber(instructorAccounts.length)})`
+                : `كشوف الحسابات المستقلة لجميع المدربين (${instructorAccounts.length})`}
             </h3>
             <div className="space-y-4 max-h-[560px] overflow-y-auto pe-1">
               {instructorAccounts.map((acc) => (
@@ -630,16 +804,30 @@ export function AdminFinanceProgramsPanel({
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <Badge tone="success">مكتسب: {formatEgp(acc.totalEarnedCents)}</Badge>
-                      <Badge tone="info">منصرف: {formatEgp(acc.totalPaidOutCents)}</Badge>
-                      <Badge tone="warning">معلق: {formatEgp(acc.pendingBalanceCents)}</Badge>
+                      <Badge tone="success">
+                        {isEn
+                          ? `Earned: ${formatEgp(acc.totalEarnedCents)}`
+                          : `مكتسب: ${formatEgp(acc.totalEarnedCents)}`}
+                      </Badge>
+                      <Badge tone="info">
+                        {isEn
+                          ? `Paid Out: ${formatEgp(acc.totalPaidOutCents)}`
+                          : `منصرف: ${formatEgp(acc.totalPaidOutCents)}`}
+                      </Badge>
+                      <Badge tone="warning">
+                        {isEn
+                          ? `Pending: ${formatEgp(acc.pendingBalanceCents)}`
+                          : `معلق: ${formatEgp(acc.pendingBalanceCents)}`}
+                      </Badge>
                     </div>
                   </div>
                   {acc.entries?.length > 0 && (
                     <div className="space-y-1.5 border-t border-[#22307A] pt-2.5">
                       {acc.entries.slice(0, 5).map((e: any) => (
                         <div key={e.id} className="flex items-center justify-between text-[#A9B1E0]">
-                          <span className="truncate max-w-[70%]">{e.descriptionAr}</span>
+                          <span className="truncate max-w-[70%]">
+                            {isEn ? pick(e, 'description').text || e.descriptionAr : e.descriptionAr}
+                          </span>
                           <strong className={e.netAmountCents >= 0 ? 'text-[#77E2B5]' : 'text-[#F5B94A]'}>
                             {e.netAmountCents >= 0 ? '+' : ''}
                             {formatEgp(e.netAmountCents)}
@@ -659,11 +847,15 @@ export function AdminFinanceProgramsPanel({
       {subTab === 'payment_records' && (
         <Card className="p-6 space-y-4">
           <h3 className="text-base font-extrabold text-[#EEF0FF]">
-            سجل الدفعات المالية المنفصلة ({paymentRecords.length})
+            {isEn
+              ? `Separate Financial Payment Records (${formatNumber(paymentRecords.length)})`
+              : `سجل الدفعات المالية المنفصلة (${paymentRecords.length})`}
           </h3>
           {paymentRecords.length === 0 ? (
             <AlertBanner tone="info">
-              لا توجد دفعات برامج مستقلة مسجلة حتى الآن. ستظهر هنا كل دفعة شراء برنامج أو صرف مدرب بسجل منفصل.
+              {isEn
+                ? 'No separate program payment records found yet. Each program purchase or instructor payout will appear here as an independent entry.'
+                : 'لا توجد دفعات برامج مستقلة مسجلة حتى الآن. ستظهر هنا كل دفعة شراء برنامج أو صرف مدرب بسجل منفصل.'}
             </AlertBanner>
           ) : (
             <div className="space-y-2.5">
@@ -678,15 +870,29 @@ export function AdminFinanceProgramsPanel({
                         {rec.referenceCode}
                       </code>
                       <Badge tone={rec.direction === 'OUTBOUND' ? 'warning' : 'success'}>
-                        {rec.direction === 'OUTBOUND' ? 'صرف لمدرب' : 'تحصيل برنامج'}
+                        {rec.direction === 'OUTBOUND'
+                          ? isEn
+                            ? 'Instructor Payout'
+                            : 'صرف لمدرب'
+                          : isEn
+                            ? 'Program Collection'
+                            : 'تحصيل برنامج'}
                       </Badge>
                     </div>
                     <p className="font-bold text-[#EEF0FF]">
                       {rec.programTitleSnapshot || rec.notesAr || rec.paymentMethodAr}
                     </p>
                     <p className="text-[#A9B1E0]">
-                      {rec.payer ? `الدافع: ${rec.payer.fullName}` : ''}
-                      {rec.payeeInstructor ? `المستفيد: ${rec.payeeInstructor.fullName}` : ''}
+                      {rec.payer
+                        ? isEn
+                          ? `Payer: ${rec.payer.fullName}`
+                          : `الدافع: ${rec.payer.fullName}`
+                        : ''}
+                      {rec.payeeInstructor
+                        ? isEn
+                          ? `Payee: ${rec.payeeInstructor.fullName}`
+                          : `المستفيد: ${rec.payeeInstructor.fullName}`
+                        : ''}
                       {' • '}
                       {formatDateTime(rec.createdAt)}
                     </p>
@@ -697,8 +903,9 @@ export function AdminFinanceProgramsPanel({
                     </p>
                     {rec.direction === 'INBOUND' && (
                       <p className="text-[#A9B1E0]">
-                        حصة المدربين: {formatEgp(rec.instructorShareCents)} • المنصة:{' '}
-                        {formatEgp(rec.platformShareCents)}
+                        {isEn
+                          ? `Instructor share: ${formatEgp(rec.instructorShareCents)} • Platform: ${formatEgp(rec.platformShareCents)}`
+                          : `حصة المدربين: ${formatEgp(rec.instructorShareCents)} • المنصة: ${formatEgp(rec.platformShareCents)}`}
                       </p>
                     )}
                   </div>
@@ -713,11 +920,15 @@ export function AdminFinanceProgramsPanel({
       {subTab === 'competency' && (
         <Card className="p-6 space-y-4">
           <h3 className="text-base font-extrabold text-[#EEF0FF]">
-            طلبات شهادات الكفاءة المهنية ({competencyRequests.length})
+            {isEn
+              ? `Professional Competency Certificate Requests (${formatNumber(competencyRequests.length)})`
+              : `طلبات شهادات الكفاءة المهنية (${competencyRequests.length})`}
           </h3>
           {competencyRequests.length === 0 ? (
             <AlertBanner tone="info">
-              لا توجد طلبات شهادة كفاءة حالياً. عند إنهاء المتدرب للدورة بنسبة 100% وتقديم الطلب سيظهر هنا ولدى المدرب المعيّن.
+              {isEn
+                ? 'No competency certificate requests yet. Once a learner completes 100% of a course and submits a request, it will appear here and for the assigned instructor.'
+                : 'لا توجد طلبات شهادة كفاءة حالياً. عند إنهاء المتدرب للدورة بنسبة 100% وتقديم الطلب سيظهر هنا ولدى المدرب المعيّن.'}
             </AlertBanner>
           ) : (
             <div className="space-y-3">
@@ -739,20 +950,39 @@ export function AdminFinanceProgramsPanel({
                         }
                       >
                         {req.status === 'APPROVED'
-                          ? 'معتمدة'
+                          ? isEn
+                            ? 'Approved'
+                            : 'معتمدة'
                           : req.status === 'REJECTED'
-                            ? 'مُعادة بملاحظات'
-                            : 'قيد المراجعة'}
+                            ? isEn
+                              ? 'Returned with Notes'
+                              : 'مُعادة بملاحظات'
+                            : isEn
+                              ? 'Under Review'
+                              : 'قيد المراجعة'}
                       </Badge>
                     </div>
                     <p className="font-bold text-[#8CA2FF]">
-                      {req.course?.publishedVersion?.titleAr ||
-                        req.learningPath?.titleAr ||
-                        req.diploma?.titleAr ||
-                        'برنامج'}
+                      {isEn
+                        ? pick(
+                            req.course?.publishedVersion || req.learningPath || req.diploma,
+                            'title',
+                          ).text ||
+                          req.course?.publishedVersion?.titleAr ||
+                          req.learningPath?.titleAr ||
+                          req.diploma?.titleAr ||
+                          'Program'
+                        : req.course?.publishedVersion?.titleAr ||
+                          req.learningPath?.titleAr ||
+                          req.diploma?.titleAr ||
+                          'برنامج'}
                     </p>
                     {req.studentNotesAr && (
-                      <p className="text-[#A9B1E0]">ملاحظة الطالب: {req.studentNotesAr}</p>
+                      <p className="text-[#A9B1E0]">
+                        {isEn
+                          ? `Learner note: ${req.studentNotesAr}`
+                          : `ملاحظة الطالب: ${req.studentNotesAr}`}
+                      </p>
                     )}
                     {req.certificate?.certificateCode && (
                       <p dir="ltr" className="font-mono text-[#77E2B5]">
@@ -771,7 +1001,7 @@ export function AdminFinanceProgramsPanel({
                         onClick={() => void handleReviewCompetency(req.id, 'APPROVE')}
                       >
                         <CheckCircle2 className="h-4 w-4" />
-                        اعتماد وإصدار الشهادة
+                        {isEn ? 'Approve & Issue Certificate' : 'اعتماد وإصدار الشهادة'}
                       </Button>
                       <Button
                         type="button"
@@ -780,7 +1010,7 @@ export function AdminFinanceProgramsPanel({
                         onClick={() => void handleReviewCompetency(req.id, 'REJECT')}
                       >
                         <XCircle className="h-4 w-4" />
-                        إرجاع بملاحظات
+                        {isEn ? 'Return with Notes' : 'إرجاع بملاحظات'}
                       </Button>
                     </div>
                   )}
@@ -796,7 +1026,9 @@ export function AdminFinanceProgramsPanel({
         <Card className="p-6 space-y-4">
           <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-[#8CA2FF]" />
-            سجل التغييرات الإدارية والمالية الهامة ({auditLogs.length})
+            {isEn
+              ? `Critical Admin & Financial Audit Trail (${formatNumber(auditLogs.length)})`
+              : `سجل التغييرات الإدارية والمالية الهامة (${auditLogs.length})`}
           </h3>
           <div className="space-y-2">
             {auditLogs.map((log) => (
@@ -809,8 +1041,9 @@ export function AdminFinanceProgramsPanel({
                     {log.action}
                   </span>
                   <p className="text-[#A9B1E0] mt-0.5">
-                    المنفّذ: {log.actor?.fullName || 'النظام'} ({log.actorRole || 'SYSTEM'}) • الكيان:{' '}
-                    {log.entityType}
+                    {isEn
+                      ? `Actor: ${log.actor?.fullName || 'System'} (${log.actorRole || 'SYSTEM'}) • Entity: ${log.entityType}`
+                      : `المنفّذ: ${log.actor?.fullName || 'النظام'} (${log.actorRole || 'SYSTEM'}) • الكيان: ${log.entityType}`}
                   </p>
                 </div>
                 <span className="text-[#A9B1E0] tabular-nums">

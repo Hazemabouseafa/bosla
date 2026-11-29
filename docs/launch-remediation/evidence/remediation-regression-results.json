@@ -1,0 +1,120 @@
+{
+  "executedAt": "2026-11-29T16:03:05.974Z",
+  "environment": "isolated-embedded-postgres-local",
+  "remediations": {
+    "AUD_SEC_01_LessonIdor": {
+      "status": "FIXED_VERIFIED",
+      "unauthorizedStatus": 403
+    },
+    "AUD_SEC_02_CrossInstructorVideoAttach": {
+      "status": "FIXED_VERIFIED",
+      "unauthorizedStatus": 403
+    },
+    "AUD_SEC_05_LmsHorizontalEscalation": {
+      "status": "FIXED_VERIFIED",
+      "crossAttendanceStatus": 403,
+      "crossGradeStatus": 403
+    },
+    "AUD_SEC_03_B2BUncontractedFreeGrant": {
+      "status": "FIXED_VERIFIED",
+      "uncontractedStatus": 403
+    },
+    "AUD_SEC_04_PaymobConfigUnified": {
+      "status": "FIXED_VERIFIED",
+      "resolvedIntegrationId": "987654"
+    },
+    "AUD_SEC_06_PreviewAndReviewGuard": {
+      "status": "FIXED_VERIFIED"
+    },
+    "AUD_SEC_07_VideoForgeryGuard": {
+      "status": "FIXED_VERIFIED"
+    },
+    "AUD_SEC_08_PaidBuyerPreservedOnUnpublish": {
+      "status": "FIXED_VERIFIED"
+    },
+    "AUD_SEC_09_DeleteBlockedWhenPurchasesExist": {
+      "status": "FIXED_VERIFIED"
+    },
+    "AUD_SEC_10_CrmPiiSealed": {
+      "status": "FIXED_VERIFIED"
+    },
+    "AUD_SEC_11_SubscriberQaProtected": {
+      "status": "FIXED_VERIFIED",
+      "unauthStatus": 401
+    },
+    "AUD_SEC_12_RbacSplitVerified": {
+      "status": "FIXED_VERIFIED"
+    },
+    "AUD_SEC_13_LockedStatusRevokesSessions": {
+      "status": "FIXED_VERIFIED"
+    },
+    "AUD_OPS_01_HealthReturns503OnDegraded": {
+      "status": "FIXED_VERIFIED",
+      "httpStatus": 503
+    },
+    "AUD_SEC_14_MagicBytesAndAtomicHls": {
+      "status": "FIXED_VERIFIED"
+    }
+  },
+  "backupRestoreTest": {
+    "status": "PASSED_IN_ISOLATED_DB",
+    "sourceDatabase": "bosla_launch_audit_db",
+    "targetRestoreDatabase": "bosla_restore_verify_db",
+    "sourceCounts": {
+      "users": 20,
+      "courses": 8,
+      "membershipPlans": 2,
+      "categories": 9
+    },
+    "restoredCategoriesCount": 9,
+    "backupArtifactBytes": 4593,
+    "durationMs": 2829
+  },
+  "performanceBenchmarks": {
+    "trackA_storefrontBrowsing": {
+      "totalRequests": 45,
+      "concurrentBatchSize": 15,
+      "concurrentBatchWallMs": 229.46,
+      "errorCount": 0,
+      "errorRatePercent": 0,
+      "p50Ms": 41.75,
+      "p95Ms": 221.57,
+      "p99Ms": 229.01,
+      "minMs": 9.72,
+      "maxMs": 229.01
+    },
+    "trackB_hlsStreamingManifestAndSegments": {
+      "totalRequests": 40,
+      "errorCount": 0,
+      "errorRatePercent": 0,
+      "p50Ms": 37.85,
+      "p95Ms": 50.37,
+      "p99Ms": 61.94
+    },
+    "trackC_ffmpegHlsTranscoding": {
+      "sourceResolution": "1280x720",
+      "sourceDurationSec": 2,
+      "generatedQualities": [
+        {
+          "label": "480p",
+          "width": 852,
+          "height": 480,
+          "bandwidthBps": 1128000
+        },
+        {
+          "label": "720p",
+          "width": 1280,
+          "height": 720,
+          "bandwidthBps": 2528000
+        }
+      ],
+      "hlsTotalBytes": 389860,
+      "transcodeWallTimeMs": 1269.05,
+      "nodeProcessUserCpuMs": 31,
+      "nodeProcessSystemCpuMs": 16,
+      "rssMemoryMB": 252.14,
+      "heapUsedMB": 76.28,
+      "rssDeltaMB": 0.31
+    }
+  }
+}

@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import { AlertBanner, Button } from '@/components/ui/primitives';
 import { type LearningPathCardData } from '@/components/catalog/LearningPathCard';
 import { AuthenticatedHomeHub } from './AuthenticatedHomeHub';
@@ -122,21 +123,27 @@ export interface HomeBundle {
 
 export function HomeExperience({ data }: { data: HomeBundle | null }) {
   const { user, requiresPasskeyEnrollment } = useAuth();
+  const { isEn } = useI18n();
   const isUnlocked = Boolean(user && !requiresPasskeyEnrollment);
 
   if (!data) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-20 text-center">
-        <AlertBanner tone="warning" title="جارٍ تهيئة اتصال المنصة">
+        <AlertBanner
+          tone="warning"
+          title={isEn ? 'Initializing Platform Connection' : 'جارٍ تهيئة اتصال المنصة'}
+        >
           <p className="mb-4">
-            لم نتمكن من جلب بيانات المنصة من خادم الواجهة الخلفية في هذه اللحظة.
+            {isEn
+              ? 'Unable to load platform catalog from the backend server right now.'
+              : 'لم نتمكن من جلب بيانات المنصة من خادم الواجهة الخلفية في هذه اللحظة.'}
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link href="/login">
-              <Button variant="primary">تسجيل الدخول</Button>
+              <Button variant="primary">{isEn ? 'Sign In' : 'تسجيل الدخول'}</Button>
             </Link>
             <Link href="/about">
-              <Button variant="outline">عن أكاديمية بوصلة</Button>
+              <Button variant="outline">{isEn ? 'About BOSLA Academy' : 'عن أكاديمية بوصلة'}</Button>
             </Link>
           </div>
         </AlertBanner>

@@ -2,31 +2,44 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ExternalLink, Handshake } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, Handshake } from 'lucide-react';
+import { useI18n } from '@/i18n/I18nProvider';
+import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
 
 export interface HomepagePartner {
   id: string;
   nameAr: string;
+  nameEn?: string | null;
   logoUrl: string | null;
   websiteUrl: string | null;
   descriptionAr: string | null;
+  descriptionEn?: string | null;
 }
 
 export function BoslaPartnersSection({
   partners,
-  titleAr = 'شركاؤنا',
-  subtitleAr = 'مؤسسات وشركات قطاع الإنتاج الحيواني والداجني التي تتكامل مع بوصلة في التأهيل العملي وبناء الكفاءات الميدانية.',
-  ctaLabelAr = 'انضم كشريك نجاح',
+  badgeAr,
+  titleAr,
+  subtitleAr,
+  ctaLabelAr,
   ctaHref = '/partner-apply',
   onSelectSectionInEditor,
 }: {
   partners: HomepagePartner[];
+  badgeAr?: string;
   titleAr?: string;
   subtitleAr?: string;
   ctaLabelAr?: string;
   ctaHref?: string | null;
   onSelectSectionInEditor?: () => void;
 }) {
+  const { locale: uiLocale, t } = useI18n();
+  const { editorContentLocale } = useBoslaLiveTheme();
+  const isEn = (editorContentLocale ?? uiLocale) === 'en';
+  const ArrowIcon = isEn ? ArrowRight : ArrowLeft;
+  const resolvedBadge = badgeAr?.trim() || t('partners.badge');
+  const resolvedTitle = titleAr?.trim() || t('partners.title');
+  const resolvedSubtitle = subtitleAr?.trim() || t('partners.subtitle');
   const safeHref = (ctaHref ?? '').trim();
   const hasValidHref =
     Boolean(safeHref) &&
@@ -34,7 +47,7 @@ export function BoslaPartnersSection({
     safeHref !== '#partner-apply' &&
     (/^(\/|https?:\/\/|mailto:|tel:|#[\w-]+)/i.test(safeHref));
   const isExternalHref = /^(https?:\/\/|mailto:|tel:)/i.test(safeHref);
-  const resolvedLabel = ctaLabelAr?.trim() || 'انضم كشريك نجاح';
+  const resolvedLabel = ctaLabelAr?.trim() || t('partners.ctaJoin');
 
   return (
     <section
@@ -52,16 +65,20 @@ export function BoslaPartnersSection({
           <div className="max-w-[58ch] space-y-2">
             <div className="inline-flex items-center gap-2 text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
               <Handshake className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" strokeWidth={1.8} aria-hidden="true" />
-              <span>الشراكات والتكامل المؤسسي</span>
+              <span data-bosla-live-field="partners.badge">{resolvedBadge}</span>
             </div>
             <h2
               id="partners-heading"
+              data-bosla-live-field="partners.title"
               className="text-[clamp(1.8rem,3.1vw,2.6rem)] font-black leading-[1.28] text-[var(--bosla-color-ink)] bosla-display-font"
             >
-              {titleAr}
+              {resolvedTitle}
             </h2>
-            <p className="text-sm sm:text-base leading-[1.78] font-medium text-[var(--bosla-color-ink-muted)]">
-              {subtitleAr}
+            <p
+              data-bosla-live-field="partners.subtitle"
+              className="text-sm sm:text-base leading-[1.78] font-medium text-[var(--bosla-color-ink-muted)]"
+            >
+              {resolvedSubtitle}
             </p>
           </div>
 
@@ -71,6 +88,7 @@ export function BoslaPartnersSection({
                 <a
                   href={safeHref}
                   data-testid="partners-cta-btn"
+                  data-bosla-live-field="partners.ctaLabel"
                   target={/^https?:\/\//i.test(safeHref) ? '_blank' : undefined}
                   rel={/^https?:\/\//i.test(safeHref) ? 'noopener noreferrer' : undefined}
                   onClick={(e) => e.stopPropagation()}
@@ -83,11 +101,12 @@ export function BoslaPartnersSection({
                 <Link
                   href={safeHref}
                   data-testid="partners-cta-btn"
+                  data-bosla-live-field="partners.ctaLabel"
                   onClick={(e) => e.stopPropagation()}
                   className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--bosla-color-purple-royal)] px-6 text-sm font-extrabold text-[var(--bosla-color-white)] transition-colors hover:bg-[var(--bosla-color-purple-support)] shadow-sm"
                 >
                   <span>{resolvedLabel}</span>
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <ArrowIcon className="h-4 w-4" aria-hidden="true" />
                 </Link>
               )
             ) : (
@@ -95,7 +114,7 @@ export function BoslaPartnersSection({
                 data-testid="partners-cta-unconfigured"
                 className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-4 text-xs font-bold text-[var(--bosla-color-ink-muted)]"
               >
-                {resolvedLabel} — بانتظار تحديد وجهة الرابط من الإدارة
+                {resolvedLabel} — {isEn ? 'Destination URL pending admin setup' : 'بانتظار تحديد وجهة الرابط من الإدارة'}
               </span>
             )}
           </div>
@@ -135,11 +154,11 @@ export function BoslaPartnersSection({
 
                     <div className="space-y-1.5 min-w-0">
                       <h3 className="text-lg font-extrabold leading-[1.4] text-[var(--bosla-color-ink)] bosla-display-font">
-                        <bdi>{partner.nameAr}</bdi>
+                        <bdi>{isEn ? partner.nameEn || partner.nameAr : partner.nameAr}</bdi>
                       </h3>
-                      {partner.descriptionAr && (
+                      {(isEn ? partner.descriptionEn || partner.descriptionAr : partner.descriptionAr) && (
                         <p className="text-sm leading-[1.7] font-medium text-[var(--bosla-color-ink-muted)]">
-                          {partner.descriptionAr}
+                          {isEn ? partner.descriptionEn || partner.descriptionAr : partner.descriptionAr}
                         </p>
                       )}
                     </div>
@@ -154,7 +173,7 @@ export function BoslaPartnersSection({
                         onClick={(e) => e.stopPropagation()}
                         className="inline-flex min-h-[38px] items-center gap-1.5 text-xs sm:text-sm font-extrabold text-[var(--bosla-color-purple-ink)] transition-colors hover:text-white hover:underline"
                       >
-                        <span>زيارة الموقع الرسمي للشريك</span>
+                        <span>{isEn ? 'Visit Official Partner Website' : 'زيارة الموقع الرسمي للشريك'}</span>
                         <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
                       </a>
                     </div>

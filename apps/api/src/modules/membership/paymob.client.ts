@@ -1,6 +1,10 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import { decryptSecretAesGcm } from '@bosla/shared';
+import {
+  LEGACY_PAYMOB_PROVIDER_KEYS,
+  PAYMOB_PROVIDER_KEY,
+  decryptPaymobSecretWithFallback,
+} from '../../core/paymob-config.helper';
 import { PrismaService } from '../../core/prisma.service';
 import type {
   PaymentGatewayProvider,
@@ -82,17 +86,29 @@ export class PaymobClient implements PaymentGatewayProvider {
     return (process.env.PAYMOB_MODE || 'sandbox') !== 'live';
   }
 
-  private getEncryptionKey(): string {
+  private async findPaymobConfigRow() {
+    const repo = this.prisma?.paymentGatewayConfig;
+    if (!repo) return null;
+    if (typeof repo.findMany === 'function') {
+      const rows = await repo.findMany({
+        where: { providerKey: { in: [...LEGACY_PAYMOB_PROVIDER_KEYS] } },
+      });
+      return (
+        rows.find((r) => r.providerKey === PAYMOB_PROVIDER_KEY) ??
+        rows.find((r) => r.providerKey === 'paymob') ??
+        null
+      );
+    }
     return (
-      process.env.PAYMENT_GATEWAY_ENCRYPTION_KEY ||
-      process.env.JWT_ACCESS_SECRET ||
-      'bosla_default_gateway_encryption_key_32_chars_min'
+      (await repo.findUnique({ where: { providerKey: PAYMOB_PROVIDER_KEY } })) ??
+      (await repo.findUnique({ where: { providerKey: 'paymob' } }))
     );
   }
 
   async resolveRuntimeCredentials(): Promise<{
     isEnabled: boolean;
     isSandboxMode: boolean;
+    currency: string;
     apiKey: string;
     integrationIdCard: string;
     integrationIdWallet: string;
@@ -103,19 +119,17 @@ export class PaymobClient implements PaymentGatewayProvider {
   }> {
     let dbMode: 'TEST' | 'LIVE' | null = null;
     let dbEnabled = true;
+    let dbCurrency = 'EGP';
     let dbEnv: Record<string, string> = {};
 
     if (this.prisma?.paymentGatewayConfig) {
       try {
-        const row = await this.prisma.paymentGatewayConfig.findUnique({
-          where: { providerKey: 'paymob' },
-        });
+        const row = await this.findPaymobConfigRow();
         if (row) {
           dbEnabled = row.isEnabled;
           dbMode = row.mode === 'LIVE' ? 'LIVE' : 'TEST';
-          const encKey = this.getEncryptionKey();
-          const dec = (val: string | null) =>
-            val ? decryptSecretAesGcm(val, encKey) : '';
+          dbCurrency = row.currency || 'EGP';
+          const dec = (val: string | null) => decryptPaymobSecretWithFallback(val);
           if (dbMode === 'LIVE') {
             dbEnv = {
               apiKey: dec(row.liveApiKeyEnc),
@@ -144,9 +158,11 @@ export class PaymobClient implements PaymentGatewayProvider {
     }
 
     const isSandboxMode = dbMode ? dbMode !== 'LIVE' : this.isSandboxMode;
+    const isProd = process.env.NODE_ENV === 'production';
     return {
       isEnabled: dbEnabled,
       isSandboxMode,
+      currency: dbCurrency,
       apiKey: dbEnv.apiKey || process.env.PAYMOB_API_KEY || '',
       integrationIdCard: dbEnv.integrationIdCard || process.env.PAYMOB_INTEGRATION_ID_CARD || '',
       integrationIdWallet:
@@ -155,9 +171,50 @@ export class PaymobClient implements PaymentGatewayProvider {
       hmacSecret:
         dbEnv.hmacSecret ||
         process.env.PAYMOB_HMAC_SECRET ||
-        (isSandboxMode ? 'bosla_sandbox_hmac_secret' : ''),
+        (!isProd && isSandboxMode ? 'bosla_sandbox_hmac_secret' : ''),
       publicKey: dbEnv.publicKey || process.env.PAYMOB_PUBLIC_KEY || '',
       secretKey: dbEnv.secretKey || process.env.PAYMOB_SECRET_KEY || '',
+    };
+  }
+
+  async getPublicConfigAsync(): Promise<PublicPaymentGatewayConfig> {
+    const creds = await this.resolveRuntimeCredentials();
+    const walletConfigured = Boolean(creds.isSandboxMode || creds.integrationIdWallet);
+    const enabledMethods: PublicPaymentGatewayConfig['enabledMethods'] = [];
+
+    if (creds.isEnabled) {
+      enabledMethods.push({
+        code: 'PAYMOB_CARD',
+        labelAr: 'بطاقة بنكية إلكترونية (فيزا / ماستركارد / ميزة)',
+        electronic: true,
+      });
+      if (walletConfigured) {
+        enabledMethods.push({
+          code: 'PAYMOB_WALLET',
+          labelAr: 'محفظة إلكترونية (فودافون كاش / اتصالات / أورنج)',
+          electronic: true,
+        });
+      }
+    }
+    enabledMethods.push(
+      {
+        code: 'BANK_TRANSFER',
+        labelAr: 'تحويل بنكي (يتطلب مراجعة وإيصال سداد)',
+        electronic: false,
+      },
+      {
+        code: 'OFFLINE_TRAINING',
+        labelAr: 'سداد نقدي بمقر الأكاديمية',
+        electronic: false,
+      },
+    );
+
+    return {
+      provider: this.providerCode,
+      mode: creds.isSandboxMode ? 'SANDBOX' : 'LIVE',
+      currency: creds.currency || 'EGP',
+      autoRenewSupported: this.hasRecurringEnabled,
+      enabledMethods,
     };
   }
 
@@ -231,10 +288,12 @@ export class PaymobClient implements PaymentGatewayProvider {
     providedHmac: string | undefined,
     customSecret?: string,
   ): boolean {
+    const isProd = process.env.NODE_ENV === 'production';
     const secret =
-      customSecret ||
-      process.env.PAYMOB_HMAC_SECRET ||
-      (this.isSandboxMode ? 'bosla_sandbox_hmac_secret' : '');
+      customSecret !== undefined
+        ? customSecret
+        : process.env.PAYMOB_HMAC_SECRET ||
+          (!isProd && this.isSandboxMode ? 'bosla_sandbox_hmac_secret' : '');
     if (!secret || !providedHmac) {
       return false;
     }
@@ -256,6 +315,9 @@ export class PaymobClient implements PaymentGatewayProvider {
   async createCheckout(input: PaymobInitCheckoutInput): Promise<PaymobInitCheckoutResult> {
     const baseUrl = process.env.PAYMOB_BASE_URL || 'https://accept.paymob.com';
     const creds = await this.resolveRuntimeCredentials();
+    if (!creds.isEnabled) {
+      throw new Error('بوابة الدفع الإلكتروني معطلة حالياً من إعدادات الإدارة');
+    }
     const hasV1 = Boolean(creds.secretKey && creds.publicKey && creds.integrationIdCard);
     const hasClassic = Boolean(creds.apiKey && creds.integrationIdCard && creds.iframeId);
 

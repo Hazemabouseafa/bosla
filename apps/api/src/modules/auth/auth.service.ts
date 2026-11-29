@@ -37,6 +37,7 @@ import {
   resetPasswordConfirmSchema,
   supportRecoverySchema,
   updateProfileSchema,
+  userPreferencesUpdateSchema,
 } from '@bosla/shared';
 import { AuditService } from '../../core/audit.service';
 import { hashSessionToken } from '../../core/guards';
@@ -94,10 +95,12 @@ export class AuthService {
 
   private hashRecoveryCode(userId: string, rawCode: string): string {
     const normalized = rawCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const configured = process.env.RECOVERY_CODE_PEPPER || process.env.SESSION_SECRET;
+    if ((!configured || configured.trim().length < 16) && process.env.NODE_ENV === 'production') {
+      throw new Error('RECOVERY_CODE_PEPPER or SESSION_SECRET must be set in production');
+    }
     const pepper =
-      process.env.RECOVERY_CODE_PEPPER ||
-      process.env.SESSION_SECRET ||
-      'dev_only_replace_with_64_char_random_secret_for_sessions';
+      configured || 'dev_only_replace_with_64_char_random_secret_for_sessions';
     return createHmac('sha256', pepper)
       .update(`${userId}:${normalized}`)
       .digest('hex');
@@ -134,7 +137,10 @@ export class AuthService {
   }
 
   async createSessionForUser(params: {
-    user: Pick<User, 'id' | 'role' | 'status' | 'fullName' | 'email' | 'phoneE164' | 'authProvider'>;
+    user: Pick<User, 'id' | 'role' | 'status' | 'fullName' | 'email' | 'phoneE164' | 'authProvider'> & {
+      preferredLocale?: string | null;
+      preferredTheme?: string | null;
+    };
     ipAddress?: string;
     userAgent?: string;
   }) {
@@ -167,6 +173,8 @@ export class AuthService {
         role: params.user.role,
         status: params.user.status,
         authProvider: params.user.authProvider,
+        preferredLocale: params.user.preferredLocale ?? 'ar',
+        preferredTheme: params.user.preferredTheme ?? 'light',
       },
       csrfSecret,
     };
@@ -201,7 +209,11 @@ export class AuthService {
         authProvider: true,
         avatarUrl: true,
         headlineAr: true,
+        headlineEn: true,
         bioAr: true,
+        bioEn: true,
+        preferredLocale: true,
+        preferredTheme: true,
         createdAt: true,
         _count: {
           select: {
@@ -236,17 +248,29 @@ export class AuthService {
   }
 
   private getOAuthStateSecret(): string {
-    return (
-      process.env.SESSION_SECRET ||
-      process.env.INTEGRATION_CONFIG_ENCRYPTION_KEY ||
-      'bosla-oauth-state-secret-2026'
-    );
+    const configured =
+      process.env.SESSION_SECRET || process.env.INTEGRATION_CONFIG_ENCRYPTION_KEY;
+    if ((!configured || configured.trim().length < 16) && process.env.NODE_ENV === 'production') {
+      throw new Error('SESSION_SECRET must be set for OAuth state signing in production');
+    }
+    return configured || 'bosla-oauth-state-secret-2026';
   }
 
-  private signGoogleOAuthState(nextPath: string): string {
+  private computeOAuthStateCookieToken(nonce: string): string {
+    return createHmac('sha256', this.getOAuthStateSecret())
+      .update(`oauth_cookie:${nonce}`)
+      .digest('base64url');
+  }
+
+  private signGoogleOAuthState(nextPath: string): {
+    state: string;
+    nonce: string;
+    stateCookieToken: string;
+  } {
+    const nonce = randomBytes(16).toString('base64url');
     const payload = Buffer.from(
       JSON.stringify({
-        nonce: randomBytes(16).toString('base64url'),
+        nonce,
         nextPath: nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/student',
         exp: Date.now() + 10 * 60 * 1000,
       }),
@@ -255,10 +279,14 @@ export class AuthService {
     const sig = createHmac('sha256', this.getOAuthStateSecret())
       .update(payload)
       .digest('base64url');
-    return `${payload}.${sig}`;
+    return {
+      state: `${payload}.${sig}`,
+      nonce,
+      stateCookieToken: this.computeOAuthStateCookieToken(nonce),
+    };
   }
 
-  private verifyGoogleOAuthState(state: string): { nextPath: string } {
+  private verifyGoogleOAuthState(state: string): { nextPath: string; nonce: string } {
     const parts = (state || '').split('.');
     if (parts.length !== 2) {
       throw new UnauthorizedException('رمز التحقق من الجلسة (state) غير صالح');
@@ -274,7 +302,7 @@ export class AuthService {
       throw new UnauthorizedException('توقيع حالة مصادقة جوجل غير صالح');
     }
     const decoded = JSON.parse(Buffer.from(payloadB64!, 'base64url').toString('utf8'));
-    if (!decoded?.exp || Date.now() > Number(decoded.exp)) {
+    if (!decoded?.exp || Date.now() > Number(decoded.exp) || typeof decoded?.nonce !== 'string' || !decoded.nonce) {
       throw new UnauthorizedException('انتهت صلاحية طلب تسجيل الدخول بجوجل، يرجى المحاولة مجدداً');
     }
     const nextPath =
@@ -283,7 +311,7 @@ export class AuthService {
       !decoded.nextPath.startsWith('//')
         ? decoded.nextPath
         : '/student';
-    return { nextPath };
+    return { nextPath, nonce: decoded.nonce };
   }
 
   async startGoogleOAuthRedirect(requestOrigin?: string, nextPath = '/student') {
@@ -295,27 +323,39 @@ export class AuthService {
     }
     const adminInfo = await this.mailIntegrations.getGoogleConfigForAdmin(requestOrigin);
     const client = new OAuth2Client(cfg.clientId, cfg.clientSecret, adminInfo.callbackUrl);
-    const state = this.signGoogleOAuthState(nextPath);
+    const { state, nonce, stateCookieToken } = this.signGoogleOAuthState(nextPath);
+    await this.redis.setOAuthNonce(nonce, 600);
     const url = client.generateAuthUrl({
       access_type: 'online',
       scope: ['openid', 'email', 'profile'],
       state,
       prompt: 'select_account',
     });
-    return { url };
+    return { url, stateCookieToken };
   }
 
   async handleGoogleOAuthCallback(params: {
     code?: string;
     state?: string;
+    stateCookieToken?: string;
     requestOrigin?: string;
     ip?: string;
     ua?: string;
   }) {
-    if (!params.code || !params.state) {
-      throw new BadRequestException('بيانات الاستجابة من جوجل غير مكتملة');
+    if (!params.code || !params.state || !params.stateCookieToken) {
+      throw new UnauthorizedException('بيانات التحقق من جلسة جوجل (state / cookie) غير مكتملة');
     }
-    const { nextPath } = this.verifyGoogleOAuthState(params.state);
+    const { nextPath, nonce } = this.verifyGoogleOAuthState(params.state);
+    const expectedCookieToken = this.computeOAuthStateCookieToken(nonce);
+    const a = Buffer.from(params.stateCookieToken, 'utf8');
+    const b = Buffer.from(expectedCookieToken, 'utf8');
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
+      throw new UnauthorizedException('تعذر مطابقة رمز التحقق من المتصفح لمصادقة جوجل');
+    }
+    const nonceConsumed = await this.redis.consumeOAuthNonce(nonce);
+    if (!nonceConsumed) {
+      throw new UnauthorizedException('تم استخدام أو انتهاء صلاحية طلب تسجيل الدخول بجوجل');
+    }
     const cfg = await this.mailIntegrations.resolveGoogleConfig();
     if (!cfg.isEnabled || !cfg.clientId || !cfg.clientSecret) {
       throw new BadRequestException('تكامل جوجل غير مكتمل أو معطّل حالياً');
@@ -448,8 +488,8 @@ export class AuthService {
         ipAddress: ip,
       });
     } else {
-      if (user.status === 'SUSPENDED') {
-        throw new ForbiddenException('تم إيقاف هذا الحساب مؤقتاً من قبل الإدارة');
+      if (user.status === 'SUSPENDED' || user.status === 'LOCKED') {
+        throw new ForbiddenException('الحساب موقوف أو مقفل من قبل الإدارة');
       }
       if (!user.emailVerifiedAt && user.email?.toLowerCase() === googleUser.email) {
         await this.prisma.user.update({
@@ -619,8 +659,8 @@ export class AuthService {
       throw new UnauthorizedException('بيانات الدخول غير صحيحة');
     }
 
-    if (user.status === 'SUSPENDED') {
-      throw new ForbiddenException('تم إيقاف الحساب من قبل الإدارة');
+    if (user.status === 'SUSPENDED' || user.status === 'LOCKED') {
+      throw new ForbiddenException('الحساب موقوف أو مقفل من قبل الإدارة');
     }
 
     if (user.lockedUntil && user.lockedUntil > new Date()) {
@@ -657,7 +697,6 @@ export class AuthService {
       data: {
         failedLoginAttempts: 0,
         lockedUntil: null,
-        ...(user.status === 'LOCKED' ? { status: 'ACTIVE' } : {}),
       },
     });
 
@@ -908,8 +947,8 @@ export class AuthService {
     if (!passkey) {
       throw new UnauthorizedException('مفتاح المرور غير مسجل في الأكاديمية');
     }
-    if (passkey.user.status === 'SUSPENDED') {
-      throw new ForbiddenException('الحساب موقوف مؤقتاً');
+    if (passkey.user.status === 'SUSPENDED' || passkey.user.status === 'LOCKED') {
+      throw new ForbiddenException('الحساب موقوف أو مقفل من قبل الإدارة');
     }
 
     let clientChallenge: string | undefined;
@@ -985,7 +1024,7 @@ export class AuthService {
       data: {
         failedLoginAttempts: 0,
         lockedUntil: null,
-        ...(passkey.user.status === 'ENROLLMENT_PENDING' || passkey.user.status === 'LOCKED'
+        ...(passkey.user.status === 'ENROLLMENT_PENDING'
           ? { status: 'ACTIVE' }
           : {}),
       },
@@ -1081,13 +1120,37 @@ export class AuthService {
 
   async reauthWithPassword(userId: string, sessionId: string, password: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user?.passwordHash) {
+    if (!user || user.status === 'SUSPENDED' || user.status === 'LOCKED') {
+      throw new ForbiddenException('الحساب موقوف أو مقفل من قبل الإدارة');
+    }
+    if (user.lockedUntil && user.lockedUntil > new Date()) {
+      throw new ForbiddenException(
+        'تم قفل التحقق بكلمة المرور مؤقتاً بسبب محاولات فاشلة متكررة. حاول لاحقاً أو استخدم بصمة الجهاز.',
+      );
+    }
+    if (!user.passwordHash) {
       throw new BadRequestException('الحساب لا يستخدم كلمة مرور. أكّد هويتك عبر بصمة أو قفل الجهاز.');
     }
     const ok = await argon2.verify(user.passwordHash, password);
     if (!ok) {
+      const nextFailed = user.failedLoginAttempts + 1;
+      const shouldLock = nextFailed >= MAX_FAILED_LOGINS;
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          failedLoginAttempts: nextFailed,
+          lockedUntil: shouldLock ? new Date(Date.now() + LOCKOUT_DURATION_MS) : null,
+        },
+      });
       throw new UnauthorizedException('كلمة المرور غير صحيحة');
     }
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+      },
+    });
     await this.prisma.session.update({
       where: { id: sessionId },
       data: { lastRecentAuthAt: new Date() },
@@ -1239,8 +1302,8 @@ export class AuthService {
       },
     });
 
-    if (!user) {
-      // Do not allow password reset by mobile number alone; indicate support option safely
+    if (!user || user.status === 'SUSPENDED' || user.status === 'LOCKED') {
+      // Do not allow password reset or leak suspended/locked status cleanly
       return {
         canSelfRecover: false,
         methods: {
@@ -1273,7 +1336,7 @@ export class AuthService {
       where: { phoneE164 },
       include: { passkeys: true },
     });
-    if (!user || user.passkeys.length === 0) {
+    if (!user || user.status === 'SUSPENDED' || user.status === 'LOCKED' || user.passkeys.length === 0) {
       throw new BadRequestException(
         'لا يوجد جهاز موثق مرتبط بهذا الحساب. استخدم كود الاسترداد أو طلب مساعدة الدعم.',
       );
@@ -1320,7 +1383,7 @@ export class AuthService {
       where: { phoneE164 },
       include: { passkeys: true },
     });
-    if (!user) {
+    if (!user || user.status === 'SUSPENDED' || user.status === 'LOCKED') {
       throw new UnauthorizedException('تعذر التحقق من الحساب');
     }
 
@@ -1422,7 +1485,7 @@ export class AuthService {
     }
 
     const user = await this.prisma.user.findUnique({ where: { phoneE164 } });
-    if (!user) {
+    if (!user || user.status === 'SUSPENDED' || user.status === 'LOCKED') {
       throw new UnauthorizedException('كود الاسترداد غير صالح أو منتهي الاستخدام');
     }
 
@@ -1501,8 +1564,12 @@ export class AuthService {
     const userId = await this.prisma.$transaction(async (tx) => {
       const record = await tx.passwordResetToken.findUnique({
         where: { tokenHash },
+        include: { user: { select: { id: true, status: true } } },
       });
       if (!record || record.consumedAt || record.expiresAt <= new Date()) {
+        return null;
+      }
+      if (record.user.status === 'SUSPENDED' || record.user.status === 'LOCKED') {
         return null;
       }
 
@@ -1520,7 +1587,6 @@ export class AuthService {
           passwordHash: newPasswordHash,
           failedLoginAttempts: 0,
           lockedUntil: null,
-          status: 'ACTIVE',
         },
       });
 
@@ -1588,7 +1654,16 @@ export class AuthService {
 
   async updateProfile(
     userId: string,
-    rawInput: { fullName?: string; email?: string | null; headlineAr?: string | null; bioAr?: string | null },
+    rawInput: {
+      fullName?: string;
+      email?: string | null;
+      headlineAr?: string | null;
+      headlineEn?: string | null;
+      bioAr?: string | null;
+      bioEn?: string | null;
+      preferredLocale?: 'ar' | 'en';
+      preferredTheme?: 'light' | 'dark';
+    },
   ) {
     const input = updateProfileSchema.parse(rawInput);
     const existingUser = await this.prisma.user.findUnique({
@@ -1624,7 +1699,13 @@ export class AuthService {
         ...(input.headlineAr !== undefined
           ? { headlineAr: input.headlineAr?.trim() || null }
           : {}),
+        ...(input.headlineEn !== undefined
+          ? { headlineEn: input.headlineEn?.trim() || null }
+          : {}),
         ...(input.bioAr !== undefined ? { bioAr: input.bioAr?.trim() || null } : {}),
+        ...(input.bioEn !== undefined ? { bioEn: input.bioEn?.trim() || null } : {}),
+        ...(input.preferredLocale ? { preferredLocale: input.preferredLocale } : {}),
+        ...(input.preferredTheme ? { preferredTheme: input.preferredTheme } : {}),
       },
       select: {
         id: true,
@@ -1635,7 +1716,27 @@ export class AuthService {
         role: true,
         status: true,
         headlineAr: true,
+        headlineEn: true,
         bioAr: true,
+        bioEn: true,
+        preferredLocale: true,
+        preferredTheme: true,
+      },
+    });
+  }
+
+  async updatePreferences(userId: string, rawInput: unknown) {
+    const input = userPreferencesUpdateSchema.parse(rawInput ?? {});
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(input.preferredLocale ? { preferredLocale: input.preferredLocale } : {}),
+        ...(input.preferredTheme ? { preferredTheme: input.preferredTheme } : {}),
+      },
+      select: {
+        id: true,
+        preferredLocale: true,
+        preferredTheme: true,
       },
     });
   }
@@ -1657,8 +1758,8 @@ export class AuthService {
       throw new UnauthorizedException('بيانات الدخول غير صحيحة');
     }
 
-    if (user.status === 'SUSPENDED') {
-      throw new ForbiddenException('تم إيقاف هذا الحساب مؤقتاً من قبل الإدارة');
+    if (user.status === 'SUSPENDED' || user.status === 'LOCKED') {
+      throw new ForbiddenException('تم إيقاف هذا الحساب أو قفله من قبل الإدارة');
     }
 
     if (user.lockedUntil && user.lockedUntil > new Date()) {
@@ -1701,7 +1802,6 @@ export class AuthService {
       data: {
         failedLoginAttempts: 0,
         lockedUntil: null,
-        ...(user.status === 'LOCKED' ? { status: 'ACTIVE' } : {}),
       },
     });
 
@@ -1735,7 +1835,13 @@ export class AuthService {
     const parsed = emailVerifyRequestSchema.parse(rawBody ?? {});
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, fullName: true, email: true, emailVerifiedAt: true },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        emailVerifiedAt: true,
+        preferredLocale: true,
+      },
     });
     if (!user) throw new NotFoundException('المستخدم غير موجود');
 
@@ -1769,14 +1875,32 @@ export class AuthService {
     });
 
     const verifyUrl = this.mailIntegrations.buildEmailVerificationUrl(rawToken, requestOrigin);
+    const isEn = user.preferredLocale === 'en';
     const dispatch = await this.mailIntegrations.dispatchEmail({
       dedupeKey: `email_verify_${userId}_${expiresAt.getTime()}`,
       category: 'EMAIL_VERIFICATION',
       recipientEmail: targetEmail,
       recipientName: user.fullName,
-      subjectAr: 'تأكيد البريد الإلكتروني — أكاديمية بوصلة',
-      textAr: `مرحباً ${user.fullName}، لتوثيق بريدك الإلكتروني افتح الرابط التالي (صالح لمدة 30 دقيقة ولمرة واحدة فقط): ${verifyUrl}`,
-      htmlAr: `
+      subjectAr: isEn
+        ? 'Verify Your Email Address — BOSLA Academy'
+        : 'تأكيد البريد الإلكتروني — أكاديمية بوصلة',
+      textAr: isEn
+        ? `Hello ${user.fullName}, please open the single-use verification link (valid for 30 minutes): ${verifyUrl}`
+        : `مرحباً ${user.fullName}، لتوثيق بريدك الإلكتروني افتح الرابط التالي (صالح لمدة 30 دقيقة ولمرة واحدة فقط): ${verifyUrl}`,
+      htmlAr: isEn
+        ? `
+        <div dir="ltr" style="font-family: Arial, sans-serif; line-height: 1.7; color: #0C1444; padding: 20px;">
+          <h2 style="color: #5E22DC;">Verify Your Email Address</h2>
+          <p>Hello <strong>${user.fullName}</strong>,</p>
+          <p>Click the button below to verify your email address on BOSLA Academy (single-use link valid for 30 minutes):</p>
+          <p style="margin: 20px 0;">
+            <a href="${verifyUrl}" style="background:#5E22DC;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold;">
+              Verify Email
+            </a>
+          </p>
+        </div>
+      `
+        : `
         <div dir="rtl" style="font-family: Arial, sans-serif; line-height: 1.8; color: #0F172A; padding: 20px;">
           <h2 style="color: #1536B5;">تأكيد البريد الإلكتروني</h2>
           <p>مرحباً <strong>${user.fullName}</strong>،</p>
@@ -1858,11 +1982,24 @@ export class AuthService {
 
     const user = await this.prisma.user.findUnique({
       where: { email },
-      select: { id: true, fullName: true, email: true, emailVerifiedAt: true, status: true },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        emailVerifiedAt: true,
+        status: true,
+        preferredLocale: true,
+      },
     });
 
     // Strict anti-enumeration & verified-email-only guarantee
-    if (!user || !user.email || !user.emailVerifiedAt || user.status === 'SUSPENDED') {
+    if (
+      !user ||
+      !user.email ||
+      !user.emailVerifiedAt ||
+      user.status === 'SUSPENDED' ||
+      user.status === 'LOCKED'
+    ) {
       return genericResponse;
     }
 
@@ -1874,14 +2011,32 @@ export class AuthService {
     });
 
     const resetUrl = this.mailIntegrations.buildPasswordResetUrl(rawToken, requestOrigin);
+    const isResetEn = user.preferredLocale === 'en';
     await this.mailIntegrations.dispatchEmail({
       dedupeKey: `pwd_reset_${user.id}_${expiresAt.getTime()}`,
       category: 'PASSWORD_RESET',
       recipientEmail: user.email,
       recipientName: user.fullName,
-      subjectAr: 'استعادة كلمة المرور — أكاديمية بوصلة',
-      textAr: `مرحباً ${user.fullName}، لتعيين كلمة مرور جديدة استخدم الرابط التالي (صالح لمرة واحدة ولمدة 30 دقيقة): ${resetUrl}`,
-      htmlAr: `
+      subjectAr: isResetEn
+        ? 'Reset Your Password — BOSLA Academy'
+        : 'استعادة كلمة المرور — أكاديمية بوصلة',
+      textAr: isResetEn
+        ? `Hello ${user.fullName}, use this single-use link to set a new password (valid for 30 minutes): ${resetUrl}`
+        : `مرحباً ${user.fullName}، لتعيين كلمة مرور جديدة استخدم الرابط التالي (صالح لمرة واحدة ولمدة 30 دقيقة): ${resetUrl}`,
+      htmlAr: isResetEn
+        ? `
+        <div dir="ltr" style="font-family: Arial, sans-serif; line-height: 1.7; color: #0C1444; padding: 20px;">
+          <h2 style="color: #5E22DC;">Password Reset Request</h2>
+          <p>Hello <strong>${user.fullName}</strong>,</p>
+          <p>Click the button below to choose a new password (single-use link valid for 30 minutes):</p>
+          <p style="margin: 20px 0;">
+            <a href="${resetUrl}" style="background:#5E22DC;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold;">
+              Set New Password
+            </a>
+          </p>
+        </div>
+      `
+        : `
         <div dir="rtl" style="font-family: Arial, sans-serif; line-height: 1.8; color: #0F172A; padding: 20px;">
           <h2 style="color: #4A1FB0;">طلب استعادة كلمة المرور</h2>
           <p>مرحباً <strong>${user.fullName}</strong>،</p>
@@ -1915,10 +2070,16 @@ export class AuthService {
 
     const user = await this.prisma.user.findUnique({
       where: { id: tokenRecord.userId },
-      select: { id: true, email: true, emailVerifiedAt: true },
+      select: { id: true, email: true, emailVerifiedAt: true, status: true },
     });
-    if (!user || !user.emailVerifiedAt || user.email?.toLowerCase() !== tokenRecord.email) {
-      throw new BadRequestException('البريد الإلكتروني غير مؤكد أو تم تغييره');
+    if (
+      !user ||
+      user.status === 'SUSPENDED' ||
+      user.status === 'LOCKED' ||
+      !user.emailVerifiedAt ||
+      user.email?.toLowerCase() !== tokenRecord.email
+    ) {
+      throw new BadRequestException('الحساب موقوف أو البريد الإلكتروني غير مؤكد');
     }
 
     const newHash = await argon2.hash(parsed.newPassword, {

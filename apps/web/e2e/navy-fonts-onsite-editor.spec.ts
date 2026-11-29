@@ -115,16 +115,17 @@ test.describe('BOSLA Navy Identity, Compact Trainers, Partner CTA, 5 Fonts & On-
     await studentPage.goto('/login');
     await studentPage.fill('#login-phone', '01000000201');
     await studentPage.fill('#login-pass', 'BoslaStudent#2026');
-    await studentPage.getByRole('button', { name: 'دخول برقم الموبايل وكلمة المرور' }).click();
+    await studentPage.getByRole('button', { name: 'دخول', exact: true }).click();
     await expect(studentPage).toHaveURL(/\/student/, { timeout: 15_000 });
     await expect(studentPage.locator('.bosla-dash-root')).toBeVisible();
-    // Toggle Light/Dark dashboard theme intact!
-    const themeToggle = studentPage.getByRole('button', { name: /التبديل إلى الوضع/ }).first();
+    // Toggle Light/Dark dashboard theme intact (Light default -> Dark -> Light)!
+    const themeToggle = studentPage.getByTestId('dashboard-theme-toggle').first();
     await expect(themeToggle).toBeVisible();
-    await themeToggle.click();
     await expect(studentPage.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'light');
     await themeToggle.click();
     await expect(studentPage.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'dark');
+    await themeToggle.click();
+    await expect(studentPage.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'light');
     await studentPage.goto('/');
     await expect(studentPage.getByTestId('onsite-live-editor-trigger')).toHaveCount(0);
     await studentCtx.close();
@@ -138,7 +139,7 @@ test.describe('BOSLA Navy Identity, Compact Trainers, Partner CTA, 5 Fonts & On-
     await admin.goto('/login');
     await admin.fill('#login-phone', '01000000001');
     await admin.fill('#login-pass', 'BoslaAdmin#2026');
-    await admin.getByRole('button', { name: 'دخول برقم الموبايل وكلمة المرور' }).click();
+    await admin.getByRole('button', { name: 'دخول', exact: true }).click();
     await expect(admin).toHaveURL(/\/admin/, { timeout: 15_000 });
 
     // Switch font in /admin/settings -> Publish -> verify visitor sees Cairo font -> Reset to IBM Plex

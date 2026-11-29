@@ -15,6 +15,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import * as fsSync from 'node:fs';
 import { initiateUploadSchema } from '@bosla/shared';
@@ -180,6 +181,7 @@ export class VideoController {
 
   @Get('videos/stream/:videoAssetId/*assetPath')
   @SkipCsrf()
+  @Throttle({ default: { ttl: 60_000, limit: 1500 } })
   @ApiOperation({ summary: 'Authorized HLS manifest & segment delivery (via X-Accel-Redirect or range stream)' })
   async streamHls(
     @Param('videoAssetId') videoAssetId: string,
@@ -235,6 +237,7 @@ export class VideoController {
 
   @Get('videos/thumbnail/:videoAssetId')
   @SkipCsrf()
+  @Throttle({ default: { ttl: 60_000, limit: 1500 } })
   @ApiOperation({ summary: 'Authorized video poster thumbnail delivery' })
   async streamThumbnail(
     @Param('videoAssetId') videoAssetId: string,

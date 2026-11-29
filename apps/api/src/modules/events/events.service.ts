@@ -69,22 +69,34 @@ export class EventsService {
     const events = await this.prisma.offlineEvent.findMany({
       where: {
         status: 'PUBLISHED',
-        ...(params?.city?.trim() ? { cityAr: params.city.trim() } : {}),
+        ...(params?.city?.trim()
+          ? {
+              OR: [
+                { cityAr: params.city.trim() },
+                { cityEn: params.city.trim() },
+              ],
+            }
+          : {}),
         ...(params?.search?.trim()
           ? {
               OR: [
                 { titleAr: { contains: params.search.trim(), mode: 'insensitive' } },
+                { titleEn: { contains: params.search.trim(), mode: 'insensitive' } },
                 { subtitleAr: { contains: params.search.trim(), mode: 'insensitive' } },
+                { subtitleEn: { contains: params.search.trim(), mode: 'insensitive' } },
                 { descriptionAr: { contains: params.search.trim(), mode: 'insensitive' } },
+                { descriptionEn: { contains: params.search.trim(), mode: 'insensitive' } },
                 { venueNameAr: { contains: params.search.trim(), mode: 'insensitive' } },
+                { venueNameEn: { contains: params.search.trim(), mode: 'insensitive' } },
                 { cityAr: { contains: params.search.trim(), mode: 'insensitive' } },
+                { cityEn: { contains: params.search.trim(), mode: 'insensitive' } },
               ],
             }
           : {}),
       },
       include: {
         instructor: {
-          select: { id: true, fullName: true, headlineAr: true, avatarUrl: true },
+          select: { id: true, fullName: true, headlineAr: true, headlineEn: true, avatarUrl: true },
         },
       },
       orderBy: [{ featuredOrder: 'asc' }, { startsAt: 'asc' }],
@@ -107,7 +119,7 @@ export class EventsService {
       where: { slug },
       include: {
         instructor: {
-          select: { id: true, fullName: true, headlineAr: true, bioAr: true, avatarUrl: true },
+          select: { id: true, fullName: true, headlineAr: true, headlineEn: true, bioAr: true, bioEn: true, avatarUrl: true },
         },
       },
     });
@@ -159,15 +171,21 @@ export class EventsService {
             id: true,
             slug: true,
             titleAr: true,
+            titleEn: true,
             thumbnailUrl: true,
             categoryLabelAr: true,
+            categoryLabelEn: true,
             cityAr: true,
+            cityEn: true,
             venueNameAr: true,
+            venueNameEn: true,
             venueAddressAr: true,
+            venueAddressEn: true,
             startsAt: true,
             endsAt: true,
             status: true,
             speakerNameAr: true,
+            speakerNameEn: true,
           },
         },
         paymentTransaction: {
@@ -389,7 +407,7 @@ export class EventsService {
   async listEventsForAdmin() {
     const events = await this.prisma.offlineEvent.findMany({
       include: {
-        instructor: { select: { id: true, fullName: true, headlineAr: true } },
+        instructor: { select: { id: true, fullName: true, headlineAr: true, headlineEn: true } },
         createdBy: { select: { id: true, fullName: true } },
         _count: { select: { registrations: true } },
       },
@@ -457,13 +475,20 @@ export class EventsService {
       data: {
         slug: parsed.slug,
         titleAr: parsed.titleAr,
+        titleEn: parsed.titleEn?.trim() || null,
         subtitleAr: parsed.subtitleAr?.trim() || null,
+        subtitleEn: parsed.subtitleEn?.trim() || null,
         descriptionAr: parsed.descriptionAr,
+        descriptionEn: parsed.descriptionEn?.trim() || null,
         thumbnailUrl: parsed.thumbnailUrl?.trim() || null,
         categoryLabelAr: parsed.categoryLabelAr,
+        categoryLabelEn: parsed.categoryLabelEn?.trim() || null,
         cityAr: parsed.cityAr,
+        cityEn: parsed.cityEn?.trim() || null,
         venueNameAr: parsed.venueNameAr,
+        venueNameEn: parsed.venueNameEn?.trim() || null,
         venueAddressAr: parsed.venueAddressAr,
+        venueAddressEn: parsed.venueAddressEn?.trim() || null,
         mapUrl: parsed.mapUrl?.trim() || null,
         startsAt,
         endsAt,
@@ -473,6 +498,7 @@ export class EventsService {
         status: parsed.status,
         highlights: parsed.highlights,
         speakerNameAr: parsed.speakerNameAr?.trim() || null,
+        speakerNameEn: parsed.speakerNameEn?.trim() || null,
         instructorId,
         createdById: adminId,
         featuredOrder: parsed.featuredOrder ?? null,
@@ -539,13 +565,20 @@ export class EventsService {
       data: {
         slug: parsed.slug,
         titleAr: parsed.titleAr,
+        ...(parsed.titleEn !== undefined ? { titleEn: parsed.titleEn?.trim() || null } : {}),
         subtitleAr: parsed.subtitleAr?.trim() || null,
+        ...(parsed.subtitleEn !== undefined ? { subtitleEn: parsed.subtitleEn?.trim() || null } : {}),
         descriptionAr: parsed.descriptionAr,
+        ...(parsed.descriptionEn !== undefined ? { descriptionEn: parsed.descriptionEn?.trim() || null } : {}),
         thumbnailUrl: parsed.thumbnailUrl?.trim() || null,
         categoryLabelAr: parsed.categoryLabelAr,
+        ...(parsed.categoryLabelEn !== undefined ? { categoryLabelEn: parsed.categoryLabelEn?.trim() || null } : {}),
         cityAr: parsed.cityAr,
+        ...(parsed.cityEn !== undefined ? { cityEn: parsed.cityEn?.trim() || null } : {}),
         venueNameAr: parsed.venueNameAr,
+        ...(parsed.venueNameEn !== undefined ? { venueNameEn: parsed.venueNameEn?.trim() || null } : {}),
         venueAddressAr: parsed.venueAddressAr,
+        ...(parsed.venueAddressEn !== undefined ? { venueAddressEn: parsed.venueAddressEn?.trim() || null } : {}),
         mapUrl: parsed.mapUrl?.trim() || null,
         startsAt,
         endsAt,
@@ -555,6 +588,7 @@ export class EventsService {
         status: parsed.status,
         highlights: parsed.highlights,
         speakerNameAr: parsed.speakerNameAr?.trim() || null,
+        ...(parsed.speakerNameEn !== undefined ? { speakerNameEn: parsed.speakerNameEn?.trim() || null } : {}),
         instructorId,
         featuredOrder: parsed.featuredOrder ?? null,
       },
@@ -647,7 +681,7 @@ export class EventsService {
   async listEventRegistrationsForAdmin(eventId: string) {
     const event = await this.prisma.offlineEvent.findUnique({
       where: { id: eventId },
-      select: { id: true, titleAr: true, capacity: true, priceCents: true, startsAt: true, cityAr: true },
+      select: { id: true, titleAr: true, titleEn: true, capacity: true, priceCents: true, startsAt: true, cityAr: true, cityEn: true },
     });
     if (!event) throw new NotFoundException('الفعالية غير موجودة');
 

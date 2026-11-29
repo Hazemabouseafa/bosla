@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -15,7 +15,7 @@ import {
   UserPlus,
   ArrowRight,
 } from 'lucide-react';
-import { apiFetch, formatDate, formatEgp } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import {
   ALL_ASSIGNABLE_ROLES,
   getDefaultDashboardForUser,
@@ -25,6 +25,7 @@ import {
   getUserStatusMeta,
 } from '@/lib/labels';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import {
   AlertBanner,
   Badge,
@@ -46,6 +47,7 @@ export function AdminCreateUserModal({
   onCreated: () => Promise<void> | void;
 }) {
   const { pushToast } = useAuth();
+  const { isEn } = useI18n();
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [email, setEmail] = useState('');
@@ -80,7 +82,12 @@ export function AdminCreateUserModal({
           headlineAr: headlineAr.trim() || undefined,
         }),
       });
-      pushToast('تم إنشاء الحساب وتعيين الأدوار ولوحة التحكم بنجاح', 'success');
+      pushToast(
+        isEn
+          ? 'Account created and roles/dashboard assigned successfully'
+          : 'تم إنشاء الحساب وتعيين الأدوار ولوحة التحكم بنجاح',
+        'success',
+      );
       setFullName('');
       setPhoneNumber('');
       setEmail('');
@@ -90,7 +97,10 @@ export function AdminCreateUserModal({
       onClose();
       await onCreated();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إنشاء الحساب', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to create account' : 'تعذر إنشاء الحساب'),
+        'error',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -99,10 +109,18 @@ export function AdminCreateUserModal({
   const selectedRoleMeta = ALL_ASSIGNABLE_ROLES.find((r) => r.code === role);
 
   return (
-    <NativeModal open={open} onClose={onClose} title="إنشاء حساب مستخدم جديد وتخصيص الأدوار (RBAC)">
+    <NativeModal
+      open={open}
+      onClose={onClose}
+      title={
+        isEn
+          ? 'Create New User Account & Assign Roles (RBAC)'
+          : 'إنشاء حساب مستخدم جديد وتخصيص الأدوار (RBAC)'
+      }
+    >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field id="cu-name" label="الاسم الكامل" required>
+          <Field id="cu-name" label={isEn ? 'Full Name' : 'الاسم الكامل'} required>
             <input
               id="cu-name"
               className={inputClassName}
@@ -111,7 +129,7 @@ export function AdminCreateUserModal({
               required
             />
           </Field>
-          <Field id="cu-phone" label="رقم الهاتف المحمول" required>
+          <Field id="cu-phone" label={isEn ? 'Mobile Phone Number' : 'رقم الهاتف المحمول'} required>
             <input
               id="cu-phone"
               dir="ltr"
@@ -125,7 +143,7 @@ export function AdminCreateUserModal({
         </div>
 
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field id="cu-role" label="الدور الأساسي (Primary Role)">
+          <Field id="cu-role" label={isEn ? 'Primary Role' : 'الدور الأساسي (Primary Role)'}>
             <select
               id="cu-role"
               className={inputClassName}
@@ -134,23 +152,25 @@ export function AdminCreateUserModal({
             >
               {ALL_ASSIGNABLE_ROLES.map((r) => (
                 <option key={r.code} value={r.code}>
-                  {r.label}
+                  {isEn ? r.labelEn : r.label}
                 </option>
               ))}
             </select>
           </Field>
-          <Field id="cu-status" label="حالة الحساب">
+          <Field id="cu-status" label={isEn ? 'Account Status' : 'حالة الحساب'}>
             <select
               id="cu-status"
               className={inputClassName}
               value={status}
               onChange={(e) => setStatus(e.target.value as any)}
             >
-              <option value="ACTIVE">مفعّل فوري</option>
-              <option value="ENROLLMENT_PENDING">بانتظار التفعيل</option>
+              <option value="ACTIVE">{isEn ? 'Active Immediately' : 'مفعّل فوري'}</option>
+              <option value="ENROLLMENT_PENDING">
+                {isEn ? 'Pending Activation' : 'بانتظار التفعيل'}
+              </option>
             </select>
           </Field>
-          <Field id="cu-email" label="البريد (اختياري)">
+          <Field id="cu-email" label={isEn ? 'Email (optional)' : 'البريد (اختياري)'}>
             <input
               id="cu-email"
               type="email"
@@ -165,13 +185,24 @@ export function AdminCreateUserModal({
         {selectedRoleMeta && (
           <div className="rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-xs space-y-1">
             <p className="font-extrabold text-[#8CA2FF]">
-              لوحة التحكم المخصصة للدور: {selectedRoleMeta.portalLabel} ({selectedRoleMeta.portalHref})
+              {isEn
+                ? `Assigned role dashboard: ${selectedRoleMeta.portalLabelEn} (${selectedRoleMeta.portalHref})`
+                : `لوحة التحكم المخصصة للدور: ${selectedRoleMeta.portalLabel} (${selectedRoleMeta.portalHref})`}
             </p>
-            <p className="text-[#A9B1E0]">{selectedRoleMeta.descriptionAr}</p>
+            <p className="text-[#A9B1E0]">
+              {isEn ? selectedRoleMeta.descriptionEn : selectedRoleMeta.descriptionAr}
+            </p>
           </div>
         )}
 
-        <Field id="cu-extra-roles" label="أدوار إضافية متوافقة (Multi-Role RBAC — اختياري)">
+        <Field
+          id="cu-extra-roles"
+          label={
+            isEn
+              ? 'Additional Compatible Roles (Multi-Role RBAC — optional)'
+              : 'أدوار إضافية متوافقة (Multi-Role RBAC — اختياري)'
+          }
+        >
           <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#22307A] bg-[#0B1440] p-2.5">
             {ALL_ASSIGNABLE_ROLES.filter((r) => r.code !== role).map((r) => {
               const active = extraRoles.includes(r.code);
@@ -186,24 +217,32 @@ export function AdminCreateUserModal({
                       : 'border border-[#22307A] bg-[#0F1A4A] text-[#A9B1E0] hover:text-[#EEF0FF]'
                   }`}
                 >
-                  {active ? '✓ ' : '+ '}{r.label}
+                  {active ? '✓ ' : '+ '}{isEn ? r.labelEn : r.label}
                 </button>
               );
             })}
           </div>
         </Field>
 
-        <Field id="cu-head" label="التخصص أو المسمى الوظيفي">
+        <Field id="cu-head" label={isEn ? 'Specialty or Job Title' : 'التخصص أو المسمى الوظيفي'}>
           <input
             id="cu-head"
             className={inputClassName}
             value={headlineAr}
             onChange={(e) => setHeadlineAr(e.target.value)}
-            placeholder="مثال: طبيب بيطري — مزارع التسمين"
+            placeholder={
+              isEn
+                ? 'e.g. Veterinarian — Broiler Farms'
+                : 'مثال: طبيب بيطري — مزارع التسمين'
+            }
           />
         </Field>
 
-        <Field id="cu-pass" label="كلمة المرور (8 أحرف على الأقل)" required>
+        <Field
+          id="cu-pass"
+          label={isEn ? 'Password (at least 8 characters)' : 'كلمة المرور (8 أحرف على الأقل)'}
+          required
+        >
           <PasswordInput
             id="cu-pass"
             value={password}
@@ -214,7 +253,13 @@ export function AdminCreateUserModal({
 
         <Button type="submit" variant="primary" className="w-full" disabled={submitting}>
           <UserPlus className="h-4 w-4" />
-          {submitting ? 'جاري الإنشاء...' : 'إنشاء الحساب'}
+          {submitting
+            ? isEn
+              ? 'Creating...'
+              : 'جاري الإنشاء...'
+            : isEn
+              ? 'Create Account'
+              : 'إنشاء الحساب'}
         </Button>
       </form>
     </NativeModal>
@@ -246,6 +291,9 @@ export function AdminUserDetailPanel({
   onGlobalRefresh: () => Promise<void> | void;
 }) {
   const { pushToast } = useAuth();
+  const { isEn, locale, pick, formatDate, formatEgp, formatNumber } = useI18n();
+  const isEnRef = useRef(isEn);
+  isEnRef.current = isEn;
   const [details, setDetails] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -287,7 +335,10 @@ export function AdminUserDetailPanel({
       setBioAr(res.bioAr || '');
       setNewPassword('');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحميل ملف المستخدم', 'error');
+      pushToast(
+        err?.message || (isEnRef.current ? 'Unable to load user profile' : 'تعذر تحميل ملف المستخدم'),
+        'error',
+      );
     } finally {
       setLoading(false);
     }
@@ -330,13 +381,20 @@ export function AdminUserDetailPanel({
       });
       pushToast(
         newPassword.trim()
-          ? 'تم تحديث البيانات وتعيين كلمة المرور الجديدة بنجاح'
-          : 'تم تحديث بيانات الحساب بنجاح',
+          ? isEn
+            ? 'Profile updated and new password set successfully'
+            : 'تم تحديث البيانات وتعيين كلمة المرور الجديدة بنجاح'
+          : isEn
+            ? 'Account profile updated successfully'
+            : 'تم تحديث بيانات الحساب بنجاح',
         'success',
       );
       await Promise.all([loadDetails(), onGlobalRefresh()]);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ التعديلات', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to save changes' : 'تعذر حفظ التعديلات'),
+        'error',
+      );
     } finally {
       setSavingProfile(false);
     }
@@ -348,10 +406,18 @@ export function AdminUserDetailPanel({
         `/admin/users/${userId}/revoke-sessions`,
         { method: 'POST' },
       );
-      pushToast(`تم إنهاء ${res.revokedCount} جلسة نشطة بنجاح`, 'success');
+      pushToast(
+        isEn
+          ? `Successfully terminated ${formatNumber(res.revokedCount)} active sessions`
+          : `تم إنهاء ${res.revokedCount} جلسة نشطة بنجاح`,
+        'success',
+      );
       await loadDetails();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إنهاء الجلسات', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to terminate sessions' : 'تعذر إنهاء الجلسات'),
+        'error',
+      );
     }
   };
 
@@ -367,10 +433,18 @@ export function AdminUserDetailPanel({
           durationDays: Number(grantDays) || 30,
         }),
       });
-      pushToast('تم منح الاشتراك وتفعيله للطالب فوراً', 'success');
+      pushToast(
+        isEn
+          ? 'Subscription granted and activated immediately'
+          : 'تم منح الاشتراك وتفعيله للطالب فوراً',
+        'success',
+      );
       await Promise.all([loadDetails(), onGlobalRefresh()]);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر منح الاشتراك', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to grant subscription' : 'تعذر منح الاشتراك'),
+        'error',
+      );
     }
   };
 
@@ -384,10 +458,13 @@ export function AdminUserDetailPanel({
         method: 'POST',
         body: JSON.stringify({ status: nextStatus, ...(extendDays ? { extendDays } : {}) }),
       });
-      pushToast('تم تحديث حالة الاشتراك', 'success');
+      pushToast(isEn ? 'Subscription status updated' : 'تم تحديث حالة الاشتراك', 'success');
       await Promise.all([loadDetails(), onGlobalRefresh()]);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث الاشتراك', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to update subscription' : 'تعذر تحديث الاشتراك'),
+        'error',
+      );
     }
   };
 
@@ -399,20 +476,32 @@ export function AdminUserDetailPanel({
         method: 'POST',
         body: JSON.stringify({ userId, courseId: grantCourseId }),
       });
-      pushToast('تم منح حق الوصول المباشر للكورس', 'success');
+      pushToast(
+        isEn ? 'Direct course access granted' : 'تم منح حق الوصول المباشر للكورس',
+        'success',
+      );
       await loadDetails();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر منح التسجيل', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to grant enrollment' : 'تعذر منح التسجيل'),
+        'error',
+      );
     }
   };
 
   const handleRevokeEnrollment = async (courseId: string) => {
     try {
       await apiFetch(`/admin/enrollments/${userId}/${courseId}`, { method: 'DELETE' });
-      pushToast('تم سحب التسجيل المباشر من الكورس', 'info');
+      pushToast(
+        isEn ? 'Direct course enrollment revoked' : 'تم سحب التسجيل المباشر من الكورس',
+        'info',
+      );
       await loadDetails();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر السحب', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to revoke enrollment' : 'تعذر السحب'),
+        'error',
+      );
     }
   };
 
@@ -431,49 +520,65 @@ export function AdminUserDetailPanel({
           diplomaId: certTargetType === 'DIPLOMA' ? certTargetId : undefined,
         }),
       });
-      pushToast('تم إصدار الشهادة وإضافتها لحساب المستخدم بنجاح', 'success');
+      pushToast(
+        isEn
+          ? 'Certificate issued and added to user account'
+          : 'تم إصدار الشهادة وإضافتها لحساب المستخدم بنجاح',
+        'success',
+      );
       await Promise.all([loadDetails(), onGlobalRefresh()]);
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إصدار الشهادة', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to issue certificate' : 'تعذر إصدار الشهادة'),
+        'error',
+      );
     }
   };
 
   if (loading || !details) {
     return (
       <Card className="p-8 text-center text-sm font-bold text-[#A9B1E0]">
-        جاري تحميل ملف التحكم الشامل للحساب...
+        {isEn
+          ? 'Loading comprehensive user control profile...'
+          : 'جاري تحميل ملف التحكم الشامل للحساب...'}
       </Card>
     );
   }
 
-  const uMeta = getUserStatusMeta(details.status);
+  const uMeta = getUserStatusMeta(details.status, locale);
   const activeSessionsCount = (details.sessions || []).filter((s: any) => !s.revokedAt).length;
 
   return (
-    <section aria-label="إدارة شاملة لحساب المستخدم" className="space-y-6">
+    <section
+      aria-label={isEn ? 'Comprehensive user account management' : 'إدارة شاملة لحساب المستخدم'}
+      className="space-y-6"
+    >
       <Card className="p-5 border-[#8CA2FF]/40 bg-[#0F1A4A]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <Button type="button" variant="outline" size="sm" onClick={onClose}>
               <ArrowRight className="h-4 w-4" />
-              العودة لقائمة المستخدمين
+              {isEn ? 'Back to Users List' : 'العودة لقائمة المستخدمين'}
             </Button>
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-lg font-extrabold text-[#EEF0FF]">{details.fullName}</h2>
-                <Badge tone={getRoleBadgeTone(details.role)}>{getRoleLabel(details.role)}</Badge>
+                <Badge tone={getRoleBadgeTone(details.role)}>
+                  {getRoleLabel(details.role, locale)}
+                </Badge>
                 {(details.assignedUserRoles || [])
                   .map((a: any) => a.role?.code)
                   .filter((c: any) => c && c !== details.role)
                   .map((c: string) => (
-                    <Badge key={c} tone="info">+ {getRoleLabel(c)}</Badge>
+                    <Badge key={c} tone="info">+ {getRoleLabel(c, locale)}</Badge>
                   ))}
                 <Badge tone={uMeta.tone}>{uMeta.label}</Badge>
               </div>
               <p className="text-xs text-[#A9B1E0] mt-0.5">
-                <span dir="ltr">{details.phoneE164 || details.email}</span> • الجلسات النشطة:{' '}
-                {activeSessionsCount} • الدروس المنجزة: {details._count?.lessonProgress ?? 0} • الاختبارات:{' '}
-                {details._count?.quizAttempts ?? 0}
+                <span dir="ltr">{details.phoneE164 || details.email}</span> •{' '}
+                {isEn
+                  ? `Active sessions: ${formatNumber(activeSessionsCount)} • Completed lessons: ${formatNumber(details._count?.lessonProgress ?? 0)} • Quizzes: ${formatNumber(details._count?.quizAttempts ?? 0)}`
+                  : `الجلسات النشطة: ${activeSessionsCount} • الدروس المنجزة: ${details._count?.lessonProgress ?? 0} • الاختبارات: ${details._count?.quizAttempts ?? 0}`}
               </p>
             </div>
           </div>
@@ -481,12 +586,14 @@ export function AdminUserDetailPanel({
           <div className="flex flex-wrap gap-2">
             <Button variant="ghost" size="sm" onClick={() => void loadDetails()}>
               <RefreshCw className="h-4 w-4" />
-              تحديث
+              {isEn ? 'Refresh' : 'تحديث'}
             </Button>
             {userId !== currentAdminId && (
               <Button variant="danger" size="sm" onClick={handleRevokeSessions}>
                 <LogOut className="h-4 w-4" />
-                تسجيل خروج قسري لكل الأجهزة ({activeSessionsCount})
+                {isEn
+                  ? `Force Sign Out All Devices (${formatNumber(activeSessionsCount)})`
+                  : `تسجيل خروج قسري لكل الأجهزة (${activeSessionsCount})`}
               </Button>
             )}
           </div>
@@ -495,7 +602,9 @@ export function AdminUserDetailPanel({
 
       {details.failedLoginAttempts > 0 && (
         <AlertBanner tone="warning">
-          تم تسجيل {details.failedLoginAttempts} محاولات دخول فاشلة لهذا الحساب. يمكنك إعادة ضبطه بتفعيل الحالة أو تعيين كلمة مرور جديدة.
+          {isEn
+            ? `${formatNumber(details.failedLoginAttempts)} failed sign-in attempts recorded for this account. You can reset access by setting status to Active or assigning a new password.`
+            : `تم تسجيل ${details.failedLoginAttempts} محاولات دخول فاشلة لهذا الحساب. يمكنك إعادة ضبطه بتفعيل الحالة أو تعيين كلمة مرور جديدة.`}
         </AlertBanner>
       )}
 
@@ -504,10 +613,10 @@ export function AdminUserDetailPanel({
         <Card className="p-6 xl:col-span-6 space-y-4">
           <h3 className="text-base font-extrabold text-[#EEF0FF] border-b border-[#22307A] pb-3 flex items-center gap-2">
             <KeyRound className="h-4 w-4 text-[#8CA2FF]" />
-            الهوية والأمان وكلمة المرور
+            {isEn ? 'Identity, Security & Password' : 'الهوية والأمان وكلمة المرور'}
           </h3>
           <form onSubmit={handleSaveProfile} className="space-y-3.5">
-            <Field id="ud-name" label="الاسم الكامل" required>
+            <Field id="ud-name" label={isEn ? 'Full Name' : 'الاسم الكامل'} required>
               <input
                 id="ud-name"
                 className={inputClassName}
@@ -517,7 +626,7 @@ export function AdminUserDetailPanel({
               />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field id="ud-phone" label="رقم الهاتف">
+              <Field id="ud-phone" label={isEn ? 'Phone Number' : 'رقم الهاتف'}>
                 <input
                   id="ud-phone"
                   dir="ltr"
@@ -526,7 +635,7 @@ export function AdminUserDetailPanel({
                   onChange={(e) => setPhoneNumber(e.target.value)}
                 />
               </Field>
-              <Field id="ud-email" label="البريد الإلكتروني">
+              <Field id="ud-email" label={isEn ? 'Email Address' : 'البريد الإلكتروني'}>
                 <input
                   id="ud-email"
                   type="email"
@@ -538,7 +647,7 @@ export function AdminUserDetailPanel({
               </Field>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field id="ud-role" label="الدور الأساسي ولوحة التحكم">
+              <Field id="ud-role" label={isEn ? 'Primary Role & Dashboard' : 'الدور الأساسي ولوحة التحكم'}>
                 <select
                   id="ud-role"
                   className={inputClassName}
@@ -548,12 +657,12 @@ export function AdminUserDetailPanel({
                 >
                   {ALL_ASSIGNABLE_ROLES.map((r) => (
                     <option key={r.code} value={r.code}>
-                      {r.label}
+                      {isEn ? r.labelEn : r.label}
                     </option>
                   ))}
                 </select>
               </Field>
-              <Field id="ud-status" label="حالة الحساب">
+              <Field id="ud-status" label={isEn ? 'Account Status' : 'حالة الحساب'}>
                 <select
                   id="ud-status"
                   className={inputClassName}
@@ -561,33 +670,50 @@ export function AdminUserDetailPanel({
                   disabled={userId === currentAdminId}
                   onChange={(e) => setStatus(e.target.value as any)}
                 >
-                  <option value="ACTIVE">نشط</option>
-                  <option value="ENROLLMENT_PENDING">بانتظار التفعيل</option>
-                  <option value="LOCKED">مقفل مؤقتاً</option>
-                  <option value="SUSPENDED">موقوف</option>
+                  <option value="ACTIVE">{isEn ? 'Active' : 'نشط'}</option>
+                  <option value="ENROLLMENT_PENDING">
+                    {isEn ? 'Pending Activation' : 'بانتظار التفعيل'}
+                  </option>
+                  <option value="LOCKED">{isEn ? 'Temporarily Locked' : 'مقفل مؤقتاً'}</option>
+                  <option value="SUSPENDED">{isEn ? 'Suspended' : 'موقوف'}</option>
                 </select>
               </Field>
             </div>
 
             {(() => {
-              const dashInfo = getDefaultDashboardForUser({ role, roles: extraRoles });
+              const dashInfo = getDefaultDashboardForUser({ role, roles: extraRoles }, locale);
               const roleMeta = ALL_ASSIGNABLE_ROLES.find((r) => r.code === role);
               return (
                 <div className="rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-xs space-y-1">
                   <p className="font-extrabold text-[#8CA2FF]">
-                    لوحة التحكم المعتمدة لهذا المستخدم: {dashInfo.label} ({dashInfo.href})
+                    {isEn
+                      ? `Assigned user dashboard: ${dashInfo.label} (${dashInfo.href})`
+                      : `لوحة التحكم المعتمدة لهذا المستخدم: ${dashInfo.label} (${dashInfo.href})`}
                   </p>
-                  <p className="text-[#A9B1E0]">{roleMeta?.descriptionAr || dashInfo.portalSubtitleAr}</p>
+                  <p className="text-[#A9B1E0]">
+                    {isEn
+                      ? roleMeta?.descriptionEn || dashInfo.portalSubtitleAr
+                      : roleMeta?.descriptionAr || dashInfo.portalSubtitleAr}
+                  </p>
                   {details.sellerAccount?.codes?.length > 0 && (
                     <p className="text-emerald-300 font-bold">
-                      كود البائع الفعّال: {details.sellerAccount.codes.map((c: any) => c.code).join('، ')}
+                      {isEn
+                        ? `Active seller code: ${details.sellerAccount.codes.map((c: any) => c.code).join(', ')}`
+                        : `كود البائع الفعّال: ${details.sellerAccount.codes.map((c: any) => c.code).join('، ')}`}
                     </p>
                   )}
                 </div>
               );
             })()}
 
-            <Field id="ud-extra-roles" label="الأدوار الإضافية المتوافقة (Multi-Role RBAC)">
+            <Field
+              id="ud-extra-roles"
+              label={
+                isEn
+                  ? 'Additional Compatible Roles (Multi-Role RBAC)'
+                  : 'الأدوار الإضافية المتوافقة (Multi-Role RBAC)'
+              }
+            >
               <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#22307A] bg-[#0B1440] p-2.5">
                 {ALL_ASSIGNABLE_ROLES.filter((r) => r.code !== role).map((r) => {
                   const active = extraRoles.includes(r.code);
@@ -607,13 +733,13 @@ export function AdminUserDetailPanel({
                           : 'border border-[#8CA2FF]/18 bg-[#09123A] text-[#A9B1E0] hover:border-[#8CA2FF]/40 hover:text-[#EEF0FF]'
                       }`}
                     >
-                      {active ? '✓ ' : '+ '}{r.label}
+                      {active ? '✓ ' : '+ '}{isEn ? r.labelEn : r.label}
                     </button>
                   );
                 })}
               </div>
             </Field>
-            <Field id="ud-head" label="المسمى الوظيفي / التخصص">
+            <Field id="ud-head" label={isEn ? 'Job Title / Specialty' : 'المسمى الوظيفي / التخصص'}>
               <input
                 id="ud-head"
                 className={inputClassName}
@@ -621,7 +747,7 @@ export function AdminUserDetailPanel({
                 onChange={(e) => setHeadlineAr(e.target.value)}
               />
             </Field>
-            <Field id="ud-bio" label="النبذة التعريفية">
+            <Field id="ud-bio" label={isEn ? 'Bio' : 'النبذة التعريفية'}>
               <textarea
                 id="ud-bio"
                 rows={2}
@@ -632,18 +758,30 @@ export function AdminUserDetailPanel({
             </Field>
             <Field
               id="ud-newpass"
-              label="تعيين كلمة مرور جديدة (اتركه فارغاً للإبقاء على الحالية)"
+              label={
+                isEn
+                  ? 'Set New Password (leave blank to keep current)'
+                  : 'تعيين كلمة مرور جديدة (اتركه فارغاً للإبقاء على الحالية)'
+              }
             >
               <PasswordInput
                 id="ud-newpass"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="8 أحرف على الأقل عند التغيير"
+                placeholder={
+                  isEn ? 'At least 8 characters when changing' : '8 أحرف على الأقل عند التغيير'
+                }
               />
             </Field>
             <Button type="submit" variant="primary" className="w-full" disabled={savingProfile}>
               <Save className="h-4 w-4" />
-              {savingProfile ? 'جاري الحفظ...' : 'حفظ تعديلات الحساب والأمان'}
+              {savingProfile
+                ? isEn
+                  ? 'Saving...'
+                  : 'جاري الحفظ...'
+                : isEn
+                  ? 'Save Account & Security Changes'
+                  : 'حفظ تعديلات الحساب والأمان'}
             </Button>
           </form>
         </Card>
@@ -654,12 +792,17 @@ export function AdminUserDetailPanel({
           <Card className="p-6 space-y-4">
             <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-[#8CA2FF]" />
-              الاشتراكات والباقات ({details.subscriptions?.length ?? 0})
+              {isEn
+                ? `Subscriptions & Plans (${formatNumber(details.subscriptions?.length ?? 0)})`
+                : `الاشتراكات والباقات (${details.subscriptions?.length ?? 0})`}
             </h3>
 
             <form onSubmit={handleGrantSubscription} className="grid gap-2.5 sm:grid-cols-12 items-end">
               <div className="sm:col-span-6">
-                <Field id="gs-plan" label="منح اشتراك مجاني / يدوي">
+                <Field
+                  id="gs-plan"
+                  label={isEn ? 'Grant Free / Manual Subscription' : 'منح اشتراك مجاني / يدوي'}
+                >
                   <select
                     id="gs-plan"
                     className={inputClassName}
@@ -668,14 +811,15 @@ export function AdminUserDetailPanel({
                   >
                     {plans.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.nameAr} ({getIntervalLabel(p.interval)} — {formatEgp(p.priceCents)})
+                        {isEn ? pick(p, 'name').text || p.nameAr : p.nameAr} (
+                        {getIntervalLabel(p.interval, locale)} — {formatEgp(p.priceCents)})
                       </option>
                     ))}
                   </select>
                 </Field>
               </div>
               <div className="sm:col-span-3">
-                <Field id="gs-days" label="المدة (أيام)">
+                <Field id="gs-days" label={isEn ? 'Duration (days)' : 'المدة (أيام)'}>
                   <input
                     id="gs-days"
                     type="number"
@@ -691,7 +835,7 @@ export function AdminUserDetailPanel({
               <div className="sm:col-span-3">
                 <Button type="submit" variant="primary" size="sm" className="w-full">
                   <Plus className="h-4 w-4" />
-                  منح الآن
+                  {isEn ? 'Grant Now' : 'منح الآن'}
                 </Button>
               </div>
             </form>
@@ -704,9 +848,11 @@ export function AdminUserDetailPanel({
                     className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#22307A] bg-[#0B1440] p-3"
                   >
                     <div>
-                      <p className="font-extrabold text-[#EEF0FF]">{sub.plan?.nameAr}</p>
+                      <p className="font-extrabold text-[#EEF0FF]">
+                        {isEn ? pick(sub.plan, 'name').text || sub.plan?.nameAr : sub.plan?.nameAr}
+                      </p>
                       <p className="text-[#A9B1E0] tabular-nums">
-                        ينتهي: {formatDate(sub.currentPeriodEnd)} •{' '}
+                        {isEn ? 'Expires:' : 'ينتهي:'} {formatDate(sub.currentPeriodEnd)} •{' '}
                         <span className="font-bold">{sub.status}</span>
                       </p>
                     </div>
@@ -717,7 +863,7 @@ export function AdminUserDetailPanel({
                         size="sm"
                         onClick={() => void handleSubAction(sub.id, 'ACTIVE', 30)}
                       >
-                        تمديد +30 يوم
+                        {isEn ? 'Extend +30 Days' : 'تمديد +30 يوم'}
                       </Button>
                       {sub.status !== 'CANCELLED' && (
                         <Button
@@ -726,7 +872,7 @@ export function AdminUserDetailPanel({
                           size="sm"
                           onClick={() => void handleSubAction(sub.id, 'CANCELLED')}
                         >
-                          إلغاء
+                          {isEn ? 'Cancel' : 'إلغاء'}
                         </Button>
                       )}
                     </div>
@@ -740,24 +886,31 @@ export function AdminUserDetailPanel({
           <Card className="p-6 space-y-4">
             <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-[#8CA2FF]" />
-              الوصول المباشر للكورسات ({details.courseEnrollments?.length ?? 0})
+              {isEn
+                ? `Direct Course Access (${formatNumber(details.courseEnrollments?.length ?? 0)})`
+                : `الوصول المباشر للكورسات (${details.courseEnrollments?.length ?? 0})`}
             </h3>
             <form onSubmit={handleGrantEnrollment} className="flex flex-wrap gap-2">
               <select
-                aria-label="اختيار كورس لمنح الوصول"
+                aria-label={isEn ? 'Select course to grant access' : 'اختيار كورس لمنح الوصول'}
                 className={`${inputClassName} flex-1 min-w-[200px]`}
                 value={grantCourseId}
                 onChange={(e) => setGrantCourseId(e.target.value)}
               >
                 {courses.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.publishedVersion?.titleAr || c.draftVersion?.titleAr || c.slug}
+                    {isEn
+                      ? pick(c.publishedVersion || c.draftVersion, 'title').text ||
+                        c.publishedVersion?.titleAr ||
+                        c.draftVersion?.titleAr ||
+                        c.slug
+                      : c.publishedVersion?.titleAr || c.draftVersion?.titleAr || c.slug}
                   </option>
                 ))}
               </select>
               <Button type="submit" variant="outline" size="sm">
                 <Plus className="h-4 w-4" />
-                فتح الكورس للمستخدم
+                {isEn ? 'Unlock Course for User' : 'فتح الكورس للمستخدم'}
               </Button>
             </form>
 
@@ -770,11 +923,21 @@ export function AdminUserDetailPanel({
                   >
                     <div>
                       <p className="font-bold text-[#EEF0FF]">
-                        {enr.course?.publishedVersion?.titleAr ||
-                          enr.course?.draftVersion?.titleAr ||
-                          enr.course?.slug}
+                        {isEn
+                          ? pick(
+                              enr.course?.publishedVersion || enr.course?.draftVersion,
+                              'title',
+                            ).text ||
+                            enr.course?.publishedVersion?.titleAr ||
+                            enr.course?.draftVersion?.titleAr ||
+                            enr.course?.slug
+                          : enr.course?.publishedVersion?.titleAr ||
+                            enr.course?.draftVersion?.titleAr ||
+                            enr.course?.slug}
                       </p>
-                      <p className="text-[#A9B1E0]">المصدر: {enr.source}</p>
+                      <p className="text-[#A9B1E0]">
+                        {isEn ? `Source: ${enr.source}` : `المصدر: ${enr.source}`}
+                      </p>
                     </div>
                     <Button
                       type="button"
@@ -783,7 +946,7 @@ export function AdminUserDetailPanel({
                       onClick={() => void handleRevokeEnrollment(enr.courseId)}
                     >
                       <Trash2 className="h-3.5 w-3.5 text-[#FF9CAA]" />
-                      سحب
+                      {isEn ? 'Revoke' : 'سحب'}
                     </Button>
                   </div>
                 ))}
@@ -795,31 +958,41 @@ export function AdminUserDetailPanel({
           <Card className="p-6 space-y-4">
             <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
               <Award className="h-4 w-4 text-[#F5B94A]" />
-              إصدار شهادة إتمام مباشرة ({details.certificates?.length ?? 0})
+              {isEn
+                ? `Direct Certificate Issuance (${formatNumber(details.certificates?.length ?? 0)})`
+                : `إصدار شهادة إتمام مباشرة (${details.certificates?.length ?? 0})`}
             </h3>
             <form onSubmit={handleIssueCert} className="grid gap-2 sm:grid-cols-12">
               <select
-                aria-label="فئة الشهادة"
+                aria-label={isEn ? 'Certificate tier' : 'فئة الشهادة'}
                 className={`${inputClassName} sm:col-span-3`}
                 value={certKind}
                 onChange={(e) => setCertKind(e.target.value as any)}
               >
-                <option value="ATTENDANCE_COMPLETION">شهادة إتمام (حضور)</option>
-                <option value="COMPETENCY">شهادة تدريب مهني وكفاءة</option>
-                <option value="ACCREDITED_PROGRAM">شهادة برنامج معتمد</option>
+                <option value="ATTENDANCE_COMPLETION">
+                  {isEn ? 'Completion Certificate (Attendance)' : 'شهادة إتمام (حضور)'}
+                </option>
+                <option value="COMPETENCY">
+                  {isEn
+                    ? 'Professional Training & Competency'
+                    : 'شهادة تدريب مهني وكفاءة'}
+                </option>
+                <option value="ACCREDITED_PROGRAM">
+                  {isEn ? 'Accredited Program Certificate' : 'شهادة برنامج معتمد'}
+                </option>
               </select>
               <select
-                aria-label="نوع الشهادة"
+                aria-label={isEn ? 'Certificate target type' : 'نوع الشهادة'}
                 className={`${inputClassName} sm:col-span-3`}
                 value={certTargetType}
                 onChange={(e) => setCertTargetType(e.target.value as any)}
               >
-                <option value="COURSE">كورس</option>
-                <option value="LEARNING_PATH">مسار</option>
-                <option value="DIPLOMA">دبلومة</option>
+                <option value="COURSE">{isEn ? 'Course' : 'كورس'}</option>
+                <option value="LEARNING_PATH">{isEn ? 'Learning Path' : 'مسار'}</option>
+                <option value="DIPLOMA">{isEn ? 'Diploma' : 'دبلومة'}</option>
               </select>
               <select
-                aria-label="الجهة التعليمية للشهادة"
+                aria-label={isEn ? 'Target program for certificate' : 'الجهة التعليمية للشهادة'}
                 className={`${inputClassName} sm:col-span-4`}
                 value={certTargetId}
                 onChange={(e) => setCertTargetId(e.target.value)}
@@ -827,24 +1000,29 @@ export function AdminUserDetailPanel({
                 {certTargetType === 'COURSE' &&
                   courses.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.publishedVersion?.titleAr || c.draftVersion?.titleAr || c.slug}
+                      {isEn
+                        ? pick(c.publishedVersion || c.draftVersion, 'title').text ||
+                          c.publishedVersion?.titleAr ||
+                          c.draftVersion?.titleAr ||
+                          c.slug
+                        : c.publishedVersion?.titleAr || c.draftVersion?.titleAr || c.slug}
                     </option>
                   ))}
                 {certTargetType === 'LEARNING_PATH' &&
                   paths.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.titleAr}
+                      {isEn ? pick(p, 'title').text || p.titleAr : p.titleAr}
                     </option>
                   ))}
                 {certTargetType === 'DIPLOMA' &&
                   diplomas.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {d.titleAr}
+                      {isEn ? pick(d, 'title').text || d.titleAr : d.titleAr}
                     </option>
                   ))}
               </select>
               <Button type="submit" variant="gold" size="sm" className="sm:col-span-2">
-                إصدار الشهادة
+                {isEn ? 'Issue Certificate' : 'إصدار الشهادة'}
               </Button>
             </form>
 
@@ -852,7 +1030,9 @@ export function AdminUserDetailPanel({
               <div className="pt-2 border-t border-[#22307A] space-y-2 text-xs">
                 <p className="font-bold text-[#A9B1E0] flex items-center gap-1.5">
                   <ShieldAlert className="h-3.5 w-3.5 text-[#8CA2FF]" />
-                  أحدث الجلسات ({details.sessions.length})
+                  {isEn
+                    ? `Recent Sessions (${formatNumber(details.sessions.length)})`
+                    : `أحدث الجلسات (${details.sessions.length})`}
                 </p>
                 <div className="max-h-36 overflow-y-auto space-y-1.5">
                   {details.sessions.slice(0, 6).map((s: any) => (
@@ -861,11 +1041,11 @@ export function AdminUserDetailPanel({
                       className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#22307A] bg-[#0B1440] px-3 py-1.5"
                     >
                       <span dir="ltr" className="truncate max-w-[260px] text-[#A9B1E0]">
-                        {s.ipAddress || 'IP غير مسجل'} •{' '}
+                        {s.ipAddress || (isEn ? 'Unrecorded IP' : 'IP غير مسجل')} •{' '}
                         {(s.userAgent || '').slice(0, 36)}
                       </span>
                       <Badge tone={s.revokedAt ? 'danger' : 'success'}>
-                        {s.revokedAt ? 'منتهية' : 'نشطة'}
+                        {s.revokedAt ? (isEn ? 'Ended' : 'منتهية') : isEn ? 'Active' : 'نشطة'}
                       </Badge>
                     </div>
                   ))}

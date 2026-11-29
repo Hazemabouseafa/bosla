@@ -1,19 +1,24 @@
 import React from 'react';
 import Link from 'next/link';
-import { ArrowLeft, CheckCircle2, Clock, Compass, Layers } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Compass, Layers } from 'lucide-react';
+import { formatLocaleNumber, type BoslaLocale } from '@bosla/shared';
 import { Button } from '@/components/ui/primitives';
 
 export interface LearningPathCardData {
   id: string;
   slug: string;
   titleAr: string;
+  titleEn?: string | null;
   subtitleAr: string | null;
+  subtitleEn?: string | null;
   descriptionAr: string;
+  descriptionEn?: string | null;
   thumbnailUrl: string | null;
   coverFocalX?: number | null;
   coverFocalY?: number | null;
   coverFitMode?: string | null;
   learningObjectives?: string[] | null;
+  learningObjectivesEn?: string[] | null;
   courses: Array<{
     id: string;
     sortOrder?: number;
@@ -21,6 +26,7 @@ export interface LearningPathCardData {
       slug: string;
       publishedVersion: {
         titleAr: string;
+        titleEn?: string | null;
         thumbnailUrl?: string | null;
         durationMinutes: number;
       } | null;
@@ -33,22 +39,32 @@ export function LearningPathCard({
   index,
   headingLevel = 'h3',
   className = '',
+  locale = 'ar',
 }: {
   path: LearningPathCardData;
   index: number;
   headingLevel?: 'h2' | 'h3';
   className?: string;
+  locale?: BoslaLocale;
 }) {
+  const isEn = locale === 'en';
+  const ArrowIcon = isEn ? ArrowRight : ArrowLeft;
   const Heading = headingLevel;
   const totalMinutes = (path.courses ?? []).reduce(
     (sum, item) => sum + (item.course?.publishedVersion?.durationMinutes ?? 0),
     0,
   );
   const totalHours = Math.max(1, Math.round(totalMinutes / 60));
-  const objectives = Array.isArray(path.learningObjectives)
-    ? path.learningObjectives.slice(0, 3)
-    : [];
+  const objectivesSrc = isEn
+    ? Array.isArray(path.learningObjectivesEn) && path.learningObjectivesEn.length > 0
+      ? path.learningObjectivesEn
+      : path.learningObjectives
+    : path.learningObjectives;
+  const objectives = Array.isArray(objectivesSrc) ? objectivesSrc.slice(0, 3) : [];
   const stepLabel = String(index + 1).padStart(2, '0');
+  const title = isEn ? path.titleEn || path.titleAr : path.titleAr;
+  const subtitle = isEn ? path.subtitleEn || path.subtitleAr : path.subtitleAr;
+  const description = isEn ? path.descriptionEn || path.descriptionAr : path.descriptionAr;
 
   return (
     <article
@@ -58,7 +74,7 @@ export function LearningPathCard({
       <div className="relative aspect-[16/9] overflow-hidden bg-[#0B1440]">
         <img
           src={path.thumbnailUrl || '/images/brand/track-poultry.webp'}
-          alt={path.titleAr}
+          alt={title}
           style={{
             objectPosition: `${path.coverFocalX ?? 50}% ${path.coverFocalY ?? 50}%`,
           }}
@@ -77,22 +93,27 @@ export function LearningPathCard({
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#22307A] bg-[#0B1440] px-3.5 py-1.5 text-xs font-bold text-[#EEF0FF] tabular-nums">
             <span className="h-2 w-2 rounded-full bg-[#C084FC]" />
-            مسار مهني #{stepLabel}
+            {isEn ? `Track #${stepLabel}` : `مسار مهني #${stepLabel}`}
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C084FC]/35 bg-[#6B21A8]/18 px-3.5 py-1.5 text-xs font-bold text-[#E9D5FF] tabular-nums">
             <Layers className="h-3.5 w-3.5 shrink-0 text-[#C084FC]" />
-            <span>{path.courses.length} كورسات متدرجة</span>
+            <span>
+              {formatLocaleNumber(path.courses.length, locale)}{' '}
+              {isEn ? 'sequential courses' : 'كورسات متدرجة'}
+            </span>
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#22307A] bg-[#0B1440] px-3.5 py-1.5 text-xs font-bold text-[#EEF0FF] tabular-nums">
             <Clock className="h-3.5 w-3.5 shrink-0 text-[#C084FC]" />
-            <span>{totalHours} ساعة</span>
+            <span>
+              {formatLocaleNumber(totalHours, locale)} {isEn ? 'hrs' : 'ساعة'}
+            </span>
           </span>
         </div>
 
         <header className="space-y-2">
-          {path.subtitleAr && (
+          {subtitle && (
             <p className="text-sm font-bold text-[#C084FC]">
-              {path.subtitleAr}
+              {subtitle}
             </p>
           )}
           <Heading className="text-xl font-bold leading-snug text-[#EEF0FF] sm:text-2xl">
@@ -100,13 +121,13 @@ export function LearningPathCard({
               href={`/learning-paths/${path.slug}`}
               className="transition-colors hover:text-[#E9D5FF] focus-visible:rounded-md"
             >
-              {path.titleAr}
+              {title}
             </Link>
           </Heading>
         </header>
 
         <p className="mt-3 text-base leading-[1.7] text-[#A9B1E0]">
-          {path.descriptionAr}
+          {description}
         </p>
 
         {/* Clear Numbered Course Progression */}
@@ -114,15 +135,20 @@ export function LearningPathCard({
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-extrabold">
             <span className="inline-flex items-center gap-1.5 text-[#EEF0FF]">
               <Compass className="h-4 w-4 text-[#8CA2FF]" />
-              خطة الكورسات داخل المسار
+              {isEn ? 'Courses Inside This Path' : 'خطة الكورسات داخل المسار'}
             </span>
-            <span className="text-[#8CA2FF]">{totalMinutes} دقيقة تدريبية</span>
+            <span className="text-[#8CA2FF]">
+              {formatLocaleNumber(totalMinutes, locale)}{' '}
+              {isEn ? 'training minutes' : 'دقيقة تدريبية'}
+            </span>
           </div>
 
           <ol className="mt-4 space-y-2.5">
             {path.courses.slice(0, 4).map((item, cIdx) => {
               const courseTitle =
-                item.course.publishedVersion?.titleAr || item.course.slug;
+                (isEn
+                  ? item.course.publishedVersion?.titleEn || item.course.publishedVersion?.titleAr
+                  : item.course.publishedVersion?.titleAr) || item.course.slug;
               const courseMins = item.course.publishedVersion?.durationMinutes ?? 0;
               return (
                 <li key={item.id}>
@@ -139,8 +165,10 @@ export function LearningPathCard({
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs sm:text-sm font-bold text-[#A9B1E0] tabular-nums">
-                      <span>{courseMins} د</span>
-                      <ArrowLeft className="h-3.5 w-3.5 text-[#C084FC]" />
+                      <span>
+                        {formatLocaleNumber(courseMins, locale)} {isEn ? 'min' : 'د'}
+                      </span>
+                      <ArrowIcon className="h-3.5 w-3.5 text-[#C084FC]" />
                     </span>
                   </Link>
                 </li>
@@ -150,7 +178,8 @@ export function LearningPathCard({
 
           {path.courses.length > 4 && (
             <p className="mt-3 text-xs sm:text-sm font-bold text-[#8CA2FF]">
-              + {path.courses.length - 4} كورسات إضافية داخل المسار الكامل
+              + {formatLocaleNumber(path.courses.length - 4, locale)}{' '}
+              {isEn ? 'more courses in the full learning path' : 'كورسات إضافية داخل المسار الكامل'}
             </p>
           )}
         </div>
@@ -179,8 +208,8 @@ export function LearningPathCard({
             size="lg"
             className="w-full justify-between px-6 text-sm sm:text-base"
           >
-            <span>استكشف خطة المسار الكاملة</span>
-            <ArrowLeft className="h-5 w-5" />
+            <span>{isEn ? 'Explore Full Path Plan' : 'استكشف خطة المسار الكاملة'}</span>
+            <ArrowIcon className="h-5 w-5" />
           </Button>
         </Link>
       </footer>

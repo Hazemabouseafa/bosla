@@ -22,8 +22,9 @@ import {
   UserCheck,
   Wallet,
 } from 'lucide-react';
-import { apiFetch, formatDate, formatDateTime, formatNumber } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import {
   ALL_ASSIGNABLE_ROLES,
   getCommissionStatusMeta,
@@ -48,28 +49,68 @@ export type EnterpriseSubTab =
   | 'analytics'
   | 'audit';
 
-const TICKET_STATUS_LABELS: Record<string, { label: string; tone: 'info' | 'warning' | 'success' | 'neutral' | 'purple' }> = {
-  OPEN: { label: 'مفتوحة — بانتظار الرد', tone: 'warning' },
-  IN_PROGRESS: { label: 'قيد المعالجة', tone: 'info' },
-  WAITING_USER: { label: 'بانتظار رد العميل', tone: 'purple' },
-  RESOLVED: { label: 'تم الحل', tone: 'success' },
-  CLOSED: { label: 'مغلقة نهائياً', tone: 'neutral' },
-};
+function getTicketStatusMeta(
+  status: string,
+  isEn: boolean,
+): { label: string; tone: 'info' | 'warning' | 'success' | 'neutral' | 'purple' } {
+  const map: Record<
+    string,
+    { ar: string; en: string; tone: 'info' | 'warning' | 'success' | 'neutral' | 'purple' }
+  > = {
+    OPEN: { ar: 'مفتوحة — بانتظار الرد', en: 'Open — Awaiting Reply', tone: 'warning' },
+    IN_PROGRESS: { ar: 'قيد المعالجة', en: 'In Progress', tone: 'info' },
+    WAITING_USER: { ar: 'بانتظار رد العميل', en: 'Waiting on Customer', tone: 'purple' },
+    RESOLVED: { ar: 'تم الحل', en: 'Resolved', tone: 'success' },
+    CLOSED: { ar: 'مغلقة نهائياً', en: 'Closed', tone: 'neutral' },
+  };
+  const entry = map[status];
+  if (!entry) return { label: status, tone: 'info' };
+  return { label: isEn ? entry.en : entry.ar, tone: entry.tone };
+}
 
-const TICKET_PRIORITY_LABELS: Record<string, { label: string; tone: 'neutral' | 'info' | 'warning' | 'danger' }> = {
-  LOW: { label: 'عادية', tone: 'neutral' },
-  MEDIUM: { label: 'متوسطة', tone: 'info' },
-  HIGH: { label: 'مرتفعة', tone: 'warning' },
-  URGENT: { label: 'عاجلة', tone: 'danger' },
-};
+function getTicketPriorityMeta(
+  priority: string,
+  isEn: boolean,
+): { label: string; tone: 'neutral' | 'info' | 'warning' | 'danger' } {
+  const map: Record<
+    string,
+    { ar: string; en: string; tone: 'neutral' | 'info' | 'warning' | 'danger' }
+  > = {
+    LOW: { ar: 'عادية', en: 'Low', tone: 'neutral' },
+    MEDIUM: { ar: 'متوسطة', en: 'Medium', tone: 'info' },
+    HIGH: { ar: 'مرتفعة', en: 'High', tone: 'warning' },
+    URGENT: { ar: 'عاجلة', en: 'Urgent', tone: 'danger' },
+  };
+  const entry = map[priority];
+  if (!entry) return { label: priority, tone: 'neutral' };
+  return { label: isEn ? entry.en : entry.ar, tone: entry.tone };
+}
 
-const TICKET_CATEGORY_LABELS: Record<string, string> = {
-  TECHNICAL: 'دعم تقني وتشغيل الفيديو',
-  BILLING: 'المدفوعات والفواتير',
-  CONTENT: 'المحتوى والاختبارات',
-  CERTIFICATES: 'الشهادات والتحقق',
-  OTHER: 'استفسار عام',
-};
+function getTicketCategoryLabel(category: string, isEn: boolean): string {
+  const map: Record<string, { ar: string; en: string }> = {
+    TECHNICAL: { ar: 'دعم تقني وتشغيل الفيديو', en: 'Technical & Video Playback Support' },
+    BILLING: { ar: 'المدفوعات والفواتير', en: 'Payments & Invoices' },
+    CONTENT: { ar: 'المحتوى والاختبارات', en: 'Content & Quizzes' },
+    CERTIFICATES: { ar: 'الشهادات والتحقق', en: 'Certificates & Verification' },
+    OTHER: { ar: 'استفسار عام', en: 'General Inquiry' },
+  };
+  const entry = map[category];
+  if (!entry) return category;
+  return isEn ? entry.en : entry.ar;
+}
+
+function getReconciliationCheckLabel(chk: any, isEn: boolean): string {
+  const REC_EN: Record<string, string> = {
+    'REC-01': 'Collected Payments match Order Allocations (Payments vs Allocations)',
+    'REC-02': 'Total Order Payments match Order Item Allocations (Orders vs OrderItems)',
+    'REC-03': 'Commission Net Formula Accuracy (Applied - Reversed = Net)',
+    'REC-04': 'No Commissions Recorded on Monthly or Annual Subscriptions',
+    'REC-05': 'Maker-Checker Integrity & Zero Negative Payouts',
+    'REC-06': 'No Duplicate Commission Entries Across Active Settlements',
+  };
+  if (isEn) return chk.nameEn || REC_EN[chk.code] || chk.nameAr;
+  return chk.nameAr;
+}
 
 export function AdminEnterpriseSuitePanel({
   initialSection = 'sellers',
@@ -83,6 +124,7 @@ export function AdminEnterpriseSuitePanel({
   courses?: any[];
 }) {
   const { user, pushToast } = useAuth();
+  const { locale, isEn, formatNumber, formatDate, formatDateTime } = useI18n();
   const [section, setSection] = useState<EnterpriseSubTab>(forcedSection || initialSection);
   const [busy, setBusy] = useState(false);
 
@@ -210,9 +252,9 @@ export function AdminEnterpriseSuitePanel({
         setAnalytics(a);
       }
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحميل بيانات القسم', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to load section data' : 'تعذر تحميل بيانات القسم'), 'error');
     }
-  }, [pushToast, user]);
+  }, [pushToast, user, isEn]);
 
   useEffect(() => {
     setSection(forcedSection || initialSection);
@@ -223,15 +265,15 @@ export function AdminEnterpriseSuitePanel({
   }, [section, loadSection]);
 
   const tabs: Array<{ id: EnterpriseSubTab; label: string; icon: React.ReactNode; show: boolean }> = [
-    { id: 'rbac', label: 'الأدوار والصلاحيات والتدقيق', icon: <ShieldCheck className="h-4 w-4" />, show: can('rbac.manage') },
-    { id: 'sellers', label: 'البائعون والعمولات', icon: <UserCheck className="h-4 w-4" />, show: can('sellers.manage') || can('commissions.rules.manage') || can('commissions.approve') },
-    { id: 'finance', label: 'الطلبات والتسويات والمطابقة', icon: <Wallet className="h-4 w-4" />, show: can('finance.dashboard.read') || can('orders.read') },
-    { id: 'crm', label: 'CRM والحملات', icon: <TrendingUp className="h-4 w-4" />, show: can('crm.manage') },
-    { id: 'b2b', label: 'المؤسسات B2B', icon: <Building2 className="h-4 w-4" />, show: can('b2b.manage') || can('b2b.org_admin') },
-    { id: 'lms', label: 'التدريب والبنوك والواجبات', icon: <BookOpen className="h-4 w-4" />, show: can('training.coordinate') || can('lms.grade') },
-    { id: 'support', label: 'تذاكر الدعم الفني', icon: <LifeBuoy className="h-4 w-4" />, show: can('support.manage') },
-    { id: 'analytics', label: 'التحليلات التنفيذية', icon: <BarChart3 className="h-4 w-4" />, show: can('audit.read') },
-    { id: 'audit', label: 'سجل التدقيق', icon: <FileSearch className="h-4 w-4" />, show: can('audit.read') && !can('rbac.manage') },
+    { id: 'rbac', label: isEn ? 'Roles, Permissions & Audit' : 'الأدوار والصلاحيات والتدقيق', icon: <ShieldCheck className="h-4 w-4" />, show: can('rbac.manage') },
+    { id: 'sellers', label: isEn ? 'Sellers & Commissions' : 'البائعون والعمولات', icon: <UserCheck className="h-4 w-4" />, show: can('sellers.manage') || can('commissions.rules.manage') || can('commissions.approve') },
+    { id: 'finance', label: isEn ? 'Orders, Settlements & Reconciliation' : 'الطلبات والتسويات والمطابقة', icon: <Wallet className="h-4 w-4" />, show: can('finance.dashboard.read') || can('instructor.finance.manage') },
+    { id: 'crm', label: isEn ? 'CRM & Campaigns' : 'CRM والحملات', icon: <TrendingUp className="h-4 w-4" />, show: can('crm.manage') },
+    { id: 'b2b', label: isEn ? 'B2B Organizations' : 'المؤسسات B2B', icon: <Building2 className="h-4 w-4" />, show: can('b2b.manage') || can('b2b.org_admin') },
+    { id: 'lms', label: isEn ? 'Training, Question Banks & Assignments' : 'التدريب والبنوك والواجبات', icon: <BookOpen className="h-4 w-4" />, show: can('training.coordinate') || can('lms.grade') },
+    { id: 'support', label: isEn ? 'Support Tickets' : 'تذاكر الدعم الفني', icon: <LifeBuoy className="h-4 w-4" />, show: can('support.manage') },
+    { id: 'analytics', label: isEn ? 'Executive Analytics' : 'التحليلات التنفيذية', icon: <BarChart3 className="h-4 w-4" />, show: can('audit.read') },
+    { id: 'audit', label: isEn ? 'Audit Log' : 'سجل التدقيق', icon: <FileSearch className="h-4 w-4" />, show: can('audit.read') && !can('rbac.manage') },
   ];
 
   const filteredTickets = useMemo(() => {
@@ -259,7 +301,10 @@ export function AdminEnterpriseSuitePanel({
   }, [tickets]);
 
   const handleMarkFailedSettlement = async (payoutId: string) => {
-    const reason = window.prompt('اذكر سبب فشل التحويل البنكي / المحفظة:', 'بيانات الحساب البنكي تحتاج مراجعة');
+    const reason = window.prompt(
+      isEn ? 'Enter bank / wallet transfer failure reason:' : 'اذكر سبب فشل التحويل البنكي / المحفظة:',
+      isEn ? 'Bank account details require review' : 'بيانات الحساب البنكي تحتاج مراجعة',
+    );
     if (!reason?.trim()) return;
     setBusy(true);
     try {
@@ -267,10 +312,15 @@ export function AdminEnterpriseSuitePanel({
         method: 'POST',
         body: JSON.stringify({ failureReasonAr: reason.trim() }),
       });
-      pushToast('تم تسجيل فشل التحويل وإعادة إتاحة العمولات لإعادة المحاولة', 'info');
+      pushToast(
+        isEn
+          ? 'Transfer failure recorded and commissions released for retry'
+          : 'تم تسجيل فشل التحويل وإعادة إتاحة العمولات لإعادة المحاولة',
+        'info',
+      );
       await loadSection('finance');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تسجيل فشل التحويل', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to record transfer failure' : 'تعذر تسجيل فشل التحويل'), 'error');
     } finally {
       setBusy(false);
     }
@@ -283,11 +333,11 @@ export function AdminEnterpriseSuitePanel({
         method: 'PATCH',
         body: JSON.stringify({ status }),
       });
-      const label = TICKET_STATUS_LABELS[status]?.label || status;
-      pushToast(`تم تحديث حالة التذكرة إلى: ${label}`, 'success');
+      const label = getTicketStatusMeta(status, isEn).label;
+      pushToast(isEn ? `Ticket status updated to: ${label}` : `تم تحديث حالة التذكرة إلى: ${label}`, 'success');
       await loadSection('support');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث حالة التذكرة', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to update ticket status' : 'تعذر تحديث حالة التذكرة'), 'error');
     } finally {
       setBusy(false);
     }
@@ -305,10 +355,19 @@ export function AdminEnterpriseSuitePanel({
       });
       setTicketReply((p) => ({ ...p, [ticketId]: '' }));
       setTicketInternalNote((p) => ({ ...p, [ticketId]: false }));
-      pushToast(isInternalNote ? 'تم حفظ الملاحظة الداخلية للفريق' : 'تم إرسال الرد للعميل بنجاح', 'success');
+      pushToast(
+        isInternalNote
+          ? isEn
+            ? 'Internal team note saved'
+            : 'تم حفظ الملاحظة الداخلية للفريق'
+          : isEn
+            ? 'Reply sent to customer successfully'
+            : 'تم إرسال الرد للعميل بنجاح',
+        'success',
+      );
       await loadSection('support');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إرسال الرد', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to send reply' : 'تعذر إرسال الرد'), 'error');
     } finally {
       setBusy(false);
     }
@@ -324,10 +383,15 @@ export function AdminEnterpriseSuitePanel({
         method: 'PUT',
         body: JSON.stringify({ permissions: next }),
       });
-      pushToast(`تم تحديث صلاحيات ${getRoleLabel(roleCode)}`, 'success');
+      pushToast(
+        isEn
+          ? `Updated permissions for ${getRoleLabel(roleCode, locale)}`
+          : `تم تحديث صلاحيات ${getRoleLabel(roleCode)}`,
+        'success',
+      );
       await loadSection('rbac');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تعديل الصلاحية', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to update permission' : 'تعذر تعديل الصلاحية'), 'error');
     } finally {
       setBusy(false);
     }
@@ -344,10 +408,10 @@ export function AdminEnterpriseSuitePanel({
           verifyKycAndPayout: decision === 'APPROVE',
         }),
       });
-      pushToast('تم تحديث حالة البائع بنجاح', 'success');
+      pushToast(isEn ? 'Seller status updated successfully' : 'تم تحديث حالة البائع بنجاح', 'success');
       await loadSection('sellers');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث حالة البائع', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to update seller status' : 'تعذر تحديث حالة البائع'), 'error');
     } finally {
       setBusy(false);
     }
@@ -369,10 +433,10 @@ export function AdminEnterpriseSuitePanel({
           isActive: true,
         }),
       });
-      pushToast('تم حفظ قاعدة العمولة الثابتة بنجاح', 'success');
+      pushToast(isEn ? 'Fixed commission rule saved successfully' : 'تم حفظ قاعدة العمولة الثابتة بنجاح', 'success');
       await loadSection('sellers');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إنشاء قاعدة العمولة', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to create commission rule' : 'تعذر إنشاء قاعدة العمولة'), 'error');
     } finally {
       setBusy(false);
     }
@@ -385,10 +449,15 @@ export function AdminEnterpriseSuitePanel({
         method: 'POST',
         body: JSON.stringify({}),
       });
-      pushToast(`تم فحص ${res.checkedCount} عمولة وتحويل ${res.transitionedCount} إلى مؤهلة (ELIGIBLE)`, 'success');
+      pushToast(
+        isEn
+          ? `Checked ${formatNumber(res.checkedCount)} commissions and moved ${formatNumber(res.transitionedCount)} to ELIGIBLE`
+          : `تم فحص ${res.checkedCount} عمولة وتحويل ${res.transitionedCount} إلى مؤهلة (ELIGIBLE)`,
+        'success',
+      );
       await loadSection('sellers');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تشغيل استحقاق العمولات', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to run commission maturation' : 'تعذر تشغيل استحقاق العمولات'), 'error');
     } finally {
       setBusy(false);
     }
@@ -401,10 +470,10 @@ export function AdminEnterpriseSuitePanel({
         method: 'POST',
         body: JSON.stringify({ action: 'APPROVE', reasonAr: 'اعتماد مالي عبر لوحة التحكم' }),
       });
-      pushToast('تم اعتماد العمولة بنجاح', 'success');
+      pushToast(isEn ? 'Commission approved successfully' : 'تم اعتماد العمولة بنجاح', 'success');
       await loadSection('sellers');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر اعتماد العمولة', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to approve commission' : 'تعذر اعتماد العمولة'), 'error');
     } finally {
       setBusy(false);
     }
@@ -424,10 +493,15 @@ export function AdminEnterpriseSuitePanel({
           minPayoutEgp: Number(settleForm.minPayoutEgp),
         }),
       });
-      pushToast(`تم إنشاء التسوية ${res.settlementNumber} (${res.status})`, 'success');
+      pushToast(
+        isEn
+          ? `Settlement ${res.settlementNumber} created (${res.status})`
+          : `تم إنشاء التسوية ${res.settlementNumber} (${res.status})`,
+        'success',
+      );
       await loadSection('finance');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إنشاء التسوية', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to create settlement' : 'تعذر إنشاء التسوية'), 'error');
     } finally {
       setBusy(false);
     }
@@ -439,17 +513,28 @@ export function AdminEnterpriseSuitePanel({
       await apiFetch(`/finance/settlements/${encodeURIComponent(payoutId)}/approve`, {
         method: 'POST',
       });
-      pushToast('تم اعتماد التسوية وفق مبدأ Maker-Checker', 'success');
+      pushToast(
+        isEn ? 'Settlement approved under Maker-Checker control' : 'تم اعتماد التسوية وفق مبدأ Maker-Checker',
+        'success',
+      );
       await loadSection('finance');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر الاعتماد (تأكد من اختلاف المراجع عن المنشئ)', 'error');
+      pushToast(
+        err?.message ||
+          (isEn
+            ? 'Unable to approve (verify checker differs from maker)'
+            : 'تعذر الاعتماد (تأكد من اختلاف المراجع عن المنشئ)'),
+        'error',
+      );
     } finally {
       setBusy(false);
     }
   };
 
   const handleMarkPaidSettlement = async (payoutId: string) => {
-    const ref = window.prompt('أدخل رقم مرجع التحويل البنكي / المحفظة:');
+    const ref = window.prompt(
+      isEn ? 'Enter bank / wallet transfer reference number:' : 'أدخل رقم مرجع التحويل البنكي / المحفظة:',
+    );
     if (!ref?.trim()) return;
     setBusy(true);
     try {
@@ -457,19 +542,30 @@ export function AdminEnterpriseSuitePanel({
         method: 'POST',
         body: JSON.stringify({ transferReference: ref.trim() }),
       });
-      pushToast('تم توثيق التحويل وإغلاق الصرف بنجاح', 'success');
+      pushToast(
+        isEn ? 'Transfer documented and payout closed successfully' : 'تم توثيق التحويل وإغلاق الصرف بنجاح',
+        'success',
+      );
       await loadSection('finance');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر توثيق الصرف', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to document payout' : 'تعذر توثيق الصرف'), 'error');
     } finally {
       setBusy(false);
     }
   };
 
   const handleRecordManualPayment = async (orderId: string, remainingEgp: number) => {
-    const amtStr = window.prompt(`أدخل قيمة الدفعة بالجنيه (المتبقي ${remainingEgp} ج.م):`, String(remainingEgp));
+    const amtStr = window.prompt(
+      isEn
+        ? `Enter payment amount in EGP (remaining ${formatNumber(remainingEgp)} EGP):`
+        : `أدخل قيمة الدفعة بالجنيه (المتبقي ${remainingEgp} ج.م):`,
+      String(remainingEgp),
+    );
     if (!amtStr) return;
-    const ref = window.prompt('رقم مرجع الإيصال / التحويل البنكي:', `BANK-${Date.now().toString().slice(-6)}`);
+    const ref = window.prompt(
+      isEn ? 'Receipt / bank transfer reference number:' : 'رقم مرجع الإيصال / التحويل البنكي:',
+      `BANK-${Date.now().toString().slice(-6)}`,
+    );
     if (!ref?.trim()) return;
     setBusy(true);
     try {
@@ -481,19 +577,32 @@ export function AdminEnterpriseSuitePanel({
           receiptReference: ref.trim(),
         }),
       });
-      pushToast('تم توثيق الدفعة وتوزيعها تلقائياً على بنود الطلب', 'success');
+      pushToast(
+        isEn
+          ? 'Payment documented and allocated across order items automatically'
+          : 'تم توثيق الدفعة وتوزيعها تلقائياً على بنود الطلب',
+        'success',
+      );
       await loadSection('finance');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تسجيل الدفعة', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to record payment' : 'تعذر تسجيل الدفعة'), 'error');
     } finally {
       setBusy(false);
     }
   };
 
   const handleRefundOrder = async (orderId: string, maxRefundEgp: number) => {
-    const amtStr = window.prompt(`أدخل مبلغ الاسترداد (الحد الأقصى ${maxRefundEgp} ج.م):`, String(maxRefundEgp));
+    const amtStr = window.prompt(
+      isEn
+        ? `Enter refund amount (max ${formatNumber(maxRefundEgp)} EGP):`
+        : `أدخل مبلغ الاسترداد (الحد الأقصى ${maxRefundEgp} ج.م):`,
+      String(maxRefundEgp),
+    );
     if (!amtStr) return;
-    const reasonAr = window.prompt('سبب الاسترداد:', 'طلب استرداد معتمد من العميل');
+    const reasonAr = window.prompt(
+      isEn ? 'Refund reason:' : 'سبب الاسترداد:',
+      isEn ? 'Approved customer refund request' : 'طلب استرداد معتمد من العميل',
+    );
     if (!reasonAr?.trim()) return;
     setBusy(true);
     try {
@@ -508,10 +617,10 @@ export function AdminEnterpriseSuitePanel({
           reasonAr: reasonAr.trim(),
         }),
       });
-      pushToast('تم تنفيذ الاسترداد وعكس العمولة بنجاح', 'success');
+      pushToast(isEn ? 'Refund processed and commission reversed successfully' : 'تم تنفيذ الاسترداد وعكس العمولة بنجاح', 'success');
       await loadSection('finance');
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تنفيذ الاسترداد', 'error');
+      pushToast(err?.message || (isEn ? 'Unable to process refund' : 'تعذر تنفيذ الاسترداد'), 'error');
     } finally {
       setBusy(false);
     }
@@ -539,7 +648,7 @@ export function AdminEnterpriseSuitePanel({
             ))}
           </div>
           <Button size="sm" variant="outline" onClick={() => void loadSection(section)}>
-            <RefreshCw className="h-3.5 w-3.5" /> تحديث
+            <RefreshCw className="h-3.5 w-3.5" /> {isEn ? 'Refresh' : 'تحديث'}
           </Button>
         </div>
       )}
@@ -548,17 +657,29 @@ export function AdminEnterpriseSuitePanel({
       {section === 'rbac' && (
         <div className="space-y-6">
           <Card className="p-5 space-y-4 overflow-x-auto">
-            <h3 className="text-base font-extrabold text-[#EEF0FF]">مصفوفة الأدوار والصلاحيات الدقيقة (RBAC v1.2)</h3>
+            <h3 className="text-base font-extrabold text-[#EEF0FF]">
+              {isEn
+                ? 'Fine-Grained Role & Permission Matrix (RBAC v1.2)'
+                : 'مصفوفة الأدوار والصلاحيات الدقيقة (RBAC v1.2)'}
+            </h3>
             {matrix?.roles && (
               <div className="space-y-4">
-                {matrix.roles.map((r: any) => (
+                {matrix.roles.map((r: any) => {
+                  const roleMeta = ALL_ASSIGNABLE_ROLES.find((ar) => ar.code === r.code);
+                  return (
                   <div key={r.id} className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4 space-y-3">
                     <div className="flex flex-wrap justify-between items-center gap-2">
                       <div>
-                        <p className="font-extrabold text-[#EEF0FF]">{r.nameAr}</p>
-                        <p className="text-xs text-[#A9B1E0]">{r.descriptionAr}</p>
+                        <p className="font-extrabold text-[#EEF0FF]">
+                          {isEn ? roleMeta?.labelEn || r.nameAr : r.nameAr}
+                        </p>
+                        <p className="text-xs text-[#A9B1E0]">
+                          {isEn ? roleMeta?.descriptionEn || r.descriptionAr : r.descriptionAr}
+                        </p>
                       </div>
-                      <Badge tone="purple">{r.permissions.length} صلاحية</Badge>
+                      <Badge tone="purple">
+                        {isEn ? `${formatNumber(r.permissions.length)} permissions` : `${r.permissions.length} صلاحية`}
+                      </Badge>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {(matrix.permissions || []).map((p: any) => {
@@ -581,23 +702,30 @@ export function AdminEnterpriseSuitePanel({
                       })}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </Card>
 
           <Card className="p-5 space-y-3 overflow-x-auto">
-            <h3 className="text-base font-extrabold text-[#EEF0FF]">المستخدمون وتعدد الأدوار ({rbacUsers.length})</h3>
+            <h3 className="text-base font-extrabold text-[#EEF0FF]">
+              {isEn
+                ? `Users & Multi-Role Assignments (${formatNumber(rbacUsers.length)})`
+                : `المستخدمون وتعدد الأدوار (${rbacUsers.length})`}
+            </h3>
             <p className="text-xs text-[#A9B1E0]">
-              يمكن للمدير الأعلى تعيين الدور الأساسي وإضافة أدوار إضافية لأي مستخدم (مثل: خدمة العملاء، المسؤول المالي، البائع المعتمد، مدير الأكاديمية، منسق التدريب).
+              {isEn
+                ? 'Super Admins can assign a primary role and additional roles to any user (e.g., Customer Support, Finance Officer, Affiliate Seller, Academy Manager, Training Coordinator).'
+                : 'يمكن للمدير الأعلى تعيين الدور الأساسي وإضافة أدوار إضافية لأي مستخدم (مثل: خدمة العملاء، المسؤول المالي، البائع المعتمد، مدير الأكاديمية، منسق التدريب).'}
             </p>
             <table className="w-full text-sm text-start">
               <thead className="border-b border-[#22307A] text-xs text-[#A9B1E0]">
                 <tr>
-                  <th className="py-2 px-3">الاسم</th>
-                  <th className="py-2 px-3">الهاتف</th>
-                  <th className="py-2 px-3">الدور الأساسي</th>
-                  <th className="py-2 px-3">الأدوار الإضافية (تعدد الأدوار)</th>
+                  <th className="py-2 px-3">{isEn ? 'Name' : 'الاسم'}</th>
+                  <th className="py-2 px-3">{isEn ? 'Phone' : 'الهاتف'}</th>
+                  <th className="py-2 px-3">{isEn ? 'Primary Role' : 'الدور الأساسي'}</th>
+                  <th className="py-2 px-3">{isEn ? 'Extra Roles (Multi-Role)' : 'الأدوار الإضافية (تعدد الأدوار)'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#22307A]/60">
@@ -609,7 +737,7 @@ export function AdminEnterpriseSuitePanel({
                       <td dir="ltr" className="py-2.5 px-3 font-mono text-xs text-[#A9B1E0]">{u.phoneE164 || '—'}</td>
                       <td className="py-2.5 px-3 min-w-[200px]">
                         <select
-                          aria-label={`الدور الأساسي للمستخدم ${u.fullName}`}
+                          aria-label={isEn ? `Primary role for ${u.fullName}` : `الدور الأساسي للمستخدم ${u.fullName}`}
                           className={inputClassName}
                           value={u.primaryRole}
                           disabled={busy || u.id === user?.id}
@@ -624,17 +752,22 @@ export function AdminEnterpriseSuitePanel({
                                   extraRoles: currentExtras.filter((rc: string) => rc !== nextRole),
                                 }),
                               });
-                              pushToast(`تم تحديث الدور الأساسي إلى ${getRoleLabel(nextRole)}`, 'success');
+                              pushToast(
+                                isEn
+                                  ? `Primary role updated to ${getRoleLabel(nextRole, locale)}`
+                                  : `تم تحديث الدور الأساسي إلى ${getRoleLabel(nextRole)}`,
+                                'success',
+                              );
                               await loadSection('rbac');
                             } catch (err: any) {
-                              pushToast(err?.message || 'تعذر تعديل الدور', 'error');
+                              pushToast(err?.message || (isEn ? 'Unable to update role' : 'تعذر تعديل الدور'), 'error');
                             } finally {
                               setBusy(false);
                             }
                           }}
                         >
                           {ALL_ASSIGNABLE_ROLES.map((r) => (
-                            <option key={r.code} value={r.code}>{r.label}</option>
+                            <option key={r.code} value={r.code}>{isEn ? r.labelEn : r.label}</option>
                           ))}
                         </select>
                       </td>
@@ -657,10 +790,18 @@ export function AdminEnterpriseSuitePanel({
                                       method: 'PUT',
                                       body: JSON.stringify({ primaryRole: u.primaryRole, extraRoles: nextExtras }),
                                     });
-                                    pushToast(`تم ${active ? 'إزالة' : 'إضافة'} دور ${r.label} للمستخدم ${u.fullName}`, 'success');
+                                    pushToast(
+                                      isEn
+                                        ? `${active ? 'Removed' : 'Added'} role ${r.labelEn} for ${u.fullName}`
+                                        : `تم ${active ? 'إزالة' : 'إضافة'} دور ${r.label} للمستخدم ${u.fullName}`,
+                                      'success',
+                                    );
                                     await loadSection('rbac');
                                   } catch (err: any) {
-                                    pushToast(err?.message || 'تعذر تحديث الأدوار الإضافية', 'error');
+                                    pushToast(
+                                      err?.message || (isEn ? 'Unable to update extra roles' : 'تعذر تحديث الأدوار الإضافية'),
+                                      'error',
+                                    );
                                   } finally {
                                     setBusy(false);
                                   }
@@ -671,14 +812,14 @@ export function AdminEnterpriseSuitePanel({
                                     : 'border border-[#22307A] bg-[#0B1440] text-[#7D88BD] hover:text-[#EEF0FF]'
                                 }`}
                               >
-                                {active ? '✓ ' : '+ '}{r.label}
+                                {active ? '✓ ' : '+ '}{isEn ? r.labelEn : r.label}
                               </button>
                             );
                           })}
                         </div>
                         <div className="flex flex-wrap gap-1 mt-1.5">
                           {(u.roles || []).map((rc: string) => (
-                            <Badge key={rc} tone={getRoleBadgeTone(rc)}>{getRoleLabel(rc)}</Badge>
+                            <Badge key={rc} tone={getRoleBadgeTone(rc)}>{getRoleLabel(rc, locale)}</Badge>
                           ))}
                         </div>
                       </td>
@@ -690,13 +831,15 @@ export function AdminEnterpriseSuitePanel({
           </Card>
 
           <Card className="p-5 space-y-3 overflow-x-auto">
-            <h3 className="text-base font-extrabold text-[#EEF0FF]">سجل التدقيق غير القابل للتعديل (Audit Log)</h3>
+            <h3 className="text-base font-extrabold text-[#EEF0FF]">
+              {isEn ? 'Immutable Audit Log' : 'سجل التدقيق غير القابل للتعديل (Audit Log)'}
+            </h3>
             <div className="space-y-2 max-h-80 overflow-y-auto">
               {auditLogs.map((log) => (
                 <div key={log.id} className="flex flex-wrap justify-between items-center gap-2 rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-xs">
                   <div>
                     <span dir="ltr" className="font-mono font-bold text-[#8CA2FF]">{log.action}</span>
-                    <span className="mx-2 text-[#A9B1E0]">• {log.actor?.fullName || 'النظام'}</span>
+                    <span className="mx-2 text-[#A9B1E0]">• {log.actor?.fullName || (isEn ? 'System' : 'النظام')}</span>
                     {log.entityType && <span className="text-[#A9B1E0]">({log.entityType})</span>}
                   </div>
                   <span className="text-[#A9B1E0] tabular-nums">{formatDateTime(log.createdAt)}</span>
@@ -713,22 +856,30 @@ export function AdminEnterpriseSuitePanel({
           {can('sellers.manage') && (
           <Card className="p-5 space-y-4 overflow-x-auto">
             <div className="flex flex-wrap justify-between items-center gap-2">
-              <h3 className="text-base font-extrabold text-[#EEF0FF]">البائعون الأفراد وطلبات الانضمام ({sellers.length})</h3>
-              <Link href="/seller"><Button size="sm" variant="outline">معاينة بوابة البائع</Button></Link>
+              <h3 className="text-base font-extrabold text-[#EEF0FF]">
+                {isEn
+                  ? `Individual Sellers & Applications (${formatNumber(sellers.length)})`
+                  : `البائعون الأفراد وطلبات الانضمام (${sellers.length})`}
+              </h3>
+              <Link href="/seller">
+                <Button size="sm" variant="outline">
+                  {isEn ? 'Preview Seller Portal' : 'معاينة بوابة البائع'}
+                </Button>
+              </Link>
             </div>
             <table className="w-full text-sm text-start">
               <thead className="border-b border-[#22307A] text-xs text-[#A9B1E0]">
                 <tr>
-                  <th className="py-2 px-3">البائع</th>
-                  <th className="py-2 px-3">الأكواد</th>
-                  <th className="py-2 px-3">التحقق</th>
-                  <th className="py-2 px-3">الحالة</th>
-                  <th className="py-2 px-3">إجراءات</th>
+                  <th className="py-2 px-3">{isEn ? 'Seller' : 'البائع'}</th>
+                  <th className="py-2 px-3">{isEn ? 'Codes' : 'الأكواد'}</th>
+                  <th className="py-2 px-3">{isEn ? 'Verification' : 'التحقق'}</th>
+                  <th className="py-2 px-3">{isEn ? 'Status' : 'الحالة'}</th>
+                  <th className="py-2 px-3">{isEn ? 'Actions' : 'إجراءات'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#22307A]/60">
                 {sellers.map((s) => {
-                  const meta = getSellerStatusMeta(s.status);
+                  const meta = getSellerStatusMeta(s.status, locale);
                   return (
                     <tr key={s.id}>
                       <td className="py-3 px-3">
@@ -743,7 +894,13 @@ export function AdminEnterpriseSuitePanel({
                         </div>
                       </td>
                       <td className="py-3 px-3 text-xs">
-                        {s.kycVerified && s.payoutVerified ? 'KYC + صرف موثّق ✓' : 'غير مكتمل'}
+                        {s.kycVerified && s.payoutVerified
+                          ? isEn
+                            ? 'KYC + Payout Verified ✓'
+                            : 'KYC + صرف موثّق ✓'
+                          : isEn
+                            ? 'Incomplete'
+                            : 'غير مكتمل'}
                       </td>
                       <td className="py-3 px-3"><Badge tone={meta.tone}>{meta.label}</Badge></td>
                       <td className="py-3 px-3">
@@ -752,13 +909,17 @@ export function AdminEnterpriseSuitePanel({
                             <>
                               <input
                                 dir="ltr"
-                                placeholder="كود مبدئي (مثل ALI2026)"
+                                placeholder={isEn ? 'Initial code (e.g. ALI2026)' : 'كود مبدئي (مثل ALI2026)'}
                                 className="rounded-lg border border-[#22307A] bg-[#0B1440] px-2 py-1 text-xs w-32"
                                 value={codeInputs[s.id] || ''}
                                 onChange={(e) => setCodeInputs((p) => ({ ...p, [s.id]: e.target.value }))}
                               />
-                              <Button size="sm" variant="primary" disabled={busy} onClick={() => handleReviewSeller(s.id, 'APPROVE')}>اعتماد</Button>
-                              <Button size="sm" variant="outline" disabled={busy} onClick={() => handleReviewSeller(s.id, 'REJECT')}>رفض</Button>
+                              <Button size="sm" variant="primary" disabled={busy} onClick={() => handleReviewSeller(s.id, 'APPROVE')}>
+                                {isEn ? 'Approve' : 'اعتماد'}
+                              </Button>
+                              <Button size="sm" variant="outline" disabled={busy} onClick={() => handleReviewSeller(s.id, 'REJECT')}>
+                                {isEn ? 'Reject' : 'رفض'}
+                              </Button>
                             </>
                           )}
                           {s.status === 'APPROVED' && (
@@ -771,11 +932,11 @@ export function AdminEnterpriseSuitePanel({
                                   method: 'PATCH',
                                   body: JSON.stringify({ status: 'SUSPENDED', reasonAr: 'إيقاف إداري مؤقت للمراجعة' }),
                                 });
-                                pushToast('تم إيقاف البائع وتجميد الصرف', 'success');
+                                pushToast(isEn ? 'Seller suspended and payouts frozen' : 'تم إيقاف البائع وتجميد الصرف', 'success');
                                 await loadSection('sellers');
                               }}
                             >
-                              إيقاف مؤقت
+                              {isEn ? 'Suspend' : 'إيقاف مؤقت'}
                             </Button>
                           )}
                         </div>
@@ -790,42 +951,64 @@ export function AdminEnterpriseSuitePanel({
 
           {can('commissions.rules.manage') && (
           <Card className="p-5 space-y-4">
-            <h3 className="text-base font-extrabold text-[#EEF0FF]">قواعد العمولات الثابتة (لكل كورس / بائع+كورس — بدون قاعدة عامة)</h3>
+            <h3 className="text-base font-extrabold text-[#EEF0FF]">
+              {isEn
+                ? 'Fixed Commission Rules (Per Course / Seller+Course — No Global Default)'
+                : 'قواعد العمولات الثابتة (لكل كورس / بائع+كورس — بدون قاعدة عامة)'}
+            </h3>
             <form onSubmit={handleCreateRule} className="grid gap-3 sm:grid-cols-5 items-end">
-              <Field label="الكورس">
+              <Field label={isEn ? 'Course' : 'الكورس'}>
                 <select className={inputClassName} required value={ruleForm.courseId} onChange={(e) => setRuleForm({ ...ruleForm, courseId: e.target.value })}>
-                  <option value="">اختر الكورس...</option>
+                  <option value="">{isEn ? 'Select course...' : 'اختر الكورس...'}</option>
                   {courses.map((c: any) => (
-                    <option key={c.id} value={c.id}>{c.titleAr || c.publishedVersion?.titleAr || c.slug}</option>
+                    <option key={c.id} value={c.id}>
+                      {isEn
+                        ? c.titleEn || c.publishedVersion?.titleEn || c.titleAr || c.publishedVersion?.titleAr || c.slug
+                        : c.titleAr || c.publishedVersion?.titleAr || c.slug}
+                    </option>
                   ))}
                 </select>
               </Field>
-              <Field label="بائع محدد (اتركه فارغاً للافتراضي)">
+              <Field label={isEn ? 'Specific Seller (blank for course default)' : 'بائع محدد (اتركه فارغاً للافتراضي)'}>
                 <select className={inputClassName} value={ruleForm.sellerId} onChange={(e) => setRuleForm({ ...ruleForm, sellerId: e.target.value })}>
-                  <option value="">القاعدة الافتراضية للكورس</option>
+                  <option value="">{isEn ? 'Course Default Rule' : 'القاعدة الافتراضية للكورس'}</option>
                   {sellers.map((s) => (
                     <option key={s.id} value={s.id}>{s.fullName}</option>
                   ))}
                 </select>
               </Field>
-              <Field label="المبلغ الثابت (ج.م)">
+              <Field label={isEn ? 'Fixed Amount (EGP)' : 'المبلغ الثابت (ج.م)'}>
                 <input type="number" step="0.01" min="0" className={inputClassName} required value={ruleForm.fixedAmountEgp} onChange={(e) => setRuleForm({ ...ruleForm, fixedAmountEgp: e.target.value })} />
               </Field>
-              <Field label="سقف العمولة (%)">
+              <Field label={isEn ? 'Commission Cap (%)' : 'سقف العمولة (%)'}>
                 <input type="number" min="1" max="100" className={inputClassName} required value={ruleForm.capPercent} onChange={(e) => setRuleForm({ ...ruleForm, capPercent: e.target.value })} />
               </Field>
-              <Button type="submit" variant="primary" disabled={busy}>إضافة القاعدة</Button>
+              <Button type="submit" variant="primary" disabled={busy}>{isEn ? 'Add Rule' : 'إضافة القاعدة'}</Button>
             </form>
 
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 pt-2">
               {rules.map((r) => (
                 <div key={r.id} className="rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-xs space-y-1">
                   <div className="flex justify-between">
-                    <span className="font-bold text-[#EEF0FF]">{r.course?.publishedVersion?.titleAr || r.course?.slug}</span>
-                    <Badge tone={r.isActive ? 'success' : 'neutral'}>{r.isActive ? 'نشطة' : 'متوقفة'}</Badge>
+                    <span className="font-bold text-[#EEF0FF]">
+                      {isEn
+                        ? r.course?.publishedVersion?.titleEn || r.course?.publishedVersion?.titleAr || r.course?.slug
+                        : r.course?.publishedVersion?.titleAr || r.course?.slug}
+                    </span>
+                    <Badge tone={r.isActive ? 'success' : 'neutral'}>
+                      {r.isActive ? (isEn ? 'Active' : 'نشطة') : (isEn ? 'Inactive' : 'متوقفة')}
+                    </Badge>
                   </div>
                   <p className="text-[#8CA2FF]">
-                    {r.seller ? `مخصصة للبائع: ${r.seller.fullName}` : 'افتراضية للكورس'} — {Number(r.fixedAmount)} ج.م (سقف {Number(r.capPercent)}%)
+                    {r.seller
+                      ? isEn
+                        ? `Custom for seller: ${r.seller.fullName}`
+                        : `مخصصة للبائع: ${r.seller.fullName}`
+                      : isEn
+                        ? 'Course default'
+                        : 'افتراضية للكورس'}{' '}
+                    — {formatNumber(Number(r.fixedAmount))} {isEn ? 'EGP' : 'ج.م'} ({isEn ? 'Cap' : 'سقف'}{' '}
+                    {formatNumber(Number(r.capPercent))}%)
                   </p>
                 </div>
               ))}
@@ -836,36 +1019,42 @@ export function AdminEnterpriseSuitePanel({
           {can('finance.dashboard.read') && (
           <Card className="p-5 space-y-4 overflow-x-auto">
             <div className="flex flex-wrap justify-between items-center gap-2">
-              <h3 className="text-base font-extrabold text-[#EEF0FF]">إدارة واعتماد العمولات ({commissions.length})</h3>
+              <h3 className="text-base font-extrabold text-[#EEF0FF]">
+                {isEn
+                  ? `Commission Management & Approval (${formatNumber(commissions.length)})`
+                  : `إدارة واعتماد العمولات (${commissions.length})`}
+              </h3>
               {can('commissions.approve') && (
                 <Button size="sm" variant="primary" disabled={busy} onClick={handleRunMaturation}>
-                  تشغيل فحص استحقاق الـ 14 يوماً (القاهرة)
+                  {isEn ? 'Run 14-Day Maturation Check (Cairo)' : 'تشغيل فحص استحقاق الـ 14 يوماً (القاهرة)'}
                 </Button>
               )}
             </div>
             <table className="w-full text-sm text-start">
               <thead className="border-b border-[#22307A] text-xs text-[#A9B1E0]">
                 <tr>
-                  <th className="py-2 px-3">الطلب</th>
-                  <th className="py-2 px-3">البائع</th>
-                  <th className="py-2 px-3">الصافي</th>
-                  <th className="py-2 px-3">الحالة</th>
-                  <th className="py-2 px-3">إجراء</th>
+                  <th className="py-2 px-3">{isEn ? 'Order' : 'الطلب'}</th>
+                  <th className="py-2 px-3">{isEn ? 'Seller' : 'البائع'}</th>
+                  <th className="py-2 px-3">{isEn ? 'Net' : 'الصافي'}</th>
+                  <th className="py-2 px-3">{isEn ? 'Status' : 'الحالة'}</th>
+                  <th className="py-2 px-3">{isEn ? 'Action' : 'إجراء'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#22307A]/60">
                 {commissions.map((c) => {
-                  const meta = getCommissionStatusMeta(c.status);
+                  const meta = getCommissionStatusMeta(c.status, locale);
                   return (
                     <tr key={c.id}>
                       <td dir="ltr" className="py-2.5 px-3 font-mono text-xs text-[#8CA2FF]">{c.order?.orderNumber}</td>
                       <td className="py-2.5 px-3">{c.seller?.fullName}</td>
-                      <td className="py-2.5 px-3 font-semibold tabular-nums text-emerald-300">{formatNumber(Number(c.netAmount))} ج.م</td>
+                      <td className="py-2.5 px-3 font-semibold tabular-nums text-emerald-300">
+                        {formatNumber(Number(c.netAmount))} {isEn ? 'EGP' : 'ج.م'}
+                      </td>
                       <td className="py-2.5 px-3"><Badge tone={meta.tone}>{meta.label}</Badge></td>
                       <td className="py-2.5 px-3">
                         {c.status === 'ELIGIBLE' && can('commissions.approve') && (
                           <Button size="sm" variant="primary" disabled={busy} onClick={() => handleApproveCommission(c.id)}>
-                            اعتماد للصرف
+                            {isEn ? 'Approve Payout' : 'اعتماد للصرف'}
                           </Button>
                         )}
                       </td>
@@ -884,10 +1073,65 @@ export function AdminEnterpriseSuitePanel({
         <div className="space-y-6">
           {financeDash?.summary && (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <BentoKpiCard value={`${formatNumber(financeDash.summary.totalCashCollectedEgp)} ج.م`} label="التحصيل النقدي الفعلي" delta={`الإيراد المعترف به: ${formatNumber(financeDash.summary.recognizedRevenueEgp)} ج.م`} icon={<Wallet className="h-5 w-5" />} />
-              <BentoKpiCard value={`${formatNumber(financeDash.summary.operatingNetProfitEgp)} ج.م`} label="صافي الربح التشغيلي (P&L)" delta={`التدفق النقدي: ${formatNumber(financeDash.summary.netCashFlowEgp)} ج.م`} deltaTone="info" icon={<BadgeDollarSign className="h-5 w-5" />} />
-              <BentoKpiCard value={`${formatNumber(financeDash.summary.totalActiveCommissionsEgp)} ج.م`} label="التزامات عمولات البائعين" delta={`مصروف: ${formatNumber(financeDash.commissionsByStatusEgp?.PAID ?? 0)} ج.م`} deltaTone="warning" icon={<UserCheck className="h-5 w-5" />} />
-              <BentoKpiCard value={`${formatNumber(financeDash.summary.totalRefundsEgp)} ج.م`} label="إجمالي الاستردادات والمصروفات" delta={`المصروفات: ${formatNumber(financeDash.summary.totalExpensesEgp)} ج.م`} deltaTone="danger" icon={<FileCheck2 className="h-5 w-5" />} />
+              <BentoKpiCard
+                value={
+                  isEn
+                    ? `${formatNumber(financeDash.summary.totalCashCollectedEgp)} EGP`
+                    : `${formatNumber(financeDash.summary.totalCashCollectedEgp)} ج.م`
+                }
+                label={isEn ? 'Actual Cash Collected' : 'التحصيل النقدي الفعلي'}
+                delta={
+                  isEn
+                    ? `Recognized revenue: ${formatNumber(financeDash.summary.recognizedRevenueEgp)} EGP`
+                    : `الإيراد المعترف به: ${formatNumber(financeDash.summary.recognizedRevenueEgp)} ج.م`
+                }
+                icon={<Wallet className="h-5 w-5" />}
+              />
+              <BentoKpiCard
+                value={
+                  isEn
+                    ? `${formatNumber(financeDash.summary.operatingNetProfitEgp)} EGP`
+                    : `${formatNumber(financeDash.summary.operatingNetProfitEgp)} ج.م`
+                }
+                label={isEn ? 'Operating Net Profit (P&L)' : 'صافي الربح التشغيلي (P&L)'}
+                delta={
+                  isEn
+                    ? `Net cash flow: ${formatNumber(financeDash.summary.netCashFlowEgp)} EGP`
+                    : `التدفق النقدي: ${formatNumber(financeDash.summary.netCashFlowEgp)} ج.م`
+                }
+                deltaTone="info"
+                icon={<BadgeDollarSign className="h-5 w-5" />}
+              />
+              <BentoKpiCard
+                value={
+                  isEn
+                    ? `${formatNumber(financeDash.summary.totalActiveCommissionsEgp)} EGP`
+                    : `${formatNumber(financeDash.summary.totalActiveCommissionsEgp)} ج.م`
+                }
+                label={isEn ? 'Seller Commission Liabilities' : 'التزامات عمولات البائعين'}
+                delta={
+                  isEn
+                    ? `Paid out: ${formatNumber(financeDash.commissionsByStatusEgp?.PAID ?? 0)} EGP`
+                    : `مصروف: ${formatNumber(financeDash.commissionsByStatusEgp?.PAID ?? 0)} ج.م`
+                }
+                deltaTone="warning"
+                icon={<UserCheck className="h-5 w-5" />}
+              />
+              <BentoKpiCard
+                value={
+                  isEn
+                    ? `${formatNumber(financeDash.summary.totalRefundsEgp)} EGP`
+                    : `${formatNumber(financeDash.summary.totalRefundsEgp)} ج.م`
+                }
+                label={isEn ? 'Total Refunds & Expenses' : 'إجمالي الاستردادات والمصروفات'}
+                delta={
+                  isEn
+                    ? `Expenses: ${formatNumber(financeDash.summary.totalExpensesEgp)} EGP`
+                    : `المصروفات: ${formatNumber(financeDash.summary.totalExpensesEgp)} ج.م`
+                }
+                deltaTone="danger"
+                icon={<FileCheck2 className="h-5 w-5" />}
+              />
             </div>
           )}
 
@@ -898,7 +1142,9 @@ export function AdminEnterpriseSuitePanel({
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className={`h-5 w-5 ${reconciliation.allChecksPassed ? 'text-emerald-400' : 'text-rose-400'}`} />
                   <h3 className="text-base font-extrabold text-[#EEF0FF]">
-                    تقرير المطابقة المالية الآلي ({reconciliation.allChecksPassed ? 'مطابق 100%' : 'توجد فروقات'})
+                    {isEn
+                      ? `Automated Financial Reconciliation Report (${reconciliation.allChecksPassed ? '100% Matched' : 'Discrepancies Found'})`
+                      : `تقرير المطابقة المالية الآلي (${reconciliation.allChecksPassed ? 'مطابق 100%' : 'توجد فروقات'})`}
                   </h3>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -920,7 +1166,7 @@ export function AdminEnterpriseSuitePanel({
                   <div key={chk.code} className="flex items-center justify-between gap-2 rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-xs">
                     <div>
                       <span dir="ltr" className="font-mono font-bold text-[#8CA2FF]">{chk.code}</span>
-                      <p className="text-[#EEF0FF]">{chk.nameAr}</p>
+                      <p className="text-[#EEF0FF]">{getReconciliationCheckLabel(chk, isEn)}</p>
                     </div>
                     <Badge tone={chk.passed ? 'success' : 'danger'}>{chk.passed ? 'PASS' : 'FAIL'}</Badge>
                   </div>
@@ -934,32 +1180,40 @@ export function AdminEnterpriseSuitePanel({
           <Card className="p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-base font-extrabold text-[#EEF0FF]">التسويات الشهرية للبائعين — رقابة مزدوجة (Maker-Checker)</h3>
+                <h3 className="text-base font-extrabold text-[#EEF0FF]">
+                  {isEn
+                    ? 'Monthly Seller Settlements — Dual Control (Maker-Checker)'
+                    : 'التسويات الشهرية للبائعين — رقابة مزدوجة (Maker-Checker)'}
+                </h3>
                 <p className="text-xs text-[#A9B1E0] mt-0.5">
-                  المسؤول المالي الذي يُنشئ مسودة التسوية (Maker) لا يمكنه اعتمادها لنفسه — يجب اعتمادها من مراجع مالي مختلف (Checker) قبل تنفيذ التحويل.
+                  {isEn
+                    ? 'The finance officer who drafts a settlement (Maker) cannot approve it themselves — a different finance reviewer (Checker) must approve before transfer.'
+                    : 'المسؤول المالي الذي يُنشئ مسودة التسوية (Maker) لا يمكنه اعتمادها لنفسه — يجب اعتمادها من مراجع مالي مختلف (Checker) قبل تنفيذ التحويل.'}
                 </p>
               </div>
             </div>
             {can('settlements.create') && (
               <form onSubmit={handleCreateSettlement} className="grid gap-3 sm:grid-cols-5 items-end">
-                <Field label="البائع">
+                <Field label={isEn ? 'Seller' : 'البائع'}>
                   <select className={inputClassName} required value={settleForm.sellerId} onChange={(e) => setSettleForm({ ...settleForm, sellerId: e.target.value })}>
-                    <option value="">اختر البائع...</option>
+                    <option value="">{isEn ? 'Select seller...' : 'اختر البائع...'}</option>
                     {sellers.map((s) => (
                       <option key={s.id} value={s.id}>{s.fullName}</option>
                     ))}
                   </select>
                 </Field>
-                <Field label="السنة">
+                <Field label={isEn ? 'Year' : 'السنة'}>
                   <input type="number" className={inputClassName} value={settleForm.periodYear} onChange={(e) => setSettleForm({ ...settleForm, periodYear: e.target.value })} />
                 </Field>
-                <Field label="الشهر">
+                <Field label={isEn ? 'Month' : 'الشهر'}>
                   <input type="number" min="1" max="12" className={inputClassName} value={settleForm.periodMonth} onChange={(e) => setSettleForm({ ...settleForm, periodMonth: e.target.value })} />
                 </Field>
-                <Field label="الحد الأدنى (ج.م)">
+                <Field label={isEn ? 'Minimum Payout (EGP)' : 'الحد الأدنى (ج.م)'}>
                   <input type="number" className={inputClassName} value={settleForm.minPayoutEgp} onChange={(e) => setSettleForm({ ...settleForm, minPayoutEgp: e.target.value })} />
                 </Field>
-                <Button type="submit" variant="primary" disabled={busy}>إنشاء تسوية (Maker)</Button>
+                <Button type="submit" variant="primary" disabled={busy}>
+                  {isEn ? 'Create Settlement (Maker)' : 'إنشاء تسوية (Maker)'}
+                </Button>
               </form>
             )}
 
@@ -967,27 +1221,29 @@ export function AdminEnterpriseSuitePanel({
               <table className="w-full text-sm text-start">
                 <thead className="border-b border-[#22307A] text-xs text-[#A9B1E0]">
                   <tr>
-                    <th className="py-2 px-3">رقم التسوية</th>
-                    <th className="py-2 px-3">البائع</th>
-                    <th className="py-2 px-3">صافي الصرف</th>
-                    <th className="py-2 px-3">الحالة</th>
-                    <th className="py-2 px-3">المنشئ (Maker) / المراجع (Checker)</th>
-                    <th className="py-2 px-3">إجراءات الاعتماد والصرف</th>
+                    <th className="py-2 px-3">{isEn ? 'Settlement #' : 'رقم التسوية'}</th>
+                    <th className="py-2 px-3">{isEn ? 'Seller' : 'البائع'}</th>
+                    <th className="py-2 px-3">{isEn ? 'Net Payable' : 'صافي الصرف'}</th>
+                    <th className="py-2 px-3">{isEn ? 'Status' : 'الحالة'}</th>
+                    <th className="py-2 px-3">{isEn ? 'Maker / Checker' : 'المنشئ (Maker) / المراجع (Checker)'}</th>
+                    <th className="py-2 px-3">{isEn ? 'Approval & Payout Actions' : 'إجراءات الاعتماد والصرف'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#22307A]/60">
                   {settlements.map((st) => {
-                    const meta = getPayoutStatusMeta(st.status);
+                    const meta = getPayoutStatusMeta(st.status, locale);
                     const isSelfMaker = st.createdById === user?.id;
                     return (
                       <tr key={st.id}>
                         <td dir="ltr" className="py-2.5 px-3 font-mono text-xs text-[#8CA2FF]">{st.settlementNumber}</td>
                         <td className="py-2.5 px-3">{st.seller?.fullName}</td>
-                        <td className="py-2.5 px-3 font-semibold tabular-nums text-emerald-300">{formatNumber(Number(st.netPayableAmount))} ج.م</td>
+                        <td className="py-2.5 px-3 font-semibold tabular-nums text-emerald-300">
+                          {formatNumber(Number(st.netPayableAmount))} {isEn ? 'EGP' : 'ج.م'}
+                        </td>
                         <td className="py-2.5 px-3"><Badge tone={meta.tone}>{meta.label}</Badge></td>
                         <td className="py-2.5 px-3 text-xs text-[#A9B1E0]">
                           <div>Maker: <span className="text-[#EEF0FF] font-bold">{st.createdBy?.fullName || '—'}</span></div>
-                          <div>Checker: <span className="text-[#8CA2FF] font-bold">{st.approvedBy?.fullName || 'بانتظار مراجع مالي'}</span></div>
+                          <div>Checker: <span className="text-[#8CA2FF] font-bold">{st.approvedBy?.fullName || (isEn ? 'Awaiting Finance Checker' : 'بانتظار مراجع مالي')}</span></div>
                         </td>
                         <td className="py-2.5 px-3">
                           <div className="flex flex-wrap items-center gap-2">
@@ -995,21 +1251,23 @@ export function AdminEnterpriseSuitePanel({
                               isSelfMaker ? (
                                 <Badge tone="warning">
                                   <Lock className="h-3 w-3 inline me-1" />
-                                  أنت المنشئ (Maker) — بانتظار المراجع المالي (Checker)
+                                  {isEn
+                                    ? 'You are the Maker — awaiting Finance Checker'
+                                    : 'أنت المنشئ (Maker) — بانتظار المراجع المالي (Checker)'}
                                 </Badge>
                               ) : (
                                 <Button size="sm" variant="primary" disabled={busy} onClick={() => handleApproveSettlement(st.id)}>
-                                  اعتماد التسوية (Checker)
+                                  {isEn ? 'Approve Settlement (Checker)' : 'اعتماد التسوية (Checker)'}
                                 </Button>
                               )
                             )}
                             {st.status === 'APPROVED' && can('settlements.payout') && (
                               <>
                                 <Button size="sm" variant="primary" disabled={busy} onClick={() => handleMarkPaidSettlement(st.id)}>
-                                  توثيق التحويل (PAID)
+                                  {isEn ? 'Mark Transferred (PAID)' : 'توثيق التحويل (PAID)'}
                                 </Button>
                                 <Button size="sm" variant="outline" disabled={busy} onClick={() => handleMarkFailedSettlement(st.id)}>
-                                  تسجيل فشل التحويل
+                                  {isEn ? 'Record Transfer Failure' : 'تسجيل فشل التحويل'}
                                 </Button>
                               </>
                             )}
@@ -1026,21 +1284,25 @@ export function AdminEnterpriseSuitePanel({
 
           {/* Orders Table with Manual Payment & Refund Actions */}
           <Card className="p-5 space-y-4 overflow-x-auto">
-            <h3 className="text-base font-extrabold text-[#EEF0FF]">طلبات المتجر والمدفوعات اليدوية والاسترداد ({orders.length})</h3>
+            <h3 className="text-base font-extrabold text-[#EEF0FF]">
+              {isEn
+                ? `Store Orders, Manual Payments & Refunds (${formatNumber(orders.length)})`
+                : `طلبات المتجر والمدفوعات اليدوية والاسترداد (${orders.length})`}
+            </h3>
             <table className="w-full text-sm text-start">
               <thead className="border-b border-[#22307A] text-xs text-[#A9B1E0]">
                 <tr>
-                  <th className="py-2 px-3">رقم الطلب</th>
-                  <th className="py-2 px-3">العميل</th>
-                  <th className="py-2 px-3">الإجمالي / المدفوع</th>
-                  <th className="py-2 px-3">كود البائع</th>
-                  <th className="py-2 px-3">الحالة</th>
-                  <th className="py-2 px-3">إجراءات مالية</th>
+                  <th className="py-2 px-3">{isEn ? 'Order #' : 'رقم الطلب'}</th>
+                  <th className="py-2 px-3">{isEn ? 'Customer' : 'العميل'}</th>
+                  <th className="py-2 px-3">{isEn ? 'Total / Paid' : 'الإجمالي / المدفوع'}</th>
+                  <th className="py-2 px-3">{isEn ? 'Seller Code' : 'كود البائع'}</th>
+                  <th className="py-2 px-3">{isEn ? 'Status' : 'الحالة'}</th>
+                  <th className="py-2 px-3">{isEn ? 'Financial Actions' : 'إجراءات مالية'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#22307A]/60">
                 {orders.slice(0, 30).map((ord) => {
-                  const meta = getOrderStatusMeta(ord.status);
+                  const meta = getOrderStatusMeta(ord.status, locale);
                   const remaining = Math.max(0, Number(ord.totalAmount) - Number(ord.paidAmount));
                   const refundable = Math.max(0, Number(ord.paidAmount) - Number(ord.refundedAmount));
                   return (
@@ -1048,7 +1310,10 @@ export function AdminEnterpriseSuitePanel({
                       <td dir="ltr" className="py-2.5 px-3 font-mono text-xs text-[#8CA2FF]">{ord.orderNumber}</td>
                       <td className="py-2.5 px-3">{ord.user?.fullName}</td>
                       <td className="py-2.5 px-3 text-xs">
-                        {Number(ord.totalAmount)} / <span className="text-emerald-300 font-bold">{Number(ord.paidAmount)} ج.م</span>
+                        {formatNumber(Number(ord.totalAmount))} /{' '}
+                        <span className="text-emerald-300 font-bold">
+                          {formatNumber(Number(ord.paidAmount))} {isEn ? 'EGP' : 'ج.م'}
+                        </span>
                       </td>
                       <td dir="ltr" className="py-2.5 px-3 font-mono text-xs">{ord.sellerCodeSnapshot || '—'}</td>
                       <td className="py-2.5 px-3"><Badge tone={meta.tone}>{meta.label}</Badge></td>
@@ -1056,12 +1321,12 @@ export function AdminEnterpriseSuitePanel({
                         <div className="flex flex-wrap gap-1.5">
                           {remaining > 0 && can('orders.manual_payment') && (
                             <Button size="sm" variant="outline" disabled={busy} onClick={() => handleRecordManualPayment(ord.id, remaining)}>
-                              تسجيل دفعة
+                              {isEn ? 'Record Payment' : 'تسجيل دفعة'}
                             </Button>
                           )}
                           {refundable > 0 && can('orders.refund') && (
                             <Button size="sm" variant="outline" disabled={busy} onClick={() => handleRefundOrder(ord.id, refundable)}>
-                              استرداد
+                              {isEn ? 'Refund' : 'استرداد'}
                             </Button>
                           )}
                         </div>
@@ -1076,7 +1341,11 @@ export function AdminEnterpriseSuitePanel({
           {/* Expenses */}
           {can('finance.expenses.manage') && (
             <Card className="p-5 space-y-4">
-              <h3 className="text-base font-extrabold text-[#EEF0FF]">المصروفات التشغيلية ({expenses.length})</h3>
+              <h3 className="text-base font-extrabold text-[#EEF0FF]">
+                {isEn
+                  ? `Operating Expenses (${formatNumber(expenses.length)})`
+                  : `المصروفات التشغيلية (${expenses.length})`}
+              </h3>
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -1086,21 +1355,21 @@ export function AdminEnterpriseSuitePanel({
                       method: 'POST',
                       body: JSON.stringify({ ...expenseForm, amountEgp: Number(expenseForm.amountEgp) }),
                     });
-                    pushToast('تم تسجيل المصروف بنجاح', 'success');
+                    pushToast(isEn ? 'Expense recorded successfully' : 'تم تسجيل المصروف بنجاح', 'success');
                     setExpenseForm({ ...expenseForm, descriptionAr: '', amountEgp: '' });
                     await loadSection('finance');
                   } catch (err: any) {
-                    pushToast(err?.message || 'تعذر تسجيل المصروف', 'error');
+                    pushToast(err?.message || (isEn ? 'Unable to record expense' : 'تعذر تسجيل المصروف'), 'error');
                   } finally {
                     setBusy(false);
                   }
                 }}
                 className="grid gap-3 sm:grid-cols-4 items-end"
               >
-                <Field label="البند"><input className={inputClassName} required value={expenseForm.categoryAr} onChange={(e) => setExpenseForm({ ...expenseForm, categoryAr: e.target.value })} /></Field>
-                <Field label="الوصف"><input className={inputClassName} required value={expenseForm.descriptionAr} onChange={(e) => setExpenseForm({ ...expenseForm, descriptionAr: e.target.value })} /></Field>
-                <Field label="المبلغ (ج.م)"><input type="number" step="0.01" className={inputClassName} required value={expenseForm.amountEgp} onChange={(e) => setExpenseForm({ ...expenseForm, amountEgp: e.target.value })} /></Field>
-                <Button type="submit" variant="primary" disabled={busy}>حفظ المصروف</Button>
+                <Field label={isEn ? 'Category' : 'البند'}><input className={inputClassName} required value={expenseForm.categoryAr} onChange={(e) => setExpenseForm({ ...expenseForm, categoryAr: e.target.value })} /></Field>
+                <Field label={isEn ? 'Description' : 'الوصف'}><input className={inputClassName} required value={expenseForm.descriptionAr} onChange={(e) => setExpenseForm({ ...expenseForm, descriptionAr: e.target.value })} /></Field>
+                <Field label={isEn ? 'Amount (EGP)' : 'المبلغ (ج.م)'}><input type="number" step="0.01" className={inputClassName} required value={expenseForm.amountEgp} onChange={(e) => setExpenseForm({ ...expenseForm, amountEgp: e.target.value })} /></Field>
+                <Button type="submit" variant="primary" disabled={busy}>{isEn ? 'Save Expense' : 'حفظ المصروف'}</Button>
               </form>
               {expenses.length > 0 && (
                 <div className="space-y-2 pt-2">
@@ -1111,7 +1380,9 @@ export function AdminEnterpriseSuitePanel({
                         <span className="mx-2 text-[#A9B1E0]">• {ex.descriptionAr}</span>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="font-semibold tabular-nums text-rose-300">{formatNumber(Number(ex.amount))} ج.م</span>
+                        <span className="font-semibold tabular-nums text-rose-300">
+                          {formatNumber(Number(ex.amount))} {isEn ? 'EGP' : 'ج.م'}
+                        </span>
                         <span className="text-[#A9B1E0] tabular-nums">{formatDate(ex.incurredAt || ex.createdAt)}</span>
                       </div>
                     </div>
@@ -1130,8 +1401,14 @@ export function AdminEnterpriseSuitePanel({
       {section === 'b2b' && (
         <Card className="p-5 space-y-4">
           <div className="flex justify-between items-center">
-            <h3 className="text-base font-extrabold text-[#EEF0FF]">الشركات والجامعات والمؤسسات (B2B)</h3>
-            <Link href="/org"><Button size="sm" variant="outline">فتح بوابة المؤسسات (/org)</Button></Link>
+            <h3 className="text-base font-extrabold text-[#EEF0FF]">
+              {isEn ? 'Companies, Universities & Organizations (B2B)' : 'الشركات والجامعات والمؤسسات (B2B)'}
+            </h3>
+            <Link href="/org">
+              <Button size="sm" variant="outline">
+                {isEn ? 'Open B2B Portal (/org)' : 'فتح بوابة المؤسسات (/org)'}
+              </Button>
+            </Link>
           </div>
           {can('b2b.manage') && (
             <form
@@ -1143,27 +1420,27 @@ export function AdminEnterpriseSuitePanel({
                     method: 'POST',
                     body: JSON.stringify({ ...orgForm, seatCapacity: Number(orgForm.seatCapacity) }),
                   });
-                  pushToast('تم تسجيل المؤسسة بنجاح', 'success');
+                  pushToast(isEn ? 'Organization registered successfully' : 'تم تسجيل المؤسسة بنجاح', 'success');
                   setOrgForm({ nameAr: '', type: 'COMPANY', contactNameAr: '', contactPhone: '', seatCapacity: '25' });
                   await loadSection('b2b');
                 } catch (err: any) {
-                  pushToast(err?.message || 'تعذر تسجيل المؤسسة', 'error');
+                  pushToast(err?.message || (isEn ? 'Unable to register organization' : 'تعذر تسجيل المؤسسة'), 'error');
                 } finally {
                   setBusy(false);
                 }
               }}
               className="grid gap-3 sm:grid-cols-5 items-end"
             >
-              <Field label="اسم المؤسسة"><input className={inputClassName} required value={orgForm.nameAr} onChange={(e) => setOrgForm({ ...orgForm, nameAr: e.target.value })} /></Field>
-              <Field label="النوع">
+              <Field label={isEn ? 'Organization Name' : 'اسم المؤسسة'}><input className={inputClassName} required value={orgForm.nameAr} onChange={(e) => setOrgForm({ ...orgForm, nameAr: e.target.value })} /></Field>
+              <Field label={isEn ? 'Type' : 'النوع'}>
                 <select className={inputClassName} value={orgForm.type} onChange={(e) => setOrgForm({ ...orgForm, type: e.target.value })}>
-                  <option value="COMPANY">شركة</option>
-                  <option value="UNIVERSITY">جامعة / جهة أكاديمية</option>
+                  <option value="COMPANY">{isEn ? 'Company' : 'شركة'}</option>
+                  <option value="UNIVERSITY">{isEn ? 'University / Academic Institution' : 'جامعة / جهة أكاديمية'}</option>
                 </select>
               </Field>
-              <Field label="مسؤول التواصل"><input className={inputClassName} required value={orgForm.contactNameAr} onChange={(e) => setOrgForm({ ...orgForm, contactNameAr: e.target.value })} /></Field>
-              <Field label="الهاتف"><input dir="ltr" className={inputClassName} required value={orgForm.contactPhone} onChange={(e) => setOrgForm({ ...orgForm, contactPhone: e.target.value })} /></Field>
-              <Button type="submit" variant="primary" disabled={busy}>إضافة مؤسسة</Button>
+              <Field label={isEn ? 'Contact Person' : 'مسؤول التواصل'}><input className={inputClassName} required value={orgForm.contactNameAr} onChange={(e) => setOrgForm({ ...orgForm, contactNameAr: e.target.value })} /></Field>
+              <Field label={isEn ? 'Phone' : 'الهاتف'}><input dir="ltr" className={inputClassName} required value={orgForm.contactPhone} onChange={(e) => setOrgForm({ ...orgForm, contactPhone: e.target.value })} /></Field>
+              <Button type="submit" variant="primary" disabled={busy}>{isEn ? 'Add Organization' : 'إضافة مؤسسة'}</Button>
             </form>
           )}
           <div className="grid gap-3 md:grid-cols-2">
@@ -1171,9 +1448,15 @@ export function AdminEnterpriseSuitePanel({
               <div key={o.id} className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4 text-xs space-y-1">
                 <div className="flex justify-between">
                   <p className="font-extrabold text-[#EEF0FF]">{o.nameAr}</p>
-                  <Badge tone="info">{o.type}</Badge>
+                  <Badge tone="info">
+                    {isEn ? (o.type === 'COMPANY' ? 'Company' : o.type === 'UNIVERSITY' ? 'University' : o.type) : o.type}
+                  </Badge>
                 </div>
-                <p className="text-[#A9B1E0]">المقاعد: {o._count?.members ?? 0} / {o.seatCapacity} | العقود: {o._count?.contracts ?? 0} | الدفعات: {o._count?.cohorts ?? 0}</p>
+                <p className="text-[#A9B1E0]">
+                  {isEn
+                    ? `Seats: ${formatNumber(o._count?.members ?? 0)} / ${formatNumber(o.seatCapacity)} | Contracts: ${formatNumber(o._count?.contracts ?? 0)} | Cohorts: ${formatNumber(o._count?.cohorts ?? 0)}`
+                    : `المقاعد: ${o._count?.members ?? 0} / ${o.seatCapacity} | العقود: ${o._count?.contracts ?? 0} | الدفعات: ${o._count?.cohorts ?? 0}`}
+                </p>
               </div>
             ))}
           </div>
@@ -1183,44 +1466,58 @@ export function AdminEnterpriseSuitePanel({
       {/* 6. ADVANCED LMS */}
       {section === 'lms' && (
         <div className="space-y-6">
-          <AlertBanner tone="info" title="ملاحظة نطاق التكاملات (القسم 15)">
-            روابط الاجتماعات المباشرة تُدخل يدوياً في الجلسات (تكاملات Zoom API و Google Meet API خارج نطاق هذا الإصدار).
+          <AlertBanner tone="info" title={isEn ? 'Integration Scope Note (Section 15)' : 'ملاحظة نطاق التكاملات (القسم 15)'}>
+            {isEn
+              ? 'Live meeting links are entered manually per session (Zoom API and Google Meet API integrations are outside the scope of this release).'
+              : 'روابط الاجتماعات المباشرة تُدخل يدوياً في الجلسات (تكاملات Zoom API و Google Meet API خارج نطاق هذا الإصدار).'}
           </AlertBanner>
           <Card className="p-5 space-y-4">
-            <h3 className="text-base font-extrabold text-[#EEF0FF]">جدولة الجلسات التدريبية (أونلاين / حضوري / هجين) ({sessions.length})</h3>
+            <h3 className="text-base font-extrabold text-[#EEF0FF]">
+              {isEn
+                ? `Schedule Training Sessions (Online / In-Person / Hybrid) (${formatNumber(sessions.length)})`
+                : `جدولة الجلسات التدريبية (أونلاين / حضوري / هجين) (${sessions.length})`}
+            </h3>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
                 setBusy(true);
                 try {
                   await apiFetch('/lms/sessions', { method: 'POST', body: JSON.stringify(sessionForm) });
-                  pushToast('تمت جدولة الجلسة التدريبية', 'success');
+                  pushToast(isEn ? 'Training session scheduled' : 'تمت جدولة الجلسة التدريبية', 'success');
                   await loadSection('lms');
                 } catch (err: any) {
-                  pushToast(err?.message || 'تعذر جدولة الجلسة', 'error');
+                  pushToast(err?.message || (isEn ? 'Unable to schedule session' : 'تعذر جدولة الجلسة'), 'error');
                 } finally {
                   setBusy(false);
                 }
               }}
               className="grid gap-3 sm:grid-cols-5 items-end"
             >
-              <Field label="الكورس">
+              <Field label={isEn ? 'Course' : 'الكورس'}>
                 <select className={inputClassName} required value={sessionForm.courseId} onChange={(e) => setSessionForm({ ...sessionForm, courseId: e.target.value })}>
-                  <option value="">اختر الكورس...</option>
-                  {courses.map((c: any) => <option key={c.id} value={c.id}>{c.titleAr || c.publishedVersion?.titleAr || c.slug}</option>)}
+                  <option value="">{isEn ? 'Select course...' : 'اختر الكورس...'}</option>
+                  {courses.map((c: any) => (
+                    <option key={c.id} value={c.id}>
+                      {isEn
+                        ? c.titleEn || c.publishedVersion?.titleEn || c.titleAr || c.publishedVersion?.titleAr || c.slug
+                        : c.titleAr || c.publishedVersion?.titleAr || c.slug}
+                    </option>
+                  ))}
                 </select>
               </Field>
-              <Field label="عنوان الجلسة"><input className={inputClassName} required value={sessionForm.titleAr} onChange={(e) => setSessionForm({ ...sessionForm, titleAr: e.target.value })} /></Field>
-              <Field label="البداية"><input type="datetime-local" className={inputClassName} required value={sessionForm.startsAt} onChange={(e) => setSessionForm({ ...sessionForm, startsAt: e.target.value })} /></Field>
-              <Field label="النهاية"><input type="datetime-local" className={inputClassName} required value={sessionForm.endsAt} onChange={(e) => setSessionForm({ ...sessionForm, endsAt: e.target.value })} /></Field>
-              <Button type="submit" variant="primary" disabled={busy}>جدولة الجلسة</Button>
+              <Field label={isEn ? 'Session Title' : 'عنوان الجلسة'}><input className={inputClassName} required value={sessionForm.titleAr} onChange={(e) => setSessionForm({ ...sessionForm, titleAr: e.target.value })} /></Field>
+              <Field label={isEn ? 'Starts At' : 'البداية'}><input type="datetime-local" className={inputClassName} required value={sessionForm.startsAt} onChange={(e) => setSessionForm({ ...sessionForm, startsAt: e.target.value })} /></Field>
+              <Field label={isEn ? 'Ends At' : 'النهاية'}><input type="datetime-local" className={inputClassName} required value={sessionForm.endsAt} onChange={(e) => setSessionForm({ ...sessionForm, endsAt: e.target.value })} /></Field>
+              <Button type="submit" variant="primary" disabled={busy}>{isEn ? 'Schedule Session' : 'جدولة الجلسة'}</Button>
             </form>
             <div className="space-y-2">
               {sessions.slice(0, 10).map((s) => (
                 <div key={s.id} className="flex flex-wrap justify-between items-center gap-2 rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-xs">
                   <div>
                     <p className="font-bold text-[#EEF0FF]">{s.titleAr}</p>
-                    <p className="text-[#A9B1E0] tabular-nums">{formatDateTime(s.startsAt)} — {s.venueAr || s.manualMeetingUrl || 'أونلاين'}</p>
+                    <p className="text-[#A9B1E0] tabular-nums">
+                      {formatDateTime(s.startsAt)} — {s.venueAr || s.manualMeetingUrl || (isEn ? 'Online' : 'أونلاين')}
+                    </p>
                   </div>
                   <Badge tone="info">{s.sessionType}</Badge>
                 </div>
@@ -1229,35 +1526,39 @@ export function AdminEnterpriseSuitePanel({
           </Card>
 
           <Card className="p-5 space-y-4">
-            <h3 className="text-base font-extrabold text-[#EEF0FF]">بنك الأسئلة ({questionBank?.items?.length ?? 0}) والواجبات والمشاريع ({assignments.length})</h3>
+            <h3 className="text-base font-extrabold text-[#EEF0FF]">
+              {isEn
+                ? `Question Bank (${formatNumber(questionBank?.items?.length ?? 0)}) & Assignments (${formatNumber(assignments.length)})`
+                : `بنك الأسئلة (${questionBank?.items?.length ?? 0}) والواجبات والمشاريع (${assignments.length})`}
+            </h3>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
                 setBusy(true);
                 try {
                   await apiFetch('/lms/question-bank/items', { method: 'POST', body: JSON.stringify(qbForm) });
-                  pushToast('تمت إضافة السؤال إلى بنك الأسئلة', 'success');
+                  pushToast(isEn ? 'Question added to question bank' : 'تمت إضافة السؤال إلى بنك الأسئلة', 'success');
                   setQbForm({ ...qbForm, promptAr: '' });
                   await loadSection('lms');
                 } catch (err: any) {
-                  pushToast(err?.message || 'تعذر إضافة السؤال', 'error');
+                  pushToast(err?.message || (isEn ? 'Unable to add question' : 'تعذر إضافة السؤال'), 'error');
                 } finally {
                   setBusy(false);
                 }
               }}
               className="grid gap-3 sm:grid-cols-4 items-end"
             >
-              <Field label="النوع">
+              <Field label={isEn ? 'Type' : 'النوع'}>
                 <select className={inputClassName} value={qbForm.questionType} onChange={(e) => setQbForm({ ...qbForm, questionType: e.target.value })}>
-                  <option value="MCQ">اختيار من متعدد</option>
-                  <option value="TRUE_FALSE">صح / خطأ</option>
-                  <option value="WRITTEN">سؤال مقالي (تصحيح يدوي)</option>
+                  <option value="MCQ">{isEn ? 'Multiple Choice (MCQ)' : 'اختيار من متعدد'}</option>
+                  <option value="TRUE_FALSE">{isEn ? 'True / False' : 'صح / خطأ'}</option>
+                  <option value="WRITTEN">{isEn ? 'Written (Manual Grading)' : 'سؤال مقالي (تصحيح يدوي)'}</option>
                 </select>
               </Field>
               <div className="sm:col-span-2">
-                <Field label="نص السؤال"><input className={inputClassName} required value={qbForm.promptAr} onChange={(e) => setQbForm({ ...qbForm, promptAr: e.target.value })} /></Field>
+                <Field label={isEn ? 'Question Prompt' : 'نص السؤال'}><input className={inputClassName} required value={qbForm.promptAr} onChange={(e) => setQbForm({ ...qbForm, promptAr: e.target.value })} /></Field>
               </div>
-              <Button type="submit" variant="primary" disabled={busy}>إضافة للبنك</Button>
+              <Button type="submit" variant="primary" disabled={busy}>{isEn ? 'Add to Bank' : 'إضافة للبنك'}</Button>
             </form>
           </Card>
         </div>
@@ -1268,30 +1569,30 @@ export function AdminEnterpriseSuitePanel({
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <BentoKpiCard
-              value={String(ticketKpis.open)}
-              label="تذاكر مفتوحة بانتظار الرد"
-              delta={`إجمالي التذاكر: ${tickets.length}`}
+              value={formatNumber(ticketKpis.open)}
+              label={isEn ? 'Open Tickets Awaiting Reply' : 'تذاكر مفتوحة بانتظار الرد'}
+              delta={isEn ? `Total tickets: ${formatNumber(tickets.length)}` : `إجمالي التذاكر: ${tickets.length}`}
               deltaTone={ticketKpis.open > 0 ? 'warning' : 'success'}
               icon={<LifeBuoy className="h-5 w-5" />}
             />
             <BentoKpiCard
-              value={String(ticketKpis.active)}
-              label="قيد المعالجة والمتابعة"
-              delta="تذاكر نشطة مع الفريق"
+              value={formatNumber(ticketKpis.active)}
+              label={isEn ? 'In Progress & Follow-up' : 'قيد المعالجة والمتابعة'}
+              delta={isEn ? 'Active tickets with team' : 'تذاكر نشطة مع الفريق'}
               deltaTone="info"
               icon={<MessageSquare className="h-5 w-5" />}
             />
             <BentoKpiCard
-              value={String(ticketKpis.closed)}
-              label="تذاكر محلولة ومغلقة"
-              delta="مكتملة بنجاح"
+              value={formatNumber(ticketKpis.closed)}
+              label={isEn ? 'Resolved & Closed Tickets' : 'تذاكر محلولة ومغلقة'}
+              delta={isEn ? 'Completed successfully' : 'مكتملة بنجاح'}
               deltaTone="success"
               icon={<CheckCircle2 className="h-5 w-5" />}
             />
             <BentoKpiCard
-              value={`${ticketKpis.avgCsat} / 5`}
-              label="متوسط رضا العملاء (CSAT)"
-              delta="تقييمات المتدربين"
+              value={`${ticketKpis.avgCsat === '—' ? '—' : formatNumber(ticketKpis.avgCsat)} / ${formatNumber(5)}`}
+              label={isEn ? 'Average Customer Satisfaction (CSAT)' : 'متوسط رضا العملاء (CSAT)'}
+              delta={isEn ? 'Trainee ratings' : 'تقييمات المتدربين'}
               deltaTone="info"
               icon={<ShieldCheck className="h-5 w-5" />}
             />
@@ -1300,13 +1601,19 @@ export function AdminEnterpriseSuitePanel({
           <Card className="p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-base font-extrabold text-[#EEF0FF]">مكتب تذاكر الدعم الفني وخدمة العملاء ({filteredTickets.length})</h3>
+                <h3 className="text-base font-extrabold text-[#EEF0FF]">
+                  {isEn
+                    ? `Customer Support & Tickets Desk (${formatNumber(filteredTickets.length)})`
+                    : `مكتب تذاكر الدعم الفني وخدمة العملاء (${filteredTickets.length})`}
+                </h3>
                 <p className="text-xs text-[#A9B1E0]">
-                  يمكنك استعراض جميع التذاكر، إرسال رد عام للعميل أو ملاحظة داخلية للفريق، وتغيير حالة التذكرة أو إغلاقها بعد الحل.
+                  {isEn
+                    ? 'Review all tickets, send public replies or internal team notes, and update or close resolved tickets.'
+                    : 'يمكنك استعراض جميع التذاكر، إرسال رد عام للعميل أو ملاحظة داخلية للفريق، وتغيير حالة التذكرة أو إغلاقها بعد الحل.'}
                 </p>
               </div>
               <Button size="sm" variant="outline" onClick={() => void loadSection('support')}>
-                <RefreshCw className="h-3.5 w-3.5" /> تحديث التذاكر
+                <RefreshCw className="h-3.5 w-3.5" /> {isEn ? 'Refresh Tickets' : 'تحديث التذاكر'}
               </Button>
             </div>
 
@@ -1315,49 +1622,56 @@ export function AdminEnterpriseSuitePanel({
                 <Search className="h-4 w-4 text-[#A9B1E0] absolute top-3.5 start-3 pointer-events-none" />
                 <input
                   type="search"
-                  aria-label="بحث في تذاكر الدعم"
-                  placeholder="ابحث برقم التذكرة أو اسم العميل أو الموضوع..."
+                  aria-label={isEn ? 'Search support tickets' : 'بحث في تذاكر الدعم'}
+                  placeholder={isEn ? 'Search by ticket #, customer name, or subject...' : 'ابحث برقم التذكرة أو اسم العميل أو الموضوع...'}
                   value={ticketSearch}
                   onChange={(e) => setTicketSearch(e.target.value)}
                   className={`${inputClassName} ps-9`}
                 />
               </div>
               <select
-                aria-label="تصفية التذاكر حسب الحالة"
+                aria-label={isEn ? 'Filter tickets by status' : 'تصفية التذاكر حسب الحالة'}
                 className={inputClassName}
                 value={ticketStatusFilter}
                 onChange={(e) => setTicketStatusFilter(e.target.value)}
               >
-                <option value="ALL">جميع الحالات ({tickets.length})</option>
-                <option value="OPEN">مفتوحة (OPEN)</option>
-                <option value="IN_PROGRESS">قيد المعالجة (IN_PROGRESS)</option>
-                <option value="WAITING_USER">بانتظار العميل (WAITING_USER)</option>
-                <option value="RESOLVED">تم الحل (RESOLVED)</option>
-                <option value="CLOSED">مغلقة نهائياً (CLOSED)</option>
+                <option value="ALL">
+                  {isEn ? `All Statuses (${formatNumber(tickets.length)})` : `جميع الحالات (${tickets.length})`}
+                </option>
+                <option value="OPEN">{isEn ? 'Open (OPEN)' : 'مفتوحة (OPEN)'}</option>
+                <option value="IN_PROGRESS">{isEn ? 'In Progress (IN_PROGRESS)' : 'قيد المعالجة (IN_PROGRESS)'}</option>
+                <option value="WAITING_USER">{isEn ? 'Waiting on Customer (WAITING_USER)' : 'بانتظار العميل (WAITING_USER)'}</option>
+                <option value="RESOLVED">{isEn ? 'Resolved (RESOLVED)' : 'تم الحل (RESOLVED)'}</option>
+                <option value="CLOSED">{isEn ? 'Closed (CLOSED)' : 'مغلقة نهائياً (CLOSED)'}</option>
               </select>
               <select
-                aria-label="تصفية التذاكر حسب الأولوية"
+                aria-label={isEn ? 'Filter tickets by priority' : 'تصفية التذاكر حسب الأولوية'}
                 className={inputClassName}
                 value={ticketPriorityFilter}
                 onChange={(e) => setTicketPriorityFilter(e.target.value)}
               >
-                <option value="ALL">جميع الأولويات</option>
-                <option value="URGENT">عاجلة (URGENT)</option>
-                <option value="HIGH">مرتفعة (HIGH)</option>
-                <option value="MEDIUM">متوسطة (MEDIUM)</option>
-                <option value="LOW">عادية (LOW)</option>
+                <option value="ALL">{isEn ? 'All Priorities' : 'جميع الأولويات'}</option>
+                <option value="URGENT">{isEn ? 'Urgent (URGENT)' : 'عاجلة (URGENT)'}</option>
+                <option value="HIGH">{isEn ? 'High (HIGH)' : 'مرتفعة (HIGH)'}</option>
+                <option value="MEDIUM">{isEn ? 'Medium (MEDIUM)' : 'متوسطة (MEDIUM)'}</option>
+                <option value="LOW">{isEn ? 'Low (LOW)' : 'عادية (LOW)'}</option>
               </select>
             </div>
 
             {filteredTickets.length === 0 ? (
-              <AlertBanner tone="info" title="لا توجد تذاكر مطابقة للتصفية الحالية">
-                ستظهر هنا أي تذاكر جديدة يفتحها المتدربون أو العملاء فور إرسالها.
+              <AlertBanner
+                tone="info"
+                title={isEn ? 'No tickets match the current filter' : 'لا توجد تذاكر مطابقة للتصفية الحالية'}
+              >
+                {isEn
+                  ? 'New tickets opened by trainees or customers will appear here immediately.'
+                  : 'ستظهر هنا أي تذاكر جديدة يفتحها المتدربون أو العملاء فور إرسالها.'}
               </AlertBanner>
             ) : (
               <div className="space-y-4">
                 {filteredTickets.map((t) => {
-                  const stMeta = TICKET_STATUS_LABELS[t.status] || { label: t.status, tone: 'info' as const };
-                  const prMeta = TICKET_PRIORITY_LABELS[t.priority] || { label: t.priority, tone: 'neutral' as const };
+                  const stMeta = getTicketStatusMeta(t.status, isEn);
+                  const prMeta = getTicketPriorityMeta(t.priority, isEn);
                   const isClosed = t.status === 'RESOLVED' || t.status === 'CLOSED';
                   return (
                     <div key={t.id} className="rounded-2xl border border-[#22307A] bg-[#0B1440] p-4 space-y-3 text-sm">
@@ -1365,50 +1679,57 @@ export function AdminEnterpriseSuitePanel({
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span dir="ltr" className="text-xs font-mono font-bold text-[#8CA2FF]">{t.ticketNumber}</span>
-                            <Badge tone="neutral">{TICKET_CATEGORY_LABELS[t.category] || t.category}</Badge>
+                            <Badge tone="neutral">{getTicketCategoryLabel(t.category, isEn)}</Badge>
                             <Badge tone={prMeta.tone}>{prMeta.label}</Badge>
                             <Badge tone={stMeta.tone}>{stMeta.label}</Badge>
                           </div>
                           <h4 className="font-extrabold text-[#EEF0FF] text-base">{t.subjectAr}</h4>
                           <p className="text-xs text-[#A9B1E0]">
-                            العميل: <span className="text-[#EEF0FF] font-bold">{t.user?.fullName || 'عميل'}</span>
+                            {isEn ? 'Customer:' : 'العميل:'}{' '}
+                            <span className="text-[#EEF0FF] font-bold">
+                              {t.user?.fullName || (isEn ? 'Customer' : 'عميل')}
+                            </span>
                             {t.user?.phoneE164 && <span dir="ltr" className="mx-2 font-mono">{t.user.phoneE164}</span>}
                             <span className="tabular-nums">• {formatDateTime(t.createdAt)}</span>
-                            {t.satisfactionRating && <span className="ms-2 text-amber-300 font-bold">★ تقييم {t.satisfactionRating}/5</span>}
+                            {t.satisfactionRating && (
+                              <span className="ms-2 text-amber-300 font-bold">
+                                ★ {isEn ? 'Rating' : 'تقييم'} {formatNumber(t.satisfactionRating)}/{formatNumber(5)}
+                              </span>
+                            )}
                           </p>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
                           <select
-                            aria-label={`تغيير حالة التذكرة ${t.ticketNumber}`}
+                            aria-label={isEn ? `Change status for ticket ${t.ticketNumber}` : `تغيير حالة التذكرة ${t.ticketNumber}`}
                             className="min-h-[38px] rounded-xl border border-[#22307A] bg-[#0F1A4A] px-2.5 text-xs font-bold text-[#EEF0FF]"
                             value={t.status}
                             disabled={busy}
                             onChange={(e) => void handleUpdateTicketStatus(t.id, e.target.value)}
                           >
-                            <option value="OPEN">مفتوحة</option>
-                            <option value="IN_PROGRESS">قيد المعالجة</option>
-                            <option value="WAITING_USER">بانتظار العميل</option>
-                            <option value="RESOLVED">تم الحل</option>
-                            <option value="CLOSED">مغلقة نهائياً</option>
+                            <option value="OPEN">{isEn ? 'Open' : 'مفتوحة'}</option>
+                            <option value="IN_PROGRESS">{isEn ? 'In Progress' : 'قيد المعالجة'}</option>
+                            <option value="WAITING_USER">{isEn ? 'Waiting on Customer' : 'بانتظار العميل'}</option>
+                            <option value="RESOLVED">{isEn ? 'Resolved' : 'تم الحل'}</option>
+                            <option value="CLOSED">{isEn ? 'Closed' : 'مغلقة نهائياً'}</option>
                           </select>
                           {!isClosed ? (
                             <>
                               {t.status === 'OPEN' && (
                                 <Button size="sm" variant="outline" disabled={busy} onClick={() => void handleUpdateTicketStatus(t.id, 'IN_PROGRESS')}>
-                                  بدء المعالجة
+                                  {isEn ? 'Start Progress' : 'بدء المعالجة'}
                                 </Button>
                               )}
                               <Button size="sm" variant="success" disabled={busy} onClick={() => void handleUpdateTicketStatus(t.id, 'RESOLVED')}>
-                                <CheckCircle2 className="h-3.5 w-3.5" /> حل التذكرة
+                                <CheckCircle2 className="h-3.5 w-3.5" /> {isEn ? 'Resolve Ticket' : 'حل التذكرة'}
                               </Button>
                               <Button size="sm" variant="outline" disabled={busy} onClick={() => void handleUpdateTicketStatus(t.id, 'CLOSED')}>
-                                إغلاق التذكرة
+                                {isEn ? 'Close Ticket' : 'إغلاق التذكرة'}
                               </Button>
                             </>
                           ) : (
                             <Button size="sm" variant="outline" disabled={busy} onClick={() => void handleUpdateTicketStatus(t.id, 'OPEN')}>
-                              إعادة فتح
+                              {isEn ? 'Reopen' : 'إعادة فتح'}
                             </Button>
                           )}
                         </div>
@@ -1420,7 +1741,11 @@ export function AdminEnterpriseSuitePanel({
 
                       {(t.replies || []).length > 0 && (
                         <div className="space-y-2 border-t border-[#22307A] pt-3">
-                          <p className="text-[11px] font-bold text-[#A9B1E0]">سجل المحادثة والردود ({t.replies.length})</p>
+                          <p className="text-[11px] font-bold text-[#A9B1E0]">
+                            {isEn
+                              ? `Conversation & Replies Log (${formatNumber(t.replies.length)})`
+                              : `سجل المحادثة والردود (${t.replies.length})`}
+                          </p>
                           {t.replies.map((r: any) => (
                             <div
                               key={r.id}
@@ -1432,11 +1757,17 @@ export function AdminEnterpriseSuitePanel({
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                                 <div className="flex items-center gap-2">
-                                  <span className="font-bold text-[#EEF0FF]">{r.author?.fullName || 'عضو الفريق'}</span>
+                                  <span className="font-bold text-[#EEF0FF]">
+                                    {r.author?.fullName || (isEn ? 'Team Member' : 'عضو الفريق')}
+                                  </span>
                                   {r.isInternalNote ? (
-                                    <Badge tone="warning">ملاحظة داخلية للفريق</Badge>
+                                    <Badge tone="warning">
+                                      {isEn ? 'Internal Team Note' : 'ملاحظة داخلية للفريق'}
+                                    </Badge>
                                   ) : (
-                                    <Badge tone="info">رد للعميل</Badge>
+                                    <Badge tone="info">
+                                      {isEn ? 'Customer Reply' : 'رد للعميل'}
+                                    </Badge>
                                   )}
                                 </div>
                                 <span className="text-[#A9B1E0] tabular-nums">{formatDateTime(r.createdAt)}</span>
@@ -1451,7 +1782,15 @@ export function AdminEnterpriseSuitePanel({
                         <div className="flex flex-wrap gap-2">
                           <input
                             className={`${inputClassName} flex-1 min-w-[240px]`}
-                            placeholder={ticketInternalNote[t.id] ? 'اكتب ملاحظة داخلية لفريق العمل فقط...' : 'اكتب ردك الرسمي للعميل...'}
+                            placeholder={
+                              ticketInternalNote[t.id]
+                                ? isEn
+                                  ? 'Write an internal note for the team only...'
+                                  : 'اكتب ملاحظة داخلية لفريق العمل فقط...'
+                                : isEn
+                                  ? 'Write your official reply to the customer...'
+                                  : 'اكتب ردك الرسمي للعميل...'
+                            }
                             value={ticketReply[t.id] || ''}
                             onChange={(e) => setTicketReply((p) => ({ ...p, [t.id]: e.target.value }))}
                           />
@@ -1462,7 +1801,13 @@ export function AdminEnterpriseSuitePanel({
                             onClick={() => void handleReplyTicket(t.id)}
                           >
                             <Send className="h-3.5 w-3.5" />
-                            {ticketInternalNote[t.id] ? 'حفظ ملاحظة داخلية' : 'إرسال الرد للعميل'}
+                            {ticketInternalNote[t.id]
+                              ? isEn
+                                ? 'Save Internal Note'
+                                : 'حفظ ملاحظة داخلية'
+                              : isEn
+                                ? 'Send Reply to Customer'
+                                : 'إرسال الرد للعميل'}
                           </Button>
                         </div>
                         <label className="inline-flex items-center gap-2 text-xs text-[#A9B1E0] cursor-pointer select-none">
@@ -1472,7 +1817,9 @@ export function AdminEnterpriseSuitePanel({
                             onChange={(e) => setTicketInternalNote((p) => ({ ...p, [t.id]: e.target.checked }))}
                             className="rounded border-[#22307A] bg-[#0F1A4A]"
                           />
-                          ملاحظة داخلية للفريق فقط (لن تظهر للمتدرب)
+                          {isEn
+                            ? 'Internal note for team only (hidden from trainee)'
+                            : 'ملاحظة داخلية للفريق فقط (لن تظهر للمتدرب)'}
                         </label>
                       </div>
                     </div>
@@ -1488,18 +1835,70 @@ export function AdminEnterpriseSuitePanel({
       {section === 'analytics' && analytics && (
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <BentoKpiCard value={`${formatNumber(analytics.salesEgp.daily)} ج.م`} label="مبيعات اليوم" delta={`الشهر: ${formatNumber(analytics.salesEgp.monthly)} ج.م`} icon={<TrendingUp className="h-5 w-5" />} />
-            <BentoKpiCard value={`${formatNumber(analytics.salesEgp.annual)} ج.م`} label="المبيعات السنوية" delta={`${formatNumber(analytics.learningKpis.newUsersThisMonth)} مستخدم جديد هذا الشهر`} deltaTone="info" icon={<BarChart3 className="h-5 w-5" />} />
-            <BentoKpiCard value={`${formatNumber(analytics.learningKpis.lessonCompletionRatePercent)}%`} label="معدل إتمام الدروس" delta={`تسجيلات نشطة: ${formatNumber(analytics.learningKpis.activeEnrollments)}`} icon={<BookOpen className="h-5 w-5" />} />
-            <BentoKpiCard value={`${formatNumber(analytics.b2bKpis.utilizationPercent)}%`} label="استهلاك مقاعد B2B" delta={`CSAT الدعم: ${analytics.supportKpis.averageCsat ? formatNumber(analytics.supportKpis.averageCsat) : '—'} / 5`} deltaTone="warning" icon={<Building2 className="h-5 w-5" />} />
+            <BentoKpiCard
+              value={
+                isEn
+                  ? `${formatNumber(analytics.salesEgp.daily)} EGP`
+                  : `${formatNumber(analytics.salesEgp.daily)} ج.م`
+              }
+              label={isEn ? "Today's Sales" : 'مبيعات اليوم'}
+              delta={
+                isEn
+                  ? `Month: ${formatNumber(analytics.salesEgp.monthly)} EGP`
+                  : `الشهر: ${formatNumber(analytics.salesEgp.monthly)} ج.م`
+              }
+              icon={<TrendingUp className="h-5 w-5" />}
+            />
+            <BentoKpiCard
+              value={
+                isEn
+                  ? `${formatNumber(analytics.salesEgp.annual)} EGP`
+                  : `${formatNumber(analytics.salesEgp.annual)} ج.م`
+              }
+              label={isEn ? 'Annual Sales' : 'المبيعات السنوية'}
+              delta={
+                isEn
+                  ? `${formatNumber(analytics.learningKpis.newUsersThisMonth)} new users this month`
+                  : `${formatNumber(analytics.learningKpis.newUsersThisMonth)} مستخدم جديد هذا الشهر`
+              }
+              deltaTone="info"
+              icon={<BarChart3 className="h-5 w-5" />}
+            />
+            <BentoKpiCard
+              value={`${formatNumber(analytics.learningKpis.lessonCompletionRatePercent)}%`}
+              label={isEn ? 'Lesson Completion Rate' : 'معدل إتمام الدروس'}
+              delta={
+                isEn
+                  ? `Active enrollments: ${formatNumber(analytics.learningKpis.activeEnrollments)}`
+                  : `تسجيلات نشطة: ${formatNumber(analytics.learningKpis.activeEnrollments)}`
+              }
+              icon={<BookOpen className="h-5 w-5" />}
+            />
+            <BentoKpiCard
+              value={`${formatNumber(analytics.b2bKpis.utilizationPercent)}%`}
+              label={isEn ? 'B2B Seat Utilization' : 'استهلاك مقاعد B2B'}
+              delta={
+                isEn
+                  ? `Support CSAT: ${analytics.supportKpis.averageCsat ? formatNumber(analytics.supportKpis.averageCsat) : '—'} / 5`
+                  : `CSAT الدعم: ${analytics.supportKpis.averageCsat ? formatNumber(analytics.supportKpis.averageCsat) : '—'} / 5`
+              }
+              deltaTone="warning"
+              icon={<Building2 className="h-5 w-5" />}
+            />
           </div>
 
           <Card className="p-5 space-y-3">
-            <h3 className="text-base font-semibold text-[#EEF0FF]">أفضل البائعين أداءً</h3>
+            <h3 className="text-base font-semibold text-[#EEF0FF]">
+              {isEn ? 'Top Performing Sellers' : 'أفضل البائعين أداءً'}
+            </h3>
             {(analytics.topSellers || []).map((s: any) => (
               <div key={s.id} className="flex justify-between items-center rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-sm">
                 <span className="font-bold text-[#EEF0FF]">{s.fullName}</span>
-                <span className="text-xs tabular-nums text-[#8CA2FF]">{formatNumber(s.ordersCount)} طلبات — صافي عمولات {formatNumber(s.totalNetCommissionsEgp)} ج.م</span>
+                <span className="text-xs tabular-nums text-[#8CA2FF]">
+                  {isEn
+                    ? `${formatNumber(s.ordersCount)} orders — Net commissions ${formatNumber(s.totalNetCommissionsEgp)} EGP`
+                    : `${formatNumber(s.ordersCount)} طلبات — صافي عمولات ${formatNumber(s.totalNetCommissionsEgp)} ج.م`}
+                </span>
               </div>
             ))}
           </Card>
@@ -1511,12 +1910,20 @@ export function AdminEnterpriseSuitePanel({
         <Card className="p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-extrabold text-[#EEF0FF]">سجل التدقيق المالي والإداري ({auditLogs.length})</h3>
-              <p className="text-xs text-[#A9B1E0]">سجل غير قابل للتعديل لكافة عمليات الاعتماد والتسويات والاسترداد وتغيير الصلاحيات.</p>
+              <h3 className="text-base font-extrabold text-[#EEF0FF]">
+                {isEn
+                  ? `Financial & Admin Audit Log (${formatNumber(auditLogs.length)})`
+                  : `سجل التدقيق المالي والإداري (${auditLogs.length})`}
+              </h3>
+              <p className="text-xs text-[#A9B1E0]">
+                {isEn
+                  ? 'Immutable log of all approvals, settlements, refunds, and permission changes.'
+                  : 'سجل غير قابل للتعديل لكافة عمليات الاعتماد والتسويات والاسترداد وتغيير الصلاحيات.'}
+              </p>
             </div>
             <input
               type="search"
-              placeholder="ابحث بالعملية أو اسم المنفذ..."
+              placeholder={isEn ? 'Search by action or actor name...' : 'ابحث بالعملية أو اسم المنفذ...'}
               value={auditQuery}
               onChange={(e) => setAuditQuery(e.target.value)}
               className={`${inputClassName} w-64`}
@@ -1533,7 +1940,7 @@ export function AdminEnterpriseSuitePanel({
                 <div key={log.id} className="flex flex-wrap justify-between items-center gap-2 rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-xs">
                   <div>
                     <span dir="ltr" className="font-mono font-bold text-[#8CA2FF]">{log.action}</span>
-                    <span className="mx-2 text-[#A9B1E0]">• {log.actor?.fullName || 'النظام'}</span>
+                    <span className="mx-2 text-[#A9B1E0]">• {log.actor?.fullName || (isEn ? 'System' : 'النظام')}</span>
                     {log.entityType && <span className="text-[#A9B1E0]">({log.entityType})</span>}
                   </div>
                   <span className="text-[#A9B1E0] tabular-nums">{formatDateTime(log.createdAt)}</span>

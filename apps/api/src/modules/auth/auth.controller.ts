@@ -89,7 +89,17 @@ export class AuthController {
     @Res() res: Response,
   ) {
     const origin = req.headers.origin || `${req.protocol}://${req.get('host')}`;
-    const { url } = await this.authService.startGoogleOAuthRedirect(origin, nextPath || '/student');
+    const { url, stateCookieToken } = await this.authService.startGoogleOAuthRedirect(
+      origin,
+      nextPath || '/student',
+    );
+    res.cookie('bosla_oauth_state', stateCookieToken, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: isRequestHttps(req),
+      maxAge: 10 * 60 * 1000,
+      path: '/',
+    });
     return res.redirect(url);
   }
 
@@ -104,6 +114,13 @@ export class AuthController {
     @Res() res: Response,
   ) {
     const webOrigin = (process.env.WEB_PUBLIC_URL || process.env.APP_URL || '').replace(/\/$/, '');
+    const stateCookieToken = req.cookies?.['bosla_oauth_state'] as string | undefined;
+    res.clearCookie('bosla_oauth_state', {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: isRequestHttps(req),
+      path: '/',
+    });
     if (oauthError) {
       return res.redirect(`${webOrigin}/login?googleError=${encodeURIComponent(oauthError)}`);
     }
@@ -112,6 +129,7 @@ export class AuthController {
       const result = await this.authService.handleGoogleOAuthCallback({
         code,
         state,
+        stateCookieToken,
         requestOrigin: origin,
         ip: req.ip,
         ua: req.headers['user-agent'],
@@ -401,12 +419,33 @@ export class AuthController {
 
   @Patch('profile')
   @UseGuards(SessionAuthGuard, CsrfGuard)
-  @ApiOperation({ summary: 'Update profile details (fullName, optional email, headline, bio)' })
+  @ApiOperation({ summary: 'Update profile details (fullName, optional email, bilingual headline/bio)' })
   updateProfile(
     @CurrentUser() user: AuthenticatedContextUser,
-    @Body() body: { fullName?: string; email?: string | null; headlineAr?: string | null; bioAr?: string | null },
+    @Body()
+    body: {
+      fullName?: string;
+      email?: string | null;
+      headlineAr?: string | null;
+      headlineEn?: string | null;
+      bioAr?: string | null;
+      bioEn?: string | null;
+      preferredLocale?: 'ar' | 'en';
+      preferredTheme?: 'light' | 'dark';
+    },
   ) {
     return this.authService.updateProfile(user.id, body);
+  }
+
+  @Patch('preferences')
+  @UseGuards(SessionAuthGuard, CsrfGuard)
+  @AllowPendingEnrollment()
+  @ApiOperation({ summary: 'Persist authenticated user language (ar | en) and UI theme (light | dark)' })
+  updatePreferences(
+    @CurrentUser() user: AuthenticatedContextUser,
+    @Body() body: unknown,
+  ) {
+    return this.authService.updatePreferences(user.id, body);
   }
 
   // ============================================================

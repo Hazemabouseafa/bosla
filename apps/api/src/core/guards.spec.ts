@@ -1,6 +1,7 @@
 import { ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { describe, expect, it } from 'vitest';
+import { assertProductionSecurityEnv } from '@bosla/config';
 import {
   ALLOW_PENDING_ENROLLMENT_KEY,
   ROLES_KEY,
@@ -72,6 +73,16 @@ describe('Core Auth, RBAC, and CSRF Guards', () => {
       ),
     ).toBe(true);
 
+    expect(() =>
+      guard.canActivate(
+        createHttpContext({
+          method: 'POST',
+          authUser: { csrfSecret: 'expected-csrf' },
+          headers: { 'x-csrf-token': 'expected-c' },
+        }),
+      ),
+    ).toThrow(ForbiddenException);
+
     const skipReflector = {
       getAllAndOverride: (key: string) => key === SKIP_CSRF_KEY,
     } as unknown as Reflector;
@@ -122,5 +133,42 @@ describe('Core Auth, RBAC, and CSRF Guards', () => {
     const req: Record<string, unknown> = { cookies: { [SESSION_COOKIE_NAME]: 'raw-cookie' } };
     await expect(pendingAllowedGuard.canActivate(createHttpContext(req))).resolves.toBe(true);
     expect((req.authUser as { id: string }).id).toBe('user-1');
+  });
+
+  it('rejects missing or placeholder secrets and insecure cookies when NODE_ENV=production', () => {
+    expect(() =>
+      assertProductionSecurityEnv({
+        NODE_ENV: 'production',
+        COOKIE_SECURE: 'false',
+        SESSION_SECRET: 'dev_only_replace_with_64_char_random_secret_for_production_use',
+        RECOVERY_CODE_PEPPER: 'short',
+        PLAYBACK_TOKEN_SECRET: 'dev_only_replace_with_64_char_random_secret_for_hls_playback',
+      }),
+    ).toThrow(/COOKIE_SECURE|SESSION_SECRET|RECOVERY_CODE_PEPPER|PLAYBACK_TOKEN_SECRET/);
+
+    expect(() =>
+      assertProductionSecurityEnv({
+        NODE_ENV: 'production',
+        COOKIE_SECURE: 'true',
+        ALLOW_TEST_GOOGLE_TOKENS: 'false',
+        SESSION_SECRET: 'a'.repeat(48),
+        RECOVERY_CODE_PEPPER: 'b'.repeat(48),
+        PLAYBACK_TOKEN_SECRET: 'c'.repeat(48),
+        PAYMOB_CONFIG_ENCRYPTION_KEY: 'd'.repeat(32),
+      }),
+    ).not.toThrow();
+
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevSecret = process.env.SESSION_SECRET;
+    process.env.NODE_ENV = 'production';
+    delete process.env.SESSION_SECRET;
+    try {
+      expect(() => hashSessionToken('raw-token')).toThrow(/SESSION_SECRET/);
+    } finally {
+      if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = prevNodeEnv;
+      if (prevSecret === undefined) delete process.env.SESSION_SECRET;
+      else process.env.SESSION_SECRET = prevSecret;
+    }
   });
 });

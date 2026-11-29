@@ -40,7 +40,9 @@ async function main() {
       email: 'elhosseiny@boslaagri.com',
       fullName: 'د/ الحسيني داود',
       headlineAr: 'خبير إدارة مزارع الدواجن',
+      headlineEn: 'Poultry Farm Operations Expert',
       bioAr: 'أكثر من ١٥ عامًا من الخبرة العملية في إدارة وتطوير مشروعات ومزارع الدواجن الحديثة في مصر والشرق الأوسط.',
+      bioEn: 'Over 15 years of hands-on experience managing and scaling commercial poultry farms across Egypt and the Middle East.',
       avatarUrl: '/images/brand/instructor-1.webp',
     },
     {
@@ -48,7 +50,9 @@ async function main() {
       email: 'sayed.serag@boslaagri.com',
       fullName: 'د/ سيد سراج',
       headlineAr: 'استشاري تغذية الدواجن وصياغة العلائق',
+      headlineEn: 'Poultry Nutrition & Feed Formulation Consultant',
       bioAr: 'متخصص في تركيب العلائق الاقتصادية وتعظيم معامل التحويل الغذائي لمزارع التسمين والبياض.',
+      bioEn: 'Specialist in cost-effective diet formulation and optimizing FCR across broiler and layer flocks.',
       avatarUrl: '/images/brand/instructor-2.webp',
     },
     {
@@ -56,7 +60,9 @@ async function main() {
       email: 'atef.sherif@boslaagri.com',
       fullName: 'د/ عاطف شريف',
       headlineAr: 'خبير الأمان الحيوي ومكافحة الأوبئة',
+      headlineEn: 'Biosecurity & Epidemic Control Specialist',
       bioAr: 'خبير تطبيق أنظمة الأمان الحيوي الصارمة والوقاية الوبائية لحماية القطعان التجارية.',
+      bioEn: 'Expert in strict farm biosecurity auditing and disease prevention protocols.',
       avatarUrl: '/images/brand/instructor-3.webp',
     },
     {
@@ -64,7 +70,9 @@ async function main() {
       email: 'yassin.eldeeb@boslaagri.com',
       fullName: 'م/ محمد ياسين الديب',
       headlineAr: 'خبير التسويق البيطري وإدارة المبيعات',
+      headlineEn: 'Veterinary Marketing & Sales Director',
       bioAr: 'قيادي في شركات الأدوية والأعلاف البيطرية، متخصص في بناء فرق المبيعات والتسويق الميداني.',
+      bioEn: 'Agribusiness commercial leader specializing in veterinary sales force enablement and field marketing.',
       avatarUrl: '/images/brand/instructor-4.webp',
     },
     {
@@ -72,7 +80,9 @@ async function main() {
       email: 'mohy.nawara@boslaagri.com',
       fullName: 'د/ محي نوارة',
       headlineAr: 'استشاري أمراض الدواجن والتحصين',
+      headlineEn: 'Avian Pathology & Vaccination Consultant',
       bioAr: 'خبير التشخيص الحقلي وبرامج المناعة والتحصينات في قطعان الدواجن.',
+      bioEn: 'Specialist in field necropsy diagnostics and flock immunization programs.',
       avatarUrl: '/images/brand/instructor-5.webp',
     },
     {
@@ -80,7 +90,9 @@ async function main() {
       email: 'turki.saraqbi@boslaagri.com',
       fullName: 'د/ تركي سراقبي',
       headlineAr: 'خبير الإنتاج الداجني والتحكم البيئي',
+      headlineEn: 'Poultry Production & House Environment Expert',
       bioAr: 'متخصص في التهوية المغلقة والتحكم البيئي في عنابر التسمين والأمهات.',
+      bioEn: 'Expert in closed-house tunnel ventilation and environmental telemetry.',
       avatarUrl: '/images/brand/instructor-6.webp',
     },
     {
@@ -88,7 +100,9 @@ async function main() {
       email: 'ahmed.elsharaky@boslaagri.com',
       fullName: 'م/ أحمد الشراكي',
       headlineAr: 'مدير تشغيل ومشروعات زراعية',
+      headlineEn: 'Agribusiness Operations & Projects Manager',
       bioAr: 'متخصص في إدارة سلاسل الإمداد والتشغيل المالي لمزارع ومصانع الإنتاج الحيواني.',
+      bioEn: 'Focused on supply-chain coordination and P&L operations in livestock enterprises.',
       avatarUrl: '/images/brand/instructor-7.webp',
     },
     {
@@ -96,7 +110,9 @@ async function main() {
       email: 'ahmed.elshimy@boslaagri.com',
       fullName: 'د/ أحمد الشيمي',
       headlineAr: 'خبير الطب البيطري التطبيقي',
+      headlineEn: 'Applied Veterinary Practice Advisor',
       bioAr: 'مدرب متخصص في تأهيل طلاب وخريجي الطب البيطري لسوق العمل العملي.',
+      bioEn: 'Dedicated to mentoring veterinary undergraduates and fresh graduates for field careers.',
       avatarUrl: '/images/brand/instructor-8.webp',
     },
   ];
@@ -108,7 +124,9 @@ async function main() {
       update: {
         fullName: item.fullName,
         headlineAr: item.headlineAr,
+        headlineEn: item.headlineEn,
         bioAr: item.bioAr,
+        bioEn: item.bioEn,
         avatarUrl: item.avatarUrl,
       },
       create: {
@@ -146,7 +164,9 @@ async function main() {
     {
       slug: 'poultry',
       nameAr: 'الدواجن',
+      nameEn: 'Poultry Production',
       descriptionAr: 'كورسات إدارة مزارع الدواجن وتغذيتها والتحكم البيئي من الأساسيات إلى الاحتراف.',
+      descriptionEn: 'Applied courses on poultry farm management, nutrition, and house climate control.',
       thumbnailUrl: '/images/brand/track-poultry.webp',
       isAvailable: true,
       sortOrder: 1,
@@ -154,7 +174,9 @@ async function main() {
     {
       slug: 'veterinary',
       nameAr: 'الطب البيطري',
+      nameEn: 'Veterinary Medicine',
       descriptionAr: 'الأمان الحيوي وتشخيص الأمراض والرعاية البيطرية العملية للطلاب والخريجين.',
+      descriptionEn: 'Biosecurity, clinical diagnostics, and practical field care for students and vets.',
       thumbnailUrl: '/images/brand/track-vet.webp',
       isAvailable: true,
       sortOrder: 2,
@@ -162,7 +184,9 @@ async function main() {
     {
       slug: 'marketing-sales',
       nameAr: 'التسويق والمبيعات',
+      nameEn: 'Marketing & Sales',
       descriptionAr: 'تسويق المنتجات البيطرية واستراتيجيات المبيعات وبناء العلاقات في السوق المصري.',
+      descriptionEn: 'Veterinary product positioning, consultative sales, and territory leadership.',
       thumbnailUrl: '/images/brand/track-mkt.webp',
       isAvailable: true,
       sortOrder: 3,
@@ -170,7 +194,9 @@ async function main() {
     {
       slug: 'cattle',
       nameAr: 'إنتاج الماشية',
+      nameEn: 'Livestock & Dairy',
       descriptionAr: 'إدارة مزارع الألبان والتسمين ورعاية المجترات.',
+      descriptionEn: 'Dairy farm management, beef finishing, and ruminant herd care.',
       thumbnailUrl: '/images/brand/track-cattle.webp',
       isAvailable: false,
       sortOrder: 4,
@@ -178,7 +204,9 @@ async function main() {
     {
       slug: 'aquaculture',
       nameAr: 'الاستزراع السمكي',
+      nameEn: 'Aquaculture',
       descriptionAr: 'أنظمة الاستزراع السمكي وجودة المياه وصحة الأحياء المائية.',
+      descriptionEn: 'Fish farming systems, water quality management, and aquatic health.',
       thumbnailUrl: '/images/brand/track-fish.webp',
       isAvailable: false,
       sortOrder: 5,
@@ -186,7 +214,9 @@ async function main() {
     {
       slug: 'pets',
       nameAr: 'الحيوانات الأليفة',
+      nameEn: 'Companion Animals & Equine',
       descriptionAr: 'طب وجراحة ورعاية الحيوانات الأليفة والخيول.',
+      descriptionEn: 'Small animal medicine, surgery, and equine clinical care.',
       thumbnailUrl: '/images/brand/track-pets.webp',
       isAvailable: false,
       sortOrder: 6,
@@ -194,7 +224,9 @@ async function main() {
     {
       slug: 'laboratory',
       nameAr: 'التحاليل المخبرية',
+      nameEn: 'Laboratory Diagnostics',
       descriptionAr: 'التشخيص المخبري والميكروبيولوجيا وتحليل العينات البيطرية.',
+      descriptionEn: 'Microbiology, serology, and veterinary sample lab analysis.',
       thumbnailUrl: '/images/brand/track-lab.webp',
       isAvailable: false,
       sortOrder: 7,
@@ -202,7 +234,9 @@ async function main() {
     {
       slug: 'food-safety',
       nameAr: 'سلامة الغذاء والجودة',
+      nameEn: 'Food Safety & Quality',
       descriptionAr: 'HACCP وأيزو 22000 وتفتيش اللحوم والألبان ومنتجات الأصل الحيواني.',
+      descriptionEn: 'HACCP, ISO 22000, and inspection of meat, dairy, and animal-origin products.',
       thumbnailUrl: '/images/brand/track-food.webp',
       isAvailable: false,
       sortOrder: 8,
@@ -210,7 +244,9 @@ async function main() {
     {
       slug: 'ai-agritech',
       nameAr: 'الذكاء الاصطناعي',
+      nameEn: 'AI & AgriTech',
       descriptionAr: 'تطبيقات الذكاء الاصطناعي وتحليل البيانات في المزارع وشركات الأجريبيزنس.',
+      descriptionEn: 'Data analytics and applied AI workflows in modern farms and agribusinesses.',
       thumbnailUrl: '/images/brand/track-ai.webp',
       isAvailable: false,
       sortOrder: 9,
@@ -305,9 +341,13 @@ async function main() {
       difficulty: 'INTERMEDIATE' as const,
       featuredOrder: 1,
       titleAr: 'إدارة مزارع الدواجن الحديثة',
+      titleEn: 'Modern Poultry Farm Management',
       subtitleAr: 'من تجهيز العنبر حتى التسويق وحساب الربحية',
+      subtitleEn: 'From house preparation to harvest marketing and cycle profitability',
       descriptionAr:
         'مسار عملي شامل لإدارة مزارع التسمين والبياض في السوق المصري: تجهيز واستقبال الكتاكيت، إدارة التهوية والحرارة والرطوبة، متابعة الأوزان ومعدلات التحويل، وبناء تقارير التشغيل اليومية والمالية.',
+      descriptionEn:
+        'Comprehensive field curriculum covering broiler and layer farm operations: chick placement, minimum and tunnel ventilation, FCR/EPEF tracking, and cycle P&L reporting.',
       thumbnailUrl: '/images/brand/course-farm-management.webp',
       durationMinutes: 340,
       learningObjectives: [
@@ -363,9 +403,13 @@ async function main() {
       difficulty: 'ADVANCED' as const,
       featuredOrder: 2,
       titleAr: 'فن صياغة وتركيب العلائق للدواجن',
+      titleEn: 'Applied Poultry Feed Formulation',
       subtitleAr: 'صياغة العلائق المثلى لأعلى إنتاجية وأقل تكلفة تغذية',
+      subtitleEn: 'Precision least-cost diet formulation for maximum feed efficiency',
       descriptionAr:
         'تعلم الاحتياجات الغذائية حسب السلالة والعمر، تقييم جودة الخامات (الذرة، الصويا، الجلوتين، الإضافات)، واستخدام البرمجة الخطية لإنتاج علائق اقتصادية متوازنة.',
+      descriptionEn:
+        'Master breed-stage nutrient requirements, raw material quality evaluation, mycotoxin risk control, and linear diet formulation.',
       thumbnailUrl: '/images/brand/course-feed-formulation.webp',
       durationMinutes: 260,
       learningObjectives: [
@@ -401,9 +445,13 @@ async function main() {
       difficulty: 'BEGINNER' as const,
       featuredOrder: 3,
       titleAr: 'أساسيات الأمان الحيوي ومكافحة الأوبئة',
+      titleEn: 'Biosecurity Fundamentals & Epidemic Control',
       subtitleAr: 'كورس مجاني — بروتوكولات الأمان الحيوي لحماية القطعان',
+      subtitleEn: 'Free Foundation Course — Farm biosecurity protocols to protect commercial flocks',
       descriptionAr:
         'ابدأ رحلتك في أكاديمية بوصلة بهذا الكورس المجاني التطبيقي: العزل الحيوي، برامج التطهير الفعالة، إدارة حركة الأفراد والمعدات، ومنع تسرب الأمراض الفيروسية والبكتيرية.',
+      descriptionEn:
+        'Start free with practical conceptual, structural, and operational biosecurity protocols, disinfectant selection, and traffic control.',
       thumbnailUrl: '/images/brand/course-biosecurity.webp',
       durationMinutes: 150,
       learningObjectives: [
@@ -448,9 +496,13 @@ async function main() {
       difficulty: 'INTERMEDIATE' as const,
       featuredOrder: 4,
       titleAr: 'التسويق البيطري واستراتيجيات البيع',
+      titleEn: 'Veterinary Marketing & Sales Strategy',
       subtitleAr: 'بناء مسيرة المندوب الطبي ومدير المبيعات في السوق البيطري',
+      subtitleEn: 'Building consultative medical sales and regional management skills in agribusiness',
       descriptionAr:
         'تعلم مهارات البيع الاستشاري للأدوية واللقاحات والأعلاف البيطرية، إدارة مناطق البيع، التفاوض مع الموزعين وأصحاب المزارع، ومتابعة التحصيل والأهداف البيعية.',
+      descriptionEn:
+        'Learn consultative selling for veterinary pharma, vaccines, and feed, territory planning, distributor negotiation, and account growth.',
       thumbnailUrl: '/images/brand/course-vet-marketing.webp',
       durationMinutes: 220,
       learningObjectives: [
@@ -502,8 +554,11 @@ async function main() {
           versionNumber: 1,
           status: 'PUBLISHED',
           titleAr: c.titleAr,
+          titleEn: (c as any).titleEn ?? null,
           subtitleAr: c.subtitleAr,
+          subtitleEn: (c as any).subtitleEn ?? null,
           descriptionAr: c.descriptionAr,
+          descriptionEn: (c as any).descriptionEn ?? null,
           thumbnailUrl: c.thumbnailUrl,
           durationMinutes: c.durationMinutes,
           learningObjectives: c.learningObjectives,
@@ -549,9 +604,13 @@ async function main() {
     create: {
       slug: 'poultry-specialist-path',
       titleAr: 'مسار أخصائي إنتاج وإدارة الدواجن',
+      titleEn: 'Poultry Production & Farm Specialist Track',
       subtitleAr: 'من الأمان الحيوي إلى إدارة المزارع وصياغة العلائق',
+      subtitleEn: 'From biosecurity through farm operations and feed formulation',
       descriptionAr:
         'مسار تعليمي متسلسل يربط بين الأمان الحيوي وإدارة مزارع الدواجن وتغذيتها لتأهيل الطالب أو الخريج لقيادة العنابر والمزارع بكفاءة.',
+      descriptionEn:
+        'Sequential specialization linking biosecurity, commercial poultry management, and diet formulation.',
       thumbnailUrl: '/images/brand/track-poultry.webp',
       learningObjectives: [
         'إتقان الأمان الحيوي ومنع الأوبئة',
@@ -578,9 +637,13 @@ async function main() {
     create: {
       slug: 'vet-commercial-leader-path',
       titleAr: 'مسار القيادة التجارية والتسويق البيطري',
+      titleEn: 'Veterinary Commercial Leadership Track',
       subtitleAr: 'من الطالب إلى المندوب الطبي ومدير المنطقة',
+      subtitleEn: 'From veterinary graduate to medical rep and territory leader',
       descriptionAr:
         'يجمع هذا المسار بين المعرفة الفنية بالأمان الحيوي وإدارة المزارع وبين مهارات التسويق والبيع الاستشاري في شركات الأدوية والأعلاف البيطرية.',
+      descriptionEn:
+        'Unites field biosecurity literacy with consultative commercial marketing across animal health companies.',
       thumbnailUrl: '/images/brand/track-mkt.webp',
       learningObjectives: [
         'فهم لغة المربي والمزارع واحتياجات القطيع',
@@ -608,9 +671,13 @@ async function main() {
     create: {
       slug: 'poultry-farm-management-diploma',
       titleAr: 'الدبلومة المهنية في إدارة مزارع الدواجن',
+      titleEn: 'Professional Diploma in Poultry Farm Management',
       subtitleAr: '١٤٠ ساعة — ١٢ وحدة و١٠ مهام محاكاة عملية',
+      subtitleEn: '140 Hours — 12 Modules & 10 Field Decision Simulations',
       descriptionAr:
         'بدل ما تحفظ، تدير مزرعة افتراضية وتواجه عشر مهام قرار، وتتعلم من نتيجة كل قرار. تشمل الكورسات الأساسية في الأمان الحيوي وإدارة المزارع وصياغة العلائق مع مشروع تخرج تطبيقي.',
+      descriptionEn:
+        'Manage simulated production cycles across 10 operational decisions covering biosecurity, climate control, nutrition, and a capstone graduation plan.',
       thumbnailUrl: '/images/brand/course-farm-management.webp',
       totalHours: 140,
       hourBreakdown: [
@@ -658,9 +725,13 @@ async function main() {
     create: {
       slug: 'vet-marketing-sales-diploma',
       titleAr: 'الدبلومة المهنية في التسويق والمبيعات للشركات البيطرية',
+      titleEn: 'Professional Diploma in Veterinary Marketing & Sales',
       subtitleAr: 'من الأساسيات إلى الاحتراف لمن يعمل في شركات الأدوية والأعلاف والمنتجات البيطرية',
+      subtitleEn: 'Foundation to executive readiness for animal health & feed commercial teams',
       descriptionAr:
         'تغطي الأساسيات، التسويق الرقمي، بناء العلامة التجارية، استراتيجيات المبيعات، التحليل والبيانات، والاحتراف وبناء المسيرة المهنية.',
+      descriptionEn:
+        'Covers field commercial fundamentals, digital branding, sales strategy, market analytics, and career leadership.',
       thumbnailUrl: '/images/brand/course-vet-marketing.webp',
       totalHours: 90,
       hourBreakdown: [
@@ -696,10 +767,13 @@ async function main() {
         slug: 'monthly',
         interval: 'MONTHLY',
         nameAr: 'العضوية الشهرية الشاملة',
+        nameEn: 'All-Access Monthly Membership',
         descriptionAr: 'وصول كامل شهريًا لجميع الكورسات والمسارات والدبلومات المشمولة في الأكاديمية مع الاختبارات والشهادات.',
+        descriptionEn: 'Full monthly access to all included courses, tracks, diplomas, quizzes, and certificates.',
         priceCents: 39900,
         compareAtPriceCents: 60000,
         discountLabelAr: 'عرض الإطلاق ٣٣٪',
+        discountLabelEn: 'Launch Offer 33% Off',
         currency: 'EGP',
         isActive: true,
         isVisible: true,
@@ -738,10 +812,13 @@ async function main() {
         slug: 'annual',
         interval: 'ANNUAL',
         nameAr: 'العضوية السنوية الاحترافية',
+        nameEn: 'Pro Annual Membership',
         descriptionAr: 'أفضل قيمة: وصول سنوي كامل لكل الكورسات والمسارات والدبلومات والتحديثات المستمرة مع أولوية التقييمات والشهادات.',
+        descriptionEn: 'Best value: full annual access across all programs, continuous updates, and priority project reviews.',
         priceCents: 299000,
         compareAtPriceCents: 478800,
         discountLabelAr: 'وفّر ٣٨٪ سنويًا',
+        discountLabelEn: 'Save 38% Annually',
         currency: 'EGP',
         isActive: true,
         isVisible: true,
@@ -874,42 +951,61 @@ async function main() {
     {
       slug: 'about',
       titleAr: 'عن أكاديمية بوصلة',
+      titleEn: 'About BOSLA Academy',
       seoTitleAr: 'عن أكاديمية بوصلة | رؤيتنا ورسالتنا',
+      seoTitleEn: 'About BOSLA Academy | Vision & Mission',
       seoDescriptionAr: 'منصة الأجري-بيزنس الأولى لتأهيل طلاب وخريجي الطب البيطري والزراعة من الطالب إلى المدير.',
+      seoDescriptionEn: 'The leading veterinary & agribusiness academy preparing students and graduates from student to manager.',
       sections: {
         bodyAr:
           'تعمل أكاديمية بوصلة على سد الفجوة بين الدراسة الأكاديمية ومتطلبات التشغيل الفعلي في المزارع ومصانع الأعلاف وشركات الأدوية البيطرية عبر مسارات عملية ودبلومات تطبيقية يقودها خبراء الصناعة.',
+        bodyEn:
+          'BOSLA Academy bridges the gap between academic study and real operational leadership across commercial farms, feed mills, and veterinary agribusinesses through hands-on tracks and industry-led applied diplomas.',
       },
     },
     {
       slug: 'contact',
       titleAr: 'تواصل معنا',
+      titleEn: 'Contact Us',
       seoTitleAr: 'تواصل مع فريق أكاديمية بوصلة',
+      seoTitleEn: 'Contact BOSLA Academy Team',
       seoDescriptionAr: 'تواصل مع خدمة الطلاب أو اطلب برامج تدريب مخصصة للشركات والمصانع.',
+      seoDescriptionEn: 'Reach student support or request tailored corporate and farm training programs.',
       sections: {
         whatsapp: '+201001226683',
         email: 'support@boslaagri.com',
         addressAr: 'القاهرة، جمهورية مصر العربية',
+        addressEn: 'Cairo, Egypt',
       },
     },
     {
       slug: 'privacy',
       titleAr: 'سياسة الخصوصية',
+      titleEn: 'Privacy Policy',
       seoTitleAr: 'سياسة الخصوصية | أكاديمية بوصلة',
+      seoTitleEn: 'Privacy Policy | BOSLA Academy',
       seoDescriptionAr: 'كيف تحمي أكاديمية بوصلة بيانات الطلاب وحساباتهم ومفاتيح المرور.',
+      seoDescriptionEn: 'How BOSLA Academy safeguards student data, credentials, and passkeys.',
       sections: {
         bodyAr:
           'تلتزم أكاديمية بوصلة بحماية خصوصية بياناتك الشخصية والتعليمية. نستخدم أعلى معايير التشفير والحماية لبيانات الحساب ولا نشارك بياناتك مع أطراف خارجية غير مصرح لها.',
+        bodyEn:
+          'BOSLA Academy is committed to protecting the privacy of your personal and learning data using strict encryption and security safeguards, and never shares account records with unauthorized third parties. (Draft translation pending formal legal counsel review.)',
       },
     },
     {
       slug: 'terms',
       titleAr: 'الشروط والأحكام',
+      titleEn: 'Terms & Conditions',
       seoTitleAr: 'الشروط والأحكام | أكاديمية بوصلة',
+      seoTitleEn: 'Terms & Conditions | BOSLA Academy',
       seoDescriptionAr: 'شروط استخدام منصة أكاديمية بوصلة والعضويات التعليمية.',
+      seoDescriptionEn: 'Terms governing BOSLA Academy memberships, access, and learning materials.',
       sections: {
         bodyAr:
           'العضوية شخصية وتمنحك حق الوصول إلى المحتوى التعليمي المشمول طوال فترة الاشتراك الساري. يُحظر إعادة توزيع أو مشاركة الفيديوهات أو المواد التدريبية خارج المنصة.',
+        bodyEn:
+          'Your membership is strictly personal and grants access to included courses during your active subscription term. Redistributing or sharing videos or course materials outside the platform is prohibited. (Draft translation pending formal legal counsel review.)',
       },
     },
   ];
@@ -927,25 +1023,37 @@ async function main() {
       data: [
         {
           studentNameAr: 'أحمد محمد علي',
+          studentNameEn: 'Ahmed Mohamed Ali',
           roleTitleAr: 'مندوب طبي',
+          roleTitleEn: 'Veterinary Medical Representative',
           companyAr: 'Poulpharm Egypt',
+          companyEn: 'Poulpharm Egypt',
           quoteAr: 'بوصلة غيّرت مساري تمامًا. من طالب مش عارف يروح فين، لمندوب طبي في شركة دواجن كبيرة في ٣ شهور بس.',
+          quoteEn: 'BOSLA transformed my career path—from an uncertain graduate to a veterinary medical representative at a leading poultry company in three months.',
           rating: 5,
           sortOrder: 1,
         },
         {
           studentNameAr: 'منة الله كرم',
+          studentNameEn: 'Mennatullah Karam',
           roleTitleAr: 'مديرة مزرعة',
+          roleTitleEn: 'Poultry Farm Manager',
           companyAr: 'Delta Farms Group',
+          companyEn: 'Delta Farms Group',
           quoteAr: 'الكورسات العملية والإرشاد فرّقوا معايا كتير. حسيت إني بتعلم من ناس شايفة السوق من جوّه مش من بره.',
+          quoteEn: 'The practical courses and mentorship made a real difference—learning directly from operators who know the market from the inside.',
           rating: 5,
           sortOrder: 2,
         },
         {
           studentNameAr: 'عمر السيد',
+          studentNameEn: 'Omar El-Sayed',
           roleTitleAr: 'أخصائي تغذية',
+          roleTitleEn: 'Animal Nutrition Specialist',
           companyAr: 'Cargill Egypt',
+          companyEn: 'Cargill Egypt',
           quoteAr: 'بوصلة تستاهل أضعاف سعرها. خريطة المسار اللي أخدتها وضّحت لي كل خطوة محتاج أعملها.',
+          quoteEn: 'BOSLA is worth far more than its cost—the structured career roadmap clarified every technical step I needed to master.',
           rating: 5,
           sortOrder: 3,
         },
@@ -958,14 +1066,18 @@ async function main() {
       data: [
         {
           nameAr: 'شركة تراست كير Trust Care',
+          nameEn: 'Trust Care',
           logoUrl: '/images/brand/partner-trust-care.webp',
           descriptionAr: 'شريك نجاح في التدريب التطبيقي للقطاع البيطري.',
+          descriptionEn: 'Success partner in applied veterinary workforce readiness.',
           sortOrder: 1,
         },
         {
           nameAr: 'أمّات OMMAT',
+          nameEn: 'OMMAT Poultry',
           logoUrl: '/images/brand/partner-ommat.webp',
           descriptionAr: 'شريك نجاح في صناعة الدواجن وإنتاج الأمهات.',
+          descriptionEn: 'Success partner in commercial poultry production and breeder operations.',
           sortOrder: 2,
         },
       ],
@@ -977,22 +1089,30 @@ async function main() {
       data: [
         {
           questionAr: 'هل المحتوى مناسب لطلاب لسه بيدرسوا؟',
+          questionEn: 'Is the curriculum suitable for current university students?',
           answerAr: 'أيوه، المحتوى مرتب من الأساسيات للاحترافية، ومناسب من السنة الأولى حتى الخريجين الجدد.',
+          answerEn: 'Yes. Courses progress smoothly from foundational field concepts to advanced operations, suitable from Year 1 through graduation.',
           sortOrder: 1,
         },
         {
           questionAr: 'هل في فرص تدريب وشغل حقيقية؟',
+          questionEn: 'Are real internships and job opportunities available?',
           answerAr: 'بنعمل شراكات مع شركات في الأجريبيزنس، وتقدر تقدّم على الفرص المتاحة من خلال المنصة.',
+          answerEn: 'We partner directly with active agribusiness employers so qualified trainees can apply to published openings from the careers portal.',
           sortOrder: 2,
         },
         {
           questionAr: 'أنا شغال بدوام كامل، هل ينفع معايا؟',
+          questionEn: 'Can I study while working full time?',
           answerAr: 'أيوه، التعلّم أونلاين ومرن، فتقدر تتعلم بعد ساعات العمل وتطبّق مباشرة في موقعك.',
+          answerEn: 'Yes. All modules are on-demand and mobile-friendly so working professionals can study flexibly and apply insights directly on site.',
           sortOrder: 3,
         },
         {
           questionAr: 'هل في متابعة ودعم؟',
+          questionEn: 'Is mentorship and support included?',
           answerAr: 'أيوه، فيه إرشاد من خبراء ومجتمع من الطلاب والمتخصصين وفريق دعم يساعدك.',
+          answerEn: 'Yes. Courses include lesson Q&A, peer discussions, expert instructors, and dedicated platform support.',
           sortOrder: 4,
         },
       ],
@@ -1512,14 +1632,22 @@ async function main() {
       create: {
         slug: 'poultry-ventilation-bootcamp-cairo',
         titleAr: 'المعسكر الميداني لإدارة عنابر التسمين وتقنيات التهوية الحديثة (أوفلاين)',
+        titleEn: 'Broiler House Ventilation & Operations Field Bootcamp',
         subtitleAr: 'يوم تدريبي عملي مكثف داخل مزرعة نموذجية + شهادة حضور معتمدة',
+        subtitleEn: 'Intensive on-farm training day with verified attendance certificate',
         descriptionAr:
           'ورشة تدريبية حضورية متخصصة لخريجي الطب البيطري والزراعة ومديري المزارع، تتضمن تطبيقاً عملياً على ضبط لوحات التهوية الدنيا والانتقالية والنفقية، وقياس سرعة الهواء والرطوبة والأمونيا ميدانياً.',
+        descriptionEn:
+          'Hands-on field workshop calibrating minimum, transitional, and tunnel ventilation controllers alongside airspeed and ammonia readings.',
         thumbnailUrl: '/images/brand/course-farm-management.webp',
         categoryLabelAr: 'تدريب ميداني',
+        categoryLabelEn: 'Field Bootcamp',
         cityAr: 'القاهرة',
+        cityEn: 'Cairo',
         venueNameAr: 'مركز بوصلة للتدريب التطبيقي — مدينة نصر + زيارة مزرعة العاشر',
+        venueNameEn: 'BOSLA Applied Center — Nasr City + 10th of Ramadan Farm Visit',
         venueAddressAr: 'شارع الطيران، الحي السابع، مدينة نصر، القاهرة',
+        venueAddressEn: 'El-Tayaran St., District 7, Nasr City, Cairo',
         startsAt: nextMonth,
         endsAt: nextMonthEnd,
         priceCents: 125000,
@@ -1546,14 +1674,22 @@ async function main() {
       create: {
         slug: 'poultry-necropsy-biosecurity-workshop',
         titleAr: 'ورشة التشريح المرضي والأمان الحيوي الميداني للدواجن',
+        titleEn: 'Poultry Necropsy & Field Biosecurity Workshop',
         subtitleAr: 'ورشة عمل حضورية في المعمل المرجعي لتفسير الآفات المرضية واتخاذ القرار العلاجي',
+        subtitleEn: 'In-person lab workshop on post-mortem lesion interpretation and biosecurity auditing',
         descriptionAr:
           'تدريب عملي مباشر بالحضور الفعلي يغطي خطوات الصفة التشريحية السليمة (Post-Mortem)، والتمييز بين الأعراض التنفسية والمعوية الشائعة، وبناء خطة أمان حيوي متكاملة بالمزارع.',
+        descriptionEn:
+          'Practical diagnostic workshop covering structured post-mortem procedures, respiratory/enteric lesion review, and farm sanitation planning.',
         thumbnailUrl: '/images/brand/course-biosecurity.webp',
         categoryLabelAr: 'ورشة معملية حضورية',
+        categoryLabelEn: 'In-Person Lab Workshop',
         cityAr: 'الجيزة',
+        cityEn: 'Giza',
         venueNameAr: 'قاعة المؤتمرات العلمية — السادس من أكتوبر',
+        venueNameEn: 'Scientific Conference Hall — 6th of October',
         venueAddressAr: 'المحور المركزي، مدينة ٦ أكتوبر، الجيزة',
+        venueAddressEn: 'Central Axis, 6th of October City, Giza',
         startsAt: followingMonth,
         endsAt: followingMonthEnd,
         priceCents: 85000,

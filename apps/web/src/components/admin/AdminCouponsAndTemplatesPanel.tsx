@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Award, Plus, RefreshCw, ShieldCheck, Ticket, Upload } from 'lucide-react';
-import { API_BASE_URL, apiFetch, ensureCsrfToken, formatDate, formatEgp } from '@/lib/api';
+import { API_BASE_URL, apiFetch, ensureCsrfToken } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import { Badge, Button, Card, Field, inputClassName } from '@/components/ui/primitives';
 
 interface AdminCouponsAndTemplatesPanelProps {
@@ -14,18 +15,27 @@ interface AdminCouponsAndTemplatesPanelProps {
   mode?: 'all' | 'coupons' | 'templates';
 }
 
-const TARGET_TYPE_LABELS: Record<string, string> = {
-  ALL: 'جميع المنتجات والعضويات',
-  COURSE: 'كورس محدد',
-  LEARNING_PATH: 'مسار تعليمي محدد',
-  DIPLOMA: 'دبلومة محددة',
-  MEMBERSHIP_PLAN: 'باقة عضوية محددة',
+const TARGET_TYPE_LABELS: Record<string, { ar: string; en: string }> = {
+  ALL: { ar: 'جميع المنتجات والعضويات', en: 'All Products & Memberships' },
+  COURSE: { ar: 'كورس محدد', en: 'Specific Course' },
+  LEARNING_PATH: { ar: 'مسار تعليمي محدد', en: 'Specific Learning Path' },
+  DIPLOMA: { ar: 'دبلومة محددة', en: 'Specific Diploma' },
+  MEMBERSHIP_PLAN: { ar: 'باقة عضوية محددة', en: 'Specific Membership Plan' },
 };
 
-const CERT_KIND_LABELS: Record<string, string> = {
-  ATTENDANCE_COMPLETION: 'شهادة إتمام وحضور (Completion)',
-  COMPETENCY: 'شهادة تدريب مهني وكفاءة (Professional Training)',
-  ACCREDITED_PROGRAM: 'شهادة برنامج معتمد (Accredited Program)',
+const CERT_KIND_LABELS: Record<string, { ar: string; en: string }> = {
+  ATTENDANCE_COMPLETION: {
+    ar: 'شهادة إتمام وحضور (Completion)',
+    en: 'Completion & Attendance Certificate',
+  },
+  COMPETENCY: {
+    ar: 'شهادة تدريب مهني وكفاءة (Professional Training)',
+    en: 'Professional Training & Competency Certificate',
+  },
+  ACCREDITED_PROGRAM: {
+    ar: 'شهادة برنامج معتمد (Accredited Program)',
+    en: 'Accredited Program Certificate',
+  },
 };
 
 export function AdminCouponsAndTemplatesPanel({
@@ -36,6 +46,7 @@ export function AdminCouponsAndTemplatesPanel({
   mode = 'all',
 }: AdminCouponsAndTemplatesPanelProps) {
   const { pushToast } = useAuth();
+  const { isEn, pick, formatDate, formatEgp, formatNumber } = useI18n();
   const [coupons, setCoupons] = useState<any[]>([]);
   const [templates, setTemplates] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,14 +107,28 @@ export function AdminCouponsAndTemplatesPanel({
           body: formData,
         },
       );
-      if (!res.ok) throw new Error('تعذر رفع صورة قالب الشهادة');
+      if (!res.ok) {
+        throw new Error(
+          isEn ? 'Unable to upload certificate template image' : 'تعذر رفع صورة قالب الشهادة',
+        );
+      }
       const json = await res.json();
       const uploadedUrl = json?.data?.url ?? json?.url ?? '';
-      if (!uploadedUrl) throw new Error('لم يرد رابط الصورة');
+      if (!uploadedUrl) {
+        throw new Error(isEn ? 'No image URL returned' : 'لم يرد رابط الصورة');
+      }
       setTplImageUrl(uploadedUrl);
-      pushToast('تم رفع صورة قالب الشهادة الرسمية بنجاح', 'success');
+      pushToast(
+        isEn
+          ? 'Official certificate template image uploaded successfully'
+          : 'تم رفع صورة قالب الشهادة الرسمية بنجاح',
+        'success',
+      );
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر رفع صورة القالب', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to upload template image' : 'تعذر رفع صورة القالب'),
+        'error',
+      );
     } finally {
       setUploadingTplImage(false);
     }
@@ -130,11 +155,14 @@ export function AdminCouponsAndTemplatesPanel({
   const handleCreateCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!code.trim()) {
-      pushToast('أدخل كود الكوبون أولاً.', 'error');
+      pushToast(isEn ? 'Please enter a coupon code first.' : 'أدخل كود الكوبون أولاً.', 'error');
       return;
     }
     if (applicableTargetType !== 'ALL' && !applicableTargetId) {
-      pushToast('اختر العنصر المستهدف للكوبون.', 'error');
+      pushToast(
+        isEn ? 'Please select the target item for the coupon.' : 'اختر العنصر المستهدف للكوبون.',
+        'error',
+      );
       return;
     }
 
@@ -168,11 +196,17 @@ export function AdminCouponsAndTemplatesPanel({
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      pushToast('تم إنشاء كوبون الخصم بنجاح.', 'success');
+      pushToast(
+        isEn ? 'Discount coupon created successfully.' : 'تم إنشاء كوبون الخصم بنجاح.',
+        'success',
+      );
       setCode('');
       await loadData();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر إنشاء الكوبون.', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to create coupon.' : 'تعذر إنشاء الكوبون.'),
+        'error',
+      );
     } finally {
       setSavingCoupon(false);
     }
@@ -184,10 +218,22 @@ export function AdminCouponsAndTemplatesPanel({
         method: 'PATCH',
         body: JSON.stringify({ isActive: !coupon.isActive }),
       });
-      pushToast(coupon.isActive ? 'تم إيقاف الكوبون.' : 'تم تفعيل الكوبون.', 'success');
+      pushToast(
+        coupon.isActive
+          ? isEn
+            ? 'Coupon deactivated.'
+            : 'تم إيقاف الكوبون.'
+          : isEn
+            ? 'Coupon activated.'
+            : 'تم تفعيل الكوبون.',
+        'success',
+      );
       await loadData();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر تحديث حالة الكوبون.', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to update coupon status.' : 'تعذر تحديث حالة الكوبون.'),
+        'error',
+      );
     }
   };
 
@@ -199,7 +245,9 @@ export function AdminCouponsAndTemplatesPanel({
       (!tplAccreditingBodyNameAr.trim() || !tplAuthorizationRef.trim())
     ) {
       pushToast(
-        'لتفعيل شهادة البرنامج المعتمد يجب إدخال اسم الجهة المعتمدة ورقم/مرجع الاعتماد الحقيقي.',
+        isEn
+          ? 'To enable an accredited program certificate, you must enter the accrediting body name and official authorization reference.'
+          : 'لتفعيل شهادة البرنامج المعتمد يجب إدخال اسم الجهة المعتمدة ورقم/مرجع الاعتماد الحقيقي.',
         'error',
       );
       return;
@@ -212,7 +260,7 @@ export function AdminCouponsAndTemplatesPanel({
         body: JSON.stringify({
           key: `tpl-${tplKind.toLowerCase()}-default`,
           nameAr: tplNameAr.trim(),
-          headlineAr: CERT_KIND_LABELS[tplKind] || tplNameAr.trim(),
+          headlineAr: CERT_KIND_LABELS[tplKind]?.ar || tplNameAr.trim(),
           bodyTemplateAr:
             'تشهد أكاديمية بوصلة بأن المتدرب قد استوفى متطلبات البرنامج التدريبي والتقييم المعتمد بنجاح.',
           kind: tplKind,
@@ -238,10 +286,18 @@ export function AdminCouponsAndTemplatesPanel({
           isDefault: tplIsDefault,
         }),
       });
-      pushToast('تم حفظ قالب الشهادة وإعدادات الاعتماد بنجاح.', 'success');
+      pushToast(
+        isEn
+          ? 'Certificate template and accreditation settings saved successfully.'
+          : 'تم حفظ قالب الشهادة وإعدادات الاعتماد بنجاح.',
+        'success',
+      );
       await loadData();
     } catch (err: any) {
-      pushToast(err?.message || 'تعذر حفظ قالب الشهادة.', 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to save certificate template.' : 'تعذر حفظ قالب الشهادة.'),
+        'error',
+      );
     } finally {
       setSavingTemplate(false);
     }
@@ -249,13 +305,32 @@ export function AdminCouponsAndTemplatesPanel({
 
   const targetOptions =
     applicableTargetType === 'COURSE'
-      ? courses.map((c) => ({ id: c.id, label: c.titleAr }))
+      ? courses.map((c) => ({
+          id: c.id,
+          label: isEn
+            ? pick(c, 'title').text ||
+              pick(c.publishedVersion || c.draftVersion, 'title').text ||
+              c.titleAr ||
+              c.publishedVersion?.titleAr ||
+              c.draftVersion?.titleAr ||
+              c.slug
+            : c.titleAr,
+        }))
       : applicableTargetType === 'LEARNING_PATH'
-        ? paths.map((p) => ({ id: p.id, label: p.titleAr }))
+        ? paths.map((p) => ({
+            id: p.id,
+            label: isEn ? pick(p, 'title').text || p.titleAr : p.titleAr,
+          }))
         : applicableTargetType === 'DIPLOMA'
-          ? diplomas.map((d) => ({ id: d.id, label: d.titleAr }))
+          ? diplomas.map((d) => ({
+              id: d.id,
+              label: isEn ? pick(d, 'title').text || d.titleAr : d.titleAr,
+            }))
           : applicableTargetType === 'MEMBERSHIP_PLAN'
-            ? plans.map((pl) => ({ id: pl.id, label: pl.nameAr }))
+            ? plans.map((pl) => ({
+                id: pl.id,
+                label: isEn ? pick(pl, 'name').text || pl.nameAr : pl.nameAr,
+              }))
             : [];
 
   return (
@@ -267,15 +342,19 @@ export function AdminCouponsAndTemplatesPanel({
           <div>
             <h2 className="text-lg font-extrabold text-bosla-ink flex items-center gap-2">
               <Ticket className="h-5 w-5 text-bosla-gold" />
-              إدارة كوبونات الخصم والعروض الترويجية ({coupons.length})
+              {isEn
+                ? `Discount Coupons & Promotions (${formatNumber(coupons.length)})`
+                : `إدارة كوبونات الخصم والعروض الترويجية (${coupons.length})`}
             </h2>
             <p className="text-xs text-bosla-muted mt-1">
-              إنشاء وإدارة أكواد الخصم للكورسات الفردية، المسارات، الدبلومات، وباقات العضوية مع ضبط حدود الاستخدام وقواعد الدمج.
+              {isEn
+                ? 'Create and manage discount codes for individual courses, paths, diplomas, and membership plans with usage limits and stacking rules.'
+                : 'إنشاء وإدارة أكواد الخصم للكورسات الفردية، المسارات، الدبلومات، وباقات العضوية مع ضبط حدود الاستخدام وقواعد الدمج.'}
             </p>
           </div>
           <Button variant="outline" size="sm" onClick={() => void loadData()} disabled={loading}>
             <RefreshCw className="h-3.5 w-3.5" />
-            تحديث
+            {isEn ? 'Refresh' : 'تحديث'}
           </Button>
         </div>
 
@@ -283,7 +362,7 @@ export function AdminCouponsAndTemplatesPanel({
           onSubmit={handleCreateCoupon}
           className="grid gap-3 rounded-xl border border-bosla-line bg-bosla-surfaceAlt/40 p-4 md:grid-cols-4"
         >
-          <Field label="كود الكوبون">
+          <Field label={isEn ? 'Coupon Code' : 'كود الكوبون'}>
             <input
               dir="ltr"
               value={code}
@@ -294,18 +373,28 @@ export function AdminCouponsAndTemplatesPanel({
             />
           </Field>
 
-          <Field label="نوع الخصم">
+          <Field label={isEn ? 'Discount Type' : 'نوع الخصم'}>
             <select
               value={discountType}
               onChange={(e) => setDiscountType(e.target.value as 'PERCENT' | 'FIXED')}
               className={inputClassName}
             >
-              <option value="PERCENT">نسبة مئوية (%)</option>
-              <option value="FIXED">مبلغ ثابت (ج.م)</option>
+              <option value="PERCENT">{isEn ? 'Percentage (%)' : 'نسبة مئوية (%)'}</option>
+              <option value="FIXED">{isEn ? 'Fixed Amount (EGP)' : 'مبلغ ثابت (ج.م)'}</option>
             </select>
           </Field>
 
-          <Field label={discountType === 'PERCENT' ? 'نسبة الخصم (%)' : 'قيمة الخصم (ج.م)'}>
+          <Field
+            label={
+              discountType === 'PERCENT'
+                ? isEn
+                  ? 'Discount Percentage (%)'
+                  : 'نسبة الخصم (%)'
+                : isEn
+                  ? 'Discount Amount (EGP)'
+                  : 'قيمة الخصم (ج.م)'
+            }
+          >
             <input
               type="number"
               min={1}
@@ -317,18 +406,18 @@ export function AdminCouponsAndTemplatesPanel({
             />
           </Field>
 
-          <Field label="الحد الأقصى للخصم (ج.م - اختياري)">
+          <Field label={isEn ? 'Max Discount Cap (EGP - optional)' : 'الحد الأقصى للخصم (ج.م - اختياري)'}>
             <input
               type="number"
               min={1}
               value={maxDiscountAmount}
               onChange={(e) => setMaxDiscountAmount(e.target.value)}
-              placeholder="بدون سقف"
+              placeholder={isEn ? 'No cap' : 'بدون سقف'}
               className={inputClassName}
             />
           </Field>
 
-          <Field label="نطاق تطبيق الكوبون">
+          <Field label={isEn ? 'Coupon Applicability Scope' : 'نطاق تطبيق الكوبون'}>
             <select
               value={applicableTargetType}
               onChange={(e) => {
@@ -337,23 +426,35 @@ export function AdminCouponsAndTemplatesPanel({
               }}
               className={inputClassName}
             >
-              <option value="ALL">جميع المنتجات والعضويات</option>
-              <option value="COURSE">كورس محدد</option>
-              <option value="LEARNING_PATH">مسار تعليمي محدد</option>
-              <option value="DIPLOMA">دبلومة محددة</option>
-              <option value="MEMBERSHIP_PLAN">باقة عضوية محددة</option>
+              <option value="ALL">
+                {isEn ? TARGET_TYPE_LABELS.ALL.en : TARGET_TYPE_LABELS.ALL.ar}
+              </option>
+              <option value="COURSE">
+                {isEn ? TARGET_TYPE_LABELS.COURSE.en : TARGET_TYPE_LABELS.COURSE.ar}
+              </option>
+              <option value="LEARNING_PATH">
+                {isEn ? TARGET_TYPE_LABELS.LEARNING_PATH.en : TARGET_TYPE_LABELS.LEARNING_PATH.ar}
+              </option>
+              <option value="DIPLOMA">
+                {isEn ? TARGET_TYPE_LABELS.DIPLOMA.en : TARGET_TYPE_LABELS.DIPLOMA.ar}
+              </option>
+              <option value="MEMBERSHIP_PLAN">
+                {isEn
+                  ? TARGET_TYPE_LABELS.MEMBERSHIP_PLAN.en
+                  : TARGET_TYPE_LABELS.MEMBERSHIP_PLAN.ar}
+              </option>
             </select>
           </Field>
 
           {applicableTargetType !== 'ALL' && (
-            <Field label="العنصر المستهدف">
+            <Field label={isEn ? 'Target Item' : 'العنصر المستهدف'}>
               <select
                 value={applicableTargetId}
                 onChange={(e) => setApplicableTargetId(e.target.value)}
                 className={inputClassName}
                 required
               >
-                <option value="">-- اختر العنصر --</option>
+                <option value="">{isEn ? '-- Select Item --' : '-- اختر العنصر --'}</option>
                 {targetOptions.map((opt) => (
                   <option key={opt.id} value={opt.id}>
                     {opt.label}
@@ -363,7 +464,7 @@ export function AdminCouponsAndTemplatesPanel({
             </Field>
           )}
 
-          <Field label="الحد الأدنى للطلب (ج.م)">
+          <Field label={isEn ? 'Minimum Order Amount (EGP)' : 'الحد الأدنى للطلب (ج.م)'}>
             <input
               type="number"
               min={0}
@@ -373,18 +474,18 @@ export function AdminCouponsAndTemplatesPanel({
             />
           </Field>
 
-          <Field label="إجمالي مرات الاستخدام (اختياري)">
+          <Field label={isEn ? 'Total Usage Limit (optional)' : 'إجمالي مرات الاستخدام (اختياري)'}>
             <input
               type="number"
               min={1}
               value={usageLimit}
               onChange={(e) => setUsageLimit(e.target.value)}
-              placeholder="غير محدود"
+              placeholder={isEn ? 'Unlimited' : 'غير محدود'}
               className={inputClassName}
             />
           </Field>
 
-          <Field label="حد الاستخدام لكل متعلم">
+          <Field label={isEn ? 'Per-Learner Usage Limit' : 'حد الاستخدام لكل متعلم'}>
             <input
               type="number"
               min={1}
@@ -395,7 +496,7 @@ export function AdminCouponsAndTemplatesPanel({
             />
           </Field>
 
-          <Field label="تاريخ انتهاء الصلاحية (اختياري)">
+          <Field label={isEn ? 'Expiration Date (optional)' : 'تاريخ انتهاء الصلاحية (اختياري)'}>
             <input
               type="datetime-local"
               value={validTo}
@@ -411,61 +512,86 @@ export function AdminCouponsAndTemplatesPanel({
                 checked={allowSellerStacking}
                 onChange={(e) => setAllowSellerStacking(e.target.checked)}
               />
-              السماح بالدمج مع سعر العرض (Sale Price)
+              {isEn
+                ? 'Allow stacking with sale price'
+                : 'السماح بالدمج مع سعر العرض (Sale Price)'}
             </label>
           </div>
 
           <div className="flex items-end">
             <Button type="submit" variant="gold" size="sm" disabled={savingCoupon}>
               <Plus className="h-4 w-4" />
-              {savingCoupon ? 'جاري الإنشاء...' : 'إنشاء الكوبون'}
+              {savingCoupon
+                ? isEn
+                  ? 'Creating...'
+                  : 'جاري الإنشاء...'
+                : isEn
+                  ? 'Create Coupon'
+                  : 'إنشاء الكوبون'}
             </Button>
           </div>
         </form>
 
         <div className="space-y-2 text-xs">
           {coupons.length === 0 ? (
-            <p className="text-bosla-muted">لا توجد كوبونات خصم مسجلة حالياً.</p>
+            <p className="text-bosla-muted">
+              {isEn ? 'No discount coupons registered yet.' : 'لا توجد كوبونات خصم مسجلة حالياً.'}
+            </p>
           ) : (
-            coupons.map((coupon) => (
-              <div
-                key={coupon.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line p-3"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <code dir="ltr" className="font-extrabold text-sm text-bosla-ink">
-                      {coupon.code}
-                    </code>
-                    <Badge tone={coupon.isActive ? 'success' : 'danger'}>
-                      {coupon.isActive ? 'نشط' : 'موقوف'}
-                    </Badge>
-                    <Badge tone="purple">
-                      {coupon.discountType === 'PERCENT'
-                        ? `خصم ${Number(coupon.discountValue)}%`
-                        : `خصم ${formatEgp(Number(coupon.discountValue))}`}
-                    </Badge>
-                    <Badge tone="neutral">
-                      {TARGET_TYPE_LABELS[coupon.applicableTargetType || 'ALL'] ||
-                        coupon.applicableTargetType}
-                    </Badge>
-                  </div>
-                  <p className="text-bosla-muted">
-                    الاستخدام: {coupon.usedCount} / {coupon.usageLimit ?? '∞'} • لكل متعلم:{' '}
-                    {coupon.perUserLimit ?? 1} • الدمج مع العروض:{' '}
-                    {coupon.allowSellerStacking ? 'مسموح' : 'غير مسموح'}
-                    {coupon.validTo ? ` • ينتهي: ${formatDate(coupon.validTo)}` : ''}
-                  </p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void handleToggleCoupon(coupon)}
+            coupons.map((coupon) => {
+              const targetMeta = TARGET_TYPE_LABELS[coupon.applicableTargetType || 'ALL'];
+              return (
+                <div
+                  key={coupon.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line p-3"
                 >
-                  {coupon.isActive ? 'إيقاف الكوبون' : 'تفعيل الكوبون'}
-                </Button>
-              </div>
-            ))
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <code dir="ltr" className="font-extrabold text-sm text-bosla-ink">
+                        {coupon.code}
+                      </code>
+                      <Badge tone={coupon.isActive ? 'success' : 'danger'}>
+                        {coupon.isActive ? (isEn ? 'Active' : 'نشط') : isEn ? 'Inactive' : 'موقوف'}
+                      </Badge>
+                      <Badge tone="purple">
+                        {coupon.discountType === 'PERCENT'
+                          ? isEn
+                            ? `${Number(coupon.discountValue)}% OFF`
+                            : `خصم ${Number(coupon.discountValue)}%`
+                          : isEn
+                            ? `${formatEgp(Number(coupon.discountValue))} OFF`
+                            : `خصم ${formatEgp(Number(coupon.discountValue))}`}
+                      </Badge>
+                      <Badge tone="neutral">
+                        {targetMeta
+                          ? isEn
+                            ? targetMeta.en
+                            : targetMeta.ar
+                          : coupon.applicableTargetType}
+                      </Badge>
+                    </div>
+                    <p className="text-bosla-muted">
+                      {isEn
+                        ? `Usage: ${coupon.usedCount} / ${coupon.usageLimit ?? '∞'} • Per learner: ${coupon.perUserLimit ?? 1} • Sale stacking: ${coupon.allowSellerStacking ? 'Allowed' : 'Not allowed'}${coupon.validTo ? ` • Expires: ${formatDate(coupon.validTo)}` : ''}`
+                        : `الاستخدام: ${coupon.usedCount} / ${coupon.usageLimit ?? '∞'} • لكل متعلم: ${coupon.perUserLimit ?? 1} • الدمج مع العروض: ${coupon.allowSellerStacking ? 'مسموح' : 'غير مسموح'}${coupon.validTo ? ` • ينتهي: ${formatDate(coupon.validTo)}` : ''}`}
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleToggleCoupon(coupon)}
+                  >
+                    {coupon.isActive
+                      ? isEn
+                        ? 'Deactivate Coupon'
+                        : 'إيقاف الكوبون'
+                      : isEn
+                        ? 'Activate Coupon'
+                        : 'تفعيل الكوبون'}
+                  </Button>
+                </div>
+              );
+            })
           )}
         </div>
       </Card>
@@ -477,11 +603,14 @@ export function AdminCouponsAndTemplatesPanel({
         <div>
           <h2 className="text-lg font-extrabold text-bosla-ink flex items-center gap-2">
             <Award className="h-5 w-5 text-bosla-gold" />
-            قوالب الشهادات الثلاث وحوكمة البرامج المعتمدة ({templates.length})
+            {isEn
+              ? `3 Certificate Templates & Accredited Program Governance (${formatNumber(templates.length)})`
+              : `قوالب الشهادات الثلاث وحوكمة البرامج المعتمدة (${templates.length})`}
           </h2>
           <p className="text-xs text-bosla-muted mt-1">
-            تدعم المنصة 3 أنواع من الشهادات: شهادة إتمام وحضور، شهادة تدريب مهني وكفاءة، وشهادة برنامج معتمد.
-            يُحظر إصدار شهادة برنامج معتمد إلا عند تفعيل الاعتماد وإدخال اسم الجهة المانحة ورقم التفويض الرسمي الحقيقي.
+            {isEn
+              ? 'The platform supports 3 certificate tiers: Attendance & Completion, Professional Training & Competency, and Accredited Program. Issuing an Accredited Program certificate is blocked unless accreditation is enabled with a real accrediting body name and authorization reference.'
+              : 'تدعم المنصة 3 أنواع من الشهادات: شهادة إتمام وحضور، شهادة تدريب مهني وكفاءة، وشهادة برنامج معتمد. يُحظر إصدار شهادة برنامج معتمد إلا عند تفعيل الاعتماد وإدخال اسم الجهة المانحة ورقم التفويض الرسمي الحقيقي.'}
           </p>
         </div>
 
@@ -489,7 +618,7 @@ export function AdminCouponsAndTemplatesPanel({
           onSubmit={handleCreateTemplate}
           className="grid gap-3 rounded-xl border border-bosla-line bg-bosla-surfaceAlt/40 p-4 md:grid-cols-3"
         >
-          <Field label="اسم القالب (عربي)">
+          <Field label={isEn ? 'Template Name (Arabic)' : 'اسم القالب (عربي)'}>
             <input
               value={tplNameAr}
               onChange={(e) => setTplNameAr(e.target.value)}
@@ -498,25 +627,31 @@ export function AdminCouponsAndTemplatesPanel({
             />
           </Field>
 
-          <Field label="نوع الشهادة">
+          <Field label={isEn ? 'Certificate Type' : 'نوع الشهادة'}>
             <select
               value={tplKind}
               onChange={(e) => setTplKind(e.target.value as any)}
               className={inputClassName}
             >
               <option value="ATTENDANCE_COMPLETION">
-                شهادة إتمام وحضور (Completion Certificate)
+                {isEn
+                  ? 'Attendance & Completion Certificate'
+                  : 'شهادة إتمام وحضور (Completion Certificate)'}
               </option>
               <option value="COMPETENCY">
-                شهادة تدريب مهني وكفاءة (Professional Training)
+                {isEn
+                  ? 'Professional Training & Competency Certificate'
+                  : 'شهادة تدريب مهني وكفاءة (Professional Training)'}
               </option>
               <option value="ACCREDITED_PROGRAM">
-                شهادة برنامج معتمد (Accredited Program)
+                {isEn
+                  ? 'Accredited Program Certificate'
+                  : 'شهادة برنامج معتمد (Accredited Program)'}
               </option>
             </select>
           </Field>
 
-          <Field label="الجهة المُصدِرة (عربي)">
+          <Field label={isEn ? 'Issuing Organization (Arabic)' : 'الجهة المُصدِرة (عربي)'}>
             <input
               value={tplIssuerNameAr}
               onChange={(e) => setTplIssuerNameAr(e.target.value)}
@@ -525,7 +660,7 @@ export function AdminCouponsAndTemplatesPanel({
             />
           </Field>
 
-          <Field label="المسمى الوظيفي للمُوقِّع">
+          <Field label={isEn ? 'Signatory Title' : 'المسمى الوظيفي للمُوقِّع'}>
             <input
               value={tplIssuerTitleAr}
               onChange={(e) => setTplIssuerTitleAr(e.target.value)}
@@ -543,20 +678,38 @@ export function AdminCouponsAndTemplatesPanel({
                     checked={tplAccreditationEnabled}
                     onChange={(e) => setTplAccreditationEnabled(e.target.checked)}
                   />
-                  تفعيل إصدار هذا البرنامج المعتمد رسمياً
+                  {isEn
+                    ? 'Enable official issuance for this accredited program'
+                    : 'تفعيل إصدار هذا البرنامج المعتمد رسمياً'}
                 </label>
               </div>
 
-              <Field label="اسم الجهة المعتمدة الرسمية (إلزامي عند التفعيل)">
+              <Field
+                label={
+                  isEn
+                    ? 'Official Accrediting Body Name (required when enabled)'
+                    : 'اسم الجهة المعتمدة الرسمية (إلزامي عند التفعيل)'
+                }
+              >
                 <input
                   value={tplAccreditingBodyNameAr}
                   onChange={(e) => setTplAccreditingBodyNameAr(e.target.value)}
-                  placeholder="مثال: النقابة العامة للأطباء البيطريين / جهة الاعتماد"
+                  placeholder={
+                    isEn
+                      ? 'e.g. General Syndicate of Veterinarians / Accrediting Body'
+                      : 'مثال: النقابة العامة للأطباء البيطريين / جهة الاعتماد'
+                  }
                   className={inputClassName}
                 />
               </Field>
 
-              <Field label="كود الجهة المعتمدة (اختياري)">
+              <Field
+                label={
+                  isEn
+                    ? 'Accrediting Body Code (optional)'
+                    : 'كود الجهة المعتمدة (اختياري)'
+                }
+              >
                 <input
                   dir="ltr"
                   value={tplAccreditingBodyCode}
@@ -566,7 +719,13 @@ export function AdminCouponsAndTemplatesPanel({
                 />
               </Field>
 
-              <Field label="رقم/مرجع التفويض والاعتماد الرسمي (إلزامي عند التفعيل)">
+              <Field
+                label={
+                  isEn
+                    ? 'Official Authorization / Accreditation Ref (required when enabled)'
+                    : 'رقم/مرجع التفويض والاعتماد الرسمي (إلزامي عند التفعيل)'
+                }
+              >
                 <input
                   dir="ltr"
                   value={tplAuthorizationRef}
@@ -578,14 +737,20 @@ export function AdminCouponsAndTemplatesPanel({
             </>
           )}
 
-          <Field label="اللون الأساسي والتمييزي">
+          <Field label={isEn ? 'Primary & Accent Colors' : 'اللون الأساسي والتمييزي'}>
             <div className="flex items-center gap-2">
               <input type="color" value={tplPrimaryColor} onChange={(e) => setTplPrimaryColor(e.target.value)} className="h-10 w-12 rounded-lg border border-bosla-line bg-transparent p-1 cursor-pointer" />
               <input type="color" value={tplAccentColor} onChange={(e) => setTplAccentColor(e.target.value)} className="h-10 w-12 rounded-lg border border-bosla-line bg-transparent p-1 cursor-pointer" />
             </div>
           </Field>
 
-          <Field label="صورة القالب الرسمية (PNG/JPG/WEBP)">
+          <Field
+            label={
+              isEn
+                ? 'Official Template Background Image (PNG/JPG/WEBP)'
+                : 'صورة القالب الرسمية (PNG/JPG/WEBP)'
+            }
+          >
             <div className="flex flex-wrap items-center gap-2">
               <input
                 dir="ltr"
@@ -596,7 +761,13 @@ export function AdminCouponsAndTemplatesPanel({
               />
               <label className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#8CA2FF]/30 bg-[#0B1440] px-3 text-xs font-bold text-[#EEF0FF] hover:border-[#8CA2FF] cursor-pointer">
                 <Upload className="h-3.5 w-3.5" />
-                {uploadingTplImage ? 'جاري الرفع...' : 'رفع صورة'}
+                {uploadingTplImage
+                  ? isEn
+                    ? 'Uploading...'
+                    : 'جاري الرفع...'
+                  : isEn
+                    ? 'Upload Image'
+                    : 'رفع صورة'}
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
@@ -611,15 +782,19 @@ export function AdminCouponsAndTemplatesPanel({
           </Field>
 
           <div className="md:col-span-3 rounded-xl border border-[#8CA2FF]/20 bg-[#070D2B]/70 p-4 space-y-3">
-            <p className="text-xs font-bold text-[#EEF0FF]">مواضع الحقول ودرجة الخط (X% / Y% / Size)</p>
+            <p className="text-xs font-bold text-[#EEF0FF]">
+              {isEn
+                ? 'Field Positions & Font Sizes (X% / Y% / Size)'
+                : 'مواضع الحقول ودرجة الخط (X% / Y% / Size)'}
+            </p>
             <div className="grid gap-3 md:grid-cols-5 text-xs">
               {(
                 [
-                  ['recipientName', 'اسم المتدرب'],
-                  ['programTitle', 'اسم الكورس / المسار'],
-                  ['issueDate', 'تاريخ الإصدار'],
-                  ['verificationCode', 'كود التحقق'],
-                  ['instructorName', 'اسم المدرب / التوقيع'],
+                  ['recipientName', isEn ? 'Learner Name' : 'اسم المتدرب'],
+                  ['programTitle', isEn ? 'Course / Path Title' : 'اسم الكورس / المسار'],
+                  ['issueDate', isEn ? 'Issue Date' : 'تاريخ الإصدار'],
+                  ['verificationCode', isEn ? 'Verification Code' : 'كود التحقق'],
+                  ['instructorName', isEn ? 'Instructor / Signature' : 'اسم المدرب / التوقيع'],
                 ] as const
               ).map(([fieldKey, label]) => {
                 const cfg = layoutConfig[fieldKey];
@@ -693,7 +868,11 @@ export function AdminCouponsAndTemplatesPanel({
               style={{ aspectRatio: '1.414 / 1' }}
             >
               {tplImageUrl ? (
-                <img src={tplImageUrl} alt="قالب الشهادة" className="h-full w-full object-cover" />
+                <img
+                  src={tplImageUrl}
+                  alt={isEn ? 'Certificate Template' : 'قالب الشهادة'}
+                  className="h-full w-full object-cover"
+                />
               ) : (
                 <div
                   className="h-full w-full p-6 flex flex-col justify-between"
@@ -703,9 +882,13 @@ export function AdminCouponsAndTemplatesPanel({
                   }}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold" style={{ color: tplPrimaryColor }}>أكاديمية بوصلة</span>
+                    <span className="text-xs font-extrabold" style={{ color: tplPrimaryColor }}>
+                      {isEn ? 'BOSLA Academy' : 'أكاديمية بوصلة'}
+                    </span>
                     <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                      معاينة استرشادية (ارفع الصورة الرسمية النهائية)
+                      {isEn
+                        ? 'Guideline Preview (Upload official final image)'
+                        : 'معاينة استرشادية (ارفع الصورة الرسمية النهائية)'}
                     </span>
                   </div>
                 </div>
@@ -723,7 +906,7 @@ export function AdminCouponsAndTemplatesPanel({
                     fontWeight: 800,
                   }}
                 >
-                  د. أحمد محمد العتيبي
+                  {isEn ? 'Dr. Ahmed Mohamed Al-Otaibi' : 'د. أحمد محمد العتيبي'}
                 </div>
               )}
               {layoutConfig.programTitle.visible && (
@@ -738,7 +921,11 @@ export function AdminCouponsAndTemplatesPanel({
                     fontWeight: 700,
                   }}
                 >
-                  {CERT_KIND_LABELS[tplKind] || tplNameAr}
+                  {CERT_KIND_LABELS[tplKind]
+                    ? isEn
+                      ? CERT_KIND_LABELS[tplKind].en
+                      : CERT_KIND_LABELS[tplKind].ar
+                    : tplNameAr}
                 </div>
               )}
               {layoutConfig.issueDate.visible && (
@@ -797,54 +984,76 @@ export function AdminCouponsAndTemplatesPanel({
                 checked={tplIsDefault}
                 onChange={(e) => setTplIsDefault(e.target.checked)}
               />
-              تعيين كقالب افتراضي لهذا النوع
+              {isEn ? 'Set as default template for this tier' : 'تعيين كقالب افتراضي لهذا النوع'}
             </label>
           </div>
 
           <div className="flex items-end">
             <Button type="submit" variant="gold" size="sm" disabled={savingTemplate}>
               <ShieldCheck className="h-4 w-4" />
-              {savingTemplate ? 'جاري الحفظ...' : 'حفظ قالب الشهادة'}
+              {savingTemplate
+                ? isEn
+                  ? 'Saving...'
+                  : 'جاري الحفظ...'
+                : isEn
+                  ? 'Save Certificate Template'
+                  : 'حفظ قالب الشهادة'}
             </Button>
           </div>
         </form>
 
         <div className="space-y-2 text-xs">
-          {templates.map((tpl) => (
-            <div
-              key={tpl.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line p-3"
-            >
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-extrabold text-bosla-ink">{tpl.nameAr}</span>
-                  <Badge
-                    tone={
-                      tpl.kind === 'ACCREDITED_PROGRAM'
-                        ? 'success'
-                        : tpl.kind === 'COMPETENCY'
-                          ? 'purple'
-                          : 'neutral'
-                    }
-                  >
-                    {CERT_KIND_LABELS[tpl.kind] || tpl.kind}
-                  </Badge>
-                  {tpl.isDefault && <Badge tone="success">افتراضي</Badge>}
-                  {tpl.kind === 'ACCREDITED_PROGRAM' && (
-                    <Badge tone={tpl.accreditationEnabled ? 'success' : 'warning'}>
-                      {tpl.accreditationEnabled ? 'الاعتماد مفعّل' : 'الاعتماد معطّل افتراضياً'}
+          {templates.map((tpl) => {
+            const certKindMeta = CERT_KIND_LABELS[tpl.kind];
+            return (
+              <div
+                key={tpl.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line p-3"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-extrabold text-bosla-ink">
+                      {isEn ? pick(tpl, 'name').text || tpl.nameAr : tpl.nameAr}
+                    </span>
+                    <Badge
+                      tone={
+                        tpl.kind === 'ACCREDITED_PROGRAM'
+                          ? 'success'
+                          : tpl.kind === 'COMPETENCY'
+                            ? 'purple'
+                            : 'neutral'
+                      }
+                    >
+                      {certKindMeta
+                        ? isEn
+                          ? certKindMeta.en
+                          : certKindMeta.ar
+                        : tpl.kind}
                     </Badge>
-                  )}
+                    {tpl.isDefault && (
+                      <Badge tone="success">{isEn ? 'Default' : 'افتراضي'}</Badge>
+                    )}
+                    {tpl.kind === 'ACCREDITED_PROGRAM' && (
+                      <Badge tone={tpl.accreditationEnabled ? 'success' : 'warning'}>
+                        {tpl.accreditationEnabled
+                          ? isEn
+                            ? 'Accreditation Enabled'
+                            : 'الاعتماد مفعّل'
+                          : isEn
+                            ? 'Accreditation Disabled by Default'
+                            : 'الاعتماد معطّل افتراضياً'}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-bosla-muted">
+                    {isEn
+                      ? `Issuer: ${tpl.issuerNameAr} (${tpl.issuerTitleAr})${tpl.accreditingBodyNameAr ? ` • Accrediting Body: ${tpl.accreditingBodyNameAr} (${tpl.authorizationRef || 'No reference'})` : ''}`
+                      : `الجهة المصدرة: ${tpl.issuerNameAr} (${tpl.issuerTitleAr})${tpl.accreditingBodyNameAr ? ` • جهة الاعتماد: ${tpl.accreditingBodyNameAr} (${tpl.authorizationRef || 'بدون مرجع'})` : ''}`}
+                  </p>
                 </div>
-                <p className="text-bosla-muted">
-                  الجهة المصدرة: {tpl.issuerNameAr} ({tpl.issuerTitleAr})
-                  {tpl.accreditingBodyNameAr
-                    ? ` • جهة الاعتماد: ${tpl.accreditingBodyNameAr} (${tpl.authorizationRef || 'بدون مرجع'})`
-                    : ''}
-                </p>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </Card>
       )}

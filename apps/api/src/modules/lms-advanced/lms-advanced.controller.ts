@@ -51,8 +51,11 @@ export class LmsAdvancedController {
   @Get('courses/:courseId/waitlist')
   @UseGuards(SessionAuthGuard, RolesGuard)
   @RequirePermissions('training.coordinate')
-  listWaitlist(@Param('courseId') courseId: string) {
-    return this.lms.listCourseWaitlist(courseId);
+  listWaitlist(
+    @CurrentUser() actor: AuthenticatedContextUser,
+    @Param('courseId') courseId: string,
+  ) {
+    return this.lms.listCourseWaitlist(actor, courseId);
   }
 
   // ---- Training Sessions & Attendance ----
@@ -79,8 +82,11 @@ export class LmsAdvancedController {
   @Get('sessions/:sessionId/attendance')
   @UseGuards(SessionAuthGuard, RolesGuard)
   @RequirePermissions('attendance.manage')
-  getAttendance(@Param('sessionId') sessionId: string) {
-    return this.lms.getSessionAttendance(sessionId);
+  getAttendance(
+    @CurrentUser() actor: AuthenticatedContextUser,
+    @Param('sessionId') sessionId: string,
+  ) {
+    return this.lms.getSessionAttendance(actor, sessionId);
   }
 
   @Post('sessions/:sessionId/attendance')
@@ -100,11 +106,12 @@ export class LmsAdvancedController {
   @UseGuards(SessionAuthGuard, RolesGuard)
   @RequirePermissions('lms.grade')
   listQuestionBank(
+    @CurrentUser() actor: AuthenticatedContextUser,
     @Query('courseId') courseId?: string,
     @Query('categoryId') categoryId?: string,
     @Query('questionType') questionType?: string,
   ) {
-    return this.lms.listQuestionBank({ courseId, categoryId, questionType });
+    return this.lms.listQuestionBank(actor, { courseId, categoryId, questionType });
   }
 
   @Post('question-bank/categories')
@@ -170,8 +177,11 @@ export class LmsAdvancedController {
   @Get('assignments/:assignmentId/submissions')
   @UseGuards(SessionAuthGuard, RolesGuard)
   @RequirePermissions('lms.grade')
-  listSubmissions(@Param('assignmentId') assignmentId: string) {
-    return this.lms.listAssignmentSubmissions(assignmentId);
+  listSubmissions(
+    @CurrentUser() actor: AuthenticatedContextUser,
+    @Param('assignmentId') assignmentId: string,
+  ) {
+    return this.lms.listAssignmentSubmissions(actor, assignmentId);
   }
 
   @Post('submissions/:submissionId/grade')
@@ -238,9 +248,13 @@ export class LmsAdvancedController {
   }
 
   @Get('certificates/:code/download.svg')
-  @ApiOperation({ summary: 'Download printable Arabic RTL SVG document for a valid non-revoked certificate' })
-  async downloadCertSvg(@Param('code') code: string, @Res() res: Response) {
-    const svg = await this.lms.renderCertificateSvg(code);
+  @ApiOperation({ summary: 'Download printable Arabic RTL or English LTR SVG document for a valid non-revoked certificate' })
+  async downloadCertSvg(
+    @Param('code') code: string,
+    @Query('locale') locale: string | undefined,
+    @Res() res: Response,
+  ) {
+    const svg = await this.lms.renderCertificateSvg(code, locale === 'en' ? 'en' : 'ar');
     const safeCode = encodeURIComponent(code);
     res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
     res.setHeader('Content-Disposition', `inline; filename="bosla-certificate-${safeCode}.svg"`);

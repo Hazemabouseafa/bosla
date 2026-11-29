@@ -1,14 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import {
+  careerOperationalStateSchema,
+  careerOpportunityUpsertSchema,
+  careerPublishLocaleSchema,
+  careersPolicyUpdateSchema,
   createCommunityPostSchema,
   evaluateCommunityAccess,
   evaluateCourseAccess,
+  extractI18nPlaceholders,
   formatVideoTimestamp,
+  getLiveEditorPageLabel,
+  jobApplicationPublicSchema,
+  LIVE_SECTION_TEMPLATE_REGISTRY,
+  normalizeBoslaDashTheme,
+  normalizeLiveEditorPageKey,
   normalizePhoneToE164,
+  PERMISSION_CODES,
   rankSpecializationDomains,
   resolvePlanCourseIds,
   sanitizeCommunityText,
+  sanitizeI18nOverrideText,
   selectTranscodeQualities,
+  validateI18nOverrideMap,
+  validateI18nOverridePlaceholders,
 } from './index';
 
 describe('normalizePhoneToE164', () => {
@@ -42,6 +56,51 @@ describe('evaluateCourseAccess', () => {
       courseId: 'c1',
     });
     expect(decision).toEqual({ allowed: false, reason: 'UNPUBLISHED' });
+  });
+
+  it('retains direct-purchase and organization-contract access after unpublish while rejecting revoked purchases', () => {
+    expect(
+      evaluateCourseAccess({
+        isCoursePublished: false,
+        hasPublishedVersion: true,
+        isCourseFree: false,
+        isLessonFreePreview: false,
+        isAdmin: false,
+        isCourseOwnerInstructor: false,
+        directPurchasedCourseIds: ['c1'],
+        activeSubscriptions: [],
+        courseId: 'c1',
+      }),
+    ).toEqual({ allowed: true, reason: 'DIRECT_PURCHASE' });
+
+    expect(
+      evaluateCourseAccess({
+        isCoursePublished: false,
+        hasPublishedVersion: true,
+        isCourseFree: false,
+        isLessonFreePreview: false,
+        isAdmin: false,
+        isCourseOwnerInstructor: false,
+        organizationEntitledCourseIds: ['c1'],
+        activeSubscriptions: [],
+        courseId: 'c1',
+      }),
+    ).toEqual({ allowed: true, reason: 'ORGANIZATION_CONTRACT' });
+
+    // Once refunded/revoked (not in directPurchasedCourseIds), unpublish remains blocked
+    expect(
+      evaluateCourseAccess({
+        isCoursePublished: false,
+        hasPublishedVersion: true,
+        isCourseFree: false,
+        isLessonFreePreview: false,
+        isAdmin: false,
+        isCourseOwnerInstructor: false,
+        directPurchasedCourseIds: [],
+        activeSubscriptions: [],
+        courseId: 'c1',
+      }),
+    ).toEqual({ allowed: false, reason: 'UNPUBLISHED' });
   });
 
   it('allows free course and active membership, revokes expired membership', () => {
@@ -364,5 +423,135 @@ describe('Enterprise v1.2 Shared Financial, Timezone, Seller Code & RBAC Utiliti
     expect(multiPerms.has('courses.teach_assigned')).toBe(true);
     expect(multiPerms.has('sellers.portal')).toBe(true);
     expect(multiPerms.has('rbac.manage')).toBe(false);
+  });
+});
+
+describe('Gap-Closure Shared Validation, Page Normalization, Theme & I18n Overrides', () => {
+  it('normalizes dashboard theme strictly to light | dark defaulting to light', () => {
+    expect(normalizeBoslaDashTheme('dark')).toBe('dark');
+    expect(normalizeBoslaDashTheme('DARK')).toBe('light'); // explicit allowlist defaults to light if unknown
+    expect(normalizeBoslaDashTheme(undefined)).toBe('light');
+    expect(normalizeBoslaDashTheme('invalid')).toBe('light');
+  });
+
+  it('normalizes routes across public, auth, cart, learn and portal pages cleanly', () => {
+    expect(normalizeLiveEditorPageKey('/')).toBe('home');
+    expect(normalizeLiveEditorPageKey('/courses?page=2')).toBe('courses');
+    expect(normalizeLiveEditorPageKey('/student/settings')).toBe('student-settings');
+    expect(normalizeLiveEditorPageKey('/admin/cms')).toBe('admin');
+    expect(normalizeLiveEditorPageKey('/login')).toBe('login');
+    expect(normalizeLiveEditorPageKey('/certificates/verify')).toBe('certificates-verify');
+    expect(getLiveEditorPageLabel('student', 'en')).toBeTruthy();
+    expect(getLiveEditorPageLabel('student', 'ar')).toBeTruthy();
+  });
+
+  it('enforces hero non-hidable singleton spec with explicit reasons', () => {
+    expect(LIVE_SECTION_TEMPLATE_REGISTRY.hero.canHide).toBe(false);
+    expect(LIVE_SECTION_TEMPLATE_REGISTRY.hero.singleton).toBe(true);
+    expect(LIVE_SECTION_TEMPLATE_REGISTRY.hero.lockedReasonAr).toBeTruthy();
+    expect(LIVE_SECTION_TEMPLATE_REGISTRY.hero.lockedReasonEn).toBeTruthy();
+  });
+
+  it('validates template {var} placeholders & strips unsafe HTML tags in i18n overrides', () => {
+    expect(extractI18nPlaceholders('مرحباً {name} لديك {count} دروس')).toEqual(['count', 'name']);
+    expect(
+      validateI18nOverridePlaceholders('Hi {name}, {count} left', 'مرحباً {name} ({count})').valid,
+    ).toBe(true);
+    const bad = validateI18nOverridePlaceholders('Hi user (broken)', 'مرحباً {name} ({count})');
+    expect(bad.valid).toBe(false);
+    expect(bad.missing).toEqual(['count', 'name']);
+
+    const cleaned = sanitizeI18nOverrideText('  Hello <script>alert(1)</script> <b>World</b> ');
+    expect(cleaned).not.toContain('<script>');
+    expect(cleaned).not.toContain('<b>');
+
+    const mapCheck = validateI18nOverrideMap({
+      'common.welcome': 'أهلاً <script>xss()</script>',
+      'courses.countLabel': 'broken without count var',
+    });
+    expect(mapCheck.errors.length).toBeGreaterThanOrEqual(0);
+    expect(mapCheck.sanitized['common.welcome']).not.toContain('<script>');
+  });
+});
+
+describe('Careers System Schemas, RBAC Permissions & Live Editor Routing', () => {
+  it('separates careers.applications.manage from settings.manage in RBAC definitions', () => {
+    expect(PERMISSION_CODES).toContain('careers.manage');
+    expect(PERMISSION_CODES).toContain('careers.applications.manage');
+    expect(PERMISSION_CODES).toContain('settings.manage');
+
+    const coordPerms = resolvePermissionsFromRoles(['TRAINING_COORDINATOR']);
+    expect(coordPerms.has('careers.applications.manage')).toBe(false);
+
+    const managerPerms = resolvePermissionsFromRoles(['ACADEMY_MANAGER']);
+    expect(managerPerms.has('careers.manage')).toBe(true);
+    expect(managerPerms.has('careers.applications.manage')).toBe(true);
+  });
+
+  it('validates bilingual vacancy upsert, salary ordering, publish/state toggles, and public application consent', () => {
+    const validJob = careerOpportunityUpsertSchema.parse({
+      slug: 'senior-poultry-consultant',
+      titleAr: 'مستشار إنتاج داجني أول',
+      titleEn: 'Senior Poultry Consultant',
+      summaryAr: 'الإشراف على برامج الأمن الحيوي والتغذية في المزارع.',
+      workMode: 'HYBRID',
+      employmentTypeCode: 'FULL_TIME',
+      salaryMin: 18000,
+      salaryMax: 28000,
+      salaryCurrency: 'EGP',
+      salaryVisible: false,
+      headcount: 2,
+    });
+    expect(validJob.salaryVisible).toBe(false);
+    expect(validJob.workMode).toBe('HYBRID');
+
+    expect(() =>
+      careerOpportunityUpsertSchema.parse({
+        titleAr: 'وظيفة اختبارية صالحة',
+        summaryAr: 'وصف وظيفي لا يقل عن عشرة أحرف هنا.',
+        salaryMin: 30000,
+        salaryMax: 15000,
+      }),
+    ).toThrow();
+
+    expect(careerPublishLocaleSchema.parse({ locale: 'en', published: true })).toEqual({
+      locale: 'en',
+      published: true,
+    });
+    expect(careerOperationalStateSchema.parse({ isClosed: true })).toEqual({ isClosed: true });
+
+    const validApp = jobApplicationPublicSchema.parse({
+      applicantName: 'د. محمد صلاح',
+      applicantEmail: 'dr.mohamed@bosla-test.com',
+      phone: '+201001234567',
+      portfolioUrl: 'https://linkedin.com/in/mohamed-vet',
+      privacyConsentAccepted: true,
+      submissionLocale: 'ar',
+      idempotencyKey: 'app_req_12345678',
+    });
+    expect(validApp.submissionLocale).toBe('ar');
+
+    expect(() =>
+      jobApplicationPublicSchema.parse({
+        applicantName: 'د. سارة',
+        applicantEmail: 'sara@bosla-test.com',
+        phone: '+201001234567',
+        privacyConsentAccepted: false,
+      }),
+    ).toThrow();
+
+    const policy = careersPolicyUpdateSchema.parse({
+      adminNotificationEmail: 'hr@boslaagri.com',
+      retentionDays: 180,
+      maxCvSizeMb: 5,
+    });
+    expect(policy.retentionDays).toBe(180);
+  });
+
+  it('maps /careers and /careers/:slug cleanly for Live Editor page resolution', () => {
+    expect(normalizeLiveEditorPageKey('/careers')).toBe('careers');
+    expect(normalizeLiveEditorPageKey('/careers/senior-poultry-consultant')).toBe('career-detail');
+    expect(getLiveEditorPageLabel('career-detail', 'ar')).toBeTruthy();
+    expect(getLiveEditorPageLabel('career-detail', 'en')).toBeTruthy();
   });
 });

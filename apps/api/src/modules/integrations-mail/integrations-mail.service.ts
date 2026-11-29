@@ -61,12 +61,38 @@ export class IntegrationsMailService {
   ) {}
 
   private getEncryptionKey(): string {
-    return (
+    const configured =
       process.env.INTEGRATION_CONFIG_ENCRYPTION_KEY ||
       process.env.PAYMOB_CONFIG_ENCRYPTION_KEY ||
       process.env.SESSION_SECRET ||
-      'bosla-integrations-encryption-key-2026'
-    );
+      '';
+    if (configured.trim().length >= 16) {
+      return configured.trim();
+    }
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error(
+        'Missing INTEGRATION_CONFIG_ENCRYPTION_KEY / PAYMOB_CONFIG_ENCRYPTION_KEY / SESSION_SECRET in production',
+      );
+    }
+    return configured.trim() || 'bosla-integrations-encryption-key-2026';
+  }
+
+  private getDecryptionCandidates(): string[] {
+    const isProd = process.env.NODE_ENV === 'production';
+    const raw = [
+      process.env.INTEGRATION_CONFIG_ENCRYPTION_KEY,
+      process.env.PAYMOB_CONFIG_ENCRYPTION_KEY,
+      process.env.SESSION_SECRET,
+      ...(isProd ? [] : ['bosla-integrations-encryption-key-2026']),
+    ];
+    const unique: string[] = [];
+    for (const item of raw) {
+      const trimmed = item?.trim();
+      if (trimmed && !unique.includes(trimmed)) {
+        unique.push(trimmed);
+      }
+    }
+    return unique;
   }
 
   private getPublicApiOrigin(requestOrigin?: string): string {
@@ -96,11 +122,14 @@ export class IntegrationsMailService {
 
   private decryptSecret(enc?: string | null): string {
     if (!enc) return '';
-    try {
-      return decryptSecretAesGcm(enc, this.getEncryptionKey());
-    } catch {
-      return '';
+    for (const key of this.getDecryptionCandidates()) {
+      try {
+        return decryptSecretAesGcm(enc, key);
+      } catch {
+        // Try next candidate
+      }
     }
+    return '';
   }
 
   // ============================================================================
@@ -416,9 +445,23 @@ export class IntegrationsMailService {
     }
 
     const now = new Date();
-    const subjectAr = 'رسالة اختبار إعدادات البريد — أكاديمية بوصلة';
-    const textAr = `مرحباً ${actor.fullName}، هذه رسالة اختبار من إعدادات البريد الصادر في أكاديمية بوصلة (${now.toISOString()}).`;
-    const htmlAr = `
+    const isEn = parsed.locale === 'en';
+    const subjectAr = isEn
+      ? 'SMTP Mail Configuration Test — BOSLA Academy'
+      : 'رسالة اختبار إعدادات البريد — أكاديمية بوصلة';
+    const textAr = isEn
+      ? `Hello ${actor.fullName}, this is a test email from BOSLA Academy outbound mail settings (${now.toISOString()}).`
+      : `مرحباً ${actor.fullName}، هذه رسالة اختبار من إعدادات البريد الصادر في أكاديمية بوصلة (${now.toISOString()}).`;
+    const htmlAr = isEn
+      ? `
+      <div dir="ltr" style="font-family: Arial, sans-serif; line-height: 1.7; color: #0C1444; padding: 20px;">
+        <h2 style="color: #5E22DC;">Outbound Email Settings Verified</h2>
+        <p>Hello <strong>${actor.fullName}</strong>,</p>
+        <p>This test email was dispatched successfully from BOSLA Academy platform settings.</p>
+        <p style="font-size: 12px; color: #64748B;">SMTP Host: ${cfg.host}:${cfg.port}</p>
+      </div>
+    `
+      : `
       <div dir="rtl" style="font-family: Arial, sans-serif; line-height: 1.7; color: #0F172A; padding: 20px;">
         <h2 style="color: #1536B5;">تم التحقق من إعدادات البريد الصادر</h2>
         <p>مرحباً <strong>${actor.fullName}</strong>،</p>

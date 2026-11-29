@@ -3,14 +3,18 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Award, BookOpen, Pause, Play, Sparkles, Users } from 'lucide-react';
-import { apiFetch, formatNumber } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { NativeModal } from '@/components/ui/primitives';
+import { useI18n } from '@/i18n/I18nProvider';
+import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
 
 export interface HomepageTrainerCard {
   id: string;
   fullName: string;
   headlineAr?: string | null;
+  headlineEn?: string | null;
   bioAr?: string | null;
+  bioEn?: string | null;
   avatarUrl?: string | null;
   instructorProfile?: {
     specializations?: string[] | null;
@@ -23,6 +27,7 @@ export interface HomepageTrainerCard {
     slug: string;
     publishedVersion?: {
       titleAr: string;
+      titleEn?: string | null;
       thumbnailUrl?: string | null;
     } | null;
   }>;
@@ -30,17 +35,27 @@ export interface HomepageTrainerCard {
 
 export function BoslaTrainersMarquee({
   trainers,
-  titleAr = 'الخبراء والمدربون المعتمدون',
-  subtitleAr = 'تعلّم مباشرة من قادة وممارسي الإنتاج الداجني والبيطري وإدارة المزارع ومصانع الأعلاف',
+  badgeAr,
+  titleAr,
+  subtitleAr,
   autoSpeedSeconds = 36,
+  editorActive = false,
   onSelectSectionInEditor,
 }: {
   trainers: HomepageTrainerCard[];
+  badgeAr?: string;
   titleAr?: string;
   subtitleAr?: string;
   autoSpeedSeconds?: number;
+  editorActive?: boolean;
   onSelectSectionInEditor?: () => void;
 }) {
+  const { locale: uiLocale, formatNumber, t } = useI18n();
+  const { editorContentLocale } = useBoslaLiveTheme();
+  const isEn = (editorContentLocale ?? uiLocale) === 'en';
+  const resolvedBadge = badgeAr?.trim() || t('trainers.badge');
+  const resolvedTitle = titleAr?.trim() || t('trainers.title');
+  const resolvedSubtitle = subtitleAr?.trim() || t('trainers.subtitle');
   const [motionPaused, setMotionPaused] = useState(false);
   const [selectedTrainer, setSelectedTrainer] = useState<HomepageTrainerCard | null>(null);
   const [trainerDetail, setTrainerDetail] = useState<any | null>(null);
@@ -53,7 +68,22 @@ export function BoslaTrainersMarquee({
   }, []);
 
   if (!trainers || trainers.length === 0) {
-    return null;
+    if (!editorActive) return null;
+    return (
+      <section
+        id="trainers"
+        data-section-state="enabled-empty"
+        onClick={() => onSelectSectionInEditor?.()}
+        style={{ backgroundColor: 'var(--bosla-color-blue-light)' }}
+        className="py-10 text-center text-[var(--bosla-color-ink)] border-y border-dashed border-[var(--bosla-home-border-strong)]"
+      >
+        <p className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
+          {isEn
+            ? 'Section Enabled — No Featured Instructors Published Yet'
+            : 'هذا القسم مفعّل للعرض — لا يوجد مدربون مفعلون للعرض على الرئيسية حالياً'}
+        </p>
+      </section>
+    );
   }
 
   const openTrainerProfile = async (trainer: HomepageTrainerCard) => {
@@ -93,7 +123,7 @@ export function BoslaTrainersMarquee({
           {coursesCount > 0 && (
             <span className="absolute bottom-2.5 start-2.5 inline-flex items-center gap-1 rounded-full bg-[rgba(8,15,58,0.88)] border border-[var(--bosla-home-border-strong)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--bosla-color-white)] shadow-sm backdrop-blur-sm">
               <BookOpen className="h-3 w-3 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
-              {formatNumber(coursesCount)} كورس
+              {formatNumber(coursesCount)} {isEn ? 'courses' : 'كورس'}
             </span>
           )}
         </div>
@@ -104,7 +134,8 @@ export function BoslaTrainersMarquee({
               {trainer.fullName}
             </h3>
             <p className="mt-0.5 text-[11px] font-medium text-[var(--bosla-color-ink-muted)] line-clamp-1">
-              {trainer.headlineAr || 'خبير ومدرب معتمد بأكاديمية بوصلة'}
+              {(isEn ? trainer.headlineEn || trainer.headlineAr : trainer.headlineAr) ||
+                (isEn ? 'Certified Field Specialist at BOSLA Academy' : 'خبير ومدرب معتمد بأكاديمية بوصلة')}
             </p>
           </div>
           {specs.length > 0 && (
@@ -167,16 +198,20 @@ export function BoslaTrainersMarquee({
           <div className="max-w-[58ch] space-y-2">
             <div className="inline-flex items-center gap-2 text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
               <Users className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
-              <span>هيئة التدريب والخبرة الميدانية</span>
+              <span data-bosla-live-field="trainers.badge">{resolvedBadge}</span>
             </div>
             <h2
               id="trainers-heading"
+              data-bosla-live-field="trainers.title"
               className="text-[clamp(1.8rem,3.1vw,2.6rem)] font-black leading-[1.28] text-[var(--bosla-color-ink)] bosla-display-font"
             >
-              {titleAr}
+              {resolvedTitle}
             </h2>
-            <p className="text-sm sm:text-base leading-[1.75] font-medium text-[var(--bosla-color-ink-muted)]">
-              {subtitleAr}
+            <p
+              data-bosla-live-field="trainers.subtitle"
+              className="text-sm sm:text-base leading-[1.75] font-medium text-[var(--bosla-color-ink-muted)]"
+            >
+              {resolvedSubtitle}
             </p>
           </div>
 
@@ -192,14 +227,20 @@ export function BoslaTrainersMarquee({
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-3.5 text-xs font-extrabold text-[var(--bosla-color-ink)] hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] cursor-pointer"
               >
                 {motionPaused ? <Play className="h-3.5 w-3.5 text-[var(--bosla-color-purple-ink)]" /> : <Pause className="h-3.5 w-3.5 text-[var(--bosla-color-purple-ink)]" />}
-                <span>{motionPaused ? 'تشغيل العرض التلقائي' : 'إيقاف العرض التلقائي'}</span>
+                <span>
+                  {motionPaused
+                    ? t('home.trainers.resumeMarquee')
+                    : t('home.trainers.pauseMarquee')}
+                </span>
               </button>
             )}
             <Link
               href="/instructors"
+              data-bosla-i18n-key="home.trainers.allBtn"
+              onClick={(e) => e.stopPropagation()}
               className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--bosla-color-purple-royal)] px-4 text-xs sm:text-sm font-extrabold text-[var(--bosla-color-white)] hover:bg-[var(--bosla-color-purple-support)] transition-colors shadow-sm"
             >
-              كل المدربين والخبراء
+              {t('home.trainers.allBtn')}
             </Link>
           </div>
         </div>
@@ -235,7 +276,7 @@ export function BoslaTrainersMarquee({
           setSelectedTrainer(null);
           setTrainerDetail(null);
         }}
-        title={detail?.fullName || 'ملف المدرب'}
+        title={detail?.fullName || (isEn ? 'Instructor Profile' : 'ملف المدرب')}
       >
         {detail && (
           <div className="space-y-5 text-sm text-[var(--bosla-color-ink)]">
@@ -250,20 +291,26 @@ export function BoslaTrainersMarquee({
               <div className="space-y-2 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center rounded-full border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-purple-soft)] px-3 py-0.5 text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
-                    خبير معتمد
+                    {isEn ? 'Verified Expert' : 'خبير معتمد'}
                   </span>
                   {detail.instructorProfile?.yearsExperience && (
                     <span className="inline-flex items-center rounded-full border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-3 py-0.5 text-xs font-extrabold text-[var(--bosla-color-ink)]">
-                      خبرة {formatNumber(detail.instructorProfile.yearsExperience)} سنة
+                      {isEn
+                        ? `${formatNumber(detail.instructorProfile.yearsExperience)} yrs experience`
+                        : `خبرة ${formatNumber(detail.instructorProfile.yearsExperience)} سنة`}
                     </span>
                   )}
                 </div>
-                {detail.headlineAr && (
-                  <p className="font-extrabold text-[var(--bosla-color-purple-ink)]">{detail.headlineAr}</p>
+                {(isEn ? detail.headlineEn || detail.headlineAr : detail.headlineAr) && (
+                  <p className="font-extrabold text-[var(--bosla-color-purple-ink)]">
+                    {isEn ? detail.headlineEn || detail.headlineAr : detail.headlineAr}
+                  </p>
                 )}
                 <p className="text-xs leading-relaxed font-medium text-[var(--bosla-color-ink-muted)]">
-                  {detail.bioAr ||
-                    'مدرب وخبير متخصص يشارك خبرته العملية والميدانية عبر برامج وأنظمة أكاديمية بوصلة.'}
+                  {(isEn ? detail.bioEn || detail.bioAr : detail.bioAr) ||
+                    (isEn
+                      ? 'Field practitioner sharing applied workflows and real clinical/farm experience at BOSLA Academy.'
+                      : 'مدرب وخبير متخصص يشارك خبرته العملية والميدانية عبر برامج وأنظمة أكاديمية بوصلة.')}
                 </p>
               </div>
             </div>
@@ -271,12 +318,18 @@ export function BoslaTrainersMarquee({
             <div className="space-y-2.5 border-t border-[var(--bosla-home-divider)] pt-4">
               <h4 className="text-xs font-extrabold text-[var(--bosla-color-ink)] flex items-center gap-1.5">
                 <Award className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
-                الكورسات المنشورة للمدرب ({detail.instructedCourses?.length ?? 0})
+                {isEn
+                  ? `Published Courses (${formatNumber(detail.instructedCourses?.length ?? 0)})`
+                  : `الكورسات المنشورة للمدرب (${formatNumber(detail.instructedCourses?.length ?? 0)})`}
               </h4>
               {detailLoading ? (
-                <p className="text-xs text-[var(--bosla-color-ink-muted)]">جاري تحميل الكورسات...</p>
+                <p className="text-xs text-[var(--bosla-color-ink-muted)]">{t('common.loading')}</p>
               ) : !(detail.instructedCourses?.length) ? (
-                <p className="text-xs text-[var(--bosla-color-ink-muted)]">سيتم إدراج كورسات المدرب فور نشرها.</p>
+                <p className="text-xs text-[var(--bosla-color-ink-muted)]">
+                  {isEn
+                    ? 'Instructor courses will appear here once published.'
+                    : 'سيتم إدراج كورسات المدرب فور نشرها.'}
+                </p>
               ) : (
                 <div className="grid gap-2 sm:grid-cols-2">
                   {detail.instructedCourses.map((c: any) => (
@@ -287,7 +340,7 @@ export function BoslaTrainersMarquee({
                     >
                       <Sparkles className="h-4 w-4 text-[var(--bosla-color-purple-ink)] shrink-0" aria-hidden="true" />
                       <span className="text-xs font-extrabold text-[var(--bosla-color-ink)] line-clamp-2">
-                        {c.publishedVersion?.titleAr || c.slug}
+                        {(isEn ? c.publishedVersion?.titleEn || c.publishedVersion?.titleAr : c.publishedVersion?.titleAr) || c.slug}
                       </span>
                     </Link>
                   ))}

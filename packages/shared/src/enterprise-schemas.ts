@@ -226,6 +226,23 @@ export const crmLeadCreateSchema = z.object({
   notes: optionalNullableStr(2000),
 });
 
+export const publicCrmLeadCreateSchema = z.object({
+  type: z.enum(['INDIVIDUAL', 'CORPORATE_B2B', 'SPONSOR', 'WAITLIST']).default('INDIVIDUAL'),
+  fullName: z.string().trim().min(2, 'اسم العميل مطلوب').max(120),
+  companyName: optionalNullableStr(150),
+  phoneNumber: z.string().trim().min(6, 'رقم الهاتف مطلوب').max(30),
+  email: optionalEmailSchema,
+  roleLabel: optionalNullableStr(120),
+  sector: optionalNullableStr(120),
+  teamSize: optionalNullableStr(80),
+  timeline: optionalNullableStr(120),
+  interest: optionalNullableStr(300),
+  interestedCourseId: optionalNullableStr(120),
+  campaignId: optionalNullableStr(120),
+  consentMarketing: z.boolean().default(false),
+  notes: optionalNullableStr(2000),
+});
+
 export const crmLeadUpdateSchema = crmLeadCreateSchema.partial();
 
 export const crmActivitySchema = z.object({
@@ -348,7 +365,7 @@ export const assignmentSubmitSchema = z.object({
 export const assignmentGradeSchema = z.object({
   score: z.coerce.number().int().min(0).max(1000),
   feedbackAr: z.string().trim().max(2000).optional().nullable(),
-  rubricScores: z.record(z.coerce.number().min(0)).optional().nullable(),
+  rubricScores: z.record(z.string(), z.coerce.number().min(0)).optional().nullable(),
   requestResubmit: z.boolean().default(false),
 });
 

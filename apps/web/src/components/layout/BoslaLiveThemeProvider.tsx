@@ -8,12 +8,17 @@ import React, {
   useMemo,
   useState,
 } from 'react';
+import { usePathname } from 'next/navigation';
 import {
   type BoslaLiveThemeConfig,
+  type BoslaLocale,
   type BoslaTypographyConfig,
+  normalizeLiveEditorPageKey,
   resolveBoslaThemeConfig,
   resolveBoslaTypographyConfig,
 } from '@bosla/shared';
+import { API_BASE_URL } from '@/lib/api';
+import { useI18n } from '@/i18n/I18nProvider';
 import {
   BOSLA_FONT_VAR_CLASS_MAP,
   buildPublicThemeCssText,
@@ -23,21 +28,35 @@ interface BoslaLiveThemeContextValue {
   typography: BoslaTypographyConfig;
   theme: BoslaLiveThemeConfig;
   liveConfig: any;
+  sectionDataCounts: Record<string, number>;
+  liveLayoutMeta: any;
+  showHiddenInEditor: boolean;
+  editorContentLocale: BoslaLocale | null;
   setPreviewAppearance: (
     nextTypography?: Partial<BoslaTypographyConfig> | null,
     nextTheme?: Partial<BoslaLiveThemeConfig> | null,
   ) => void;
   setPreviewLiveConfig: (nextConfig: any | null) => void;
+  setShowHiddenInEditor: (show: boolean) => void;
+  setEditorContentLocale: (locale: BoslaLocale | null) => void;
   resetPreviewAppearance: () => void;
+  reloadPublicLiveLayout: (overridePageKey?: string, overrideLocale?: BoslaLocale) => Promise<void>;
 }
 
 const BoslaLiveThemeContext = createContext<BoslaLiveThemeContextValue>({
   typography: resolveBoslaTypographyConfig(undefined),
   theme: resolveBoslaThemeConfig(undefined),
   liveConfig: null,
+  sectionDataCounts: {},
+  liveLayoutMeta: null,
+  showHiddenInEditor: false,
+  editorContentLocale: null,
   setPreviewAppearance: () => {},
   setPreviewLiveConfig: () => {},
+  setShowHiddenInEditor: () => {},
+  setEditorContentLocale: () => {},
   resetPreviewAppearance: () => {},
+  reloadPublicLiveLayout: async () => {},
 });
 
 export function BoslaLiveThemeProvider({
@@ -47,30 +66,117 @@ export function BoslaLiveThemeProvider({
   initialLiveLayout?: any;
   children: React.ReactNode;
 }) {
-  const publishedConfig =
+  const pathname = usePathname();
+  const {
+    locale: uiLocale,
+    setLivePublishedOverrides,
+    setLiveDraftOverrides,
+    setPreviewContentLocale,
+    resetTrackedPageKeys,
+  } = useI18n();
+  const initialConfig =
     initialLiveLayout?.layout ?? initialLiveLayout?.config ?? null;
 
   const [publishedTypography, setPublishedTypography] = useState<BoslaTypographyConfig>(
-    () => resolveBoslaTypographyConfig(publishedConfig?.typography),
+    () => resolveBoslaTypographyConfig(initialConfig?.typography),
   );
   const [publishedTheme, setPublishedTheme] = useState<BoslaLiveThemeConfig>(() =>
-    resolveBoslaThemeConfig(publishedConfig?.theme),
+    resolveBoslaThemeConfig(initialConfig?.theme),
   );
-  const [publishedLiveConfig, setPublishedLiveConfig] = useState<any>(publishedConfig);
+  const [publishedLiveConfig, setPublishedLiveConfig] = useState<any>(initialConfig);
+  const [publishedDataCounts, setPublishedDataCounts] = useState<Record<string, number>>(
+    () => initialLiveLayout?.sectionDataCounts ?? {},
+  );
+  const [liveLayoutMeta, setLiveLayoutMeta] = useState<any>(initialLiveLayout ?? null);
 
   const [previewTypography, setPreviewTypography] =
     useState<BoslaTypographyConfig | null>(null);
   const [previewTheme, setPreviewTheme] =
     useState<BoslaLiveThemeConfig | null>(null);
   const [previewLiveConfig, setPreviewLiveConfig] = useState<any | null>(null);
+  const [showHiddenInEditor, setShowHiddenInEditor] = useState(false);
+  const [editorContentLocale, setEditorContentLocaleState] = useState<BoslaLocale | null>(null);
+
+  const effectiveLocale = editorContentLocale ?? uiLocale;
+
+  const setEditorContentLocale = useCallback(
+    (nextLoc: BoslaLocale | null) => {
+      setEditorContentLocaleState(nextLoc);
+      setPreviewContentLocale(nextLoc);
+    },
+    [setPreviewContentLocale],
+  );
 
   useEffect(() => {
-    if (publishedConfig) {
-      setPublishedLiveConfig(publishedConfig);
-      setPublishedTypography(resolveBoslaTypographyConfig(publishedConfig?.typography));
-      setPublishedTheme(resolveBoslaThemeConfig(publishedConfig?.theme));
+    if (initialConfig) {
+      setPublishedLiveConfig(initialConfig);
+      setPublishedTypography(resolveBoslaTypographyConfig(initialConfig?.typography));
+      setPublishedTheme(resolveBoslaThemeConfig(initialConfig?.theme));
+      if (initialLiveLayout?.sectionDataCounts) {
+        setPublishedDataCounts(initialLiveLayout.sectionDataCounts);
+      }
+      if (initialLiveLayout?.i18nOverrides && typeof initialLiveLayout.i18nOverrides === 'object') {
+        setLivePublishedOverrides(
+          initialLiveLayout.locale === 'en' ? 'en' : 'ar',
+          initialLiveLayout.i18nOverrides,
+        );
+      }
     }
-  }, [publishedConfig]);
+  }, [initialConfig, initialLiveLayout, setLivePublishedOverrides]);
+
+  const reloadPublicLiveLayout = useCallback(
+    async (overridePageKey?: string, overrideLocale?: BoslaLocale) => {
+      const targetPage = overridePageKey || normalizeLiveEditorPageKey(pathname);
+      const targetLoc = overrideLocale || effectiveLocale;
+      try {
+        const res = await fetch(
+          `${API_BASE_URL}/catalog/live-layout?pageKey=${encodeURIComponent(
+            targetPage,
+          )}&locale=${targetLoc}`,
+          { cache: 'no-store' },
+        );
+        if (!res.ok) return;
+        const json = await res.json();
+        const data = json?.data ?? json;
+        const cfg = data?.layout ?? data?.config ?? null;
+        if (cfg) {
+          setPublishedLiveConfig(cfg);
+          setPublishedTypography(resolveBoslaTypographyConfig(cfg.typography));
+          setPublishedTheme(resolveBoslaThemeConfig(cfg.theme));
+        }
+        if (data?.sectionDataCounts) {
+          setPublishedDataCounts(data.sectionDataCounts);
+        }
+        setLiveLayoutMeta(data);
+        if (data?.i18nOverrides && typeof data.i18nOverrides === 'object') {
+          setLivePublishedOverrides(targetLoc, data.i18nOverrides);
+        }
+      } catch {
+        // Silent network tolerance on auxiliary theme refresh
+      }
+    },
+    [effectiveLocale, pathname, setLivePublishedOverrides],
+  );
+
+  // Sync per-page & per-locale published layout and i18nOverrides across route navigation & language changes
+  useEffect(() => {
+    resetTrackedPageKeys();
+    void reloadPublicLiveLayout(normalizeLiveEditorPageKey(pathname), effectiveLocale);
+  }, [effectiveLocale, pathname, reloadPublicLiveLayout, resetTrackedPageKeys]);
+
+  // Also keep preview draft i18nOverrides synced into I18nProvider while Live Editor has draft edits
+  useEffect(() => {
+    if (!previewLiveConfig || !editorContentLocale) {
+      setLiveDraftOverrides('ar', null);
+      setLiveDraftOverrides('en', null);
+      return;
+    }
+    const mergedDraftOverrides: Record<string, string> = {
+      ...(previewLiveConfig.sharedTextOverrides || {}),
+      ...(previewLiveConfig.textOverrides || {}),
+    };
+    setLiveDraftOverrides(editorContentLocale, mergedDraftOverrides);
+  }, [editorContentLocale, previewLiveConfig, setLiveDraftOverrides]);
 
   const activeTypography = previewTypography ?? publishedTypography;
   const activeTheme = previewTheme ?? publishedTheme;
@@ -99,7 +205,12 @@ export function BoslaLiveThemeProvider({
     setPreviewTypography(null);
     setPreviewTheme(null);
     setPreviewLiveConfig(null);
-  }, []);
+    setShowHiddenInEditor(false);
+    setEditorContentLocaleState(null);
+    setPreviewContentLocale(null);
+    setLiveDraftOverrides('ar', null);
+    setLiveDraftOverrides('en', null);
+  }, [setLiveDraftOverrides, setPreviewContentLocale]);
 
   // Ensure previewed fonts attach their CSS variable class to <html> cleanly on demand
   useEffect(() => {
@@ -127,16 +238,29 @@ export function BoslaLiveThemeProvider({
       typography: activeTypography,
       theme: activeTheme,
       liveConfig: activeLiveConfig,
+      sectionDataCounts: publishedDataCounts,
+      liveLayoutMeta,
+      showHiddenInEditor,
+      editorContentLocale,
       setPreviewAppearance,
       setPreviewLiveConfig,
+      setShowHiddenInEditor,
+      setEditorContentLocale,
       resetPreviewAppearance,
+      reloadPublicLiveLayout,
     }),
     [
       activeLiveConfig,
       activeTheme,
       activeTypography,
+      editorContentLocale,
+      liveLayoutMeta,
+      publishedDataCounts,
+      reloadPublicLiveLayout,
       resetPreviewAppearance,
+      setEditorContentLocale,
       setPreviewAppearance,
+      showHiddenInEditor,
     ],
   );
 

@@ -23,7 +23,20 @@ async function loginWithPhone(page: Page, phone: string, password: string) {
   await page.goto('/login');
   await page.fill('#login-phone', phone);
   await page.fill('#login-pass', password);
-  await page.getByRole('button', { name: 'دخول برقم الموبايل وكلمة المرور' }).click();
+  await page.getByRole('button', { name: 'دخول', exact: true }).click();
+}
+
+async function clickAdminNavLink(page: Page, groupPattern: RegExp, linkPattern: RegExp) {
+  await page.locator('aside nav button[aria-expanded]').first().waitFor({ state: 'visible', timeout: 15_000 });
+  const link = page.getByRole('link', { name: linkPattern }).first();
+  if (!(await link.isVisible().catch(() => false))) {
+    const groupBtn = page.locator('aside nav button[aria-expanded]').filter({ hasText: groupPattern }).first();
+    if (await groupBtn.count()) {
+      await groupBtn.click();
+    }
+  }
+  await link.waitFor({ state: 'visible', timeout: 10_000 });
+  await link.click();
 }
 
 async function logoutFromHeader(page: Page) {
@@ -103,16 +116,23 @@ test.describe('BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificate
     await loginWithPhone(page, '01000000001', 'BoslaAdmin#2026');
     await expect(page).toHaveURL(/\/admin/);
 
-    await page.getByRole('button', { name: /الشهادات والاسترداد/ }).first().click();
+    await clickAdminNavLink(page, /الشهادات والاعتماد والتوصيات/, /الشهادات والقوالب والتوصيات/);
+    await expect(page).toHaveURL(/\/admin\/certificates/);
     const couponsTemplatesPanel = page.getByTestId('admin-coupons-templates-panel');
     await expect(couponsTemplatesPanel).toBeVisible();
 
-    // Create a 25% coupon applicable to ALL targets via Admin UI
-    await couponsTemplatesPanel.locator('input[placeholder="BOSLA25"]').fill(couponCode);
-    await couponsTemplatesPanel.getByRole('button', { name: 'إنشاء الكوبون' }).click();
-    await expect(couponsTemplatesPanel.getByText(couponCode)).toBeVisible();
+    // Switch to coupons route to create a 25% coupon
+    await clickAdminNavLink(page, /العضويات والمبيعات والمالية/, /كوبونات الخصم والعروض/);
+    await expect(page).toHaveURL(/\/admin\/coupons/);
+    const couponsPanel = page.getByTestId('admin-coupons-templates-panel');
+    await expect(couponsPanel).toBeVisible();
+    await couponsPanel.locator('input[placeholder="BOSLA25"]').fill(couponCode);
+    await couponsPanel.getByRole('button', { name: 'إنشاء الكوبون' }).click();
+    await expect(couponsPanel.getByText(couponCode)).toBeVisible();
 
     // Configure an Accredited Program certificate template with real accrediting body details
+    await clickAdminNavLink(page, /الشهادات والاعتماد والتوصيات/, /الشهادات والقوالب والتوصيات/);
+    await expect(page).toHaveURL(/\/admin\/certificates/);
     await couponsTemplatesPanel
       .getByLabel('تفعيل إصدار هذا البرنامج المعتمد رسمياً')
       .check();
@@ -128,8 +148,9 @@ test.describe('BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificate
     await couponsTemplatesPanel.getByRole('button', { name: 'حفظ قالب الشهادة' }).click();
     await expect(couponsTemplatesPanel.getByText('الاعتماد مفعّل').first()).toBeVisible();
 
-    // Verify Video Watermark Policy in CMS & Settings tab
-    await page.getByRole('button', { name: /الصفحات والعملاء والسجل/ }).first().click();
+    // Verify Video Watermark Policy in CMS & Settings page
+    await clickAdminNavLink(page, /الموقع والمحتوى والتسويق/, /الشركاء والآراء والوظائف والمدربون/);
+    await expect(page).toHaveURL(/\/admin\/cms/);
     await expect(
       page.getByText('سياسة العلامة المائية المتحركة على مشغّل الفيديو'),
     ).toBeVisible();
@@ -142,85 +163,91 @@ test.describe('BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificate
 
     await page.goto('/instructor/videos');
     const videoTitle = `فيديو تدقيق البث والترجمة ${tag}`;
-    await page.fill('#vid-title', videoTitle);
-    await page.setInputFiles('#vid-file', sampleMp4Path);
-    await page.getByRole('button', { name: /بدء الرفع المجزأ/ }).click();
-    await expect(page.getByText(/الفيديو مسجل برقم:/)).toBeVisible();
+    await page.getByTestId('video-chunk-file-input').setInputFiles(sampleMp4Path);
+    await page.getByLabel('عنوان الفيديو 1').fill(videoTitle);
+    await page.getByTestId('start-video-upload-btn').click();
+    await expect(page.getByTestId('status-ready-for-playback')).toBeVisible({ timeout: 45_000 });
 
     await expect(async () => {
       await page.getByRole('button', { name: 'تحديث حالة المعالجة' }).click();
-      await expect(page.getByText('جاهز للعرض').first()).toBeVisible();
-    }).toPass({ timeout: 45_000, intervals: [1500] });
+      await expect(page.locator('div.rounded-2xl', { hasText: videoTitle }).first()).toContainText('جاهز للعرض');
+    }).toPass({ timeout: 25_000, intervals: [1500] });
 
-    const videoRow = page.locator('div.rounded-xl', { hasText: videoTitle }).first();
+    const videoRow = page
+      .locator('[data-testid="instructor-video-asset-row"]', { hasText: videoTitle })
+      .first();
     await expect(videoRow).toContainText('480p');
     await expect(videoRow).toContainText('720p');
 
     // Enable video download policy for this asset
-    await videoRow.getByRole('button', { name: 'تفعيل التحميل' }).click();
+    await videoRow.getByRole('button', { name: 'محمي من التحميل' }).click();
     await expect(videoRow.getByText('التحميل مسموح')).toBeVisible();
 
     // Open WebVTT Subtitles modal and upload an Arabic WebVTT track
-    await videoRow.getByRole('button', { name: 'الترجمة (VTT)' }).click();
+    await videoRow.getByRole('button', { name: 'الترجمات (WebVTT)' }).click();
     await expect(page.getByText(/إدارة الترجمة المصاحبة \(WebVTT\)/)).toBeVisible();
     await page
       .locator('textarea')
       .fill(
         'WEBVTT\n\n00:00:00.000 --> 00:00:05.000\nمرحباً بكم في محاضرة الأمان الحيوي وضبط التهوية في بوصلة.\n',
       );
-    await page.getByRole('button', { name: 'حفظ ملف الترجمة WebVTT' }).click();
+    await page.getByRole('button', { name: 'حفظ ونشر ملف WebVTT' }).click();
     await expect(page.getByText('العربية').first()).toBeVisible();
-    await page.locator('dialog[open] button').first().click();
+    await page.locator('dialog[open] button[aria-label="إغلاق النافذة"]').click();
 
-    // Create a free published course via API or UI so learner can immediately test player features in browser
+    // Create a free published course via 4-Step CourseWizardEditor
     const courseSlug = `audit-browser-course-${tag}`;
     await page.goto('/instructor');
-    await page.getByRole('button', { name: /إنشاء كورس جديد|إضافة كورس/ }).first().click();
-    await page.fill('#nc-title', `كورس تدقيق المشغل والشهادات ${tag}`);
-    await page.fill('#nc-slug', courseSlug);
-    await page.fill(
-      '#nc-desc',
-      'كورس لاختبار مشغل HLS المتكيف والعلامة المائية والترجمة وسرعة التشغيل والاستئناف والشهادات.',
-    );
-    await page.getByRole('button', { name: 'إنشاء وفتح محرر الكورس' }).click();
-    await expect(page).toHaveURL(/\/instructor\/courses\//);
+    await page.getByTestId('instructor-new-course-wizard-btn').click();
+    await page.getByTestId('wizard-input-title').fill(`كورس تدقيق المشغل والشهادات ${tag}`);
+    await page.locator('details summary', { hasText: 'إعدادات متقدمة' }).click();
+    await page.getByTestId('wizard-input-slug').fill(courseSlug);
+    await page
+      .getByTestId('wizard-input-description')
+      .fill(
+        'كورس لاختبار مشغل HLS المتكيف والعلامة المائية والترجمة وسرعة التشغيل والاستئناف والشهادات.',
+      );
+    await page.getByTestId('wizard-next-to-step-2').click();
+    await page.waitForURL(/\/instructor\/courses\/.+\?step=2/);
+    await expect(page.getByTestId('wizard-step-2-panel')).toBeVisible();
 
-    // Add 1 section with 1 lesson using the uploaded READY video and mark lesson as free preview
-    await page.getByRole('button', { name: 'إضافة قسم' }).click();
-    await page.getByRole('button', { name: 'إضافة درس' }).first().click();
+    await page
+      .getByTestId('wizard-input-thumbnail-url')
+      .fill('/images/brand/course-biosecurity.webp');
+    await page.getByTestId('wizard-next-to-step-3').click();
+    await expect(page.getByTestId('wizard-step-3-panel')).toBeVisible();
 
+    await page.getByTestId('wizard-new-lesson-title').fill('الدرس التطبيقي 1');
     const videoOptionValue = await page
-      .locator('select option', { hasText: videoTitle })
+      .getByTestId('wizard-new-lesson-video')
+      .locator('option', { hasText: videoTitle })
       .first()
       .getAttribute('value');
     expect(videoOptionValue).toBeTruthy();
-    await page
-      .locator('select')
-      .filter({ has: page.locator(`option[value="${videoOptionValue}"]`) })
-      .first()
-      .selectOption(videoOptionValue!);
+    await page.getByTestId('wizard-new-lesson-video').selectOption(videoOptionValue!);
+    await page.getByTestId('wizard-new-lesson-free-preview').check();
+    await page.getByTestId('wizard-add-lesson-btn').click();
+    await expect(page.getByText('الدرس التطبيقي 1').first()).toBeVisible();
 
-    await page
-      .locator('label', { hasText: 'معاينة مجانية' })
-      .locator('input[type="checkbox"]')
-      .first()
-      .check();
-
-    await page.getByRole('button', { name: /حفظ المسودة/ }).click();
-    await expect(page.getByText(/تم حفظ المسودة بنجاح/)).toBeVisible();
-    await page.getByRole('button', { name: 'إرسال للمراجعة الإدارية' }).click();
-    await expect(page.getByText(/تم إرسال الكورس للإدارة/)).toBeVisible();
+    await page.getByTestId('wizard-next-to-step-4').click();
+    await expect(page.getByTestId('wizard-step-4-panel')).toBeVisible();
+    await page.getByTestId('pricing-mode-free').click();
+    await page.getByTestId('wizard-primary-publish-or-submit-btn').click();
+    await expect(page.getByText(/تم إرسال الكورس/).first()).toBeVisible();
 
     // Admin publishes the course
     await logoutFromHeader(page);
     await loginWithPhone(page, '01000000001', 'BoslaAdmin#2026');
     await expect(page).toHaveURL(/\/admin/);
-    await page.getByRole('button', { name: /مراجعة الكورسات/ }).click();
+    await page.getByRole('link', { name: /إدارة ومراجعة الكورسات/ }).first().click();
+    await expect(page).toHaveURL(/\/admin\/courses/);
     const editorialCard = page
       .locator('div.rounded-2xl', { hasText: `كورس تدقيق المشغل والشهادات ${tag}` })
       .filter({ has: page.getByRole('button', { name: 'اعتماد الكورس' }) })
       .first();
+    await expect(editorialCard).toBeVisible();
     await editorialCard.getByRole('button', { name: 'اعتماد الكورس' }).click();
+    await expect(editorialCard.getByRole('button', { name: 'نشر فوري للطلاب' })).toBeVisible();
     await editorialCard.getByRole('button', { name: 'نشر فوري للطلاب' }).click();
     await expect(page.getByText(/تم نشر الكورس للطلاب بنجاح/)).toBeVisible();
 
@@ -230,10 +257,10 @@ test.describe('BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificate
     await expect(page).toHaveURL(/\/student/);
 
     await page.goto('/pricing');
-    const couponInput = page.getByTestId('membership-coupon-input');
+    const couponInput = page.getByTestId('pricing-coupon-input');
     await expect(couponInput).toBeVisible();
     await couponInput.fill(couponCode);
-    await page.getByTestId('membership-coupon-apply-btn').click();
+    await page.getByTestId('pricing-coupon-apply-btn').click();
     await expect(page.getByText(new RegExp(`تم تطبيق الكوبون ${couponCode}`))).toBeVisible();
 
     // Open the course player and verify all player controls & overlays
@@ -244,7 +271,7 @@ test.describe('BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificate
     const watermark = page.getByTestId('bosla-video-watermark');
     await expect(watermark).toBeVisible();
     const wmText = (await watermark.textContent()) || '';
-    expect(wmText).toContain('USR-');
+    expect(wmText).toMatch(/ID:[A-Z0-9]{4}/);
     expect(wmText).not.toContain('01000000201');
 
     // Quality selector contains Auto + 720p + 480p (no upscaled 1080p)
@@ -277,7 +304,9 @@ test.describe('BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificate
     // Verify public certificate verification portal
     await page.goto('/certificates/verify');
     await expect(
-      page.getByText(/التحقق من الشهادات الثلاث|بوابة التحقق من الشهادات/).first(),
+      page
+        .getByText(/الشهادات وخطابات التوصية|نظام التوثيق الرسمي الموحد/)
+        .first(),
     ).toBeVisible();
   });
 });

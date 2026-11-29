@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { formatNumber } from '@/lib/api';
+import { useI18n } from '@/i18n/I18nProvider';
 
 interface ProgressRingSvgProps {
   percent: number;
@@ -12,10 +12,10 @@ interface ProgressRingSvgProps {
   className?: string;
 }
 
-const TONE_HEX: Record<'accent' | 'gold' | 'emerald', string> = {
-  accent: '#7C95FF',
-  gold: '#F5B94A',
-  emerald: '#77E2B5',
+const TONE_VAR: Record<'accent' | 'gold' | 'emerald', string> = {
+  accent: 'var(--bosla-primary, #7C95FF)',
+  gold: 'var(--bosla-status-warning, #F5B94A)',
+  emerald: 'var(--bosla-status-success, #77E2B5)',
 };
 
 export function ProgressRingSvg({
@@ -26,12 +26,13 @@ export function ProgressRingSvg({
   label,
   className = '',
 }: ProgressRingSvgProps) {
+  const { formatNumber } = useI18n();
   const safePercent = Math.max(0, Math.min(100, Math.round(percent || 0)));
   const viewSize = 120;
   const radius = (viewSize - strokeWidth * 2) / 2;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (safePercent / 100) * circumference;
-  const strokeColor = TONE_HEX[tone];
+  const strokeColor = TONE_VAR[tone];
 
   return (
     <div
@@ -49,7 +50,7 @@ export function ProgressRingSvg({
           cy={viewSize / 2}
           r={radius}
           fill="none"
-          stroke="#22307A"
+          stroke="var(--bosla-border-subtle, #22307A)"
           strokeOpacity="0.65"
           strokeWidth={strokeWidth}
         />
@@ -69,11 +70,11 @@ export function ProgressRingSvg({
         />
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-base font-semibold tabular-nums leading-none text-[#EEF0FF]">
+        <span className="text-base font-semibold tabular-nums leading-none text-bosla-ink">
           {formatNumber(safePercent)}%
         </span>
         {label && (
-          <span className="mt-1 text-[10px] font-medium text-[#A9B1E0]">
+          <span className="mt-1 text-[10px] font-medium text-bosla-muted">
             {label}
           </span>
         )}

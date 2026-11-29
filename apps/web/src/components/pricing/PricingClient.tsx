@@ -3,25 +3,33 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, CheckCircle2, ShieldCheck, Tag } from 'lucide-react';
-import { apiFetch, formatEgp } from '@/lib/api';
+import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck, Tag } from 'lucide-react';
+import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/i18n/I18nProvider';
 import { AlertBanner, Badge, Button, Card, inputClassName } from '@/components/ui/primitives';
 
 export interface PublicPlan {
   id: string;
   slug: string;
   nameAr: string;
+  nameEn?: string | null;
   descriptionAr: string;
+  descriptionEn?: string | null;
   interval: 'MONTHLY' | 'ANNUAL';
   priceCents: number;
   compareAtPriceCents?: number | null;
   discountLabelAr?: string | null;
+  discountLabelEn?: string | null;
   currency: string;
   includedContent?: {
-    courses: Array<{ id: string; slug: string; publishedVersion?: { titleAr: string } | null }>;
-    learningPaths: Array<{ id: string; slug: string; titleAr: string }>;
-    diplomas: Array<{ id: string; slug: string; titleAr: string }>;
+    courses: Array<{
+      id: string;
+      slug: string;
+      publishedVersion?: { titleAr: string; titleEn?: string | null } | null;
+    }>;
+    learningPaths: Array<{ id: string; slug: string; titleAr: string; titleEn?: string | null }>;
+    diplomas: Array<{ id: string; slug: string; titleAr: string; titleEn?: string | null }>;
   };
 }
 
@@ -34,6 +42,8 @@ export function PricingClient({
 }) {
   const router = useRouter();
   const { user, requiresPasskeyEnrollment, pushToast } = useAuth();
+  const { isEn, t, formatEgp, formatApiError } = useI18n();
+  const ArrowIcon = isEn ? ArrowRight : ArrowLeft;
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [couponCode, setCouponCode] = useState('');
@@ -73,11 +83,15 @@ export function PricingClient({
         }
       }
       if (Object.keys(nextMap).length === 0) {
-        setError('كوبون الخصم غير صالح أو لا ينطبق على خطط العضوية');
+        setError(
+          isEn
+            ? 'Invalid coupon code or not applicable to membership plans'
+            : 'كوبون الخصم غير صالح أو لا ينطبق على خطط العضوية',
+        );
         setPlanPreviews({});
       } else {
         setPlanPreviews(nextMap);
-        pushToast('تم احتساب خصم العضوية بنجاح', 'success');
+        pushToast(isEn ? 'Membership discount applied' : 'تم احتساب خصم العضوية بنجاح', 'success');
       }
     } finally {
       setPreviewBusy(false);
@@ -95,6 +109,7 @@ export function PricingClient({
       return;
     }
     setBusyPlanId(plan.id);
+    const planLabel = isEn ? plan.nameEn || plan.nameAr : plan.nameAr;
     try {
       const res = await apiFetch<{
         merchantOrderId: string;
@@ -108,18 +123,18 @@ export function PricingClient({
           couponCode: couponCode.trim() || undefined,
         }),
       });
-      pushToast('تم تجهيز طلب الدفع الإلكتروني', 'info');
+      pushToast(isEn ? 'Payment session initialized' : 'تم تجهيز طلب الدفع الإلكتروني', 'info');
       if (res.mode === 'SANDBOX') {
         router.push(
           `/membership/sandbox-checkout?merchantOrderId=${encodeURIComponent(
             res.merchantOrderId,
-          )}&amountCents=${res.amountCents}&planName=${encodeURIComponent(plan.nameAr)}`,
+          )}&amountCents=${res.amountCents}&planName=${encodeURIComponent(planLabel)}`,
         );
       } else {
         window.location.href = res.checkoutUrl;
       }
     } catch (err: any) {
-      setError(err?.message || 'تعذر بدء عملية الاشتراك حالياً');
+      setError(formatApiError(err?.code, err?.message));
     } finally {
       setBusyPlanId(null);
     }
@@ -132,7 +147,7 @@ export function PricingClient({
       <Card className="max-w-xl mx-auto p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs font-extrabold text-[#EEF0FF]">
           <Tag className="h-4 w-4 text-[#C084FC]" />
-          <span>هل لديك كوبون خصم للعضوية؟</span>
+          <span>{isEn ? 'Have a membership promo code?' : 'هل لديك كوبون خصم للعضوية؟'}</span>
         </div>
         <div className="flex items-center gap-2 flex-1 min-w-[220px]">
           <input
@@ -148,14 +163,22 @@ export function PricingClient({
           />
           <Button
             type="button"
+            data-testid="pricing-coupon-apply-btn"
             variant="outline"
             size="sm"
             disabled={previewBusy || !couponCode.trim()}
             onClick={() => void handlePreviewPlanCoupon()}
           >
-            {previewBusy ? 'تحقق...' : 'تطبيق'}
+            {previewBusy ? (isEn ? 'Checking...' : 'تحقق...') : t('common.apply')}
           </Button>
         </div>
+        {Object.values(planPreviews)[0]?.couponCode && (
+          <p className="w-full text-xs font-extrabold text-[#77E2B5]">
+            {isEn
+              ? `Coupon ${Object.values(planPreviews)[0]?.couponCode} applied — prices updated below.`
+              : `تم تطبيق الكوبون ${Object.values(planPreviews)[0]?.couponCode} بنجاح — تم تحديث الأسعار أدناه.`}
+          </p>
+        )}
       </Card>
 
       <div className="grid gap-6 md:grid-cols-2 max-w-4xl mx-auto">
@@ -170,14 +193,26 @@ export function PricingClient({
             (plan.includedContent?.learningPaths?.length ?? 0) +
             (plan.includedContent?.diplomas?.length ?? 0);
 
-          const features = [
-            includedCount > 0
-              ? `تفتح تلقائياً ${plan.includedContent?.courses?.length ?? 0} كورسات و${plan.includedContent?.learningPaths?.length ?? 0} مسار و${plan.includedContent?.diplomas?.length ?? 0} دبلومة`
-              : 'وصول كامل لجميع الكورسات والمسارات المشمولة بالعضوية',
-            'تحميل المرفقات والملفات التشغيلية PDF و Excel',
-            'الاختبارات التفاعلية والشهادات الرسمية (شهادة الحضور + طلب شهادة الكفاءة)',
-            'وصول لمجتمع المشتركين العام للأسئلة والأجوبة بالإضافة لمجتمعات الكورسات',
-          ];
+          const features = isEn
+            ? [
+                includedCount > 0
+                  ? `Automatically unlocks ${plan.includedContent?.courses?.length ?? 0} courses, ${plan.includedContent?.learningPaths?.length ?? 0} learning paths, and ${plan.includedContent?.diplomas?.length ?? 0} diplomas`
+                  : 'Full access to all included courses and learning paths',
+                'Downloadable PDF & Excel operational checklists',
+                'Interactive quizzes & official QR-verified completion and competency certificates',
+                'Access to subscriber Q&A community and course discussion spaces',
+              ]
+            : [
+                includedCount > 0
+                  ? `تفتح تلقائياً ${plan.includedContent?.courses?.length ?? 0} كورسات و${plan.includedContent?.learningPaths?.length ?? 0} مسار و${plan.includedContent?.diplomas?.length ?? 0} دبلومة`
+                  : 'وصول كامل لجميع الكورسات والمسارات المشمولة بالعضوية',
+                'تحميل المرفقات والملفات التشغيلية PDF و Excel',
+                'الاختبارات التفاعلية والشهادات الرسمية (شهادة الحضور + طلب شهادة الكفاءة)',
+                'وصول لمجتمع المشتركين العام للأسئلة والأجوبة بالإضافة لمجتمعات الكورسات',
+              ];
+
+          const planTitle = isEn ? plan.nameEn || plan.nameAr : plan.nameAr;
+          const planDesc = isEn ? plan.descriptionEn || plan.descriptionAr : plan.descriptionAr;
 
           return (
             <div
@@ -193,27 +228,29 @@ export function PricingClient({
               <div className="relative">
                 <div className="flex items-center justify-between gap-2 mb-4">
                   <Badge tone={plan.interval === 'ANNUAL' ? 'purple' : 'info'}>
-                    {plan.discountLabelAr ||
-                      (plan.interval === 'ANNUAL' ? 'أفضل قيمة سنوية' : 'خطة شهرية')}
+                    {(isEn ? plan.discountLabelEn || plan.discountLabelAr : plan.discountLabelAr) ||
+                      (plan.interval === 'ANNUAL'
+                        ? isEn
+                          ? 'Best Annual Value'
+                          : 'أفضل قيمة سنوية'
+                        : isEn
+                          ? 'Monthly Plan'
+                          : 'خطة شهرية')}
                   </Badge>
                   <span className="text-xs sm:text-sm font-bold text-[#C084FC]">
-                    دفع إلكتروني آمن
+                    {isEn ? 'Secure Online Checkout' : 'دفع إلكتروني آمن'}
                   </span>
                 </div>
 
-                <h2 className="text-2xl font-extrabold text-[#EEF0FF]">
-                  {plan.nameAr}
-                </h2>
-                <p className="mt-2 text-base leading-[1.7] text-[#A9B1E0]">
-                  {plan.descriptionAr}
-                </p>
+                <h2 className="text-2xl font-extrabold text-[#EEF0FF]">{planTitle}</h2>
+                <p className="mt-2 text-base leading-[1.7] text-[#A9B1E0]">{planDesc}</p>
 
                 <div className="mt-6 flex items-baseline gap-2 border-y border-[#22307A] py-4 tabular-nums">
                   <span className="text-4xl font-extrabold text-[#EEF0FF]">
                     {formatEgp(planPreviews[plan.id]?.finalAmountCents ?? plan.priceCents)}
                   </span>
                   <span className="text-sm font-bold text-[#C084FC]">
-                    / {plan.interval === 'ANNUAL' ? 'سنة كاملة' : 'شهر'}
+                    / {plan.interval === 'ANNUAL' ? (isEn ? 'Full Year' : 'سنة كاملة') : isEn ? 'Month' : 'شهر'}
                   </span>
                   {planPreviews[plan.id] ? (
                     <span className="text-sm line-through ms-2 text-[#77E2B5]">
@@ -245,15 +282,19 @@ export function PricingClient({
                   onClick={() => handleSubscribe(plan)}
                 >
                   {busyPlanId === plan.id
-                    ? 'جاري تحويلك لبوابة الدفع...'
-                    : `اشترك في ${plan.nameAr} (${formatEgp(
+                    ? isEn
+                      ? 'Redirecting to checkout...'
+                      : 'جاري تحويلك لبوابة الدفع...'
+                    : `${isEn ? 'Subscribe to' : 'اشترك في'} ${planTitle} (${formatEgp(
                         planPreviews[plan.id]?.finalAmountCents ?? plan.priceCents,
                       )})`}
-                  <ArrowLeft className="h-4 w-4" />
+                  <ArrowIcon className="h-4 w-4" />
                 </Button>
                 <p className="text-center text-xs sm:text-sm flex items-center justify-center gap-1.5 text-[#A9B1E0]">
                   <ShieldCheck className="h-4 w-4 text-[#8CA2FF]" />
-                  تفعيل فوري للصلاحية بعد السداد — تجديد يدوي عند انتهاء المدة دون خصم تلقائي
+                  {isEn
+                    ? 'Instant access activation after payment — manual renewal without surprise auto-charges'
+                    : 'تفعيل فوري للصلاحية بعد السداد — تجديد يدوي عند انتهاء المدة دون خصم تلقائي'}
                 </p>
               </div>
             </div>
@@ -265,18 +306,18 @@ export function PricingClient({
       {plans[0]?.includedContent && (
         <Card className="scroll-reveal-up p-6 max-w-4xl mx-auto">
           <h3 className="text-base font-extrabold text-[#EEF0FF] mb-4">
-            المحتوى المشمول حالياً ضمن باقات العضوية
+            {isEn ? 'Currently Included in Membership Plans' : 'المحتوى المشمول حالياً ضمن باقات العضوية'}
           </h3>
           <div className="grid gap-4 sm:grid-cols-3 text-sm">
             <div className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4">
               <p className="font-extrabold text-[#8CA2FF] mb-2">
-                الكورسات ({plans[0].includedContent.courses.length})
+                {t('nav.courses')} ({plans[0].includedContent.courses.length})
               </p>
               <ul className="space-y-1.5 text-[#A9B1E0]">
                 {plans[0].includedContent.courses.map((c) => (
                   <li key={c.id}>
                     <Link href={`/courses/${c.slug}`} className="hover:text-[#8CA2FF] hover:underline font-bold">
-                      • {c.publishedVersion?.titleAr || c.slug}
+                      • {(isEn ? c.publishedVersion?.titleEn || c.publishedVersion?.titleAr : c.publishedVersion?.titleAr) || c.slug}
                     </Link>
                   </li>
                 ))}
@@ -284,7 +325,7 @@ export function PricingClient({
             </div>
             <div className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4">
               <p className="font-extrabold text-[#8CA2FF] mb-2">
-                المسارات ({plans[0].includedContent.learningPaths.length})
+                {t('nav.learningPaths')} ({plans[0].includedContent.learningPaths.length})
               </p>
               <ul className="space-y-1.5 text-[#A9B1E0]">
                 {plans[0].includedContent.learningPaths.map((p) => (
@@ -293,7 +334,7 @@ export function PricingClient({
                       href={`/learning-paths/${p.slug}`}
                       className="hover:text-[#8CA2FF] hover:underline font-bold"
                     >
-                      • {p.titleAr}
+                      • {isEn ? p.titleEn || p.titleAr : p.titleAr}
                     </Link>
                   </li>
                 ))}
@@ -301,13 +342,13 @@ export function PricingClient({
             </div>
             <div className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4">
               <p className="font-extrabold text-[#8CA2FF] mb-2">
-                الدبلومات ({plans[0].includedContent.diplomas.length})
+                {t('nav.diplomas')} ({plans[0].includedContent.diplomas.length})
               </p>
               <ul className="space-y-1.5 text-[#A9B1E0]">
                 {plans[0].includedContent.diplomas.map((d) => (
                   <li key={d.id}>
                     <Link href={`/diplomas/${d.slug}`} className="hover:text-[#8CA2FF] hover:underline font-bold">
-                      • {d.titleAr}
+                      • {isEn ? d.titleEn || d.titleAr : d.titleAr}
                     </Link>
                   </li>
                 ))}
