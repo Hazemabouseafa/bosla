@@ -274,6 +274,7 @@ test.describe('BOSLA Academy Course Community & Lesson Q&A E2E', () => {
     await logoutFromHeader(page);
     await loginWithPhone(page, '01000000201', 'BoslaStudent#2026');
     await expect(page).toHaveURL(/\/student/);
+    await expect(page.getByRole('heading', { name: /مرحباً/ }).first()).toBeVisible({ timeout: 15_000 });
 
     const bellBtn = page.getByRole('button', { name: /الإشعارات/ }).first();
     await expect(bellBtn).toBeVisible();

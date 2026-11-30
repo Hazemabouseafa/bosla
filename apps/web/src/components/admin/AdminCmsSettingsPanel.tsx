@@ -40,8 +40,8 @@ export function AdminCmsSettingsPanel({ courses }: { courses: any[] }) {
   // SiteSetting: platform form
   const [siteNameAr, setSiteNameAr] = useState('أكاديمية بوصلة');
   const [sloganAr, setSloganAr] = useState('من الطالب إلى المدير');
-  const [whatsappNumber, setWhatsappNumber] = useState('201001226683');
-  const [supportEmail, setSupportEmail] = useState('support@boslaagri.com');
+  const [whatsappNumber, setWhatsappNumber] = useState('');
+  const [supportEmail, setSupportEmail] = useState('');
   const [facebookUrl, setFacebookUrl] = useState('');
   const [instagramUrl, setInstagramUrl] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);

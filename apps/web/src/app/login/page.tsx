@@ -206,6 +206,7 @@ function LoginContent() {
   return (
     <AuthSplitLayout
       title={t('auth.loginTitle')}
+      titleKey="auth.loginTitle"
       formTestId="login-form-panel"
       visualTestId="login-visual-panel"
     >

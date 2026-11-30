@@ -1,16 +1,16 @@
 {
-  "executedAt": "2026-11-29T14:32:34.205Z",
+  "executedAt": "2026-11-30T00:21:54.408Z",
   "tests": {
     "lifecycleConflictGsap": {
       "passed": true,
-      "secId": "text_block_uwsufzt",
-      "titleV1": "دورة حياة القسم 3016",
-      "titleV2": "إصدار ثانٍ قبل الاسترجاع 3016"
+      "secId": "text_block_wroywpm",
+      "titleV1": "دورة حياة القسم 1628",
+      "titleV2": "إصدار ثانٍ قبل الاسترجاع 1628"
     },
     "arEnIndependence": {
       "passed": true,
-      "customEnHero": "EN Independent Headline 8946",
-      "enSecId": "text_block_vhfgbdx"
+      "customEnHero": "EN Independent Headline 6411",
+      "enSecId": "text_block_xbetvha"
     },
     "allPagesInlineAndTheme": {
       "passed": true

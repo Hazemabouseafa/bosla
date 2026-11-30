@@ -8,13 +8,21 @@ import { promisify } from 'node:util';
 import * as zlib from 'node:zlib';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { ThrottlerStorage } from '@nestjs/throttler';
 import * as argon2 from 'argon2';
 import EmbeddedPostgres from 'embedded-postgres';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/core/prisma.service';
+import { RedisService } from '../src/core/redis.service';
+import { MediaStorageService } from '../src/modules/video/media-storage.service';
 import { configureApp } from '../src/main';
+import {
+  applySqlMigrationsSafely,
+  reserveIsolatedPort,
+  teardownIsolatedTestEnv,
+} from './isolated-pg.helper';
 
 const execFileAsync = promisify(execFile);
 
@@ -184,13 +192,14 @@ describe('BOSLA Careers System & Job Applications — Real PostgreSQL & NestJS I
   let app: INestApplication;
   let prisma: PrismaService;
   let mockSmtp: Awaited<ReturnType<typeof startMockSmtpServer>>;
-  const dbPort = 54395;
+  let dbPort = 54395;
 
   let admin: Awaited<ReturnType<typeof loginPhone>>;
   let student: Awaited<ReturnType<typeof loginPhone>>;
   let liveEditorOnlyUser: Awaited<ReturnType<typeof loginPhone>>;
 
   beforeAll(async () => {
+    dbPort = await reserveIsolatedPort(54395);
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bosla-careers-int-'));
     const pgDir = path.join(tmpDir, 'pg-data');
     mediaDir = path.join(tmpDir, 'media');
@@ -228,18 +237,7 @@ describe('BOSLA Careers System & Job Applications — Real PostgreSQL & NestJS I
     const currentDir = path.dirname(fileURLToPath(import.meta.url));
     const repoRoot = path.resolve(currentDir, '../../..');
     const migrationsDir = path.join(repoRoot, 'packages/db/prisma/migrations');
-    const migrationDirs = (await fs.readdir(migrationsDir, { withFileTypes: true }))
-      .filter((e) => e.isDirectory())
-      .map((e) => e.name)
-      .sort();
-
-    const client = pg.getPgClient('bosla_careers_db');
-    await client.connect();
-    for (const dirName of migrationDirs) {
-      const sql = await fs.readFile(path.join(migrationsDir, dirName, 'migration.sql'), 'utf8');
-      await client.query(sql);
-    }
-    await client.end();
+    await applySqlMigrationsSafely(pg, 'bosla_careers_db', migrationsDir);
 
     const seedPath = path.join(repoRoot, 'packages/db/prisma/seed.ts');
     const tsxBin = path.join(
@@ -310,10 +308,7 @@ describe('BOSLA Careers System & Job Applications — Real PostgreSQL & NestJS I
   }, 150_000);
 
   afterAll(async () => {
-    if (mockSmtp) await mockSmtp.close().catch(() => {});
-    if (app) await app.close();
-    if (pg) await pg.stop();
-    if (tmpDir) await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    await teardownIsolatedTestEnv({ mockSmtp, app, prisma, pg, tmpDir });
   });
 
   let createdJobId = '';
@@ -755,8 +750,172 @@ describe('BOSLA Careers System & Job Applications — Real PostgreSQL & NestJS I
       .delete(`/api/v1/admin/careers/applications/${enAppId}`)
       .set('X-CSRF-Token', admin.csrf)
       .expect(200);
+  });
 
-    // Rate limit enforcement: excessive /apply bursts receive 429 Too Many Requests
+  it('6. Rejects POST /apply on draft/unpublished locale, rejects expired CV token & storage paths, defeats concurrent duplicate race, and unlinks temp CV on DB failure', async () => {
+    const storage = app.get(MediaStorageService);
+    const redisSvc = app.get(RedisService) as any;
+    const throttlerStore = app.get(ThrottlerStorage) as any;
+    const clearRateLimits = () => {
+      redisSvc.memoryCounters?.clear?.();
+      throttlerStore?.storage?.clear?.();
+    };
+    clearRateLimits();
+
+    // 1) Create completely unpublished draft job -> direct POST /apply rejected (400 CAREER_NOT_PUBLISHED)
+    const draftJob = await admin.agent
+      .post('/api/v1/admin/careers')
+      .set('X-CSRF-Token', admin.csrf)
+      .send({
+        slug: 'draft-only-role',
+        titleAr: 'وظيفة مسودة',
+        titleEn: 'Draft Role',
+        summaryAr: 'ملخص وظيفة مسودة داخلية.',
+        summaryEn: 'Draft summary.',
+        arPublished: false,
+        enPublished: false,
+      })
+      .expect(201);
+
+    const draftApply = await request(app.getHttpServer())
+      .post(`/api/v1/catalog/careers/${draftJob.body.slug}/apply`)
+      .field('applicantName', 'Draft Applicant')
+      .field('applicantEmail', 'draft.applicant@example.com')
+      .field('phone', '+201001122390')
+      .field('privacyConsentAccepted', 'true')
+      .field('submissionLocale', 'ar')
+      .attach('cvFile', makeMinimalPdf(), { filename: 'cv.pdf', contentType: 'application/pdf' })
+      .expect(400);
+    expect(draftApply.body.code).toBe('CAREER_NOT_PUBLISHED');
+
+    // Publish AR only -> direct EN submission rejected (400 CAREER_NOT_PUBLISHED)
+    await admin.agent
+      .patch(`/api/v1/admin/careers/${draftJob.body.id}/publish-locale`)
+      .set('X-CSRF-Token', admin.csrf)
+      .send({ locale: 'ar', published: true })
+      .expect(200);
+
+    const enUnpubApply = await request(app.getHttpServer())
+      .post(`/api/v1/catalog/careers/${draftJob.body.slug}/apply`)
+      .field('applicantName', 'English Applicant')
+      .field('applicantEmail', 'en.unpub@example.com')
+      .field('phone', '+201001122391')
+      .field('privacyConsentAccepted', 'true')
+      .field('submissionLocale', 'en')
+      .attach('cvFile', makeMinimalPdf(), { filename: 'cv.pdf', contentType: 'application/pdf' })
+      .expect(400);
+    expect(enUnpubApply.body.code).toBe('CAREER_NOT_PUBLISHED');
+
+    // Clean up draft job
+    await admin.agent
+      .delete(`/api/v1/admin/careers/${draftJob.body.id}`)
+      .set('X-CSRF-Token', admin.csrf)
+      .expect(200);
+
+    // 2) Concurrent duplicate POST /apply race -> 1 row in DB + 1 file in private-cvs
+    // Re-publish main job with a future deadline
+    await admin.agent
+      .post('/api/v1/admin/careers')
+      .set('X-CSRF-Token', admin.csrf)
+      .send({
+        id: createdJobId,
+        slug: createdJobSlug,
+        titleAr: 'أخصائي تغذية الدواجن',
+        titleEn: 'Poultry Nutrition Specialist',
+        summaryAr: 'الإشراف على تركيبات الأعلاف وبرامج الكفاءة الغذائية للمزارع.',
+        summaryEn: 'Oversee poultry feed formulations and farm nutritional efficiency.',
+        applicationDeadline: '2030-01-01T00:00:00.000Z',
+        arPublished: true,
+        enPublished: true,
+        isClosed: false,
+        isArchived: false,
+      })
+      .expect(201);
+
+    const filesBeforeRace = await fs.readdir(storage.privateCvsDir).catch(() => []);
+    const [raceA, raceB] = await Promise.all([
+      request(app.getHttpServer())
+        .post(`/api/v1/catalog/careers/${createdJobSlug}/apply`)
+        .set('X-Idempotency-Key', 'race_key_1')
+        .field('applicantName', 'د. سباق أول')
+        .field('applicantEmail', 'race.applicant@example.com')
+        .field('phone', '+201001122401')
+        .field('privacyConsentAccepted', 'true')
+        .field('submissionLocale', 'ar')
+        .attach('cvFile', makeMinimalPdf('Race CV A'), { filename: 'race-a.pdf', contentType: 'application/pdf' }),
+      request(app.getHttpServer())
+        .post(`/api/v1/catalog/careers/${createdJobSlug}/apply`)
+        .set('X-Idempotency-Key', 'race_key_2')
+        .field('applicantName', 'د. سباق ثاني')
+        .field('applicantEmail', 'RACE.APPLICANT@example.com')
+        .field('phone', '+201001122402')
+        .field('privacyConsentAccepted', 'true')
+        .field('submissionLocale', 'ar')
+        .attach('cvFile', makeMinimalPdf('Race CV B'), { filename: 'race-b.pdf', contentType: 'application/pdf' }),
+    ]);
+
+    const raceStatuses = [raceA.status, raceB.status].sort((a, b) => a - b);
+    expect(raceStatuses).toEqual([201, 409]);
+
+    const raceDbRows = await prisma.jobApplication.findMany({
+      where: { jobId: createdJobId, emailNormalized: 'race.applicant@example.com' },
+    });
+    expect(raceDbRows.length).toBe(1);
+    const raceApp = raceDbRows[0];
+
+    const filesAfterRace = await fs.readdir(storage.privateCvsDir).catch(() => []);
+    expect(filesAfterRace.length).toBe(filesBeforeRace.length + 1);
+    expect(filesAfterRace).toContain(raceApp.cvStorageKey);
+
+    // 3) Expired CV signed token -> 400 + direct storage paths blocked (400/404)
+    const expiredToken = storage.signCvDownloadToken({
+      applicationId: raceApp.id,
+      actorId: admin.user.id,
+      exp: Math.floor(Date.now() / 1000) - 30,
+    });
+    await request(app.getHttpServer())
+      .get(`/api/v1/careers/cv-download?token=${encodeURIComponent(expiredToken)}`)
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/media/images/${raceApp.cvStorageKey}`)
+      .expect(404);
+    await request(app.getHttpServer())
+      .get(`/uploads/${raceApp.cvStorageKey}`)
+      .expect(404);
+    await request(app.getHttpServer())
+      .get(`/api/v1/media/images/..%2Fprivate-cvs%2F${raceApp.cvStorageKey}`)
+      .expect((res) => expect([400, 404]).toContain(res.status));
+
+    // 4) DB transaction failure unlinks uploaded CV file (zero orphan on disk)
+    const txSpy = vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('Simulated DB failure'));
+    try {
+      const failRes = await request(app.getHttpServer())
+        .post(`/api/v1/catalog/careers/${createdJobSlug}/apply`)
+        .set('X-Idempotency-Key', 'tx_fail_key_1')
+        .field('applicantName', 'Failed TX')
+        .field('applicantEmail', 'tx.fail@example.com')
+        .field('phone', '+201001122405')
+        .field('privacyConsentAccepted', 'true')
+        .field('submissionLocale', 'en')
+        .attach('cvFile', makeMinimalPdf('Should be unlinked'), { filename: 'fail.pdf', contentType: 'application/pdf' });
+      expect(failRes.status).toBeGreaterThanOrEqual(500);
+    } finally {
+      txSpy.mockRestore();
+    }
+    const filesAfterFailure = await fs.readdir(storage.privateCvsDir).catch(() => []);
+    expect(filesAfterFailure.length).toBe(filesAfterRace.length);
+
+    // Purge race app & confirm file deleted
+    await admin.agent
+      .delete(`/api/v1/admin/careers/applications/${raceApp.id}`)
+      .set('X-CSRF-Token', admin.csrf)
+      .expect(200);
+    const filesAfterPurge = await fs.readdir(storage.privateCvsDir).catch(() => []);
+    expect(filesAfterPurge.length).toBe(filesBeforeRace.length);
+
+    // 5) Rate limit enforcement & clean delete
+    clearRateLimits();
     let gotRateLimited = false;
     for (let attempt = 0; attempt < 12; attempt++) {
       const rlRes = await request(app.getHttpServer())
@@ -773,6 +932,18 @@ describe('BOSLA Careers System & Job Applications — Real PostgreSQL & NestJS I
       }
     }
     expect(gotRateLimited).toBe(true);
+
+    // Purge applications created during burst before deleting empty job
+    const remainingBurstApps = await prisma.jobApplication.findMany({
+      where: { jobId: createdJobId },
+      select: { id: true },
+    });
+    for (const appRow of remainingBurstApps) {
+      await admin.agent
+        .delete(`/api/v1/admin/careers/applications/${appRow.id}`)
+        .set('X-CSRF-Token', admin.csrf)
+        .expect(200);
+    }
 
     // Now that zero applications remain, admin can delete empty job
     await admin.agent

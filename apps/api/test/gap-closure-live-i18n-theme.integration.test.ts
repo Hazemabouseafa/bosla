@@ -12,6 +12,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/core/prisma.service';
 import { configureApp } from '../src/main';
+import {
+  applySqlMigrationsSafely,
+  reserveIsolatedPort,
+  teardownIsolatedTestEnv,
+} from './isolated-pg.helper';
 
 const execFileAsync = promisify(execFile);
 
@@ -33,13 +38,14 @@ describe('BOSLA Gap Closure — AR/EN Live Editor Independence, All-Page Text Ov
   let tmpDir = '';
   let app: INestApplication;
   let prisma: PrismaService;
-  const dbPort = 54383;
+  let dbPort = 54383;
 
   let admin: Awaited<ReturnType<typeof loginPhone>>;
   let instructor: Awaited<ReturnType<typeof loginPhone>>;
   let student: Awaited<ReturnType<typeof loginPhone>>;
 
   beforeAll(async () => {
+    dbPort = await reserveIsolatedPort(54383);
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bosla-gap-closure-'));
     const pgDir = path.join(tmpDir, 'pg-data');
     const mediaDir = path.join(tmpDir, 'media');
@@ -78,18 +84,7 @@ describe('BOSLA Gap Closure — AR/EN Live Editor Independence, All-Page Text Ov
     const currentDir = path.dirname(fileURLToPath(import.meta.url));
     const repoRoot = path.resolve(currentDir, '../../..');
     const migrationsDir = path.join(repoRoot, 'packages/db/prisma/migrations');
-    const migrationDirs = (await fs.readdir(migrationsDir, { withFileTypes: true }))
-      .filter((e) => e.isDirectory())
-      .map((e) => e.name)
-      .sort();
-
-    const client = pg.getPgClient('bosla_gap_db');
-    await client.connect();
-    for (const dirName of migrationDirs) {
-      const sql = await fs.readFile(path.join(migrationsDir, dirName, 'migration.sql'), 'utf8');
-      await client.query(sql);
-    }
-    await client.end();
+    await applySqlMigrationsSafely(pg, 'bosla_gap_db', migrationsDir);
 
     const seedPath = path.join(repoRoot, 'packages/db/prisma/seed.ts');
     const tsxBin = path.join(
@@ -117,9 +112,7 @@ describe('BOSLA Gap Closure — AR/EN Live Editor Independence, All-Page Text Ov
   }, 150_000);
 
   afterAll(async () => {
-    if (app) await app.close();
-    if (pg) await pg.stop();
-    if (tmpDir) await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    await teardownIsolatedTestEnv({ app, prisma, pg, tmpDir });
   }, 60_000);
 
   it('enforces strict ADMIN RBAC (403) on live-editor and section visibility endpoints for Student & Instructor', async () => {

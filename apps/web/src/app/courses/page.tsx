@@ -31,9 +31,8 @@ export default async function CoursesPage({
 }: {
   searchParams: Promise<{ category?: string; difficulty?: string; free?: string }>;
 }) {
-  const [params, { isEn }, courses, home] = await Promise.all([
+  const [params, courses, home] = await Promise.all([
     searchParams,
-    getRequestI18n(['common', 'public']),
     serverApiGet<CatalogCourseCard[]>('/catalog/courses'),
     serverApiGet<HomeBundle>('/catalog/home'),
   ]);
@@ -41,14 +40,10 @@ export default async function CoursesPage({
   return (
     <PublicPageLayout>
       <PageHero
-        badge={isEn ? 'BOSLA Academy Catalog' : 'كتالوج أكاديمية بوصلة'}
-        title={isEn ? 'All Applied' : 'جميع الكورسات'}
-        highlight={isEn ? 'Training Courses' : 'التدريبية التطبيقية'}
-        subtitle={
-          isEn
-            ? 'An expanding library of practical courses covering poultry medicine, feed formulation, biosecurity, vet marketing, and farm management.'
-            : 'مكتبة متجددة من الكورسات العملية في طب الدواجن، تركيب العلائق، الأمان الحيوي، التسويق البيطري، وإدارة المزارع.'
-        }
+        badgeKey="coursesPage.heroBadge"
+        titleKey="coursesPage.heroTitle"
+        highlightKey="coursesPage.heroHighlight"
+        subtitleKey="coursesPage.heroSubtitle"
       />
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
         <CourseCatalogClient

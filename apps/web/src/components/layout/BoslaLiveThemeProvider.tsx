@@ -93,6 +93,10 @@ export function BoslaLiveThemeProvider({
     useState<BoslaTypographyConfig | null>(null);
   const [previewTheme, setPreviewTheme] =
     useState<BoslaLiveThemeConfig | null>(null);
+  const publishedTypographyRef = React.useRef(publishedTypography);
+  publishedTypographyRef.current = publishedTypography;
+  const publishedThemeRef = React.useRef(publishedTheme);
+  publishedThemeRef.current = publishedTheme;
   const [previewLiveConfig, setPreviewLiveConfig] = useState<any | null>(null);
   const [showHiddenInEditor, setShowHiddenInEditor] = useState(false);
   const [editorContentLocale, setEditorContentLocaleState] = useState<BoslaLocale | null>(null);
@@ -189,16 +193,16 @@ export function BoslaLiveThemeProvider({
     ) => {
       if (nextTypography) {
         setPreviewTypography((prev) =>
-          resolveBoslaTypographyConfig({ ...(prev ?? publishedTypography), ...nextTypography }),
+          resolveBoslaTypographyConfig({ ...(prev ?? publishedTypographyRef.current), ...nextTypography }),
         );
       }
       if (nextTheme) {
         setPreviewTheme((prev) =>
-          resolveBoslaThemeConfig({ ...(prev ?? publishedTheme), ...nextTheme }),
+          resolveBoslaThemeConfig({ ...(prev ?? publishedThemeRef.current), ...nextTheme }),
         );
       }
     },
-    [publishedTheme, publishedTypography],
+    [],
   );
 
   const resetPreviewAppearance = useCallback(() => {

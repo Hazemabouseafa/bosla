@@ -149,7 +149,7 @@ test.describe('BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificate
     await expect(couponsTemplatesPanel.getByText('الاعتماد مفعّل').first()).toBeVisible();
 
     // Verify Video Watermark Policy in CMS & Settings page
-    await clickAdminNavLink(page, /الموقع والمحتوى والتسويق/, /الشركاء والآراء والوظائف والمدربون/);
+    await clickAdminNavLink(page, /الموقع والمحتوى والتسويق/, /الشركاء والآراء.*والمدربون/);
     await expect(page).toHaveURL(/\/admin\/cms/);
     await expect(
       page.getByText('سياسة العلامة المائية المتحركة على مشغّل الفيديو'),

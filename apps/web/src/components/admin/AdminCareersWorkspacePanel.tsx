@@ -406,7 +406,7 @@ export function AdminCareersWorkspacePanel() {
                   data-testid="careers-policy-email-input"
                   value={policyEmail}
                   onChange={(e) => setPolicyEmail(e.target.value)}
-                  placeholder="hr@boslaagri.com"
+                  placeholder="hr@example.com"
                   className={inputClassName}
                 />
               </Field>

@@ -69,6 +69,23 @@ export class LearningController {
     });
   }
 
+  @Post('courses/:courseId/intro-state')
+  @UseGuards(SessionAuthGuard, CsrfGuard)
+  @ApiOperation({ summary: 'Persist independent per-student course intro video watched/skipped state' })
+  updateCourseIntroState(
+    @Param('courseId') courseId: string,
+    @CurrentUser() user: AuthenticatedContextUser,
+    @Body() body: unknown,
+  ) {
+    return this.learning.updateCourseIntroState({
+      userId: user.id,
+      userRole: resolveEffectiveRoleForLegacyCheck(user),
+      userRoles: user.roles,
+      courseId,
+      body,
+    });
+  }
+
   @Post('lessons/:lessonId/progress')
   @UseGuards(SessionAuthGuard, CsrfGuard)
   @ApiOperation({ summary: 'Persist lesson playback progress to PostgreSQL' })

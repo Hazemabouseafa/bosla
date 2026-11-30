@@ -35,14 +35,10 @@ export default async function DiplomasPage() {
   return (
     <PublicPageLayout>
       <PageHero
-        badge={isEn ? 'Applied Professional Diplomas' : 'الدبلومات المهنية التطبيقية'}
-        title={isEn ? 'BOSLA Specialized Diplomas' : 'دبلومات بوصلة المتخصصة'}
-        highlight={isEn ? '(Up to 140 Practical Hours)' : '(حتى 140 ساعة عملية)'}
-        subtitle={
-          isEn
-            ? 'In-depth career preparation combining core video tracks, field simulation, and a graded capstone with accredited certification.'
-            : 'تأهيل مهني عميق يجمع بين الكورسات الأساسية والمحاكاة الحقلية ومشروع التخرج المقيّم بشهادة معتمدة.'
-        }
+        badgeKey="diplomas.badge"
+        titleKey="diplomasPage.heroTitle"
+        highlightKey="diplomasPage.heroHighlight"
+        subtitleKey="diplomasPage.heroSubtitle"
       />
 
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">

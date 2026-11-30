@@ -63,7 +63,8 @@ export function Badge({
   tone = 'neutral',
   className = '',
   children,
-}: {
+  ...props
+}: React.HTMLAttributes<HTMLSpanElement> & {
   tone?: 'neutral' | 'info' | 'warning' | 'success' | 'danger' | 'purple';
   className?: string;
   children: React.ReactNode;
@@ -78,6 +79,7 @@ export function Badge({
   };
   return (
     <span
+      {...props}
       className={`bosla-ui-badge-${tone} inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${tones[tone]} ${className}`}
     >
       {children}

@@ -313,11 +313,15 @@ export function BoslaOnSiteVisualEditor({
     setSelectedKey(normalizedPageKey === 'home' ? 'hero' : normalizedPageKey);
     setSelectedSectionId(normalizedPageKey === 'home' ? 'hero' : null);
     setActiveArea(normalizedPageKey === 'home' ? 'hero' : 'texts');
+    setInlineTarget(null);
   }, [normalizedPageKey]);
 
+  const loadEditorStateRef = useRef(loadEditorState);
+  loadEditorStateRef.current = loadEditorState;
+
   useEffect(() => {
-    void loadEditorState();
-  }, [loadEditorState]);
+    void loadEditorStateRef.current();
+  }, [normalizedPageKey, contentLocale]);
 
   useEffect(() => {
     return () => {
@@ -479,6 +483,10 @@ export function BoslaOnSiteVisualEditor({
   const persistDraftNow = useCallback(
     async (configToSave: any, summary = 'تحديث تلقائي من المحرر المباشر') => {
       if (!configToSave) return null;
+      if (autoSaveTimerRef.current) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
       setSaveStatus('SAVING');
       setSaveErrorMessage(null);
       try {
@@ -1408,6 +1416,7 @@ export function BoslaOnSiteVisualEditor({
 
           <button
             type="button"
+            data-testid="onsite-sidebar-toggle"
             onClick={() => setSidebarOpen((s) => !s)}
             className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-[#0C1444] px-2.5 py-1.5 text-xs font-bold text-[#D8CEFF] cursor-pointer"
           >

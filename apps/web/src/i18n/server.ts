@@ -12,6 +12,7 @@ import { publicDictAr, publicDictEn } from './dictionaries/public';
 import { authDictAr, authDictEn } from './dictionaries/auth';
 import { learningDictAr, learningDictEn } from './dictionaries/learning';
 import { dashboardDictAr, dashboardDictEn } from './dictionaries/dashboard';
+import { resolvePublicSiteUrl } from '@/lib/site-url';
 
 const SERVER_SCOPES: Record<I18nScope, { ar: DictionaryMap; en: DictionaryMap }> = {
   common: { ar: commonDictAr, en: commonDictEn },
@@ -70,11 +71,7 @@ export function buildLocalizedPageMetadata(params: {
   descriptionEn: string;
   noIndex?: boolean;
 }): Metadata {
-  const baseUrl = (
-    process.env.NEXT_PUBLIC_WEB_URL ||
-    process.env.WEB_PUBLIC_URL ||
-    'https://boslaacademy.com'
-  ).replace(/\/$/, '');
+  const baseUrl = resolvePublicSiteUrl();
   const normalizedPath = params.pathname.startsWith('/') ? params.pathname : `/${params.pathname}`;
   const isEn = params.locale === 'en';
   const arUrl = `${baseUrl}${normalizedPath}?lang=ar`;

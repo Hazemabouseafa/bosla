@@ -157,7 +157,7 @@ export default function StudentDashboardPage() {
     });
   }, [catalogCourses, libraryQuery, libraryCategory]);
 
-  if (authLoading || loading) {
+  if (authLoading || !user) {
     return (
       <PublicPageLayout isRolePortal>
         <div className="py-6">
@@ -344,7 +344,11 @@ export default function StudentDashboardPage() {
         </div>
       }
     >
-      {(() => {
+      {loading ? (
+        <div className="py-2">
+          <SkeletonDashboardGrid />
+        </div>
+      ) : (() => {
         const watchedIds = new Set((data?.continueWatching ?? []).map((c: any) => c.courseId));
         const mergedCourses = [
           ...(data?.continueWatching ?? []),

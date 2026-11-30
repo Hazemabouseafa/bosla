@@ -197,9 +197,9 @@ export function HomepageShell({
     ? hCfg.navCareersLabelEn || liveConfig?.careers?.navLabelEn || hCfg.navCareersLabelAr || liveConfig?.careers?.navLabelAr || t('nav.careers')
     : hCfg.navCareersLabelAr || liveConfig?.careers?.navLabelAr || t('nav.careers');
 
-  const whatsappRaw = liveConfig?.contact?.whatsapp || '+201001226683';
-  const whatsappClean = whatsappRaw.replace(/[^0-9]/g, '') || '201001226683';
-  const supportEmail = liveConfig?.contact?.email || 'support@boslaagri.com';
+  const whatsappRaw = liveConfig?.contact?.whatsapp || '';
+  const whatsappClean = whatsappRaw.replace(/[^0-9]/g, '');
+  const supportEmail = (liveConfig?.contact?.email || '').trim();
 
   return (
     <div
@@ -706,28 +706,32 @@ export function HomepageShell({
                       : fCfg.verifyLabelAr) || t('nav.verifyCert')}
                   </Link>
                 </li>
-                <li>
-                  <a
-                    href={`https://wa.me/${whatsappClean}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 py-1 font-extrabold text-[var(--bosla-color-success-bg)] hover:underline"
-                  >
-                    <span data-bosla-i18n-key="home.footer.whatsappLabel">{t('home.footer.whatsappLabel')}</span>
-                    <span dir="ltr" className="tabular-nums">
-                      +{whatsappClean}
-                    </span>
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href={`mailto:${supportEmail}`}
-                    className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-ink)]"
-                    dir="ltr"
-                  >
-                    {supportEmail}
-                  </a>
-                </li>
+                {whatsappClean && (
+                  <li>
+                    <a
+                      href={`https://wa.me/${whatsappClean}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 py-1 font-extrabold text-[var(--bosla-color-success-bg)] hover:underline"
+                    >
+                      <span data-bosla-i18n-key="home.footer.whatsappLabel">{t('home.footer.whatsappLabel')}</span>
+                      <span dir="ltr" className="tabular-nums">
+                        +{whatsappClean}
+                      </span>
+                    </a>
+                  </li>
+                )}
+                {supportEmail && (
+                  <li>
+                    <a
+                      href={`mailto:${supportEmail}`}
+                      className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-ink)]"
+                      dir="ltr"
+                    >
+                      {supportEmail}
+                    </a>
+                  </li>
+                )}
                 <li className="flex flex-wrap items-center gap-4 pt-2 text-xs font-bold text-[var(--bosla-color-ink-muted)]">
                   <Link
                     href="/terms"

@@ -27,23 +27,18 @@ export default async function PricingPage({
 }: {
   searchParams: Promise<{ plan?: string }>;
 }) {
-  const [params, { isEn }, plans] = await Promise.all([
+  const [params, plans] = await Promise.all([
     searchParams,
-    getRequestI18n(['common', 'public']),
     serverApiGet<PublicPlan[]>('/memberships/plans'),
   ]);
 
   return (
     <PublicPageLayout>
       <PageHero
-        badge={isEn ? 'Memberships & Plans' : 'العضويات والأسعار'}
-        title={isEn ? 'Invest in Your Career' : 'استثمر في مستقبلك المهني'}
-        highlight={isEn ? 'With Transparent Pricing' : 'بخطة عضوية واضحة'}
-        subtitle={
-          isEn
-            ? 'Choose a flexible monthly membership or save with our annual plan to unlock applied courses, learning paths, and certificates.'
-            : 'اختر العضوية الشهرية المرنة أو العضوية السنوية الموفرة لفتح مكتبة الكورسات والمسارات والشهادات داخل أكاديمية بوصلة.'
-        }
+        badgeKey="pricingPage.heroBadge"
+        titleKey="pricingPage.heroTitle"
+        highlightKey="pricingPage.heroHighlight"
+        subtitleKey="pricingPage.heroSubtitle"
         align="center"
       />
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">

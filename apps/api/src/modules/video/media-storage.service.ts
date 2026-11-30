@@ -6,7 +6,9 @@ import * as path from 'node:path';
 export interface PlaybackTokenPayload {
   userId: string;
   videoAssetId: string;
-  lessonId: string;
+  lessonId?: string;
+  kind?: 'lesson' | 'intro';
+  courseId?: string;
   sessionId?: string;
   playbackSessionId?: string;
   exp: number;

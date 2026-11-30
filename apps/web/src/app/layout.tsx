@@ -9,6 +9,7 @@ import { BoslaLiveThemeProvider } from '@/components/layout/BoslaLiveThemeProvid
 import { I18nProvider } from '@/i18n/I18nProvider';
 import { getBoslaDir } from '@/i18n/types';
 import { getRequestLocale, getServerDictionaries } from '@/i18n/server';
+import { resolvePublicSiteUrl } from '@/lib/site-url';
 import './globals.css';
 
 export const dynamic = 'force-dynamic';
@@ -16,11 +17,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
   const isEn = locale === 'en';
-  const baseUrl = (
-    process.env.NEXT_PUBLIC_WEB_URL ||
-    process.env.WEB_PUBLIC_URL ||
-    'https://boslaacademy.com'
-  ).replace(/\/$/, '');
+  const baseUrl = resolvePublicSiteUrl();
 
   return {
     title: {

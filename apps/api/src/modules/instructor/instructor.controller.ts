@@ -70,12 +70,16 @@ export class InstructorController {
   @ApiOperation({ summary: 'Create a new draft course (cannot publish directly)' })
   createCourse(
     @CurrentUser() user: AuthenticatedContextUser,
-    @Body(new ZodValidationPipe(createCourseSchema)) body: any,
+    @Body() rawBody: any,
     @Req() req: Request,
   ) {
+    const normalized = createCourseSchema.parse({
+      ...rawBody,
+      introVideoId: rawBody?.introVideoId ?? rawBody?.introVideoAssetId ?? undefined,
+    });
     return this.instructorService.createCourse(
       user.id,
-      body,
+      normalized,
       req.ip,
       resolveEffectiveRoleForLegacyCheck(user),
     );

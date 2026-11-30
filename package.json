@@ -15,6 +15,7 @@
     "db:migrate": "npm run db:migrate --workspace=@bosla/db",
     "db:migrate:deploy": "npm run db:migrate:deploy --workspace=@bosla/db",
     "db:seed": "npm run db:seed --workspace=@bosla/db",
+    "db:seed:prod": "npm run db:seed:prod --workspace=@bosla/db",
     "build": "npm run build --workspace=@bosla/shared && npm run build --workspace=@bosla/config && npm run build --workspace=@bosla/db && npm run build --workspace=@bosla/ui && npm run build --workspace=@bosla/api && npm run build --workspace=@bosla/worker && npm run build --workspace=@bosla/web",
     "typecheck": "npm run typecheck --workspace=@bosla/shared && npm run typecheck --workspace=@bosla/config && npm run typecheck --workspace=@bosla/db && npm run typecheck --workspace=@bosla/ui && npm run typecheck --workspace=@bosla/api && npm run typecheck --workspace=@bosla/worker && npm run typecheck --workspace=@bosla/web",
     "lint": "npm run lint --workspace=@bosla/shared && npm run lint --workspace=@bosla/api && npm run lint --workspace=@bosla/worker && npm run lint --workspace=@bosla/web",

@@ -151,6 +151,7 @@ function RegisterContent() {
   return (
     <AuthSplitLayout
       title={t('auth.registerTitle')}
+      titleKey="auth.registerTitle"
       formTestId="register-form-panel"
       visualTestId="register-visual-panel"
     >

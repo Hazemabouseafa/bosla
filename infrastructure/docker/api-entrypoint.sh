@@ -8,7 +8,9 @@ mkdir -p \
   "${MEDIA_DIR}/sources" \
   "${MEDIA_DIR}/hls" \
   "${MEDIA_DIR}/attachments" \
-  "${MEDIA_DIR}/thumbnails"
+  "${MEDIA_DIR}/thumbnails" \
+  "${MEDIA_DIR}/captions" \
+  "${MEDIA_DIR}/private-cvs"
 
 if [ "$(id -u)" = "0" ]; then
   if [ "$(stat -c '%u' "${MEDIA_DIR}" 2>/dev/null || echo 0)" != "1000" ]; then
@@ -20,8 +22,8 @@ if [ "$(id -u)" = "0" ]; then
     gosu node node ./node_modules/prisma/build/index.js migrate deploy --schema=packages/db/prisma/schema.prisma
   fi
 
-  if [ "${AUTO_SEED_ON_EMPTY:-true}" != "false" ]; then
-    echo "[bosla-api] Checking initial seed state..."
+  if [ "${AUTO_SEED_ON_EMPTY:-false}" = "true" ] && [ "${NODE_ENV:-production}" != "production" ]; then
+    echo "[bosla-api] Checking initial dev seed state..."
     gosu node node packages/db/scripts/ensure-seeded.cjs
   fi
 
@@ -34,8 +36,8 @@ if [ "${SKIP_DB_MIGRATIONS:-false}" != "true" ]; then
   node ./node_modules/prisma/build/index.js migrate deploy --schema=packages/db/prisma/schema.prisma
 fi
 
-if [ "${AUTO_SEED_ON_EMPTY:-true}" != "false" ]; then
-  echo "[bosla-api] Checking initial seed state..."
+if [ "${AUTO_SEED_ON_EMPTY:-false}" = "true" ] && [ "${NODE_ENV:-production}" != "production" ]; then
+  echo "[bosla-api] Checking initial dev seed state..."
   node packages/db/scripts/ensure-seeded.cjs
 fi
 

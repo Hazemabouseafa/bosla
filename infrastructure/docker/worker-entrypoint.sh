@@ -8,7 +8,9 @@ mkdir -p \
   "${MEDIA_DIR}/sources" \
   "${MEDIA_DIR}/hls" \
   "${MEDIA_DIR}/attachments" \
-  "${MEDIA_DIR}/thumbnails"
+  "${MEDIA_DIR}/thumbnails" \
+  "${MEDIA_DIR}/captions" \
+  "${MEDIA_DIR}/private-cvs"
 
 if [ "$(id -u)" = "0" ]; then
   if [ "$(stat -c '%u' "${MEDIA_DIR}" 2>/dev/null || echo 0)" != "1000" ]; then

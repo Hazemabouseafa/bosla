@@ -235,7 +235,7 @@ export function CourseWizardEditor({
       setCoverFocalY(Number.isFinite(Number(ver?.coverFocalY)) ? Number(ver.coverFocalY) : 50);
       setCoverFitMode(ver?.coverFitMode === 'CONTAIN' ? 'CONTAIN' : 'COVER');
       setPosterUrl(ver?.posterUrl ?? '');
-      setIntroVideoAssetId(ver?.introVideoAssetId ?? '');
+      setIntroVideoAssetId(ver?.introVideoId ?? ver?.introVideo?.id ?? ver?.introVideoAssetId ?? '');
       setObjectivesText(
         Array.isArray(ver?.learningObjectives) ? ver.learningObjectives.join('\n') : '',
       );
@@ -1823,30 +1823,51 @@ export function CourseWizardEditor({
                   <div>
                     <h4 className="text-sm font-extrabold text-slate-100">
                       {isEn
-                        ? 'Course Intro Video (Optional — separate from lessons)'
-                        : 'الفيديو التعريفي للكورس (Intro Video — اختياري ومنفصل عن الدروس)'}
+                        ? 'Course Intro Video — Optional (Separate from Lessons)'
+                        : 'فيديو مقدمة الكورس — اختياري (منفصل عن الدروس)'}
                     </h4>
                     <p className="text-xs text-slate-400">
                       {isEn
-                        ? 'Shown on the course landing page to visitors before subscribing, and not counted among locked course lessons.'
-                        : 'يظهر في صفحة تعريف الكورس للزوار قبل الاشتراك، ولا يُحتسب ضمن دروس الكورس المقفلة.'}
+                        ? 'Plays once on the student’s first visit inside the learning room before lesson 1 (with Skip & Replay options). Excluded from lesson counts, completion progress, and certificates; protected by course enrollment.'
+                        : 'يُعرض للمتدرب المشترك في أول دخول لصفحة التعلم قبل الدرس الأول مع زر تخطي واضح وإمكانية إعادة المشاهدة. لا يُحتسب ضمن الدروس أو التقدم أو الشهادات ولا يُفتح بدون صلاحية الكورس.'}
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setShowIntroUploader((v) => !v)}
-                  >
-                    <FileVideo className="h-3.5 w-3.5" />
-                    {showIntroUploader
-                      ? isEn
-                        ? 'Hide Intro Uploader'
-                        : 'إخفاء رافع الفيديو التعريفي'
-                      : isEn
-                      ? 'Upload New Intro Video'
-                      : 'رفع فيديو تعريفي جديد'}
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setShowIntroUploader((v) => !v)}
+                    >
+                      <FileVideo className="h-3.5 w-3.5" />
+                      {showIntroUploader
+                        ? isEn
+                          ? 'Hide Intro Uploader'
+                          : 'إخفاء رافع الفيديو التعريفي'
+                        : introVideoAssetId
+                          ? isEn
+                            ? 'Upload Replacement Intro Video'
+                            : 'رفع فيديو بديل للمقدمة'
+                          : isEn
+                            ? 'Upload New Intro Video'
+                            : 'رفع فيديو مقدمة جديد'}
+                    </Button>
+                    {introVideoAssetId && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        data-testid="wizard-remove-intro-video-btn"
+                        className="text-rose-300 hover:bg-rose-500/15 hover:text-rose-200"
+                        onClick={() => {
+                          setIntroVideoAssetId('');
+                          markDirty();
+                        }}
+                      >
+                        {isEn ? 'Remove Intro Video' : 'إزالة فيديو المقدمة'}
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
                 {showIntroUploader && (
@@ -1864,6 +1885,34 @@ export function CourseWizardEditor({
                     }}
                   />
                 )}
+
+                {introVideoAssetId && (() => {
+                  const selIntro = videos.find((v) => v.id === introVideoAssetId) ?? (course?.draftVersion ?? course?.publishedVersion)?.introVideo;
+                  if (!selIntro) return null;
+                  const tone = selIntro.status === 'READY' ? 'success' : selIntro.status === 'FAILED' ? 'danger' : 'warning';
+                  return (
+                    <div
+                      data-testid="wizard-intro-status-bar"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700/70 bg-slate-950/60 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone={tone}>
+                          {selIntro.status === 'READY'
+                            ? isEn ? 'Ready for playback' : 'جاهز للتشغيل'
+                            : selIntro.status === 'FAILED'
+                              ? isEn ? 'Processing failed' : 'فشل تجهيز الفيديو'
+                              : isEn ? 'Processing adaptive HLS...' : 'جارٍ تجهيز البث التكيفي...'}
+                        </Badge>
+                        <span className="font-semibold text-slate-200">
+                          {pick(selIntro, 'title').text || selIntro.titleAr}
+                        </span>
+                      </div>
+                      {selIntro.processingError && (
+                        <span className="text-rose-300 font-medium">{selIntro.processingError}</span>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field

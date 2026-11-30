@@ -13,6 +13,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/core/prisma.service';
 import { configureApp } from '../src/main';
+import {
+  applySqlMigrationsSafely,
+  reserveIsolatedPort,
+  teardownIsolatedTestEnv,
+} from './isolated-pg.helper';
 import { HealthController } from '../src/modules/health/health.controller';
 import { PaymobClient } from '../src/modules/membership/paymob.client';
 import { transcodeVideoToHls } from '../../worker/src/transcoder';
@@ -63,7 +68,7 @@ describe('BOSLA Launch Remediation — Security, Business Logic, Ops, Backup & P
   let app: INestApplication;
   let prisma: PrismaService;
   let paymobClient: PaymobClient;
-  const dbPort = 54379;
+  let dbPort = 54379;
 
   const regressionEvidence: Record<string, any> = {
     executedAt: new Date().toISOString(),
@@ -80,6 +85,7 @@ describe('BOSLA Launch Remediation — Security, Business Logic, Ops, Backup & P
   let studentSession: Awaited<ReturnType<typeof loginPhone>>;
 
   beforeAll(async () => {
+    dbPort = await reserveIsolatedPort(54379);
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bosla-remediation-reg-'));
     const pgDir = path.join(tmpDir, 'pg-data');
     mediaDir = path.join(tmpDir, 'media');
@@ -122,18 +128,7 @@ describe('BOSLA Launch Remediation — Security, Business Logic, Ops, Backup & P
     const currentDir = path.dirname(fileURLToPath(import.meta.url));
     repoRoot = path.resolve(currentDir, '../../..');
     const migrationsDir = path.join(repoRoot, 'packages/db/prisma/migrations');
-    const migrationDirs = (await fs.readdir(migrationsDir, { withFileTypes: true }))
-      .filter((e) => e.isDirectory())
-      .map((e) => e.name)
-      .sort();
-
-    const client = pg.getPgClient('bosla_launch_audit_db');
-    await client.connect();
-    for (const dirName of migrationDirs) {
-      const sql = await fs.readFile(path.join(migrationsDir, dirName, 'migration.sql'), 'utf8');
-      await client.query(sql);
-    }
-    await client.end();
+    await applySqlMigrationsSafely(pg, 'bosla_launch_audit_db', migrationsDir);
 
     const seedPath = path.join(repoRoot, 'packages/db/prisma/seed.ts');
     const tsxBin = path.join(
@@ -175,9 +170,7 @@ describe('BOSLA Launch Remediation — Security, Business Logic, Ops, Backup & P
     } catch {
       // Ignore write error during teardown
     }
-    if (app) await app.close().catch(() => {});
-    if (pg) await pg.stop().catch(() => {});
-    if (tmpDir) await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    await teardownIsolatedTestEnv({ app, prisma, pg, tmpDir });
   });
 
   it('1. Blocks Cross-Instructor Lesson Update/Delete IDOR, Private VideoAsset Attach IDOR, and Horizontal LMS Escalation while permitting owners (AUD-SEC-01, AUD-SEC-02, AUD-SEC-05)', async () => {
@@ -1244,5 +1237,5 @@ describe('BOSLA Launch Remediation — Security, Business Logic, Ops, Backup & P
     expect(browsingErrors).toBe(0);
     expect(streamErrors).toBe(0);
     expect(readyAsset.status).toBe('READY');
-  });
+  }, 30_000);
 });

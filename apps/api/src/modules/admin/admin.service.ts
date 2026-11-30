@@ -474,6 +474,8 @@ export class AdminService {
           descriptionAr: parsed.descriptionAr,
           descriptionEn: parsed.descriptionEn ?? null,
           thumbnailUrl: parsed.thumbnailUrl ?? null,
+          posterUrl: parsed.posterUrl ?? null,
+          introVideoId: parsed.introVideoId ?? null,
           learningObjectives: parsed.learningObjectives,
           learningObjectivesEn: parsed.learningObjectivesEn ?? [],
           requirements: parsed.requirements,
@@ -569,6 +571,8 @@ export class AdminService {
         if (parsed.descriptionAr !== undefined) versionData.descriptionAr = parsed.descriptionAr;
         if (parsed.descriptionEn !== undefined) versionData.descriptionEn = parsed.descriptionEn;
         if (parsed.thumbnailUrl !== undefined) versionData.thumbnailUrl = parsed.thumbnailUrl;
+        if (parsed.posterUrl !== undefined) versionData.posterUrl = parsed.posterUrl;
+        if (parsed.introVideoId !== undefined) versionData.introVideoId = parsed.introVideoId;
         if (parsed.learningObjectives !== undefined) versionData.learningObjectives = parsed.learningObjectives;
         if (parsed.learningObjectivesEn !== undefined) versionData.learningObjectivesEn = parsed.learningObjectivesEn;
         if (parsed.requirements !== undefined) versionData.requirements = parsed.requirements;

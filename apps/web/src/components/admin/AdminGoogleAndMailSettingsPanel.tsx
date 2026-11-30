@@ -468,7 +468,7 @@ export function AdminGoogleAndMailSettingsPanel({
                   type="email"
                   value={fromEmail}
                   onChange={(e) => setFromEmail(e.target.value)}
-                  placeholder="noreply@boslaagri.com"
+                  placeholder="noreply@example.com"
                   className={inputClassName}
                 />
               </Field>
@@ -477,7 +477,7 @@ export function AdminGoogleAndMailSettingsPanel({
                   dir="ltr"
                   value={smtpUser}
                   onChange={(e) => setSmtpUser(e.target.value)}
-                  placeholder="noreply@boslaagri.com"
+                  placeholder="noreply@example.com"
                   className={inputClassName}
                 />
               </Field>

@@ -3,6 +3,7 @@ import * as fsSync from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
+import { renamePathWithRetry } from '@bosla/config';
 import {
   VIDEO_QUALITY_PROFILES,
   type VideoQualityProfile,
@@ -299,18 +300,18 @@ export async function runLocalHlsTranscode(params: {
       const backupHlsDir = `${assetHlsDir}.bak-${Date.now()}`;
       let backedUp = false;
       if (fsSync.existsSync(assetHlsDir)) {
-        await fs.rename(assetHlsDir, backupHlsDir);
+        await renamePathWithRetry(assetHlsDir, backupHlsDir);
         backedUp = true;
       }
       try {
-        await fs.rename(stagingHlsDir, assetHlsDir);
-        await fs.rename(stagingThumbPath, thumbAbsPath);
+        await renamePathWithRetry(stagingHlsDir, assetHlsDir);
+        await renamePathWithRetry(stagingThumbPath, thumbAbsPath);
         if (backedUp) {
           await fs.rm(backupHlsDir, { recursive: true, force: true }).catch(() => {});
         }
       } catch (swapErr) {
         if (backedUp && !fsSync.existsSync(assetHlsDir)) {
-          await fs.rename(backupHlsDir, assetHlsDir).catch(() => {});
+          await renamePathWithRetry(backupHlsDir, assetHlsDir).catch(() => {});
         }
         throw swapErr;
       }

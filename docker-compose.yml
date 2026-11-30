@@ -39,6 +39,8 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
+      NODE_OPTIONS: ${API_NODE_OPTIONS:---max-old-space-size=384}
+      SKIP_DB_MIGRATIONS: ${SKIP_DB_MIGRATIONS:-false}
       DATABASE_URL: postgresql://${POSTGRES_USER:-bosla}:${POSTGRES_PASSWORD:-bosla_change_me}@postgres:5432/${POSTGRES_DB:-bosla_academy}?schema=public
       REDIS_URL: redis://redis:6379
       SESSION_SECRET: ${SESSION_SECRET}
@@ -48,14 +50,25 @@ services:
       API_URL: ${API_URL:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       COOKIE_SECURE: ${COOKIE_SECURE:-auto}
-      AUTO_SEED_ON_EMPTY: ${AUTO_SEED_ON_EMPTY:-true}
+      AUTO_SEED_ON_EMPTY: ${AUTO_SEED_ON_EMPTY:-false}
       COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+      BOSLA_OWNER_FULL_NAME: ${BOSLA_OWNER_FULL_NAME:-}
+      BOSLA_OWNER_PHONE: ${BOSLA_OWNER_PHONE:-}
+      BOSLA_OWNER_EMAIL: ${BOSLA_OWNER_EMAIL:-}
+      BOSLA_OWNER_PASSWORD: ${BOSLA_OWNER_PASSWORD:-}
+      BOSLA_CONTACT_WHATSAPP: ${BOSLA_CONTACT_WHATSAPP:-}
+      BOSLA_CONTACT_EMAIL: ${BOSLA_CONTACT_EMAIL:-}
+      BOSLA_CONTACT_PHONE: ${BOSLA_CONTACT_PHONE:-}
+      BOSLA_CONTACT_ADDRESS_AR: ${BOSLA_CONTACT_ADDRESS_AR:-}
+      BOSLA_CONTACT_ADDRESS_EN: ${BOSLA_CONTACT_ADDRESS_EN:-}
       WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-BOSLA Academy}
       WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID}
       WEBAUTHN_ORIGIN: ${WEBAUTHN_ORIGIN}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      ALLOW_TEST_GOOGLE_TOKENS: ${ALLOW_TEST_GOOGLE_TOKENS:-false}
       PAYMOB_MODE: ${PAYMOB_MODE:-sandbox}
+      PAYMOB_BASE_URL: ${PAYMOB_BASE_URL:-https://accept.paymob.com}
       PAYMOB_API_KEY: ${PAYMOB_API_KEY:-}
       PAYMOB_SECRET_KEY: ${PAYMOB_SECRET_KEY:-}
       PAYMOB_PUBLIC_KEY: ${PAYMOB_PUBLIC_KEY:-}
@@ -63,6 +76,23 @@ services:
       PAYMOB_INTEGRATION_ID_WALLET: ${PAYMOB_INTEGRATION_ID_WALLET:-}
       PAYMOB_IFRAME_ID: ${PAYMOB_IFRAME_ID:-}
       PAYMOB_HMAC_SECRET: ${PAYMOB_HMAC_SECRET:-}
+      PAYMOB_FALLBACK_BILLING_EMAIL: ${PAYMOB_FALLBACK_BILLING_EMAIL:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-BOSLA Academy}
+      AI_PROVIDER: ${AI_PROVIDER:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      PLAYBACK_TOKEN_TTL_SECONDS: ${PLAYBACK_TOKEN_TTL_SECONDS:-120}
+      ALLOWED_STREAM_ORIGINS: ${ALLOWED_STREAM_ORIGINS:-}
+      STRICT_STREAM_REFERER: ${STRICT_STREAM_REFERER:-true}
+      MAX_VIDEO_UPLOAD_BYTES: ${MAX_VIDEO_UPLOAD_BYTES:-2147483648}
+      INSTRUCTOR_STORAGE_QUOTA_BYTES: ${INSTRUCTOR_STORAGE_QUOTA_BYTES:-21474836480}
+      VIDEO_UPLOAD_SESSION_TTL_HOURS: ${VIDEO_UPLOAD_SESSION_TTL_HOURS:-24}
+      DISK_ALERT_THRESHOLD_PERCENT: ${DISK_ALERT_THRESHOLD_PERCENT:-85}
       MEDIA_ROOT: /var/bosla/media
       USE_NGINX_ACCEL: "true"
       NGINX_INTERNAL_HLS_PREFIX: /_internal_hls
@@ -71,7 +101,7 @@ services:
     volumes:
       - bosla_media_data:/var/bosla/media
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -126,6 +156,13 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      NODE_OPTIONS: ${WEB_NODE_OPTIONS:---max-old-space-size=384}
+      APP_URL: ${APP_URL:-}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-${APP_URL:-}}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api/v1}
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       INTERNAL_API_URL: http://api:4000
 
   nginx:

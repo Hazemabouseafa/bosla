@@ -267,7 +267,7 @@ export function AdminCmsExtrasPanel() {
               type="email"
               value={careerForm.applyEmail}
               onChange={(e) => setCareerForm({ ...careerForm, applyEmail: e.target.value })}
-              placeholder="careers@boslaagri.com"
+              placeholder="careers@example.com"
               className={inputClassName}
             />
           </Field>

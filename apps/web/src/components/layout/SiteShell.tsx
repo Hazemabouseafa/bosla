@@ -41,24 +41,24 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
   const isUnlocked = Boolean(user && !requiresPasskeyEnrollment);
   const navLinks = isUnlocked
     ? [
-        { href: '/', label: t('nav.home') },
-        { href: '/student', label: t('dashRoute.STUDENT') },
-        { href: '/courses', label: t('nav.courses') },
-        { href: '/learning-paths', label: t('nav.learningPaths') },
-        { href: '/diplomas', label: t('nav.diplomas') },
-        { href: '/events', label: t('nav.events') },
-        { href: '/community', label: t('nav.community') },
-        { href: '/instructors', label: locale === 'en' ? 'Instructors' : 'المدربون' },
-        { href: '/careers', label: t('nav.careers') },
+        { href: '/', label: t('nav.home'), key: 'nav.home' },
+        { href: '/student', label: t('dashRoute.STUDENT'), key: 'dashRoute.STUDENT' },
+        { href: '/courses', label: t('nav.courses'), key: 'nav.courses' },
+        { href: '/learning-paths', label: t('nav.learningPaths'), key: 'nav.learningPaths' },
+        { href: '/diplomas', label: t('nav.diplomas'), key: 'nav.diplomas' },
+        { href: '/events', label: t('nav.events'), key: 'nav.events' },
+        { href: '/community', label: t('nav.community'), key: 'nav.community' },
+        { href: '/instructors', label: t('nav.instructors'), key: 'nav.instructors' },
+        { href: '/careers', label: t('nav.careers'), key: 'nav.careers' },
       ]
     : [
-        { href: '/courses', label: t('nav.courses') },
-        { href: '/#courses-showcase', label: locale === 'en' ? 'Programs' : 'البرامج التدريبية' },
-        { href: '/#trainers', label: locale === 'en' ? 'Instructors' : 'المدربون' },
-        { href: '/#partners', label: locale === 'en' ? 'Partners' : 'شركاؤنا' },
-        { href: '/pricing', label: t('nav.pricing') },
-        { href: '/careers', label: t('nav.careers') },
-        { href: '/about', label: t('nav.about') },
+        { href: '/courses', label: t('nav.courses'), key: 'nav.courses' },
+        { href: '/#courses-showcase', label: t('nav.programsAnchor'), key: 'nav.programsAnchor' },
+        { href: '/#trainers', label: t('nav.instructors'), key: 'nav.instructors' },
+        { href: '/#partners', label: t('nav.partnersAnchor'), key: 'nav.partnersAnchor' },
+        { href: '/pricing', label: t('nav.pricing'), key: 'nav.pricing' },
+        { href: '/careers', label: t('nav.careers'), key: 'nav.careers' },
+        { href: '/about', label: t('nav.about'), key: 'nav.about' },
       ];
 
   useEffect(() => {
@@ -115,6 +115,7 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
             />
             <span className="flex flex-col leading-tight">
               <span
+                data-bosla-i18n-key="brand.name"
                 className={`text-sm font-semibold sm:text-base whitespace-nowrap ${
                   isRolePortal ? 'text-bosla-ink' : 'text-[#EEF0FF]'
                 }`}
@@ -123,6 +124,7 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
               </span>
               <span
                 dir="ltr"
+                data-bosla-i18n-key="brand.enSubtitle"
                 className={`text-[11px] font-medium whitespace-nowrap ${
                   isRolePortal ? 'text-bosla-muted' : 'text-[#A9B1E0]'
                 }`}
@@ -155,7 +157,11 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                         : 'text-[#A9B1E0] hover:text-[#EEF0FF]'
                   }`}
                 >
-                  {item.label}
+                  {item.key ? (
+                    <span data-bosla-i18n-key={item.key}>{item.label}</span>
+                  ) : (
+                    item.label
+                  )}
                   {active && (
                     <span
                       aria-hidden="true"
@@ -223,11 +229,11 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                   className="inline-flex min-h-[40px] items-center gap-1.5 px-3 text-sm font-medium text-[#A9B1E0] transition-colors hover:text-[#EEF0FF] whitespace-nowrap"
                 >
                   <Lock className="h-3.5 w-3.5 text-[#8CA2FF]" />
-                  {t('nav.login')}
+                  <span data-bosla-i18n-key="nav.login">{t('nav.login')}</span>
                 </Link>
                 <Link href="/register">
                   <Button variant="primary" size="sm" className="whitespace-nowrap">
-                    {t('nav.startJourney')}
+                    <span data-bosla-i18n-key="nav.startJourney">{t('nav.startJourney')}</span>
                   </Button>
                 </Link>
               </>
@@ -352,7 +358,11 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                           : 'text-[#A9B1E0] hover:bg-[#0F1A4A] hover:text-[#EEF0FF]'
                     }`}
                   >
-                    {item.label}
+                    {item.key ? (
+                    <span data-bosla-i18n-key={item.key}>{item.label}</span>
+                  ) : (
+                    item.label
+                  )}
                   </Link>
                 );
               })}
@@ -551,22 +561,18 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
               </span>
               <div>
                 <p
+                  data-bosla-i18n-key="footer.bannerCtaTitle"
                   className={`text-base font-semibold sm:text-lg ${
                     isRolePortal ? 'text-bosla-ink' : 'text-[#EEF0FF]'
                   }`}
                 >
-                  {locale === 'en'
-                    ? 'Ready to move from theory to field leadership?'
-                    : 'جاهز للانتقال من الدراسة النظرية إلى قيادة القطاع؟'}
+                  {t('footer.bannerCtaTitle')}
                 </p>
-                <p className={`mt-1 text-sm ${isRolePortal ? 'text-bosla-muted' : 'text-[#A9B1E0]'}`}>
-                  {isUnlocked
-                    ? locale === 'en'
-                      ? 'Open your Student Portal to resume your active courses, learning paths, and diplomas.'
-                      : 'افتح لوحة المتدرب الخاصة بك لمتابعة الكورسات والمسارات والدبلومات المفعّلة.'
-                    : locale === 'en'
-                      ? 'Sign in or create an account to access applied training courses, paths, and verified credentials.'
-                      : 'سجّل دخولك الآن لفتح منظومة الكورسات التطبيقية والمسارات المهنية والشهادات الموثقة.'}
+                <p
+                  data-bosla-i18n-key={isUnlocked ? 'footer.bannerCtaUserDesc' : 'footer.bannerCtaGuestDesc'}
+                  className={`mt-1 text-sm ${isRolePortal ? 'text-bosla-muted' : 'text-[#A9B1E0]'}`}
+                >
+                  {isUnlocked ? t('footer.bannerCtaUserDesc') : t('footer.bannerCtaGuestDesc')}
                 </p>
               </div>
             </div>
@@ -612,16 +618,19 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
                 height={44}
                 className="h-11 w-11 rounded-xl border border-bosla-line bg-bosla-surface p-1 object-contain"
               />
-              <div>
+              <div className="mb-1">
                 <p className={`text-base font-semibold ${isRolePortal ? 'text-bosla-ink' : 'text-[#EEF0FF]'}`}>
                   {t('brand.name')} — {t('brand.shortName')}
                 </p>
-                <p className={`text-xs font-medium ${isRolePortal ? 'text-bosla-tealText' : 'text-[#8CA2FF]'}`}>
+                <p
+                  data-bosla-i18n-key="brand.tagline"
+                  className={`text-xs font-medium ${isRolePortal ? 'text-bosla-tealText' : 'text-[#8CA2FF]'}`}
+                >
                   {t('brand.tagline')}
                 </p>
               </div>
             </div>
-            <p className="max-w-md text-sm leading-[1.7]">{footerTagline}</p>
+            <p data-bosla-i18n-key="footer.intro" className="max-w-md text-sm leading-[1.7]">{footerTagline}</p>
             {(configuredSocials.length > 0 || configuredWhatsapp) && (
               <div className="flex flex-wrap items-center gap-2.5 pt-1 text-xs font-medium">
                 {configuredSocials.map((s) => (
@@ -660,27 +669,27 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
               <li><Link href="/diplomas" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.diplomas')}</Link></li>
               <li><Link href="/events" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.events')}</Link></li>
               <li><Link href="/pricing" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.pricing')}</Link></li>
-              <li><Link href="/instructors" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{locale === 'en' ? 'Instructors' : 'الخبراء والمدربون'}</Link></li>
-              <li><Link href="/careers" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{careersLinkText}</Link></li>
-              <li><Link href="/certificates/verify" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{verifyLinkText}</Link></li>
+              <li><Link href="/instructors" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.instructors">{t('nav.instructors')}</span></Link></li>
+              <li><Link href="/careers" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.careers">{careersLinkText}</span></Link></li>
+              <li><Link href="/certificates/verify" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.verifyCert">{verifyLinkText}</span></Link></li>
             </ul>
           </div>
 
           <div className="space-y-3">
             <p className={`flex items-center gap-1.5 text-sm font-semibold ${isRolePortal ? 'text-bosla-ink' : 'text-[#EEF0FF]'}`}>
               <Award className={`h-4 w-4 ${isRolePortal ? 'text-bosla-tealText' : 'text-[#8CA2FF]'}`} />
-              {t('footer.supportHeading')}
+              <span data-bosla-i18n-key="footer.supportHeading">{t('footer.supportHeading')}</span>
             </p>
             <ul className="space-y-1.5 text-sm">
-              <li><Link href="/student" prefetch={false} className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('dashRoute.STUDENT')}</Link></li>
-              <li><Link href="/org" prefetch={false} className="inline-block py-1 hover:text-bosla-tealText transition-colors">{locale === 'en' ? 'Organizations B2B' : 'الشركات والمؤسسات B2B'}</Link></li>
-              <li><Link href="/support" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('dashRoute.SUPPORT')}</Link></li>
+              <li><Link href="/student" prefetch={false} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="dashRoute.STUDENT">{t('dashRoute.STUDENT')}</span></Link></li>
+              <li><Link href="/org" prefetch={false} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.orgsB2b">{t('nav.orgsB2b')}</span></Link></li>
+              <li><Link href="/support" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="dashRoute.SUPPORT">{t('dashRoute.SUPPORT')}</span></Link></li>
               <li><Link href="/recovery" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('auth.recoveryTitle')}</Link></li>
-              <li><Link href="/partner-apply" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.partnerApply')}</Link></li>
-              <li><Link href="/contact" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.contact')}</Link></li>
-              <li><Link href="/about" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.about')}</Link></li>
-              <li><Link href="/privacy" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.privacy')}</Link></li>
-              <li><Link href="/terms" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.terms')}</Link></li>
+              <li><Link href="/partner-apply" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.partnerApply">{t('nav.partnerApply')}</span></Link></li>
+              <li><Link href="/contact" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.contact">{t('nav.contact')}</span></Link></li>
+              <li><Link href="/about" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.about">{t('nav.about')}</span></Link></li>
+              <li><Link href="/privacy" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.privacy">{t('nav.privacy')}</span></Link></li>
+              <li><Link href="/terms" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.terms">{t('nav.terms')}</span></Link></li>
             </ul>
           </div>
         </div>

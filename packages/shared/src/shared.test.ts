@@ -4,7 +4,9 @@ import {
   careerOpportunityUpsertSchema,
   careerPublishLocaleSchema,
   careersPolicyUpdateSchema,
+  courseIntroStateUpdateSchema,
   createCommunityPostSchema,
+  createCourseSchema,
   evaluateCommunityAccess,
   evaluateCourseAccess,
   extractI18nPlaceholders,
@@ -553,5 +555,43 @@ describe('Careers System Schemas, RBAC Permissions & Live Editor Routing', () =>
     expect(normalizeLiveEditorPageKey('/careers/senior-poultry-consultant')).toBe('career-detail');
     expect(getLiveEditorPageLabel('career-detail', 'ar')).toBeTruthy();
     expect(getLiveEditorPageLabel('career-detail', 'en')).toBeTruthy();
+  });
+});
+
+describe('Course Intro Video Schemas', () => {
+  it('validates courseIntroStateUpdateSchema actions and optional positionSeconds bounds', () => {
+    expect(courseIntroStateUpdateSchema.parse({ action: 'SKIPPED' })).toEqual({ action: 'SKIPPED' });
+    expect(courseIntroStateUpdateSchema.parse({ action: 'WATCHED', positionSeconds: 42 })).toEqual({
+      action: 'WATCHED',
+      positionSeconds: 42,
+    });
+    expect(courseIntroStateUpdateSchema.parse({ action: 'PROGRESS', positionSeconds: '15' })).toEqual({
+      action: 'PROGRESS',
+      positionSeconds: 15,
+    });
+    expect(() => courseIntroStateUpdateSchema.parse({ action: 'INVALID' })).toThrow();
+    expect(() =>
+      courseIntroStateUpdateSchema.parse({ action: 'PROGRESS', positionSeconds: -1 }),
+    ).toThrow();
+  });
+
+  it('accepts optional nullable introVideoId in createCourseSchema without altering core required fields', () => {
+    const parsed = createCourseSchema.parse({
+      slug: 'intro-schema-check',
+      titleAr: 'كورس اختبار المقدمة',
+      subtitleAr: 'اختبار التحقق من حقل فيديو المقدمة',
+      descriptionAr: 'وصف تفصيلي لاختبار التحقق من حقل فيديو المقدمة داخل المخطط.',
+      introVideoId: 'vid_intro_12345',
+    });
+    expect(parsed.introVideoId).toBe('vid_intro_12345');
+
+    const cleared = createCourseSchema.parse({
+      slug: 'intro-schema-cleared',
+      titleAr: 'كورس بدون مقدمة',
+      subtitleAr: 'إزالة ربط فيديو المقدمة',
+      descriptionAr: 'وصف تفصيلي لاختبار إزالة حقل فيديو المقدمة من الكورس.',
+      introVideoId: null,
+    });
+    expect(cleared.introVideoId).toBeNull();
   });
 });

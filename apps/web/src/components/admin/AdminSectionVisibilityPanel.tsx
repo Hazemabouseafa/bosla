@@ -179,7 +179,9 @@ export function AdminSectionVisibilityPanel() {
       if (!q) return true;
       return (
         item.titleAr.toLowerCase().includes(q) ||
+        item.titleEn.toLowerCase().includes(q) ||
         item.descriptionAr.toLowerCase().includes(q) ||
+        item.descriptionEn.toLowerCase().includes(q) ||
         item.key.toLowerCase().includes(q)
       );
     });
@@ -395,7 +397,9 @@ export function AdminSectionVisibilityPanel() {
                             ? '○ Hidden from Visitors'
                             : '○ مخفي عن الزوار'}
                       </Badge>
-                      <Badge tone="info" className="bosla-admin-pill-nowrap">{item.areaAr}</Badge>
+                      <Badge tone="info" className="bosla-admin-pill-nowrap">
+                        {isEn ? item.areaEn : item.areaAr}
+                      </Badge>
                       {isHeroLocked && (
                         <Badge tone="warning" className="bosla-admin-pill-nowrap">
                           <Lock className="inline h-3 w-3 me-1" />
@@ -426,10 +430,10 @@ export function AdminSectionVisibilityPanel() {
                   </div>
 
                   <h3 className="text-base font-extrabold text-[#EEF0FF]">
-                    {item.titleAr}
+                    {isEn ? item.titleEn : item.titleAr}
                   </h3>
                   <p className="text-xs sm:text-sm leading-relaxed text-[#A9B1E0]">
-                    {item.descriptionAr}
+                    {isEn ? item.descriptionEn : item.descriptionAr}
                   </p>
                   {isHeroLocked && (
                     <p className="text-[11px] font-semibold text-[#F5B94A]">
@@ -481,7 +485,7 @@ export function AdminSectionVisibilityPanel() {
                       size="sm"
                       aria-pressed={isVisible}
                       disabled={isBusy}
-                      onClick={() => void handleToggle(item.key, item.titleAr)}
+                      onClick={() => void handleToggle(item.key, isEn ? item.titleEn : item.titleAr)}
                     >
                       {isVisible ? (
                         <>

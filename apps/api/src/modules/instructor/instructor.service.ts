@@ -288,6 +288,13 @@ export class InstructorService {
       }
     }
 
+    if (parsed.introVideoId) {
+      const video = await this.prisma.videoAsset.findUnique({ where: { id: parsed.introVideoId } });
+      if (!video || (!isAdminRole(actorRole) && video.instructorId !== instructorId)) {
+        throw new ForbiddenException('الفيديو التعريفي المحدد غير مملوك لك');
+      }
+    }
+
     const created = await this.prisma.$transaction(async (tx) => {
       const course = await tx.course.create({
         data: {
@@ -313,6 +320,7 @@ export class InstructorService {
           descriptionEn: parsed.descriptionEn ?? null,
           thumbnailUrl: parsed.thumbnailUrl ?? null,
           posterUrl: parsed.posterUrl ?? null,
+          introVideoId: parsed.introVideoId ?? null,
           coverFocalX: parsed.coverFocalX ?? 50,
           coverFocalY: parsed.coverFocalY ?? 50,
           coverFitMode: parsed.coverFitMode ?? 'COVER',

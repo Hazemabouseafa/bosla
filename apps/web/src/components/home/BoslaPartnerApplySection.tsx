@@ -148,43 +148,35 @@ export function BoslaPartnerApplySection({
           <div className="space-y-3">
             <div className="inline-flex items-center gap-2 text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
               <Handshake className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" strokeWidth={1.8} aria-hidden="true" />
-              <span>{isEn ? 'Institutional Collaboration' : 'التعاون المؤسسي والرعاية'}</span>
+              <span data-bosla-i18n-key="partnerApply.badge">{t('partnerApply.badge')}</span>
             </div>
             <h2
               id="partner-apply-heading"
+              data-bosla-i18n-key={titleAr?.trim() ? undefined : 'partnerApply.title'}
               className="text-[clamp(1.8rem,3.1vw,2.6rem)] font-black leading-[1.28] text-[var(--bosla-color-white)] bosla-display-font"
             >
               {resolvedTitle}
             </h2>
-            <p className="text-sm sm:text-base leading-[1.8] font-medium text-[var(--bosla-color-ink-muted)]">
-              {resolvedSubtitle}
+            <p
+              data-bosla-i18n-key={subtitleAr?.trim() ? undefined : 'partnerApply.subtitle'}
+              className="text-sm sm:text-base leading-[1.8] font-medium text-[var(--bosla-color-ink-muted)]"
+            >
+              {subtitleAr?.trim() ? resolvedSubtitle : t('partnerApply.subtitle')}
             </p>
           </div>
 
           <ul className="space-y-3 border-t border-[var(--bosla-home-divider)] pt-5 text-sm font-bold text-[var(--bosla-color-ink)]">
             <li className="flex items-start gap-2.5">
               <span className="mt-2 h-2 w-2 rounded-full bg-[var(--bosla-color-purple-royal)] shrink-0" aria-hidden="true" />
-              <span>
-                {isEn
-                  ? 'Custom technical & commercial training tracks for veterinarians, farm engineers, and sales teams'
-                  : 'برامج تأهيل فني وتجاري مخصصة لفرق البيطريين ومهندسي الإنتاج والمبيعات'}
-              </span>
+              <span data-bosla-i18n-key="partnerApply.benefit1">{t('partnerApply.benefit1')}</span>
             </li>
             <li className="flex items-start gap-2.5">
               <span className="mt-2 h-2 w-2 rounded-full bg-[var(--bosla-color-purple-royal)] shrink-0" aria-hidden="true" />
-              <span>
-                {isEn
-                  ? 'Applied curriculum sponsorship and industry-focused field workshops'
-                  : 'رعاية محتوى تطبيقي أو ورش عمل أوفلاين متخصصة في القطاع'}
-              </span>
+              <span data-bosla-i18n-key="partnerApply.benefit2">{t('partnerApply.benefit2')}</span>
             </li>
             <li className="flex items-start gap-2.5">
               <span className="mt-2 h-2 w-2 rounded-full bg-[var(--bosla-color-purple-royal)] shrink-0" aria-hidden="true" />
-              <span>
-                {isEn
-                  ? 'Connecting qualified graduates with practical internships inside partner facilities'
-                  : 'ربط الكوادر المؤهلة بفرص التدريب العملي داخل منشآت الشركاء'}
-              </span>
+              <span data-bosla-i18n-key="partnerApply.benefit3">{t('partnerApply.benefit3')}</span>
             </li>
           </ul>
         </div>
@@ -197,13 +189,17 @@ export function BoslaPartnerApplySection({
           >
             <div className="flex items-center justify-between gap-3 border-b border-[var(--bosla-home-divider)] pb-4">
               <div>
-                <h3 className="text-lg font-extrabold text-[var(--bosla-color-white)] bosla-display-font">
+                <h3
+                  data-bosla-i18n-key="partnerApply.title"
+                  className="text-lg font-extrabold text-[var(--bosla-color-white)] bosla-display-font"
+                >
                   {t('partnerApply.title')}
                 </h3>
-                <p className="text-xs sm:text-sm font-medium text-[var(--bosla-color-ink-muted)] mt-0.5">
-                  {isEn
-                    ? 'Enter your contact and organization details and desired collaboration area'
-                    : 'أدخل بيانات المسؤول والمؤسسة ومجال التعاون المطلوب'}
+                <p
+                  data-bosla-i18n-key="partnerApply.formSub"
+                  className="text-xs sm:text-sm font-medium text-[var(--bosla-color-ink-muted)] mt-0.5"
+                >
+                  {t('partnerApply.formSub')}
                 </p>
               </div>
               <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[image:var(--bosla-gradient-purple)] text-[var(--bosla-color-white)] shrink-0">

@@ -600,6 +600,258 @@ export class VideoService {
     };
   }
 
+  private async resolveCourseIntroAssetForCaller(params: {
+    userId?: string | null;
+    userRole?: UserRole | null;
+    userRoles?: readonly SystemRoleCode[];
+    courseId: string;
+    requireActiveStreamAccess?: boolean;
+  }) {
+    const course = await this.prisma.course.findUnique({
+      where: { id: params.courseId },
+      include: {
+        publishedVersion: { include: { introVideo: true } },
+        draftVersion: { include: { introVideo: true } },
+      },
+    });
+    if (!course) {
+      throw new NotFoundException('الكورس غير موجود');
+    }
+
+    const isCourseActivelyPublished =
+      course.status === 'PUBLISHED' && Boolean(course.publishedVersionId);
+    let isOwnerOrAdmin =
+      isAdminRole(params.userRole ?? undefined, params.userRoles) ||
+      (Boolean(params.userId) && course.instructorId === params.userId);
+
+    if (!isOwnerOrAdmin && params.userId) {
+      const isCoInst = await this.membership.isUserAssignedInstructorForCourse(
+        params.userId,
+        course.id,
+      );
+      if (isCoInst) isOwnerOrAdmin = true;
+    }
+
+    // Learners MUST ONLY ever see the published version's intro video — never draft versions
+    const introAsset = isCourseActivelyPublished
+      ? course.publishedVersion?.introVideo ??
+        (isOwnerOrAdmin ? course.draftVersion?.introVideo ?? null : null)
+      : isOwnerOrAdmin
+        ? course.draftVersion?.introVideo ?? course.publishedVersion?.introVideo ?? null
+        : null;
+
+    if (!isCourseActivelyPublished && !isOwnerOrAdmin) {
+      throw new ForbiddenException({
+        code: 'COURSE_NOT_PUBLISHED',
+        message: 'فيديو المقدمة متاح فقط بعد نشر الكورس وتفعيله',
+      });
+    }
+
+    const access = await this.membership.checkCourseAccessForUser({
+      userId: params.userId ?? null,
+      userRole: params.userRole ?? null,
+      userRoles: params.userRoles,
+      courseId: course.id,
+      isLessonFreePreview: false,
+    });
+
+    if (params.requireActiveStreamAccess && !access.allowed && !isOwnerOrAdmin) {
+      if (introAsset) {
+        await this.audit.log({
+          actorId: params.userId ?? undefined,
+          actorRole: params.userRole ?? undefined,
+          action: 'VIDEO_PLAYBACK_DENIED',
+          entityType: 'VideoAsset',
+          entityId: introAsset.id,
+          metadata: { courseId: course.id, kind: 'course_intro', reason: access.reason },
+        });
+      }
+      throw new ForbiddenException({
+        code: access.reason,
+        message: 'فيديو مقدمة الكورس متاح فقط للمشتركين أو المصرّح لهم بدخول الكورس',
+      });
+    }
+
+    return {
+      course,
+      isOwnerOrAdmin,
+      isCourseActivelyPublished,
+      access,
+      introAsset,
+    };
+  }
+
+  async createIntroPlaybackSession(params: {
+    userId?: string | null;
+    userRole?: UserRole | null;
+    userRoles?: readonly SystemRoleCode[];
+    courseId: string;
+    authSessionId?: string;
+    existingPlaybackSessionId?: string | null;
+  }) {
+    const resolved = await this.resolveCourseIntroAssetForCaller({
+      ...params,
+      requireActiveStreamAccess: true,
+    });
+
+    if (!resolved.introAsset) {
+      throw new NotFoundException('لا يوجد فيديو مقدمة مضاف لهذا الكورس');
+    }
+
+    let activeVideoAsset = resolved.introAsset;
+    if (activeVideoAsset.status === 'READY' && activeVideoAsset.hlsMasterPath) {
+      const masterAbs = this.storage.resolveSafeSubpath(
+        this.storage.hlsDir,
+        `${activeVideoAsset.id}/master.m3u8`,
+      );
+      if (!fsSync.existsSync(masterAbs) && activeVideoAsset.sourcePath) {
+        const srcAbs = this.storage.resolveSafeSubpath(
+          this.storage.sourcesDir,
+          activeVideoAsset.sourcePath,
+        );
+        if (fsSync.existsSync(srcAbs)) {
+          await runLocalHlsTranscode({
+            prisma: this.prisma,
+            storage: this.storage,
+            videoAssetId: activeVideoAsset.id,
+          });
+          const refreshed = await this.prisma.videoAsset.findUnique({
+            where: { id: activeVideoAsset.id },
+          });
+          if (refreshed) activeVideoAsset = refreshed;
+        }
+      }
+    }
+
+    if (activeVideoAsset.status !== 'READY' || !activeVideoAsset.hlsMasterPath) {
+      throw new BadRequestException({
+        code: 'VIDEO_NOT_READY',
+        status: activeVideoAsset.status,
+        processingProgress: activeVideoAsset.processingProgress,
+        message:
+          activeVideoAsset.status === 'FAILED'
+            ? 'تعذر تجهيز فيديو مقدمة الكورس للتشغيل'
+            : 'جارٍ تجهيز فيديو مقدمة الكورس للبث التكيفي حالياً',
+      });
+    }
+
+    const effectiveUserId = params.userId || 'visitor';
+    const ttlSeconds = Number(process.env.PLAYBACK_TOKEN_TTL_SECONDS || 900);
+    const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+    const telemetry = await this.captionsAnalytics.createOrTouchPlaybackTelemetry({
+      userId: effectiveUserId,
+      authSessionId: params.authSessionId,
+      videoAssetId: activeVideoAsset.id,
+      lessonId: null,
+      courseId: resolved.course.id,
+      existingPlaybackSessionId: params.existingPlaybackSessionId,
+    });
+
+    const token = this.storage.signPlaybackToken({
+      userId: effectiveUserId,
+      videoAssetId: activeVideoAsset.id,
+      kind: 'intro',
+      courseId: resolved.course.id,
+      sessionId: params.authSessionId,
+      playbackSessionId: telemetry.id,
+      exp,
+    });
+
+    const [watermark, captions, learnerRow] = await Promise.all([
+      this.captionsAnalytics.buildSessionWatermarkForUser(effectiveUserId),
+      this.captionsAnalytics.buildSignedCaptionTracksForPlayback(activeVideoAsset.id, token),
+      params.userId
+        ? this.prisma.user.findUnique({
+            where: { id: params.userId },
+            select: { preferredPlaybackRate: true },
+          })
+        : Promise.resolve(null),
+    ]);
+
+    return {
+      kind: 'intro' as const,
+      courseId: resolved.course.id,
+      lessonId: `intro:${resolved.course.id}`,
+      token,
+      playbackSessionId: telemetry.id,
+      refreshAfterSeconds: Math.max(15, ttlSeconds - 30),
+      videoAssetId: activeVideoAsset.id,
+      durationSeconds: activeVideoAsset.durationSeconds,
+      qualities: activeVideoAsset.qualities,
+      isDownloadable: false,
+      downloadUrl: null,
+      preferredPlaybackRate: learnerRow?.preferredPlaybackRate ?? 1,
+      watermark,
+      captions,
+      expiresAt: new Date(exp * 1000).toISOString(),
+      manifestUrl: `/api/v1/videos/stream/${activeVideoAsset.id}/master.m3u8?token=${encodeURIComponent(
+        token,
+      )}`,
+      thumbnailUrl: activeVideoAsset.thumbnailPath
+        ? `/api/v1/videos/thumbnail/${activeVideoAsset.id}?token=${encodeURIComponent(token)}`
+        : null,
+    };
+  }
+
+  async getCourseIntroPlaybackReadiness(params: {
+    userId?: string | null;
+    userRole?: UserRole | null;
+    userRoles?: readonly SystemRoleCode[];
+    courseId: string;
+  }) {
+    const resolved = await this.resolveCourseIntroAssetForCaller({
+      ...params,
+      requireActiveStreamAccess: true,
+    });
+    const va = resolved.introAsset;
+    if (!va) {
+      return {
+        courseId: resolved.course.id,
+        hasVideo: false,
+        uploadCompleted: false,
+        readyForPlayback: false,
+        stage: 'NO_VIDEO',
+        stageLabelAr: 'لا يوجد فيديو مقدمة لهذا الكورس',
+        processingProgress: 0,
+        canRetranscode: resolved.isOwnerOrAdmin,
+      };
+    }
+
+    const masterAbs = va.hlsMasterPath
+      ? this.storage.resolveSafeSubpath(this.storage.hlsDir, `${va.id}/master.m3u8`)
+      : null;
+    const masterExists = Boolean(masterAbs && fsSync.existsSync(masterAbs));
+    const readyForPlayback = va.status === 'READY' && masterExists;
+
+    return {
+      courseId: resolved.course.id,
+      videoAssetId: va.id,
+      hasVideo: true,
+      uploadCompleted: true,
+      readyForPlayback,
+      status: va.status,
+      stage: readyForPlayback
+        ? 'READY'
+        : va.status === 'FAILED'
+          ? 'FAILED'
+          : va.status === 'PROCESSING'
+            ? 'PROCESSING'
+            : 'UPLOADED_QUEUED',
+      stageLabelAr: readyForPlayback
+        ? 'فيديو المقدمة جاهز للتشغيل'
+        : va.status === 'FAILED'
+          ? 'تعذر تجهيز فيديو المقدمة للبث التكيفي'
+          : va.status === 'PROCESSING'
+            ? `جارٍ تجهيز فيديو المقدمة (${va.processingProgress}%)`
+            : 'اكتمل رفع فيديو المقدمة — في طابور التجهيز',
+      processingProgress: va.processingProgress,
+      processingError: va.processingError,
+      durationSeconds: va.durationSeconds,
+      qualities: va.qualities,
+      canRetranscode: resolved.isOwnerOrAdmin,
+    };
+  }
+
   /**
    * Validates short-lived playback token and safely serves either:
    * - rewritten .m3u8 playlists propagating the short-lived token to child playlists/segments
@@ -630,64 +882,113 @@ export class VideoService {
       throw new ForbiddenException('مسار البث غير مسموح به');
     }
 
-    // Re-verify user status and active entitlement dynamically
-    const [user, lesson] = await Promise.all([
+    const user =
       payload.userId && payload.userId !== 'visitor'
-        ? this.prisma.user.findUnique({ where: { id: payload.userId } })
-        : Promise.resolve(null),
-      this.prisma.lesson.findUnique({
-        where: { id: payload.lessonId },
-        include: { section: { include: { courseVersion: { include: { course: true } } } } },
-      }),
-    ]);
+        ? await this.prisma.user.findUnique({ where: { id: payload.userId } })
+        : null;
 
-    if (!lesson || lesson.videoAssetId !== params.videoAssetId) {
-      throw new ForbiddenException('تم إلغاء صلاحية تشغيل هذا المحتوى');
-    }
+    let loggedLessonId: string | null = null;
 
-    const course = lesson.section.courseVersion.course;
-    const isCourseActivelyPublished =
-      course.status === 'PUBLISHED' && Boolean(course.publishedVersionId);
-    const isLessonInPublishedVersion =
-      Boolean(course.publishedVersionId) &&
-      course.publishedVersionId === lesson.section.courseVersion.id;
-
-    if (payload.userId === 'visitor') {
-      if (
-        !isCourseActivelyPublished ||
-        !isLessonInPublishedVersion ||
-        (!lesson.isFreePreview && !course.isFree)
-      ) {
-        throw new ForbiddenException('تم إلغاء صلاحية تشغيل هذا المحتوى للزوار');
+    if (payload.kind === 'intro' && payload.courseId) {
+      if (!user || user.status !== 'ACTIVE' || payload.userId === 'visitor') {
+        throw new ForbiddenException('تم إلغاء صلاحية تشغيل مقدمة هذا الكورس');
       }
-    } else {
-      if (!user || user.status !== 'ACTIVE') {
+      const course = await this.prisma.course.findUnique({
+        where: { id: payload.courseId },
+        include: {
+          publishedVersion: { select: { id: true, introVideoId: true } },
+          draftVersion: { select: { id: true, introVideoId: true } },
+        },
+      });
+      if (!course) {
         throw new ForbiddenException('تم إلغاء صلاحية تشغيل هذا المحتوى');
       }
+
       const resolvedAccess = await resolveUserAccess(this.prisma, user.id, user.role);
+      const isCoInst = await this.membership.isUserAssignedInstructorForCourse(user.id, course.id);
       const isOwnerOrAdmin =
-        isAdminRole(user.role, resolvedAccess.roles) || course.instructorId === user.id;
+        isAdminRole(user.role, resolvedAccess.roles) || course.instructorId === user.id || isCoInst;
+      const isCourseActivelyPublished =
+        course.status === 'PUBLISHED' && Boolean(course.publishedVersionId);
 
-      if (!isLessonInPublishedVersion && !isOwnerOrAdmin) {
-        const isCoInst = await this.membership.isUserAssignedInstructorForCourse(
-          user.id,
-          course.id,
-        );
-        if (!isCoInst) {
-          throw new ForbiddenException('هذا الدرس مسودة غير منشورة بعد');
+      const matchesPublishedIntro = course.publishedVersion?.introVideoId === params.videoAssetId;
+      const matchesDraftIntro = course.draftVersion?.introVideoId === params.videoAssetId;
+
+      if (!isOwnerOrAdmin) {
+        if (!isCourseActivelyPublished || !matchesPublishedIntro) {
+          throw new ForbiddenException('مقدمة هذا الكورس غير متاحة للعرض قبل نشرها أو بعد تغييرها');
         }
+        const access = await this.membership.checkCourseAccessForUser({
+          userId: user.id,
+          userRole: user.role,
+          userRoles: resolvedAccess.roles,
+          courseId: course.id,
+          isLessonFreePreview: false,
+        });
+        if (!access.allowed) {
+          throw new ForbiddenException('انتهت صلاحية العضوية أو الوصول لمقدمة هذا الكورس');
+        }
+      } else if (!matchesPublishedIntro && !matchesDraftIntro) {
+        throw new ForbiddenException('تم إلغاء صلاحية تشغيل هذا المحتوى');
       }
-
-      const access = await this.membership.checkCourseAccessForUser({
-        userId: user.id,
-        userRole: user.role,
-        userRoles: resolvedAccess.roles,
-        courseId: course.id,
-        isLessonFreePreview:
-          isCourseActivelyPublished && isLessonInPublishedVersion ? lesson.isFreePreview : false,
+    } else {
+      if (!payload.lessonId) {
+        throw new ForbiddenException('رمز تشغيل الفيديو غير مكتمل');
+      }
+      const lesson = await this.prisma.lesson.findUnique({
+        where: { id: payload.lessonId },
+        include: { section: { include: { courseVersion: { include: { course: true } } } } },
       });
-      if (!access.allowed && !isOwnerOrAdmin) {
-        throw new ForbiddenException('انتهت صلاحية العضوية أو الوصول لهذا المحتوى');
+
+      if (!lesson || lesson.videoAssetId !== params.videoAssetId) {
+        throw new ForbiddenException('تم إلغاء صلاحية تشغيل هذا المحتوى');
+      }
+      loggedLessonId = lesson.id;
+
+      const course = lesson.section.courseVersion.course;
+      const isCourseActivelyPublished =
+        course.status === 'PUBLISHED' && Boolean(course.publishedVersionId);
+      const isLessonInPublishedVersion =
+        Boolean(course.publishedVersionId) &&
+        course.publishedVersionId === lesson.section.courseVersion.id;
+
+      if (payload.userId === 'visitor') {
+        if (
+          !isCourseActivelyPublished ||
+          !isLessonInPublishedVersion ||
+          (!lesson.isFreePreview && !course.isFree)
+        ) {
+          throw new ForbiddenException('تم إلغاء صلاحية تشغيل هذا المحتوى للزوار');
+        }
+      } else {
+        if (!user || user.status !== 'ACTIVE') {
+          throw new ForbiddenException('تم إلغاء صلاحية تشغيل هذا المحتوى');
+        }
+        const resolvedAccess = await resolveUserAccess(this.prisma, user.id, user.role);
+        const isOwnerOrAdmin =
+          isAdminRole(user.role, resolvedAccess.roles) || course.instructorId === user.id;
+
+        if (!isLessonInPublishedVersion && !isOwnerOrAdmin) {
+          const isCoInst = await this.membership.isUserAssignedInstructorForCourse(
+            user.id,
+            course.id,
+          );
+          if (!isCoInst) {
+            throw new ForbiddenException('هذا الدرس مسودة غير منشورة بعد');
+          }
+        }
+
+        const access = await this.membership.checkCourseAccessForUser({
+          userId: user.id,
+          userRole: user.role,
+          userRoles: resolvedAccess.roles,
+          courseId: course.id,
+          isLessonFreePreview:
+            isCourseActivelyPublished && isLessonInPublishedVersion ? lesson.isFreePreview : false,
+        });
+        if (!access.allowed && !isOwnerOrAdmin) {
+          throw new ForbiddenException('انتهت صلاحية العضوية أو الوصول لهذا المحتوى');
+        }
       }
     }
 
@@ -727,7 +1028,7 @@ export class VideoService {
           data: {
             userId: user.id,
             videoAssetId: params.videoAssetId,
-            lessonId: lesson.id,
+            lessonId: loggedLessonId,
             bytesServed: BigInt(stat.size),
           },
         })

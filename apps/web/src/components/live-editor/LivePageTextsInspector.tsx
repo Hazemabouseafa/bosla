@@ -357,11 +357,20 @@ export function InlineTextPopover({
 
   const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const left = Math.max(16, Math.min(viewportW - 360, target.rect.left));
-  const top =
-    target.rect.top + target.rect.height + 240 < viewportH
-      ? Math.max(64, target.rect.top + target.rect.height + 8)
-      : Math.max(64, target.rect.top - 220);
+  const left = Math.max(16, Math.min(viewportW - 376, target.rect.left));
+  const estimatedHeight =
+    target.kind === 'dynamic-readonly'
+      ? 230
+      : target.kind === 'i18n-key'
+        ? 380
+        : target.hrefPath
+          ? 340
+          : 280;
+  const preferredTop =
+    target.rect.top + target.rect.height + estimatedHeight + 16 < viewportH
+      ? target.rect.top + target.rect.height + 8
+      : target.rect.top - estimatedHeight - 8;
+  const top = Math.max(96, Math.min(Math.max(96, viewportH - estimatedHeight - 16), preferredTop));
 
   if (target.kind === 'dynamic-readonly') {
     return (
@@ -369,7 +378,7 @@ export function InlineTextPopover({
         data-testid="onsite-inline-popover"
         data-bosla-editor-chrome="true"
         style={{ top: `${top}px`, left: `${left}px` }}
-        className="fixed z-[98] w-[min(92vw,340px)] rounded-2xl border border-[#F5B94A]/45 bg-[#080F3A] p-3.5 text-xs text-[#EDEDFD] shadow-2xl space-y-2.5"
+        className="fixed z-[98] max-h-[calc(100vh-112px)] overflow-y-auto w-[min(92vw,340px)] rounded-2xl border border-[#F5B94A]/45 bg-[#080F3A] p-3.5 text-xs text-[#EDEDFD] shadow-2xl space-y-2.5"
       >
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 font-extrabold text-[#F5B94A]">
@@ -442,7 +451,7 @@ export function InlineTextPopover({
       data-testid="onsite-inline-popover"
       data-bosla-editor-chrome="true"
       style={{ top: `${top}px`, left: `${left}px` }}
-      className="fixed z-[98] w-[min(94vw,360px)] rounded-2xl border border-[#D8CEFF]/45 bg-[#080F3A]/98 p-3.5 text-xs text-[#EDEDFD] shadow-2xl backdrop-blur-xl space-y-2.5"
+      className="fixed z-[98] max-h-[calc(100vh-112px)] overflow-y-auto w-[min(94vw,360px)] rounded-2xl border border-[#D8CEFF]/45 bg-[#080F3A]/98 p-3.5 text-xs text-[#EDEDFD] shadow-2xl backdrop-blur-xl space-y-2.5"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">

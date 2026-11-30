@@ -11,6 +11,7 @@ import type { UserRole } from '@bosla/db';
 import {
   competencyRequestCreateSchema,
   courseInstructorReviewSchema,
+  courseIntroStateUpdateSchema,
   hasAnyRole,
   isAdminRole,
   submitDiplomaProjectSchema,
@@ -533,6 +534,20 @@ export class LearningService {
         },
         publishedVersion: {
           include: {
+            introVideo: {
+              select: {
+                id: true,
+                status: true,
+                durationSeconds: true,
+                qualities: true,
+                processingError: true,
+                titleAr: true,
+                captions: {
+                  where: { isPublished: true, status: 'READY' },
+                  select: { language: true, labelAr: true },
+                },
+              },
+            },
             sections: {
               orderBy: { sortOrder: 'asc' },
               include: {
@@ -570,6 +585,25 @@ export class LearningService {
             },
           },
         },
+        draftVersion: {
+          select: {
+            id: true,
+            introVideo: {
+              select: {
+                id: true,
+                status: true,
+                durationSeconds: true,
+                qualities: true,
+                processingError: true,
+                titleAr: true,
+                captions: {
+                  where: { isPublished: true, status: 'READY' },
+                  select: { language: true, labelAr: true },
+                },
+              },
+            },
+          },
+        },
       },
     });
 
@@ -582,7 +616,7 @@ export class LearningService {
       courseId: course.id,
     });
 
-    const [progress, enrollment, certificates, competencyRequests, myReview] = userId
+    const [progress, enrollment, certificates, competencyRequests, myReview, introStateRow] = userId
       ? await Promise.all([
           this.prisma.lessonProgress.findMany({
             where: { userId, courseId: course.id },
@@ -603,8 +637,11 @@ export class LearningService {
           this.prisma.courseReview.findUnique({
             where: { courseId_userId: { courseId: course.id, userId } },
           }),
+          this.prisma.courseIntroState.findUnique({
+            where: { userId_courseId: { userId, courseId: course.id } },
+          }),
         ])
-      : [[], null, [], [], null];
+      : [[], null, [], [], null, null];
 
     const hasStartedCourse = Boolean(enrollment) || progress.length > 0;
 
@@ -619,6 +656,31 @@ export class LearningService {
     if (!isCourseActivelyPublished && !access.allowed && !isStaffOrOwner) {
       throw new ForbiddenException('هذا الكورس غير منشور حاليًا');
     }
+
+    const activeIntroAsset =
+      isCourseActivelyPublished && version?.introVideo
+        ? version.introVideo
+        : isStaffOrOwner
+          ? course.draftVersion?.introVideo ?? version?.introVideo ?? null
+          : null;
+    const canExposeIntro = Boolean(activeIntroAsset) && (access.allowed || isStaffOrOwner);
+    const introCaptionLangs = canExposeIntro && activeIntroAsset
+      ? Array.from(new Set(activeIntroAsset.captions.map((c) => c.language.toLowerCase())))
+      : [];
+    const introVideo =
+      canExposeIntro && activeIntroAsset
+        ? {
+            id: activeIntroAsset.id,
+            status: activeIntroAsset.status,
+            durationSeconds: activeIntroAsset.durationSeconds,
+            qualities: activeIntroAsset.qualities,
+            processingError: activeIntroAsset.processingError,
+            posterUrl: (version ?? (course.draftVersion as any))?.posterUrl ?? null,
+            language: 'ar' as const,
+            captionLanguages: introCaptionLangs,
+            singleLanguageOnly: introCaptionLangs.filter((l) => l !== 'ar').length === 0,
+          }
+        : null;
 
     // Filter full lesson payloads if user doesn't have course entitlement (free previews only when actively published)
     const sanitizedSections = (version?.sections ?? []).map((sec) => ({
@@ -672,9 +734,87 @@ export class LearningService {
         : 1,
       sections: sanitizedSections,
       progress,
+      introVideo,
+      introState: {
+        seenOrSkipped: Boolean(introStateRow?.watchedAt || introStateRow?.skippedAt),
+        watchedAt: introStateRow?.watchedAt ?? null,
+        skippedAt: introStateRow?.skippedAt ?? null,
+        lastPositionSeconds: introStateRow?.lastPositionSeconds ?? 0,
+      },
       certificates,
       competencyRequests,
       myReview,
+    };
+  }
+
+  async updateCourseIntroState(params: {
+    userId: string;
+    userRole: UserRole;
+    userRoles?: readonly SystemRoleCode[];
+    courseId: string;
+    body: unknown;
+  }) {
+    const parsed = courseIntroStateUpdateSchema.parse(params.body);
+    const course = await this.prisma.course.findUnique({
+      where: { id: params.courseId },
+      include: {
+        publishedVersion: { select: { id: true, introVideoId: true } },
+        draftVersion: { select: { id: true, introVideoId: true } },
+      },
+    });
+    if (!course) {
+      throw new NotFoundException('الكورس غير موجود');
+    }
+
+    const isStaffOrOwner =
+      isAdminRole(params.userRole, params.userRoles) || course.instructorId === params.userId;
+    const isPublished = course.status === 'PUBLISHED' && Boolean(course.publishedVersionId);
+    const hasIntro = Boolean(
+      isPublished && course.publishedVersion?.introVideoId
+        ? true
+        : isStaffOrOwner && course.draftVersion?.introVideoId,
+    );
+    if (!isPublished && !isStaffOrOwner) {
+      throw new ForbiddenException('هذا الكورس غير منشور حاليًا');
+    }
+    if (!hasIntro) {
+      throw new NotFoundException('لا يوجد فيديو مقدمة مضاف لهذا الكورس');
+    }
+
+    const access = await this.membership.checkCourseAccessForUser({
+      userId: params.userId,
+      userRole: params.userRole,
+      userRoles: params.userRoles,
+      courseId: course.id,
+      isLessonFreePreview: false,
+    });
+    if (!access.allowed && !isStaffOrOwner) {
+      throw new ForbiddenException('لا تملك صلاحية حفظ حالة مقدمة هذا الكورس');
+    }
+
+    const now = new Date();
+    const pos = Math.max(0, parsed.positionSeconds ?? 0);
+    const updated = await this.prisma.courseIntroState.upsert({
+      where: { userId_courseId: { userId: params.userId, courseId: course.id } },
+      update: {
+        ...(parsed.action === 'WATCHED' ? { watchedAt: now } : {}),
+        ...(parsed.action === 'SKIPPED' ? { skippedAt: now } : {}),
+        ...(parsed.positionSeconds !== undefined ? { lastPositionSeconds: pos } : {}),
+      },
+      create: {
+        userId: params.userId,
+        courseId: course.id,
+        watchedAt: parsed.action === 'WATCHED' ? now : null,
+        skippedAt: parsed.action === 'SKIPPED' ? now : null,
+        lastPositionSeconds: pos,
+      },
+    });
+
+    return {
+      seenOrSkipped: Boolean(updated.watchedAt || updated.skippedAt),
+      watchedAt: updated.watchedAt,
+      skippedAt: updated.skippedAt,
+      lastPositionSeconds: updated.lastPositionSeconds,
     };
   }
 

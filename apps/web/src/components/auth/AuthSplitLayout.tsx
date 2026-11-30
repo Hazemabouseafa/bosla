@@ -7,11 +7,13 @@ import { useI18n } from '@/i18n/I18nProvider';
 
 export function AuthSplitLayout({
   title,
+  titleKey,
   formTestId = 'auth-form-panel',
   visualTestId = 'auth-visual-panel',
   children,
 }: {
   title: string;
+  titleKey?: string;
   formTestId?: string;
   visualTestId?: string;
   children: React.ReactNode;
@@ -38,7 +40,10 @@ export function AuthSplitLayout({
                 height={55}
                 className="h-10 w-auto object-contain"
               />
-              <h1 className="!text-2xl sm:!text-[1.75rem] font-bold text-white leading-snug tracking-normal">
+              <h1
+                data-bosla-i18n-key={titleKey}
+                className="!text-2xl sm:!text-[1.75rem] font-bold text-white leading-snug tracking-normal"
+              >
                 {title}
               </h1>
             </div>

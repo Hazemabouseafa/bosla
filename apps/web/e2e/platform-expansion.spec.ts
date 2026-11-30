@@ -295,7 +295,7 @@ test.describe('BOSLA Platform Expansion — Storefront, Split Admin, Themes, Rec
     await page
       .getByPlaceholder('ملخص واضح للمهام والخبرة المطلوبة...')
       .fill('إدارة برامج الأمان الحيوي وتدريب المهندسين والأطباء البيطريين ميدانياً.');
-    await page.getByPlaceholder('careers@boslaagri.com').fill('hr@boslaagri.com');
+    await page.getByPlaceholder('careers@example.com').fill('hr@boslaagri.com');
     await page.getByRole('button', { name: /نشر الفرصة/ }).click();
     await expect(page.getByText('استشاري أمان حيوي ومزارع دواجن').first()).toBeVisible({
       timeout: 10_000,

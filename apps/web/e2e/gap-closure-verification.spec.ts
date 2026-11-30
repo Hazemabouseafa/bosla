@@ -346,16 +346,114 @@ test.describe('BOSLA Gap Closure E2E — Full Lifecycle, 6 AR/EN Independence Ch
     await expect(admin.getByTestId('onsite-inline-textarea')).toHaveValue(origBadge);
     await admin.getByTestId('onsite-inline-popover').locator('button').first().click();
 
-    // Cross-page navigation via onsite-route-select -> stays open across /pricing, /student, /admin!
-    await admin.getByTestId('onsite-route-select').selectOption('pricing');
-    await expect(admin).toHaveURL(/\/pricing/, { timeout: 15_000 });
+    // Cross-page navigation via onsite-route-select -> stays open & supports direct click-to-edit across subpages!
+    const multiPageChecks: Array<{
+      routeKey: string;
+      urlRe: RegExp;
+      i18nKey: string;
+      publicPath: string;
+      editedText: string;
+    }> = [
+      {
+        routeKey: 'courses',
+        urlRe: /\/courses/,
+        i18nKey: 'coursesPage.heroTitle',
+        publicPath: '/courses',
+        editedText: 'كتالوج الكورسات المحدّث مباشرة',
+      },
+      {
+        routeKey: 'about',
+        urlRe: /\/about/,
+        i18nKey: 'aboutPage.heroTitle',
+        publicPath: '/about',
+        editedText: 'عن أكاديمية بوصلة المحدثة',
+      },
+      {
+        routeKey: 'contact',
+        urlRe: /\/contact/,
+        i18nKey: 'contactPage.heroTitle',
+        publicPath: '/contact',
+        editedText: 'تواصل معنا المحدث مباشر',
+      },
+      {
+        routeKey: 'pricing',
+        urlRe: /\/pricing/,
+        i18nKey: 'pricingPage.heroTitle',
+        publicPath: '/pricing',
+        editedText: 'باقات الاشتراك المحدثة',
+      },
+    ];
+
+    const visitorSubCtx = await browser.newContext({
+      viewport: { width: 1280, height: 840 },
+      locale: 'ar-EG',
+    });
+    const visitorSub = await visitorSubCtx.newPage();
+
+    for (const check of multiPageChecks) {
+      await admin.getByTestId('onsite-route-select').selectOption(check.routeKey);
+      await expect(admin).toHaveURL(check.urlRe, { timeout: 15_000 });
+      await expect(admin.getByTestId('onsite-live-editor-toolbar')).toBeVisible({ timeout: 15_000 });
+      if (await admin.getByTestId('onsite-live-editor-sidebar').isVisible().catch(() => false)) {
+        await admin.getByTestId('onsite-sidebar-toggle').click();
+      }
+
+      const targetEl = admin.locator(`[data-bosla-i18n-key="${check.i18nKey}"]`).first();
+      await expect(targetEl).toBeVisible({ timeout: 15_000 });
+      await targetEl.scrollIntoViewIfNeeded();
+      await targetEl.click();
+      await expect(admin.getByTestId('onsite-inline-popover')).toBeVisible();
+      const origValue = await admin.getByTestId('onsite-inline-textarea').inputValue();
+      await admin.getByTestId('onsite-inline-textarea').fill(check.editedText);
+      await admin.getByTestId('onsite-inline-apply-btn').click();
+      await admin.getByTestId('onsite-save-draft-btn').click();
+      await expect(admin.getByTestId('onsite-save-status')).toContainText('مسودة محفوظة', {
+        timeout: 15_000,
+      });
+
+      // Visitor MUST NOT see unpublished subpage draft
+      await visitorSub.goto(check.publicPath);
+      await expect(visitorSub.locator(`text=${check.editedText}`)).toHaveCount(0);
+
+      // Publish -> Visitor sees updated subpage copy after reload, while EN keeps independence!
+      await admin.getByTestId('onsite-publish-btn').click();
+      await expect(admin.getByText(/تم نشر تعديلات الموقع/).last()).toBeVisible({ timeout: 15_000 });
+      await visitorSub.reload();
+      await expect(visitorSub.locator(`[data-bosla-i18n-key="${check.i18nKey}"]`).first()).toContainText(
+        check.editedText,
+      );
+
+      // Restore original clean copy & publish
+      await admin.locator(`[data-bosla-i18n-key="${check.i18nKey}"]`).first().click();
+      await admin.getByTestId('onsite-inline-textarea').fill(origValue);
+      await admin.getByTestId('onsite-inline-apply-btn').click();
+      await admin.getByTestId('onsite-publish-btn').click();
+      await expect(admin.getByText(/تم نشر تعديلات الموقع/).last()).toBeVisible({ timeout: 15_000 });
+    }
+
+    // Verify /login click-to-edit works directly while Live Editor stays open
+    await admin.getByTestId('onsite-route-select').selectOption('login');
+    await expect(admin).toHaveURL(/\/login/, { timeout: 15_000 });
     await expect(admin.getByTestId('onsite-live-editor-toolbar')).toBeVisible({ timeout: 15_000 });
+    if (await admin.getByTestId('onsite-live-editor-sidebar').isVisible().catch(() => false)) {
+      await admin.getByTestId('onsite-sidebar-toggle').click();
+    }
+    const loginHeading = admin.locator('[data-bosla-i18n-key="auth.loginTitle"]').first();
+    await expect(loginHeading).toBeVisible();
+    await loginHeading.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await loginHeading.click();
+    await expect(admin.getByTestId('onsite-inline-popover')).toBeVisible();
+    await admin.getByTestId('onsite-inline-popover').locator('button').first().click();
 
     await admin.getByTestId('onsite-route-select').selectOption('student');
     await expect(admin).toHaveURL(/\/student/, { timeout: 15_000 });
     await expect(admin.getByTestId('onsite-live-editor-toolbar')).toBeVisible({ timeout: 15_000 });
+    await visitorSubCtx.close();
 
     // Open Page Texts inspector -> test {count} placeholder validation rejection & Preview clean mode
+    if (!(await admin.getByTestId('onsite-live-editor-sidebar').isVisible().catch(() => false))) {
+      await admin.getByTestId('onsite-sidebar-toggle').click();
+    }
     await admin.getByTestId('onsite-tab-texts').click();
     await expect(admin.getByTestId('onsite-page-texts-panel')).toBeVisible();
     await admin.getByRole('button', { name: /كل النصوص والقوائم|All Loaded/ }).click();
@@ -372,7 +470,7 @@ test.describe('BOSLA Gap Closure E2E — Full Lifecycle, 6 AR/EN Independence Ch
     await admin.getByTestId('onsite-mode-preview').click();
     await admin.getByTestId('onsite-exit-btn').click();
 
-    // Check Admin Section Visibility Truth: hero locked + 500 error does NOT mutate state
+    // Check Admin Section Visibility Truth: hero locked, error does NOT mutate state, toggle persistence across reload & EN locale!
     await admin.goto('/admin/live-editor');
     await admin.getByRole('button', { name: /Public Section Visibility|إظهار وإخفاء الأقسام العامة/ }).click();
     await expect(admin.locator('#toggle-section-hero')).toBeDisabled();
@@ -381,9 +479,23 @@ test.describe('BOSLA Gap Closure E2E — Full Lifecycle, 6 AR/EN Independence Ch
     );
     const membershipsCard = admin.getByTestId('admin-vis-card-memberships');
     await expect(membershipsCard).toContainText(/ظاهر للزوار|Visible/);
+    await expect(admin.locator('#toggle-section-memberships')).toHaveAttribute('aria-pressed', 'true');
     await admin.locator('#toggle-section-memberships').click();
     await expect(membershipsCard).toContainText(/ظاهر للزوار|Visible/); // Must NOT optimistically toggle to Hidden
     await admin.unroute('**/api/v1/admin/settings/section_visibility*');
+
+    // Real toggle Hide -> persists after full reload -> restore Show!
+    await admin.locator('#toggle-section-memberships').click();
+    await expect(membershipsCard).toContainText(/مخفي عن الزوار|Hidden/);
+    await expect(admin.locator('#toggle-section-memberships')).toHaveAttribute('aria-pressed', 'false');
+    await admin.reload();
+    await admin.getByRole('button', { name: /Public Section Visibility|إظهار وإخفاء الأقسام العامة/ }).click();
+    await expect(admin.getByTestId('admin-vis-card-memberships')).toContainText(/مخفي عن الزوار|Hidden/);
+    await expect(admin.locator('#toggle-section-memberships')).toHaveAttribute('aria-pressed', 'false');
+    // Switch back visible cleanly
+    await admin.locator('#toggle-section-memberships').click();
+    await expect(admin.getByTestId('admin-vis-card-memberships')).toContainText(/ظاهر للزوار|Visible/);
+    await expect(admin.locator('#toggle-section-memberships')).toHaveAttribute('aria-pressed', 'true');
     await adminCtx.close();
 
     // Student DB Preferred Theme persistence across logout + fresh login context

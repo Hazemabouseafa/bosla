@@ -8,7 +8,8 @@ import { buildLocalizedPageMetadata, getRequestI18n } from '@/i18n/server';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { PageHero } from '@/components/layout/PageHero';
 import { HomeBundle } from '@/components/home/HomeExperience';
-import { Button, Card } from '@/components/ui/primitives';
+import { LiveI18nText } from '@/components/live-editor/LiveI18nText';
+import { Button, Card, EmptyState } from '@/components/ui/primitives';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,29 +42,50 @@ export default async function InstructorsPage() {
   return (
     <PublicPageLayout>
       <PageHero
-        badge={t('trainers.badge')}
-        title={isEn ? 'Instructors & Advisors of' : 'مدربو واستشاريو'}
-        highlight={t('brand.name')}
-        subtitle={
-          isEn
-            ? 'Leading veterinarians, livestock production engineers, nutrition formulators, and commercial agribusiness directors.'
-            : 'مجموعة من الأطباء البيطريين، مهندسي الإنتاج الحيواني، وخبراء تركيب العلائق والتسويق في كبرى شركات القطاع.'
-        }
+        badgeKey="trainers.badge"
+        titleKey="instructorsPage.heroTitle"
+        highlightKey="brand.name"
+        subtitleKey="instructorsPage.heroSubtitle"
       />
 
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+        {instructors.length === 0 ? (
+          <EmptyState
+            title={<LiveI18nText k="instructorsPage.emptyTitle" /> as unknown as string}
+            description={<LiveI18nText k="instructorsPage.emptyDesc" /> as unknown as string}
+            action={
+              <Link href="/courses">
+                <Button variant="primary">
+                  <LiveI18nText k="courses.exploreAll" />
+                </Button>
+              </Link>
+            }
+          />
+        ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {instructors.map((inst: any, idx: number) => (
             <Card
               key={inst.id}
+              data-bosla-dynamic-source="instructors"
+              data-bosla-dynamic-label={isEn ? 'Faculty & Instructors' : 'ملفات المدربين'}
+              data-bosla-admin-href="/admin/users"
               className={`scroll-reveal-up ${STAGGER_CLASSES[idx % 4]} bosla-card-hover group p-6 flex flex-col justify-between`}
             >
               <div className="text-center">
-                <img
-                  src={inst.avatarUrl || '/images/brand/instructor-1.webp'}
-                  alt={inst.fullName}
-                  className="mx-auto h-24 w-24 rounded-full border-2 border-[#8CA2FF]/50 object-cover"
-                />
+                {inst.avatarUrl ? (
+                  <img
+                    src={inst.avatarUrl}
+                    alt={inst.fullName}
+                    className="mx-auto h-24 w-24 rounded-full border-2 border-[#8CA2FF]/50 object-cover"
+                  />
+                ) : (
+                  <div
+                    aria-hidden="true"
+                    className="mx-auto flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#8CA2FF]/50 bg-[#142660] text-xl font-extrabold text-[#EEF0FF]"
+                  >
+                    {String(inst.fullName || 'B').slice(0, 2).toUpperCase()}
+                  </div>
+                )}
                 <h2 className="mt-4 text-lg font-extrabold text-[#EEF0FF] group-hover:text-[#8CA2FF] transition-colors">
                   {inst.fullName}
                 </h2>
@@ -94,6 +116,7 @@ export default async function InstructorsPage() {
             </Card>
           ))}
         </div>
+        )}
       </section>
     </PublicPageLayout>
   );

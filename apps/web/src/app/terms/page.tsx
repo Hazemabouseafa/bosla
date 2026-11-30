@@ -45,16 +45,13 @@ export default async function TermsPage() {
   return (
     <PublicPageLayout>
       <PageHero
-        badge={isEn ? 'Legal Agreement' : 'الاتفاقية القانونية'}
-        title={(isEn ? cmsPage?.titleEn || cmsPage?.titleAr : cmsPage?.titleAr) || t('nav.terms')}
+        badgeKey="termsPage.heroBadge"
+        titleKey="nav.terms"
+        title={isEn ? cmsPage?.titleEn || cmsPage?.titleAr : cmsPage?.titleAr}
         highlight="— BOSLA"
+        subtitleKey="termsPage.heroSubtitle"
         subtitle={
-          (isEn
-            ? cmsPage?.seoDescriptionEn || cmsPage?.seoDescriptionAr
-            : cmsPage?.seoDescriptionAr) ||
-          (isEn
-            ? 'Terms governing usage of the learning platform and veterinary curriculum intellectual property.'
-            : 'الضوابط المنظمة لاستخدام المنصة التعليمية وحقوق الملكية الفكرية للمحتوى البيطري.')
+          isEn ? cmsPage?.seoDescriptionEn || cmsPage?.seoDescriptionAr : cmsPage?.seoDescriptionAr
         }
       />
       <section className="mx-auto max-w-4xl px-4 py-12 sm:px-6 space-y-6">

@@ -1,3 +1,4 @@
+import * as fs from 'node:fs/promises';
 import { z } from 'zod';
 
 const envSchema = z.object({
@@ -121,5 +122,30 @@ export function assertProductionSecurityEnv(
 
   if (failures.length > 0) {
     throw new Error(`Production security configuration error:\n- ${failures.join('\n- ')}`);
+  }
+}
+
+/**
+ * Performs `fs.rename` with brief retry backoff for transient Windows NTFS/AV locks (`EPERM`/`EBUSY`/`EACCES`).
+ */
+export async function renamePathWithRetry(
+  srcPath: string,
+  destPath: string,
+  maxAttempts = 6,
+): Promise<void> {
+  let attempt = 0;
+  while (true) {
+    attempt += 1;
+    try {
+      await fs.rename(srcPath, destPath);
+      return;
+    } catch (err: any) {
+      const code = String(err?.code || '');
+      const retryable = code === 'EPERM' || code === 'EBUSY' || code === 'EACCES';
+      if (!retryable || attempt >= maxAttempts) {
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, 80 * attempt));
+    }
   }
 }

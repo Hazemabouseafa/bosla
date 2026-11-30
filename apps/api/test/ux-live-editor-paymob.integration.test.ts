@@ -12,6 +12,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/core/prisma.service';
 import { configureApp } from '../src/main';
+import {
+  applySqlMigrationsSafely,
+  reserveIsolatedPort,
+  teardownIsolatedTestEnv,
+} from './isolated-pg.helper';
 
 const execFileAsync = promisify(execFile);
 
@@ -51,13 +56,14 @@ describe('BOSLA UX Overhaul — Video Recovery, 4-Step Course APIs, Live Editor 
   let ffprobePath = 'ffprobe';
   let app: INestApplication;
   let prisma: PrismaService;
-  const dbPort = 54379;
+  let dbPort = 54387;
 
   let admin: Awaited<ReturnType<typeof loginPhone>>;
   let instructor: Awaited<ReturnType<typeof loginPhone>>;
   let student: Awaited<ReturnType<typeof loginPhone>>;
 
   beforeAll(async () => {
+    dbPort = await reserveIsolatedPort(54387);
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bosla-ux-audit-'));
     const pgDir = path.join(tmpDir, 'pg-data');
     mediaDir = path.join(tmpDir, 'media');
@@ -128,18 +134,7 @@ describe('BOSLA UX Overhaul — Video Recovery, 4-Step Course APIs, Live Editor 
     const currentDir = path.dirname(fileURLToPath(import.meta.url));
     const repoRoot = path.resolve(currentDir, '../../..');
     const migrationsDir = path.join(repoRoot, 'packages/db/prisma/migrations');
-    const migrationDirs = (await fs.readdir(migrationsDir, { withFileTypes: true }))
-      .filter((e) => e.isDirectory())
-      .map((e) => e.name)
-      .sort();
-
-    const client = pg.getPgClient('bosla_ux_audit_db');
-    await client.connect();
-    for (const dirName of migrationDirs) {
-      const sql = await fs.readFile(path.join(migrationsDir, dirName, 'migration.sql'), 'utf8');
-      await client.query(sql);
-    }
-    await client.end();
+    await applySqlMigrationsSafely(pg, 'bosla_ux_audit_db', migrationsDir);
 
     const seedPath = path.join(repoRoot, 'packages/db/prisma/seed.ts');
     const tsxBin = path.join(
@@ -172,9 +167,7 @@ describe('BOSLA UX Overhaul — Video Recovery, 4-Step Course APIs, Live Editor 
   }, 150_000);
 
   afterAll(async () => {
-    if (app) await app.close();
-    if (pg) await pg.stop();
-    if (tmpDir) await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    await teardownIsolatedTestEnv({ app, prisma, pg, tmpDir });
   }, 60_000);
 
   it('Slice 1 (Sections 2, 3, 4): enforces default locked lessons, bulk free-preview updates, server-side draft course protection on free previews, in-process HLS transcode & duration extraction, re-transcode, and secret-free diagnostics', async () => {

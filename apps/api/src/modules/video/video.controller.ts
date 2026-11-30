@@ -179,6 +179,66 @@ export class VideoController {
     });
   }
 
+  @Get('learning/courses/:courseId/intro/playback-readiness')
+  @UseGuards(SessionAuthGuard)
+  @ApiOperation({ summary: 'Inspect course intro video readiness with strict course entitlement check' })
+  getCourseIntroReadiness(
+    @CurrentUser() user: AuthenticatedContextUser,
+    @Param('courseId') courseId: string,
+  ) {
+    return this.videoService.getCourseIntroPlaybackReadiness({
+      userId: user.id,
+      userRole: user.role,
+      userRoles: user.roles,
+      courseId,
+    });
+  }
+
+  @Post('learning/courses/:courseId/intro/playback-session')
+  @UseGuards(SessionAuthGuard, CsrfGuard)
+  @ApiOperation({ summary: 'Create signed HLS playback session for published course intro video' })
+  createIntroPlaybackSession(
+    @CurrentUser() user: AuthenticatedContextUser,
+    @Param('courseId') courseId: string,
+  ) {
+    return this.videoService.createIntroPlaybackSession({
+      userId: user.id,
+      userRole: user.role,
+      userRoles: user.roles,
+      courseId,
+      authSessionId: user.sessionId,
+    });
+  }
+
+  @Post('learning/courses/:courseId/intro/playback-session/refresh')
+  @UseGuards(SessionAuthGuard, CsrfGuard)
+  @ApiOperation({ summary: 'Refresh signed HLS token for published course intro video' })
+  refreshIntroPlaybackSession(
+    @CurrentUser() user: AuthenticatedContextUser,
+    @Param('courseId') courseId: string,
+    @Body() body: { playbackSessionId?: string },
+  ) {
+    return this.videoService.createIntroPlaybackSession({
+      userId: user.id,
+      userRole: user.role,
+      userRoles: user.roles,
+      courseId,
+      authSessionId: user.sessionId,
+      existingPlaybackSessionId: body?.playbackSessionId,
+    });
+  }
+
+  @Post('learning/courses/:courseId/intro/playback-heartbeat')
+  @UseGuards(SessionAuthGuard, CsrfGuard)
+  @ApiOperation({ summary: 'Track course intro telemetry independently from LessonProgress' })
+  recordIntroPlaybackHeartbeat(
+    @CurrentUser() user: AuthenticatedContextUser,
+    @Param('courseId') courseId: string,
+    @Body() body: unknown,
+  ) {
+    return this.captionsAnalytics.recordIntroHeartbeat(user, courseId, body);
+  }
+
   @Get('videos/stream/:videoAssetId/*assetPath')
   @SkipCsrf()
   @Throttle({ default: { ttl: 60_000, limit: 1500 } })

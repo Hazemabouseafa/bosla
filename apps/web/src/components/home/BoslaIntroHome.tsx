@@ -271,10 +271,8 @@ function BoslaIntroHomeInner({
   }, [activeLocale, editorActive, lenisControl, motionPaused, sectionSignature, showHiddenInEditor]);
 
   const primaryDash = getDefaultDashboardForUser(user, activeLocale);
-  const whatsappClean =
-    (liveConfig?.contact?.whatsapp || intro?.whatsapp || '+201001226683').replace(/[^0-9]/g, '') ||
-    '201001226683';
-  const supportEmail = liveConfig?.contact?.email || intro?.email || 'support@boslaagri.com';
+  const whatsappClean = (liveConfig?.contact?.whatsapp || intro?.whatsapp || '').replace(/[^0-9]/g, '');
+  const supportEmail = (liveConfig?.contact?.email || intro?.email || '').trim();
 
   const scrollToElementId = (elementId: string) => {
     const target = document.getElementById(elementId);
@@ -900,40 +898,44 @@ function BoslaIntroHomeInner({
                   </div>
 
                   <div className="divide-y divide-[var(--bosla-home-divider)] border-y border-[var(--bosla-home-divider)]">
-                    <a
-                      href={`https://wa.me/${whatsappClean}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="flex min-h-[48px] items-center justify-between py-2.5 text-sm font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:text-[var(--bosla-color-success-bg)]"
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <MessageCircle className="h-4 w-4 text-[var(--bosla-color-success-bg)]" strokeWidth={1.8} aria-hidden="true" />
-                        <span data-bosla-live-field="contact.whatsappLabel">
-                          {(isEn ? cCfg.whatsappLabelEn || cCfg.whatsappLabelAr : cCfg.whatsappLabelAr) ||
-                            t('home.contact.whatsappLabel')}
+                    {whatsappClean && (
+                      <a
+                        href={`https://wa.me/${whatsappClean}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex min-h-[48px] items-center justify-between py-2.5 text-sm font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:text-[var(--bosla-color-success-bg)]"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <MessageCircle className="h-4 w-4 text-[var(--bosla-color-success-bg)]" strokeWidth={1.8} aria-hidden="true" />
+                          <span data-bosla-live-field="contact.whatsappLabel">
+                            {(isEn ? cCfg.whatsappLabelEn || cCfg.whatsappLabelAr : cCfg.whatsappLabelAr) ||
+                              t('home.contact.whatsappLabel')}
+                          </span>
                         </span>
-                      </span>
-                      <bdi dir="ltr" className="text-xs font-extrabold text-[var(--bosla-color-ink-muted)] tabular-nums">
-                        +{whatsappClean}
-                      </bdi>
-                    </a>
-                    <a
-                      href={`mailto:${supportEmail}`}
-                      onClick={(e) => e.stopPropagation()}
-                      className="flex min-h-[48px] items-center justify-between py-2.5 text-sm font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:text-[var(--bosla-color-purple-ink)]"
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Mail className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" strokeWidth={1.8} aria-hidden="true" />
-                        <span data-bosla-live-field="contact.emailLabel">
-                          {(isEn ? cCfg.emailLabelEn || cCfg.emailLabelAr : cCfg.emailLabelAr) ||
-                            t('home.contact.emailLabel')}
+                        <bdi dir="ltr" className="text-xs font-extrabold text-[var(--bosla-color-ink-muted)] tabular-nums">
+                          +{whatsappClean}
+                        </bdi>
+                      </a>
+                    )}
+                    {supportEmail && (
+                      <a
+                        href={`mailto:${supportEmail}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex min-h-[48px] items-center justify-between py-2.5 text-sm font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:text-[var(--bosla-color-purple-ink)]"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Mail className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" strokeWidth={1.8} aria-hidden="true" />
+                          <span data-bosla-live-field="contact.emailLabel">
+                            {(isEn ? cCfg.emailLabelEn || cCfg.emailLabelAr : cCfg.emailLabelAr) ||
+                              t('home.contact.emailLabel')}
+                          </span>
                         </span>
-                      </span>
-                      <bdi dir="ltr" className="text-xs font-extrabold text-[var(--bosla-color-ink-muted)]">
-                        {supportEmail}
-                      </bdi>
-                    </a>
+                        <bdi dir="ltr" className="text-xs font-extrabold text-[var(--bosla-color-ink-muted)]">
+                          {supportEmail}
+                        </bdi>
+                      </a>
+                    )}
                     <div className="flex min-h-[48px] items-center gap-2.5 py-2.5 text-xs font-extrabold text-[var(--bosla-color-ink-muted)]">
                       <MapPin className="h-4 w-4 text-[var(--bosla-color-purple-ink)] shrink-0" strokeWidth={1.8} aria-hidden="true" />
                       <span data-bosla-live-field="contact.address">

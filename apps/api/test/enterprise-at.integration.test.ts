@@ -14,6 +14,11 @@ import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/core/prisma.service';
 import { configureApp } from '../src/main';
 import { PaymobClient } from '../src/modules/membership/paymob.client';
+import {
+  applySqlMigrationsSafely,
+  reserveIsolatedPort,
+  teardownIsolatedTestEnv,
+} from './isolated-pg.helper';
 
 const execFileAsync = promisify(execFile);
 
@@ -58,7 +63,7 @@ describe('BOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency 
   let app: INestApplication;
   let prisma: PrismaService;
   let paymob: PaymobClient;
-  const dbPort = 54355;
+  let dbPort = 54355;
 
   let adminSession: Awaited<ReturnType<typeof loginPhone>>;
   let managerSession: Awaited<ReturnType<typeof loginPhone>>;
@@ -73,6 +78,7 @@ describe('BOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency 
   let demoSellerId = '';
 
   beforeAll(async () => {
+    dbPort = await reserveIsolatedPort(54355);
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bosla-enterprise-at-'));
     const pgDir = path.join(tmpDir, 'pg-data');
     const mediaDir = path.join(tmpDir, 'media');
@@ -113,18 +119,7 @@ describe('BOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency 
     const currentDir = path.dirname(fileURLToPath(import.meta.url));
     const repoRoot = path.resolve(currentDir, '../../..');
     const migrationsDir = path.join(repoRoot, 'packages/db/prisma/migrations');
-    const migrationDirs = (await fs.readdir(migrationsDir, { withFileTypes: true }))
-      .filter((e) => e.isDirectory())
-      .map((e) => e.name)
-      .sort();
-
-    const client = pg.getPgClient('bosla_enterprise_at');
-    await client.connect();
-    for (const dirName of migrationDirs) {
-      const sql = await fs.readFile(path.join(migrationsDir, dirName, 'migration.sql'), 'utf8');
-      await client.query(sql);
-    }
-    await client.end();
+    await applySqlMigrationsSafely(pg, 'bosla_enterprise_at', migrationsDir);
 
     const seedPath = path.join(repoRoot, 'packages/db/prisma/seed.ts');
     const tsxBin = path.join(
@@ -169,9 +164,7 @@ describe('BOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency 
   }, 120_000);
 
   afterAll(async () => {
-    if (app) await app.close();
-    if (pg) await pg.stop();
-    if (tmpDir) await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    await teardownIsolatedTestEnv({ app, prisma, pg, tmpDir });
   }, 60_000);
 
   // ============================================================

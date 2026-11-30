@@ -109,6 +109,7 @@ export const createCourseSchema = z.object({
   descriptionEn: z.string().trim().max(5000).optional().nullable(),
   thumbnailUrl: z.string().trim().max(500).optional().nullable(),
   posterUrl: z.string().trim().max(500).optional().nullable(),
+  introVideoId: z.string().trim().optional().nullable(),
   coverFocalX: z.coerce.number().int().min(0).max(100).optional(),
   coverFocalY: z.coerce.number().int().min(0).max(100).optional(),
   coverFitMode: z.enum(['COVER', 'CONTAIN']).optional(),
@@ -1068,6 +1069,11 @@ export const coverCropMetadataSchema = z.object({
   coverFocalX: z.coerce.number().int().min(0).max(100).default(50),
   coverFocalY: z.coerce.number().int().min(0).max(100).default(50),
   coverFitMode: z.enum(['COVER', 'CONTAIN']).default('COVER'),
+});
+
+export const courseIntroStateUpdateSchema = z.object({
+  action: z.enum(['WATCHED', 'SKIPPED', 'PROGRESS']),
+  positionSeconds: z.coerce.number().int().min(0).max(86400).optional(),
 });
 
 export const instructorHomepageOrderSchema = z.object({

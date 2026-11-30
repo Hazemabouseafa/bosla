@@ -62,7 +62,7 @@ COPY infrastructure/docker/api-entrypoint.sh /usr/local/bin/bosla-api-entrypoint
 
 RUN sed -i 's/\r$//' /usr/local/bin/bosla-api-entrypoint \
   && chmod +x /usr/local/bin/bosla-api-entrypoint \
-  && mkdir -p /var/bosla/media/uploads-tmp /var/bosla/media/sources /var/bosla/media/hls /var/bosla/media/attachments /var/bosla/media/thumbnails \
+  && mkdir -p /var/bosla/media/uploads-tmp /var/bosla/media/sources /var/bosla/media/hls /var/bosla/media/attachments /var/bosla/media/thumbnails /var/bosla/media/captions /var/bosla/media/private-cvs \
   && chown -R node:node /app /var/bosla/media
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \

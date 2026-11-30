@@ -80,6 +80,9 @@ const MAX_AUTO_RECOVERY_ATTEMPTS = 3;
 
 export function BoslaHlsPlayer({
   lessonId,
+  playbackMode = 'lesson',
+  courseId,
+  posterUrl,
   videoAssetId,
   initialVideoStatus,
   canRetranscode = false,
@@ -89,8 +92,12 @@ export function BoslaHlsPlayer({
   seekTriggerKey = 0,
   onProgressSaved,
   onTimeChange,
+  onIntroEnded,
 }: {
   lessonId: string;
+  playbackMode?: 'lesson' | 'intro';
+  courseId?: string;
+  posterUrl?: string | null;
   videoAssetId?: string | null;
   initialVideoStatus?: string | null;
   canRetranscode?: boolean;
@@ -100,6 +107,7 @@ export function BoslaHlsPlayer({
   seekTriggerKey?: number;
   onProgressSaved?: (payload: any) => void;
   onTimeChange?: (currentSeconds: number, totalDurationSeconds: number) => void;
+  onIntroEnded?: () => void;
 }) {
   const { user } = useAuth();
   const { isEn, t, pick, formatNumber, formatApiError } = useI18n();
@@ -174,7 +182,7 @@ export function BoslaHlsPlayer({
 
   const syncProgress = useCallback(
     async (completed = false, overridePos?: number) => {
-      if (!user) return;
+      if (!user || playbackMode === 'intro') return;
       const vid = videoRef.current;
       const currentPos =
         overridePos !== undefined ? overridePos : Math.floor(vid?.currentTime ?? 0);
@@ -203,7 +211,7 @@ export function BoslaHlsPlayer({
         // Silent background progress sync
       }
     },
-    [lessonId, onProgressSaved, user],
+    [lessonId, onProgressSaved, playbackMode, user],
   );
 
   const syncAnalyticsHeartbeat = useCallback(
@@ -215,21 +223,23 @@ export function BoslaHlsPlayer({
       const delta = Math.min(60, Math.max(0, Math.floor(watchAccumulatedRef.current)));
       watchAccumulatedRef.current = 0;
 
+      const endpoint =
+        playbackMode === 'intro' && courseId
+          ? `/learning/courses/${courseId}/intro/playback-heartbeat`
+          : `/lessons/${lessonId}/playback-heartbeat`;
+
       try {
-        const res = await apiFetch<{ playbackSessionId?: string }>(
-          `/lessons/${lessonId}/playback-heartbeat`,
-          {
-            method: 'POST',
-            body: JSON.stringify({
-              playbackSessionId: playbackSessionIdRef.current || null,
-              activeDeltaSeconds: delta,
-              positionSeconds: currentPos,
-              durationSeconds: Math.max(0, rawDur || 0),
-              isPaused: Boolean(vid?.paused),
-              playbackRate,
-            }),
-          },
-        );
+        const res = await apiFetch<{ playbackSessionId?: string }>(endpoint, {
+          method: 'POST',
+          body: JSON.stringify({
+            playbackSessionId: playbackSessionIdRef.current || null,
+            activeDeltaSeconds: delta,
+            positionSeconds: currentPos,
+            durationSeconds: Math.max(0, rawDur || 0),
+            isPaused: Boolean(vid?.paused),
+            playbackRate,
+          }),
+        });
         if (res?.playbackSessionId) {
           playbackSessionIdRef.current = res.playbackSessionId;
         }
@@ -237,20 +247,21 @@ export function BoslaHlsPlayer({
         // Silent background analytics
       }
     },
-    [lessonId, totalDuration, playbackRate, user],
+    [courseId, lessonId, playbackMode, totalDuration, playbackRate, user],
   );
 
   const refreshPlaybackToken = useCallback(async (): Promise<string | null> => {
     try {
-      const refreshed = await apiFetch<PlaybackSessionResponse>(
-        `/lessons/${lessonId}/playback-session/refresh`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            playbackSessionId: playbackSessionIdRef.current || undefined,
-          }),
-        },
-      );
+      const endpoint =
+        playbackMode === 'intro' && courseId
+          ? `/learning/courses/${courseId}/intro/playback-session/refresh`
+          : `/lessons/${lessonId}/playback-session/refresh`;
+      const refreshed = await apiFetch<PlaybackSessionResponse>(endpoint, {
+        method: 'POST',
+        body: JSON.stringify({
+          playbackSessionId: playbackSessionIdRef.current || undefined,
+        }),
+      });
       const nextToken = refreshed?.token || refreshed?.sessionToken || null;
       if (nextToken) {
         sessionTokenRef.current = nextToken;
@@ -272,13 +283,15 @@ export function BoslaHlsPlayer({
       // Fall back to existing token or full session re-creation
     }
     return null;
-  }, [lessonId]);
+  }, [courseId, lessonId, playbackMode]);
 
   const checkReadiness = useCallback(async (): Promise<ReadinessResponse | null> => {
     try {
-      const raw = await apiFetch<ReadinessResponse & { playbackReady?: boolean }>(
-        `/learning/lessons/${lessonId}/playback-readiness`,
-      );
+      const endpoint =
+        playbackMode === 'intro' && courseId
+          ? `/learning/courses/${courseId}/intro/playback-readiness`
+          : `/learning/lessons/${lessonId}/playback-readiness`;
+      const raw = await apiFetch<ReadinessResponse & { playbackReady?: boolean }>(endpoint);
       const res: ReadinessResponse = {
         ...raw,
         readyForPlayback: Boolean(
@@ -323,10 +336,13 @@ export function BoslaHlsPlayer({
 
       // Step 2: Issue signed playback session (includes signed captions & watermark)
       try {
-        const playbackRes = await apiFetch<PlaybackSessionResponse>(
-          `/lessons/${lessonId}/playback-session`,
-          { method: 'POST' },
-        );
+        const sessionEndpoint =
+          playbackMode === 'intro' && courseId
+            ? `/learning/courses/${courseId}/intro/playback-session`
+            : `/lessons/${lessonId}/playback-session`;
+        const playbackRes = await apiFetch<PlaybackSessionResponse>(sessionEndpoint, {
+          method: 'POST',
+        });
 
         const resolvedToken = playbackRes.token || playbackRes.sessionToken || '';
         setSession(playbackRes);
@@ -535,7 +551,7 @@ export function BoslaHlsPlayer({
         setLoading(false);
       }
     },
-    [checkReadiness, initialWatchedSeconds, lessonId, refreshPlaybackToken],
+    [checkReadiness, courseId, initialWatchedSeconds, lessonId, playbackMode, refreshPlaybackToken],
   );
 
   useEffect(() => {
@@ -790,6 +806,10 @@ export function BoslaHlsPlayer({
       <div className="relative aspect-video w-full bg-slate-950">
         <video
           ref={videoRef}
+          width={1280}
+          height={720}
+          preload="metadata"
+          poster={posterUrl || undefined}
           className="h-full w-full object-contain"
           playsInline
           controlsList="nodownload noplaybackrate"
@@ -826,6 +846,11 @@ export function BoslaHlsPlayer({
           onEnded={() => {
             setIsPlaying(false);
             setShowResumeBanner(false);
+            if (playbackMode === 'intro') {
+              void syncAnalyticsHeartbeat(true);
+              onIntroEnded?.();
+              return;
+            }
             void syncProgress(true, 0);
             void syncAnalyticsHeartbeat(true);
           }}

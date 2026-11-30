@@ -489,27 +489,35 @@ export class LiveEditorAndPaymobService {
   }
 
   private async getLiveSectionDataCounts() {
-    const [courses, learningPaths, diplomas, pricing, partners, faqs, testimonials, trainersRaw, careers] =
-      await Promise.all([
-        this.prisma.course.count({ where: { status: 'PUBLISHED', publishedVersionId: { not: null } } }),
-        this.prisma.learningPath.count({ where: { status: 'PUBLISHED' } }),
-        this.prisma.diploma.count({ where: { status: 'PUBLISHED' } }),
-        this.prisma.membershipPlan.count({ where: { isActive: true, isVisible: true } }),
-        this.prisma.cmsPartner.count({ where: { isPublished: true } }),
-        this.prisma.cmsFaq.count({ where: { isPublished: true } }),
-        this.prisma.cmsTestimonial.count({ where: { isPublished: true } }),
-        this.prisma.user.count({
-          where: {
-            status: 'ACTIVE',
-            OR: [
-              { role: 'INSTRUCTOR' },
-              { assignedUserRoles: { some: { role: { code: 'INSTRUCTOR' } } } },
-            ],
-            NOT: { instructorProfile: { is: { showOnHomepage: false } } },
-          },
-        }),
-        this.prisma.careerOpportunity.count({ where: { isPublished: true } }),
-      ]);
+    // Run sequentially on one pooled connection to avoid connection-pool bursts on single-vCPU / test DBs.
+    const courses = await this.prisma.course.count({
+      where: { status: 'PUBLISHED', publishedVersionId: { not: null } },
+    });
+    const learningPaths = await this.prisma.learningPath.count({
+      where: { status: 'PUBLISHED' },
+    });
+    const diplomas = await this.prisma.diploma.count({ where: { status: 'PUBLISHED' } });
+    const pricing = await this.prisma.membershipPlan.count({
+      where: { isActive: true, isVisible: true },
+    });
+    const partners = await this.prisma.cmsPartner.count({ where: { isPublished: true } });
+    const faqs = await this.prisma.cmsFaq.count({ where: { isPublished: true } });
+    const testimonials = await this.prisma.cmsTestimonial.count({
+      where: { isPublished: true },
+    });
+    const trainersRaw = await this.prisma.user.count({
+      where: {
+        status: 'ACTIVE',
+        OR: [
+          { role: 'INSTRUCTOR' },
+          { assignedUserRoles: { some: { role: { code: 'INSTRUCTOR' } } } },
+        ],
+        NOT: { instructorProfile: { is: { showOnHomepage: false } } },
+      },
+    });
+    const careers = await this.prisma.careerOpportunity.count({
+      where: { isPublished: true },
+    });
     return {
       courses,
       learningPaths,
@@ -713,9 +721,18 @@ export class LiveEditorAndPaymobService {
         orderBy: { versionNumber: 'desc' },
       });
       const def = await this.buildDefaultLayoutFromCurrentCms('en');
-      seedConfig = arBaseline
-        ? this.mergeWithDefaultLayout(def, arBaseline.config as any)
-        : def;
+      if (arBaseline?.config && typeof arBaseline.config === 'object') {
+        const cloned = structuredClone(arBaseline.config) as Record<string, any>;
+        // Never leak Arabic inline text overrides or shared text overrides into English
+        delete cloned.textOverrides;
+        delete cloned.sharedTextOverrides;
+        delete cloned.pageOverrides;
+        seedConfig = this.mergeWithDefaultLayout(def, cloned);
+        seedConfig.textOverrides = {};
+        seedConfig.sharedTextOverrides = {};
+      } else {
+        seedConfig = def;
+      }
     } else {
       seedConfig = await this.buildDefaultLayoutFromCurrentCms('ar');
     }
@@ -811,18 +828,7 @@ export class LiveEditorAndPaymobService {
     const defaultLayout = await this.buildDefaultLayoutFromCurrentCms(locale);
 
     const publishedRev = await this.ensureBaselinePublishedRevision(pageKey, locale);
-    const [
-      draftRev,
-      otherDraftRev,
-      sharedState,
-      history,
-      availableCourses,
-      availablePlans,
-      partners,
-      faqs,
-      sectionDataCounts,
-      subVisibility,
-    ] = await Promise.all([
+    const [draftRev, otherDraftRev, history] = await Promise.all([
       this.prisma.siteLayoutRevision.findFirst({
         where: { pageKey, locale, status: 'DRAFT' },
         orderBy: { versionNumber: 'desc' },
@@ -832,12 +838,18 @@ export class LiveEditorAndPaymobService {
         orderBy: { versionNumber: 'desc' },
         select: { id: true, versionNumber: true },
       }),
-      this.getSharedConfigForLocale(locale, true),
       this.prisma.siteLayoutRevision.findMany({
         where: { pageKey, locale },
         orderBy: { versionNumber: 'desc' },
         take: 30,
       }),
+    ]);
+
+    const sharedState = await this.getSharedConfigForLocale(locale, true);
+    const subVisibility = await this.getSubVisibilityForLocale(locale);
+    const sectionDataCounts = await this.getLiveSectionDataCounts();
+
+    const [availableCourses, availablePlans, partners, faqs] = await Promise.all([
       this.prisma.course.findMany({
         where: { status: 'PUBLISHED', publishedVersionId: { not: null } },
         select: {
@@ -883,8 +895,6 @@ export class LiveEditorAndPaymobService {
       }),
       this.prisma.cmsPartner.findMany({ orderBy: { sortOrder: 'asc' } }),
       this.prisma.cmsFaq.findMany({ orderBy: { sortOrder: 'asc' } }),
-      this.getLiveSectionDataCounts(),
-      this.getSubVisibilityForLocale(locale),
     ]);
 
     const sharedPubOverrides =
@@ -1068,33 +1078,64 @@ export class LiveEditorAndPaymobService {
       pageKey === 'home';
 
     const draft = await this.prisma.$transaction(async (tx) => {
-      const savedDraft = currentDraft
-        ? await tx.siteLayoutRevision.update({
-            where: { id: currentDraft.id },
-            data: {
-              versionNumber: nextVersionNumber,
-              config: sanitizedConfig as any,
-              summaryAr:
-                parsed.summaryAr ||
-                (locale === 'en' ? 'حفظ مسودة النسخة الإنجليزية' : 'حفظ مسودة النسخة العربية'),
-              editedById: actor.id,
-              editedByName: actor.fullName,
-            },
+      const txDraft = currentDraft
+        ? await tx.siteLayoutRevision.findFirst({
+            where: { id: currentDraft.id, status: 'DRAFT' },
           })
-        : await tx.siteLayoutRevision.create({
-            data: {
-              pageKey,
-              locale,
-              versionNumber: nextVersionNumber,
-              status: 'DRAFT',
-              config: sanitizedConfig as any,
-              summaryAr:
-                parsed.summaryAr ||
-                (locale === 'en' ? 'حفظ مسودة النسخة الإنجليزية' : 'حفظ مسودة النسخة العربية'),
-              editedById: actor.id,
-              editedByName: actor.fullName,
-            },
+        : null;
+      if (currentDraft && !txDraft) {
+        throw new ConflictException({
+          code: 'LIVE_EDITOR_VERSION_CONFLICT',
+          message:
+            'تم نشر أو تحديث هذه المسودة بالتزامن من عملية أخرى. يرجى تحديث بيانات المحرر أولاً.',
+          expectedVersion,
+          receivedBaseVersion: parsed.baseVersion,
+          locale,
+          pageKey,
+        });
+      }
+      let savedDraft;
+      if (txDraft) {
+        const updated = await tx.siteLayoutRevision.updateMany({
+          where: { id: txDraft.id, status: 'DRAFT' },
+          data: {
+            versionNumber: nextVersionNumber,
+            config: sanitizedConfig as any,
+            summaryAr:
+              parsed.summaryAr ||
+              (locale === 'en' ? 'حفظ مسودة النسخة الإنجليزية' : 'حفظ مسودة النسخة العربية'),
+            editedById: actor.id,
+            editedByName: actor.fullName,
+          },
+        });
+        if (updated.count === 0) {
+          throw new ConflictException({
+            code: 'LIVE_EDITOR_VERSION_CONFLICT',
+            message:
+              'تم نشر أو تحديث هذه المسودة بالتزامن من عملية أخرى. يرجى تحديث بيانات المحرر أولاً.',
+            expectedVersion,
+            receivedBaseVersion: parsed.baseVersion,
+            locale,
+            pageKey,
           });
+        }
+        savedDraft = await tx.siteLayoutRevision.findUniqueOrThrow({ where: { id: txDraft.id } });
+      } else {
+        savedDraft = await tx.siteLayoutRevision.create({
+          data: {
+            pageKey,
+            locale,
+            versionNumber: nextVersionNumber,
+            status: 'DRAFT',
+            config: sanitizedConfig as any,
+            summaryAr:
+              parsed.summaryAr ||
+              (locale === 'en' ? 'حفظ مسودة النسخة الإنجليزية' : 'حفظ مسودة النسخة العربية'),
+            editedById: actor.id,
+            editedByName: actor.fullName,
+          },
+        });
+      }
 
       if (shouldSyncShared && pageKey !== LIVE_EDITOR_SHARED_PAGE_KEY) {
         const sharedLatest = await tx.siteLayoutRevision.findFirst({
@@ -1119,9 +1160,10 @@ export class LiveEditorAndPaymobService {
           sharedTextOverrides: validatedOverrides.sharedTextOverrides,
         };
         const nextSharedVer = (sharedLatest?.versionNumber ?? 1) + 1;
+        let updatedShared = false;
         if (sharedDraft) {
-          await tx.siteLayoutRevision.update({
-            where: { id: sharedDraft.id },
+          const res = await tx.siteLayoutRevision.updateMany({
+            where: { id: sharedDraft.id, status: 'DRAFT' },
             data: {
               versionNumber: nextSharedVer,
               config: nextSharedCfg as any,
@@ -1130,7 +1172,9 @@ export class LiveEditorAndPaymobService {
               editedByName: actor.fullName,
             },
           });
-        } else {
+          updatedShared = res.count > 0;
+        }
+        if (!updatedShared) {
           await tx.siteLayoutRevision.create({
             data: {
               pageKey: LIVE_EDITOR_SHARED_PAGE_KEY,

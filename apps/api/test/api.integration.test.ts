@@ -14,6 +14,11 @@ import { transcodeVideoToHls } from '../../worker/src/transcoder';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/core/prisma.service';
 import { configureApp } from '../src/main';
+import {
+  applySqlMigrationsSafely,
+  reserveIsolatedPort,
+  teardownIsolatedTestEnv,
+} from './isolated-pg.helper';
 import { PaymobClient } from '../src/modules/membership/paymob.client';
 import { TestPasskeyAuthenticator } from './webauthn-test-helper';
 
@@ -48,9 +53,10 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
   let prisma: PrismaService;
   let ffmpegPath = 'ffmpeg';
   let ffprobePath = 'ffprobe';
-  const dbPort = 54329;
+  let dbPort = 54329;
 
   beforeAll(async () => {
+    dbPort = await reserveIsolatedPort(54329);
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bosla-api-int-'));
     const pgDir = path.join(tmpDir, 'pg-data');
     mediaDir = path.join(tmpDir, 'media');
@@ -94,17 +100,7 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
 
     // Apply generated Prisma migration SQL cleanly on PostgreSQL
     const migrationsDir = path.resolve(process.cwd(), '../../packages/db/prisma/migrations');
-    const migrationDirs = (await fs.readdir(migrationsDir, { withFileTypes: true }))
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .sort();
-    const client = pg.getPgClient('bosla_academy_test');
-    await client.connect();
-    for (const dirName of migrationDirs) {
-      const migrationSql = await fs.readFile(path.join(migrationsDir, dirName, 'migration.sql'), 'utf8');
-      await client.query(migrationSql);
-    }
-    await client.end();
+    await applySqlMigrationsSafely(pg, 'bosla_academy_test', migrationsDir);
 
     // Run database seed script against test database
     const seedPath = path.resolve(process.cwd(), '../../packages/db/prisma/seed.ts');
@@ -128,9 +124,7 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
   }, 120000);
 
   afterAll(async () => {
-    if (app) await app.close();
-    if (pg) await pg.stop();
-    if (tmpDir) await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    await teardownIsolatedTestEnv({ app, prisma, pg, tmpDir });
   }, 30000);
 
   it('serves seeded catalog, enforces ONLY 3 content types (no programs), and computes specialization recommendations', async () => {

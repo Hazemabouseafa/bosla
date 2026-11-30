@@ -41,7 +41,8 @@ export function PricingClient({
   highlightedSlug?: string;
 }) {
   const router = useRouter();
-  const { user, requiresPasskeyEnrollment, pushToast } = useAuth();
+  const { user, isLoading: authLoading, refreshSession, requiresPasskeyEnrollment, pushToast } =
+    useAuth();
   const { isEn, t, formatEgp, formatApiError } = useI18n();
   const ArrowIcon = isEn ? ArrowRight : ArrowLeft;
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
@@ -58,7 +59,8 @@ export function PricingClient({
       setPlanPreviews({});
       return;
     }
-    if (!user) {
+    const activeUser = user ?? (authLoading ? await refreshSession().catch(() => null) : null);
+    if (!activeUser) {
       router.push('/login?next=/pricing');
       return;
     }
@@ -100,7 +102,8 @@ export function PricingClient({
 
   const handleSubscribe = async (plan: PublicPlan) => {
     setError(null);
-    if (!user) {
+    const activeUser = user ?? (authLoading ? await refreshSession().catch(() => null) : null);
+    if (!activeUser) {
       router.push(`/login?next=${encodeURIComponent(`/pricing?plan=${plan.slug}`)}`);
       return;
     }
@@ -166,7 +169,7 @@ export function PricingClient({
             data-testid="pricing-coupon-apply-btn"
             variant="outline"
             size="sm"
-            disabled={previewBusy || !couponCode.trim()}
+            disabled={previewBusy || authLoading || !couponCode.trim()}
             onClick={() => void handlePreviewPlanCoupon()}
           >
             {previewBusy ? (isEn ? 'Checking...' : 'تحقق...') : t('common.apply')}
@@ -278,7 +281,7 @@ export function PricingClient({
                   variant={isHighlighted ? 'primary' : 'outline'}
                   size="lg"
                   className="w-full"
-                  disabled={busyPlanId === plan.id}
+                  disabled={authLoading || busyPlanId === plan.id}
                   onClick={() => handleSubscribe(plan)}
                 >
                   {busyPlanId === plan.id

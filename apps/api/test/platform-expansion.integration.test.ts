@@ -16,6 +16,11 @@ import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/core/prisma.service';
 import { IntegrationsMailService } from '../src/modules/integrations-mail/integrations-mail.service';
 import { configureApp } from '../src/main';
+import {
+  applySqlMigrationsSafely,
+  reserveIsolatedPort,
+  teardownIsolatedTestEnv,
+} from './isolated-pg.helper';
 
 const execFileAsync = promisify(execFile);
 
@@ -110,7 +115,7 @@ describe('BOSLA Platform Expansion — RBAC Support Grant, Google/SMTP Mail, Cer
   let app: INestApplication;
   let prisma: PrismaService;
   let mockSmtp: Awaited<ReturnType<typeof startMockSmtpServer>>;
-  const dbPort = 54391;
+  let dbPort = 54391;
 
   let admin: Awaited<ReturnType<typeof loginPhone>>;
   let instructor: Awaited<ReturnType<typeof loginPhone>>;
@@ -119,6 +124,7 @@ describe('BOSLA Platform Expansion — RBAC Support Grant, Google/SMTP Mail, Cer
   let supportUser: Awaited<ReturnType<typeof loginPhone>>;
 
   beforeAll(async () => {
+    dbPort = await reserveIsolatedPort(54391);
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bosla-expansion-'));
     const pgDir = path.join(tmpDir, 'pg-data');
     mediaDir = path.join(tmpDir, 'media');
@@ -163,18 +169,7 @@ describe('BOSLA Platform Expansion — RBAC Support Grant, Google/SMTP Mail, Cer
     const currentDir = path.dirname(fileURLToPath(import.meta.url));
     const repoRoot = path.resolve(currentDir, '../../..');
     const migrationsDir = path.join(repoRoot, 'packages/db/prisma/migrations');
-    const migrationDirs = (await fs.readdir(migrationsDir, { withFileTypes: true }))
-      .filter((e) => e.isDirectory())
-      .map((e) => e.name)
-      .sort();
-
-    const client = pg.getPgClient('bosla_expansion_db');
-    await client.connect();
-    for (const dirName of migrationDirs) {
-      const sql = await fs.readFile(path.join(migrationsDir, dirName, 'migration.sql'), 'utf8');
-      await client.query(sql);
-    }
-    await client.end();
+    await applySqlMigrationsSafely(pg, 'bosla_expansion_db', migrationsDir);
 
     const seedPath = path.join(repoRoot, 'packages/db/prisma/seed.ts');
     const tsxBin = path.join(
@@ -234,10 +229,7 @@ describe('BOSLA Platform Expansion — RBAC Support Grant, Google/SMTP Mail, Cer
   }, 150_000);
 
   afterAll(async () => {
-    if (mockSmtp) await mockSmtp.close().catch(() => {});
-    if (app) await app.close();
-    if (pg) await pg.stop();
-    if (tmpDir) await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    await teardownIsolatedTestEnv({ mockSmtp, app, prisma, pg, tmpDir });
   });
 
   it('1. Enforces standalone membership.grant permission for Support and isolates manual grant from paid revenue', async () => {

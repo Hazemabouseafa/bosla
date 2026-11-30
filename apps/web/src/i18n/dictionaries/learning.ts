@@ -28,6 +28,10 @@ export const learningDictAr = {
   'player.captionsOff': 'بدون ترجمة',
   'player.subtitlesNotice': 'ملاحظة: الترجمة النصية (CC) متوفرة فقط للدروس التي أُرفق لها ملف ترجمة من المدرب.',
   'player.backToStudent': 'العودة لبوابة المتدرب',
+  'player.introBadge': 'فيديو مقدمة الكورس — اختياري (لا يُحتسب ضمن الدروس)',
+  'player.introSkipBtn': 'تخطي المقدمة وابدأ التعلم',
+  'player.introWatchBtn': 'مشاهدة مقدمة الكورس',
+  'player.introSingleLanguageBadge': 'الصوت والترجمة متوفران باللغة العربية فقط',
 
   'settings.title': 'إعدادات الحساب والأمان',
   'settings.profileTab': 'الملف الشخصي',
@@ -73,6 +77,10 @@ export const learningDictEn: Record<LearningDictKey, string> = {
   'player.captionsOff': 'Off',
   'player.subtitlesNotice': 'Note: Closed captions (CC) appear only for lessons with an instructor-provided subtitle file.',
   'player.backToStudent': 'Back to Student Portal',
+  'player.introBadge': 'Course Intro Video — Optional (excluded from lessons & certificates)',
+  'player.introSkipBtn': 'Skip Intro & Start Learning',
+  'player.introWatchBtn': 'Watch Course Intro',
+  'player.introSingleLanguageBadge': 'Audio & captions are available in Arabic only',
 
   'settings.title': 'Account & Security Settings',
   'settings.profileTab': 'Profile',

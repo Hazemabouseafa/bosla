@@ -36,14 +36,10 @@ export default async function LearningPathsPage() {
   return (
     <PublicPageLayout>
       <PageHero
-        badge={isEn ? 'Career Learning Paths' : 'المسارات التعليمية المهنية'}
-        title={isEn ? 'Structured Maps From' : 'خرائط التعلم المتدرجة من'}
-        highlight={isEn ? 'Foundations to Mastery' : 'التأسيس إلى الإتقان'}
-        subtitle={
-          isEn
-            ? 'Guided multi-course sequences organized to build complete veterinary and agribusiness competencies step by step.'
-            : 'تجمع المسارات التعليمية كورسات الأكاديمية الموجودة في تسلسل منطقي منظم لبناء مهارة مهنية متكاملة بدون تكرار.'
-        }
+        badgeKey="paths.badge"
+        titleKey="pathsPage.heroTitle"
+        highlightKey="pathsPage.heroHighlight"
+        subtitleKey="pathsPage.heroSubtitle"
       />
 
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">

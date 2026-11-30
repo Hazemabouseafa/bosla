@@ -348,7 +348,10 @@ export class PaymobClient implements PaymentGatewayProvider {
           billing_data: {
             first_name: firstName || 'Student',
             last_name: lastName,
-            email: input.billingUser.email || 'student@boslaagri.com',
+            email:
+              input.billingUser.email ||
+              process.env.PAYMOB_FALLBACK_BILLING_EMAIL?.trim() ||
+              'no-email@bosla.local',
             phone_number: input.billingUser.phoneE164 || '+201000000000',
             country: 'EG',
           },
@@ -416,7 +419,10 @@ export class PaymobClient implements PaymentGatewayProvider {
           order_id: orderData.id,
           billing_data: {
             apartment: 'NA',
-            email: input.billingUser.email || 'student@boslaagri.com',
+            email:
+              input.billingUser.email ||
+              process.env.PAYMOB_FALLBACK_BILLING_EMAIL?.trim() ||
+              'no-email@bosla.local',
             floor: 'NA',
             first_name: firstName || 'Student',
             street: 'NA',

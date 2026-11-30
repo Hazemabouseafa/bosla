@@ -26,22 +26,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function OfflineEventsPage() {
-  const [{ isEn, t }, events] = await Promise.all([
-    getRequestI18n(['common', 'public']),
-    serverApiGet<PublicOfflineEvent[]>('/events').then((res) => res || []),
-  ]);
+  const events = await serverApiGet<PublicOfflineEvent[]>('/events').then((res) => res || []);
 
   return (
     <PublicPageLayout>
       <PageHero
-        badge={t('events.badge')}
-        title={isEn ? 'Field Workshops & Live Events' : 'فعاليات وورش العمل الميدانية'}
-        highlight={isEn ? '(Instant Ticket Reservation)' : '(حجز فوري وتذكرة مستقلة)'}
-        subtitle={
-          isEn
-            ? 'Hands-on bootcamps inside farms, diagnostic laboratories, and training halls with transparent standalone ticketing.'
-            : 'معسكرات تطبيقية في المزارع، المعامل المرجعية، وقاعات التدريب بنظام سعر مستقل لكل فعالية وتأكيد حجز إلكتروني فوري.'
-        }
+        badgeKey="events.badge"
+        titleKey="eventsPage.heroTitle"
+        highlightKey="eventsPage.heroHighlight"
+        subtitleKey="eventsPage.heroSubtitle"
       />
 
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">

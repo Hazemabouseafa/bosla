@@ -59,6 +59,9 @@ export default function CoursePlayerPage() {
   const livePlaybackDurationRef = useRef<number>(0);
   const playerContainerRef = useRef<HTMLDivElement>(null);
   const autoEnrolledCourseRef = useRef<string | null>(null);
+  const introInitCourseRef = useRef<string | null>(null);
+  const [introViewActive, setIntroViewActive] = useState(false);
+  const [introActionBusy, setIntroActionBusy] = useState(false);
 
   // Quiz state
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -132,6 +135,18 @@ export default function CoursePlayerPage() {
           }
         }
         setData(res);
+        if (
+          res?.course?.id &&
+          introInitCourseRef.current !== res.course.id
+        ) {
+          introInitCourseRef.current = res.course.id;
+          const shouldAutoShowIntro = Boolean(
+            res?.access?.allowed &&
+              res?.introVideo?.status === 'READY' &&
+              !res?.introState?.seenOrSkipped,
+          );
+          setIntroViewActive(shouldAutoShowIntro);
+        }
         if (res?.course?.instructor?.id) {
           setRevInstructorId((prev) => prev || res.course.instructor.id);
         }
@@ -192,6 +207,50 @@ export default function CoursePlayerPage() {
   const currentProgress = currentLesson
     ? progressMap.get(currentLesson.stableKey)
     : null;
+
+  const canPlayIntroVideo = Boolean(
+    data?.introVideo &&
+      data.introVideo.status === 'READY' &&
+      (data?.access?.allowed ||
+        (user &&
+          (user.role === 'INSTRUCTOR' ||
+            user.role === 'ADMIN' ||
+            user.role === 'SUPER_ADMIN'))),
+  );
+
+  const handlePersistIntroOutcome = useCallback(
+    async (action: 'SKIPPED' | 'WATCHED') => {
+      if (!data?.course?.id || introActionBusy) return;
+      setIntroActionBusy(true);
+      try {
+        const res = await apiFetch<any>(`/learning/courses/${data.course.id}/intro-state`, {
+          method: 'POST',
+          body: JSON.stringify({
+            action,
+            positionSeconds: Math.max(0, Math.floor(livePlaybackSecondsRef.current || 0)),
+          }),
+        });
+        setData((prev: any) =>
+          prev
+            ? {
+                ...prev,
+                introState: res ?? {
+                  seenOrSkipped: true,
+                  watchedAt: action === 'WATCHED' ? new Date().toISOString() : prev.introState?.watchedAt ?? null,
+                  skippedAt: action === 'SKIPPED' ? new Date().toISOString() : prev.introState?.skippedAt ?? null,
+                },
+              }
+            : prev,
+        );
+      } catch {
+        // Non-blocking fallback so student always reaches lessons smoothly
+      } finally {
+        setIntroActionBusy(false);
+        setIntroViewActive(false);
+      }
+    },
+    [data?.course?.id, introActionBusy],
+  );
 
   const completedCount = allLessons.filter(
     (l) => progressMap.get(l.stableKey)?.isCompleted,
@@ -458,6 +517,22 @@ export default function CoursePlayerPage() {
               <BookOpen className="h-4 w-4" />
               {isEn ? 'Lesson & Learning Content' : 'الدرس ومحتوى التعلم'}
             </Button>
+            {canPlayIntroVideo && !introViewActive && (
+              <Button
+                type="button"
+                variant="glass"
+                size="sm"
+                data-testid="watch-course-intro-btn"
+                onClick={() => {
+                  setActiveTab('lesson');
+                  setIntroViewActive(true);
+                  playerContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+              >
+                <PlayCircle className="h-4 w-4 text-[#8CA2FF]" />
+                {t('player.introWatchBtn')}
+              </Button>
+            )}
             <Button
               type="button"
               variant={activeTab === 'community' ? 'primary' : 'glass'}
@@ -513,7 +588,56 @@ export default function CoursePlayerPage() {
                 <AlertBanner tone="info">{t('courses.courseTranslationNotice')}</AlertBanner>
               )}
 
-            {!currentLesson ? (
+            {introViewActive && canPlayIntroVideo ? (
+              <Card
+                data-testid="course-intro-player-stage"
+                className="overflow-hidden border-[#8CA2FF]/35 bg-[#0B1440]"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#22307A] px-5 py-3.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone="info">{t('player.introBadge')}</Badge>
+                    {data.introVideo?.singleLanguageOnly && (
+                      <Badge tone="warning" data-testid="course-intro-single-language-badge">
+                        {t('player.introSingleLanguageBadge')}
+                      </Badge>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="gold"
+                    size="sm"
+                    data-testid="skip-course-intro-btn"
+                    disabled={introActionBusy}
+                    onClick={() => void handlePersistIntroOutcome('SKIPPED')}
+                  >
+                    {t('player.introSkipBtn')}
+                  </Button>
+                </div>
+                <div className="bosla-image-frame bg-[#050A24]">
+                  <BoslaHlsPlayer
+                    playbackMode="intro"
+                    courseId={data.course.id}
+                    lessonId={`intro:${data.course.id}`}
+                    posterUrl={data.introVideo.posterUrl}
+                    videoAssetId={data.introVideo.id}
+                    initialVideoStatus={data.introVideo.status}
+                    canRetranscode={Boolean(
+                      user &&
+                        (user.role === 'INSTRUCTOR' ||
+                          user.role === 'ADMIN' ||
+                          user.role === 'SUPER_ADMIN'),
+                    )}
+                    initialWatchedSeconds={0}
+                    durationSeconds={data.introVideo.durationSeconds ?? 0}
+                    onTimeChange={(secs, dur) => {
+                      livePlaybackSecondsRef.current = secs;
+                      livePlaybackDurationRef.current = dur;
+                    }}
+                    onIntroEnded={() => void handlePersistIntroOutcome('WATCHED')}
+                  />
+                </div>
+              </Card>
+            ) : !currentLesson ? (
               <AlertBanner tone="info">
                 {isEn
                   ? 'No lessons have been published in this course yet.'

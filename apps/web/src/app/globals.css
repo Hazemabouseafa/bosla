@@ -1739,6 +1739,9 @@ html[data-bosla-editing='edit'] [data-bosla-dynamic-source]:hover {
   }
 }
 
+html[data-bosla-editor-open='1'] {
+  scroll-padding-top: calc(var(--bosla-editor-bar-h, 88px) + 16px);
+}
 html[data-bosla-editor-open='1'] .bosla-home-scope > header,
 html[data-bosla-editor-open='1'] .bosla-public-scope > header {
   top: var(--bosla-editor-bar-h, 88px) !important;

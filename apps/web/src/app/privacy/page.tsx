@@ -45,16 +45,13 @@ export default async function PrivacyPage() {
   return (
     <PublicPageLayout>
       <PageHero
-        badge={isEn ? 'Policies & Privacy' : 'السياسات والخصوصية'}
-        title={(isEn ? cmsPage?.titleEn || cmsPage?.titleAr : cmsPage?.titleAr) || t('nav.privacy')}
+        badgeKey="privacyPage.heroBadge"
+        titleKey="nav.privacy"
+        title={isEn ? cmsPage?.titleEn || cmsPage?.titleAr : cmsPage?.titleAr}
         highlight="— BOSLA"
+        subtitleKey="privacyPage.heroSubtitle"
         subtitle={
-          (isEn
-            ? cmsPage?.seoDescriptionEn || cmsPage?.seoDescriptionAr
-            : cmsPage?.seoDescriptionAr) ||
-          (isEn
-            ? 'Our full commitment to protecting trainee and instructor account privacy and educational data.'
-            : 'التزامنا الكامل بأمان حسابات الطلاب والمدربين وحوكمة البيانات التعليمية.')
+          isEn ? cmsPage?.seoDescriptionEn || cmsPage?.seoDescriptionAr : cmsPage?.seoDescriptionAr
         }
       />
       <section className="mx-auto max-w-4xl px-4 py-12 sm:px-6 space-y-6">

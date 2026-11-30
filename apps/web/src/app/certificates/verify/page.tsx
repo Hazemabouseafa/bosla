@@ -114,8 +114,8 @@ export default function VerifyCertificatePage() {
     <PublicPageLayout>
       <PageHero
         badge={isEn ? 'Unified Official Verification Registry' : 'نظام التوثيق الرسمي الموحد'}
-        title={isEn ? 'Instant Verification for' : 'التحقق الفوري من'}
-        highlight={isEn ? 'Certificates & Letters' : 'الشهادات وخطابات التوصية'}
+        titleKey="cert.verifyTitle"
+        highlight={isEn ? '— Certificates & Letters' : '— الشهادات والتوصيات'}
         subtitle={
           isEn
             ? 'Enter the serial code (e.g. BOSLA-2026-XXXX for certificates or BOSLA-REC-XXXX for recommendation letters) to verify status and accreditation without exposing private data.'

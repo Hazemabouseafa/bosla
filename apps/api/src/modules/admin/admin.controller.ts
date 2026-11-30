@@ -156,9 +156,12 @@ export class AdminController {
   @RequirePermissions('courses.manage')
   createCourse(
     @CurrentUser() admin: AuthenticatedContextUser,
-    @Body() body: unknown,
+    @Body() body: any,
   ) {
-    return this.admin.createCourse(admin.id, body);
+    return this.admin.createCourse(admin.id, {
+      ...body,
+      introVideoId: body?.introVideoId ?? body?.introVideoAssetId ?? undefined,
+    });
   }
 
   @Post('courses/bulk-action')
@@ -189,9 +192,12 @@ export class AdminController {
   updateCourse(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('courseId') courseId: string,
-    @Body() body: unknown,
+    @Body() body: any,
   ) {
-    return this.admin.updateCourse(admin.id, courseId, body);
+    return this.admin.updateCourse(admin.id, courseId, {
+      ...body,
+      introVideoId: body?.introVideoId ?? body?.introVideoAssetId ?? undefined,
+    });
   }
 
   @Post('courses/:courseId/publish')

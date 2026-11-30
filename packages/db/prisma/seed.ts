@@ -4,6 +4,14 @@ import * as argon2 from 'argon2';
 const prisma = new PrismaClient();
 
 async function main() {
+  if (
+    process.env.NODE_ENV === 'production' &&
+    process.env.BOSLA_ALLOW_DEMO_SEED_UNSAFE !== 'true'
+  ) {
+    throw new Error(
+      '[BOSLA] Refusing to run demo seed (seed.ts) in NODE_ENV=production. Use npm run db:seed:prod (seed-production.ts) instead.',
+    );
+  }
   console.log('Seeding BOSLA Academy database...');
 
   const defaultAdminPassword = await argon2.hash('BoslaAdmin#2026', {

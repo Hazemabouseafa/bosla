@@ -185,7 +185,7 @@ export class VideoCaptionsAndAnalyticsService {
     userId: string;
     authSessionId?: string;
     videoAssetId: string;
-    lessonId: string;
+    lessonId?: string | null;
     courseId: string;
     existingPlaybackSessionId?: string | null;
   }) {
@@ -209,7 +209,7 @@ export class VideoCaptionsAndAnalyticsService {
         userId: params.userId,
         authSessionId: params.authSessionId ?? null,
         videoAssetId: params.videoAssetId,
-        lessonId: params.lessonId,
+        lessonId: params.lessonId ?? null,
         courseId: params.courseId,
       },
     });
@@ -241,6 +241,9 @@ export class VideoCaptionsAndAnalyticsService {
     lessonId: string,
     rawBody: unknown,
   ) {
+    if (!lessonId || lessonId.startsWith('intro')) {
+      throw new BadRequestException('معرف الدرس غير صالح لتسجيل تقدم الدروس');
+    }
     const input = playbackHeartbeatSchema.parse(rawBody);
     const lesson = await this.prisma.lesson.findUnique({
       where: { id: lessonId },
@@ -341,6 +344,128 @@ export class VideoCaptionsAndAnalyticsService {
     return {
       playbackSessionId: updated.id,
       acceptedDeltaSeconds: clampedDelta,
+      activeWatchSeconds: updated.activeWatchSeconds,
+    };
+  }
+
+  /**
+   * Tracks optional course-intro playback heartbeat ONLY in VideoPlaybackSession
+   * and CourseIntroState. Never creates LessonProgress or affects completion/certificates.
+   */
+  async recordIntroHeartbeat(
+    user: AuthenticatedContextUser,
+    courseId: string,
+    rawBody: unknown,
+  ) {
+    const input = playbackHeartbeatSchema.parse(rawBody);
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      include: {
+        publishedVersion: { select: { id: true, introVideoId: true } },
+        draftVersion: { select: { id: true, introVideoId: true } },
+      },
+    });
+    if (!course) {
+      throw new NotFoundException('الكورس غير موجود');
+    }
+
+    const isAdmin = this.isAdminUser(user);
+    const isOwner = course.instructorId === user.id;
+    const isStaff = isAdmin || isOwner;
+    const isActivelyPublished = course.status === 'PUBLISHED' && Boolean(course.publishedVersionId);
+
+    const introVideoId =
+      isActivelyPublished && course.publishedVersion?.introVideoId
+        ? course.publishedVersion.introVideoId
+        : isStaff
+          ? course.draftVersion?.introVideoId ?? null
+          : null;
+
+    if (!introVideoId) {
+      throw new NotFoundException('لا يوجد فيديو مقدمة متاح لهذا الكورس');
+    }
+    if (!isActivelyPublished && !isStaff) {
+      throw new ForbiddenException('هذا الكورس غير منشور حاليًا');
+    }
+
+    const access = await this.membership.checkCourseAccessForUser({
+      userId: user.id,
+      userRole: user.role,
+      userRoles: user.roles,
+      courseId: course.id,
+      isLessonFreePreview: false,
+    });
+    if (!access.allowed && !isStaff) {
+      throw new ForbiddenException('غير مصرح لك بتشغيل مقدمة هذا الكورس');
+    }
+
+    const pos = Math.max(0, Math.floor(input.positionSeconds || 0));
+    await this.prisma.courseIntroState.upsert({
+      where: { userId_courseId: { userId: user.id, courseId: course.id } },
+      update: { lastPositionSeconds: pos },
+      create: {
+        userId: user.id,
+        courseId: course.id,
+        lastPositionSeconds: pos,
+      },
+    });
+
+    const now = new Date();
+    let session = input.playbackSessionId
+      ? await this.prisma.videoPlaybackSession.findUnique({
+          where: { id: input.playbackSessionId },
+        })
+      : null;
+
+    if (!session || session.userId !== user.id || session.videoAssetId !== introVideoId) {
+      session = await this.prisma.videoPlaybackSession.create({
+        data: {
+          userId: user.id,
+          authSessionId: user.sessionId,
+          videoAssetId: introVideoId,
+          lessonId: null,
+          courseId: course.id,
+          activeWatchSeconds: clampActiveWatchDelta({
+            reportedDeltaSeconds: input.activeDeltaSeconds,
+            isPaused: input.isPaused,
+            elapsedSinceLastHeartbeatMs: null,
+            playbackRate: input.playbackRate,
+          }),
+          lastPositionSeconds: pos,
+          maxPositionSeconds: pos,
+          clientDeviceKey: input.clientDeviceKey ?? null,
+          lastHeartbeatAt: now,
+        },
+      });
+      return {
+        playbackSessionId: session.id,
+        activeWatchSeconds: session.activeWatchSeconds,
+      };
+    }
+
+    const elapsedMs =
+      session.activeWatchSeconds === 0
+        ? null
+        : Math.max(0, now.getTime() - session.lastHeartbeatAt.getTime());
+    const delta = clampActiveWatchDelta({
+      reportedDeltaSeconds: input.activeDeltaSeconds,
+      isPaused: input.isPaused,
+      elapsedSinceLastHeartbeatMs: elapsedMs,
+      playbackRate: input.playbackRate,
+    });
+
+    const updated = await this.prisma.videoPlaybackSession.update({
+      where: { id: session.id },
+      data: {
+        activeWatchSeconds: { increment: delta },
+        lastPositionSeconds: pos,
+        maxPositionSeconds: Math.max(session.maxPositionSeconds, pos),
+        lastHeartbeatAt: now,
+      },
+    });
+
+    return {
+      playbackSessionId: updated.id,
       activeWatchSeconds: updated.activeWatchSeconds,
     };
   }

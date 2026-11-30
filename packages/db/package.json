@@ -9,6 +9,7 @@
     "db:migrate": "prisma migrate dev --schema=prisma/schema.prisma",
     "db:migrate:deploy": "prisma migrate deploy --schema=prisma/schema.prisma",
     "db:seed": "node scripts/run-seed.cjs",
+    "db:seed:prod": "node scripts/run-seed-production.cjs",
     "build": "prisma generate --schema=prisma/schema.prisma && tsc -p tsconfig.json && tsc -p tsconfig.seed.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

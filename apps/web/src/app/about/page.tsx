@@ -7,6 +7,7 @@ import { extractCmsPageParagraphs } from '@/lib/cms-page';
 import { buildLocalizedPageMetadata, getRequestI18n } from '@/i18n/server';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { PageHero } from '@/components/layout/PageHero';
+import { LiveI18nText } from '@/components/live-editor/LiveI18nText';
 import { Button, Card } from '@/components/ui/primitives';
 
 export const dynamic = 'force-dynamic';
@@ -35,16 +36,15 @@ export default async function AboutPage() {
   return (
     <PublicPageLayout>
       <PageHero
-        badge={isEn ? 'From Student to Field Leader' : 'من الطالب إلى المدير'}
-        title={(isEn ? cmsPage?.titleEn || cmsPage?.titleAr : cmsPage?.titleAr) || (isEn ? 'About' : 'عن أكاديمية بوصلة —')}
+        badgeKey="aboutPage.heroBadge"
+        titleKey="aboutPage.heroTitle"
+        title={isEn ? cmsPage?.titleEn || cmsPage?.titleAr : cmsPage?.titleAr}
         highlight="BOSLA Academy"
+        subtitleKey="aboutPage.heroSubtitle"
         subtitle={
-          (isEn
+          isEn
             ? cmsPage?.seoDescriptionEn || cmsPage?.subtitleEn
-            : cmsPage?.seoDescriptionAr || cmsPage?.subtitleAr) ||
-          (isEn
-            ? 'An applied scientific bridge equipping veterinary and agriculture graduates and engineers for practical field execution and management.'
-            : 'جسر علمي وتطبيقي ينقل طلاب الطب البيطري والزراعة والخريجين والمهندسين إلى مستوى الاحتراف الميداني والقيادة الإدارية.')
+            : cmsPage?.seoDescriptionAr || cmsPage?.subtitleAr
         }
       />
 
@@ -62,12 +62,10 @@ export default async function AboutPage() {
               <Compass className="h-6 w-6" />
             </span>
             <h2 className="text-lg font-extrabold text-[#EEF0FF]">
-              {isEn ? 'Real Field Curriculum' : 'منهج تطبيقي حقيقي'}
+              <LiveI18nText k="aboutPage.card1Title" />
             </h2>
             <p className="text-sm leading-[1.7] text-[#A9B1E0]">
-              {isEn
-                ? 'Lessons filmed inside real farms and feed mills with actionable checklists and feed-formulation sheets.'
-                : 'دروس مصورة من داخل المزارع ومصانع الأعلاف مع ملفات تشغيلية وحسابات علائق حقيقية.'}
+              <LiveI18nText k="aboutPage.card1Desc" />
             </p>
           </Card>
           <Card className="scroll-reveal-up scroll-stagger-2 bosla-card-hover p-6 space-y-2.5">
@@ -75,12 +73,10 @@ export default async function AboutPage() {
               <ShieldCheck className="h-6 w-6" />
             </span>
             <h2 className="text-lg font-extrabold text-[#EEF0FF]">
-              {isEn ? 'Modern Security & Continuity' : 'حماية وأمان حديث'}
+              <LiveI18nText k="aboutPage.card2Title" />
             </h2>
             <p className="text-sm leading-[1.7] text-[#A9B1E0]">
-              {isEn
-                ? 'Fast device-passkey & OAuth login keeping your learning progress and verified credentials secure anytime.'
-                : 'تسجيل دخول سريع وآمن لحسابك مع حفظ كامل لتقدمك التعليمي وشهاداتك المعتمدة في أي وقت.'}
+              <LiveI18nText k="aboutPage.card2Desc" />
             </p>
           </Card>
           <Card className="scroll-reveal-up scroll-stagger-3 bosla-card-hover p-6 space-y-2.5">
@@ -88,12 +84,10 @@ export default async function AboutPage() {
               <Award className="h-6 w-6" />
             </span>
             <h2 className="text-lg font-extrabold text-[#EEF0FF]">
-              {isEn ? 'Verified Tracks & Credentials' : 'مسارات وشهادات موثقة'}
+              <LiveI18nText k="aboutPage.card3Title" />
             </h2>
             <p className="text-sm leading-[1.7] text-[#A9B1E0]">
-              {isEn
-                ? 'Every issued certificate includes a public verification code for clinics, farms, and employers.'
-                : 'كل شهادة تصدرها المنصة مزودة برمز تحقق علني للشركات وأصحاب الأعمال.'}
+              <LiveI18nText k="aboutPage.card3Desc" />
             </p>
           </Card>
         </div>
@@ -105,19 +99,17 @@ export default async function AboutPage() {
             </span>
             <div>
               <h2 className="text-lg font-extrabold text-[#EEF0FF]">
-                {isEn
-                  ? 'Connect with BOSLA’s Veterinary & Agribusiness Community'
-                  : 'تواصل مع مجتمع الكوادر البيطرية والداجنة في بوصلة'}
+                <LiveI18nText k="aboutPage.ctaTitle" />
               </h2>
               <p className="text-sm text-[#A9B1E0] mt-1">
-                {isEn
-                  ? 'Explore our specialized courses or select an all-access membership plan today.'
-                  : 'ابدأ باستعراض الكورسات أو اختر باقة العضوية الشاملة اليوم.'}
+                <LiveI18nText k="aboutPage.ctaSubtitle" />
               </p>
             </div>
           </div>
           <Link href="/courses">
-            <Button variant="primary">{isEn ? 'Browse Courses' : 'تصفح الكورسات'}</Button>
+            <Button variant="primary">
+              <LiveI18nText k="courses.exploreAll" />
+            </Button>
           </Link>
         </Card>
       </section>

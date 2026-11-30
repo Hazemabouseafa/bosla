@@ -6,6 +6,7 @@ import { serverApiGet } from '@/lib/api';
 import { buildLocalizedPageMetadata, getRequestI18n } from '@/i18n/server';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { PageHero } from '@/components/layout/PageHero';
+import { LiveI18nText } from '@/components/live-editor/LiveI18nText';
 import { Button, Card } from '@/components/ui/primitives';
 
 export const dynamic = 'force-dynamic';
@@ -25,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ContactHubPage() {
-  const [{ isEn, t }, liveLayout] = await Promise.all([
+  const [{ isEn }, liveLayout] = await Promise.all([
     getRequestI18n(['common', 'public']),
     serverApiGet<any>('/catalog/live-layout'),
   ]);
@@ -44,14 +45,10 @@ export default async function ContactHubPage() {
   return (
     <PublicPageLayout>
       <PageHero
-        badge={isEn ? 'BOSLA Official Channels' : 'القنوات الرسمية لأكاديمية بوصلة'}
-        title={isEn ? 'Corporate Training' : 'التدريب المؤسسي'}
-        highlight={isEn ? 'Support & Partnerships' : 'والدعم والشراكات المباشرة'}
-        subtitle={
-          isEn
-            ? 'For academic inquiries, technical support, or institutional workforce training programs, reach the right channel directly.'
-            : 'للمتابعة الأكاديمية والفنية والشراكات المؤسسية أو الاستفسار عن الدفعات التدريبية، يمكنك الوصول مباشرة إلى القناة المناسبة هنا.'
-        }
+        badgeKey="contactPage.heroBadge"
+        titleKey="contactPage.heroTitle"
+        highlightKey="contactPage.heroHighlight"
+        subtitleKey="contactPage.heroSubtitle"
       />
 
       <section className="mx-auto max-w-5xl px-4 py-12 sm:px-6 space-y-8">
@@ -63,30 +60,26 @@ export default async function ContactHubPage() {
               </span>
               <div>
                 <h2 className="text-lg font-extrabold text-[#EEF0FF]">
-                  {isEn ? 'Technical Support & Trainee Desk' : 'الدعم الفني وخدمة المتدربين'}
+                  <LiveI18nText k="contactPage.supportTitle" />
                 </h2>
                 <p className="text-xs text-[#A9B1E0]">
-                  {isEn
-                    ? 'Accounts, memberships, playback, and certificates'
-                    : 'للحسابات والاشتراكات والتشغيل والشهادات'}
+                  <LiveI18nText k="contactPage.supportTag" />
                 </p>
               </div>
             </div>
             <p className="text-sm leading-relaxed text-[#C2CAF2]">
-              {isEn
-                ? 'Open a support ticket inside your portal or reach out via our official channels for prompt assistance.'
-                : 'افتح تذكرة دعم داخل حسابك أو تواصل عبر القنوات المباشرة للحصول على متابعة دقيقة وسريعة.'}
+              <LiveI18nText k="contactPage.supportDesc" />
             </p>
             <div className="flex flex-wrap gap-2.5">
               <Link href="/support">
                 <Button variant="primary" size="sm">
-                  {isEn ? 'Support & Ticket Center' : 'مركز الدعم والتذاكر'}
+                  <LiveI18nText k="contactPage.supportBtn" />
                 </Button>
               </Link>
               <Link href="/certificates/verify">
                 <Button variant="outline" size="sm">
                   <Award className="h-4 w-4" />
-                  {t('nav.verifyCert')}
+                  <LiveI18nText k="nav.verifyCert" />
                 </Button>
               </Link>
             </div>
@@ -99,28 +92,26 @@ export default async function ContactHubPage() {
               </span>
               <div>
                 <h2 className="text-lg font-extrabold text-[#EEF0FF]">
-                  {isEn ? 'Corporate Training & Partnerships' : 'الشراكات وتدريب الشركات'}
+                  <LiveI18nText k="contactPage.corpTitle" />
                 </h2>
                 <p className="text-xs text-[#A9B1E0]">
-                  {isEn
-                    ? 'Farms, feed mills, clinics, and agribusiness companies'
-                    : 'للمزارع ومصانع الأعلاف والشركات البيطرية'}
+                  <LiveI18nText k="contactPage.corpTag" />
                 </p>
               </div>
             </div>
             <p className="text-sm leading-relaxed text-[#C2CAF2]">
-              {isEn
-                ? 'Become a success partner or request an institutional training cohort directly via our partnership form.'
-                : 'انضم كشريك نجاح أو قدّم طلب انضمام برنامج مؤسسي مباشرة عبر نموذج الشراكات الرسمي.'}
+              <LiveI18nText k="contactPage.corpDesc" />
             </p>
             <div className="flex flex-wrap gap-2.5">
               <Link href="/partner-apply">
-                <Button variant="primary" size="sm">{t('nav.partnerApply')}</Button>
+                <Button variant="primary" size="sm">
+                  <LiveI18nText k="nav.partnerApply" />
+                </Button>
               </Link>
               <Link href="/careers">
                 <Button variant="outline" size="sm">
                   <Briefcase className="h-4 w-4" />
-                  {t('nav.careers')}
+                  <LiveI18nText k="nav.careers" />
                 </Button>
               </Link>
             </div>
@@ -131,7 +122,7 @@ export default async function ContactHubPage() {
           <Card className="p-6 space-y-4 border-[#22307A]">
             <h2 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
               <PhoneCall className="h-4 w-4 text-[#8CA2FF]" />
-              {isEn ? 'Official Contact Details & Channels' : 'بيانات التواصل والقنوات الرسمية المعتمدة'}
+              <LiveI18nText k="contactPage.officialHeading" />
             </h2>
             <div className="flex flex-wrap gap-3 text-xs">
               {contact?.whatsapp && (

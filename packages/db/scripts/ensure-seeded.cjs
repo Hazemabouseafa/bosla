@@ -4,6 +4,11 @@ const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
 
 async function main() {
+  if (process.env.NODE_ENV === 'production' && process.env.BOSLA_ALLOW_DEMO_SEED_UNSAFE !== 'true') {
+    console.log('[bosla-api] NODE_ENV=production; skipping automatic demo seed check.');
+    return;
+  }
+
   if (process.env.AUTO_SEED_ON_EMPTY === 'false') {
     console.log('[bosla-api] AUTO_SEED_ON_EMPTY=false; skipping initial seed check.');
     return;
