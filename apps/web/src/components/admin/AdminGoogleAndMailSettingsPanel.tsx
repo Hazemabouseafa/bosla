@@ -273,7 +273,7 @@ export function AdminGoogleAndMailSettingsPanel({
                 dir="ltr"
                 className="flex-1 rounded-lg border border-[#8CA2FF]/20 bg-[#050A24] px-3 py-2 text-xs text-[#8CA2FF] break-all"
               >
-                {googleCallbackUrl || 'https://academy.bosla.com/api/v1/auth/google/callback'}
+                {googleCallbackUrl || 'https://bosla.academy/api/v1/auth/google/callback'}
               </code>
               <Button type="button" variant="outline" size="sm" onClick={copyCallbackUrl}>
                 {copiedCb ? <Check className="h-4 w-4 text-[#77E2B5]" /> : <Copy className="h-4 w-4" />}

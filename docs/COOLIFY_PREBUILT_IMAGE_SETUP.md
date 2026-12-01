@@ -15,7 +15,7 @@ In GitHub -> Repository **Settings -> Secrets and variables -> Actions -> Variab
 | Variable Name | Value Example | Required? |
 |---|---|---|
 | `NEXT_PUBLIC_API_URL` | `/api/v1` | Optional (defaults to `/api/v1`) |
-| `NEXT_PUBLIC_APP_URL` | `https://academy.boslaagri.com` | Recommended |
+| `NEXT_PUBLIC_APP_URL` | `https://bosla.academy` | Recommended |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | `your-public-google-client-id.apps.googleusercontent.com` | Required if Google Sign-In button is enabled |
 
 Check **Settings -> Actions -> General -> Workflow permissions**:
@@ -65,7 +65,7 @@ Choose **one** of these options:
    - `WORKER_CONCURRENCY=1`
    - `FFMPEG_THREADS=1`
 5. Confirm Coolify **Domains / Network Routing**:
-   - Your domain (e.g. `https://academy.boslaagri.com`) points to the **`nginx`** service internal port **`80`**.
+   - Your domain (`https://bosla.academy`) points to the **`nginx`** service internal port **`80`**.
    - Note: `docker-compose.prod.yml` uses `expose: ["80"]` instead of host `ports: "80:80"` so it never collides with Coolify's Traefik proxy serving your other websites.
 6. Click **Deploy** in Coolify. Coolify now pulls the prebuilt images and restarts containers without running `npm ci` or `next build` on the VPS.
 

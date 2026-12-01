@@ -1721,6 +1721,7 @@ export class LiveEditorAndPaymobService {
   private buildWebhookUrls() {
     const publicBase = (
       process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.APP_URL ||
       process.env.APP_BASE_URL ||
       'https://bosla.academy'
     ).replace(/\/$/, '');

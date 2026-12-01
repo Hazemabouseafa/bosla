@@ -16,23 +16,26 @@ All services run self-hosted on your academy VPS (no external video SaaS):
    - `bosla_redis_data` -> `/data`
    - `bosla_media_data` -> `/var/bosla/media` (shared across `api`, `worker`, and read-only on `nginx`)
 3. Configure HTTPS domain in Coolify pointing to the `nginx` service on port `80` (Coolify's Traefik/Caddy proxy terminates TLS/HTTPS and forwards to `nginx`).
-4. Set required production environment variables in Coolify (never commit them):
+4. Set required secret & production environment variables in Coolify (never commit them to public Git — note `docker-compose.yml` already defaults non-secret origin settings to `https://bosla.academy` and `COOKIE_SECURE=true`):
    - `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`
-   - `SESSION_SECRET`, `RECOVERY_CODE_PEPPER`, `PLAYBACK_TOKEN_SECRET` (each 64+ random hex chars)
-   - `APP_URL=https://academy.boslaagri.com`
-   - `API_URL=https://academy.boslaagri.com`
+   - `SESSION_SECRET`, `RECOVERY_CODE_PEPPER`, `PLAYBACK_TOKEN_SECRET` (each 64+ random hex chars via `openssl rand -hex 32`)
+   - `BOSLA_OWNER_FULL_NAME`, `BOSLA_OWNER_PHONE`, `BOSLA_OWNER_EMAIL`, `BOSLA_OWNER_PASSWORD` (required for `npm run db:seed:prod`)
+   - `APP_URL=https://bosla.academy`
+   - `API_URL=https://bosla.academy`
+   - `NEXT_PUBLIC_APP_URL=https://bosla.academy`
    - `NEXT_PUBLIC_API_URL=/api/v1`
-   - `CORS_ORIGINS=https://academy.boslaagri.com`
+   - `CORS_ORIGINS=https://bosla.academy,https://www.bosla.academy`
    - `COOKIE_SECURE=true`
-   - `WEBAUTHN_RP_ID=academy.boslaagri.com`
-   - `WEBAUTHN_ORIGIN=https://academy.boslaagri.com`
+   - `WEBAUTHN_RP_ID=bosla.academy`
+   - `WEBAUTHN_ORIGIN=https://bosla.academy,https://www.bosla.academy`
+   - `ALLOWED_STREAM_ORIGINS=https://bosla.academy,https://www.bosla.academy`
    - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
    - `PAYMOB_MODE`, `PAYMOB_API_KEY`, `PAYMOB_SECRET_KEY`, `PAYMOB_PUBLIC_KEY`, `PAYMOB_INTEGRATION_ID_CARD`, `PAYMOB_HMAC_SECRET`
-5. After first deploy, run initial database seeding inside the `api` container:
+5. After first deploy, run clean production bootstrap inside the `api` container (do NOT use dev `db:seed` in production):
    ```bash
-   npm run db:seed --workspace=@bosla/db
+   npm run db:seed:prod
    ```
-   Then immediately log in as Admin and change the seeded admin password!
+   Then immediately log in at `https://bosla.academy/login` using the configured `BOSLA_OWNER_EMAIL` and `BOSLA_OWNER_PASSWORD`!
 
 ## Scaling Media Storage to a Second Academy VPS (Future Migration)
 The media storage abstraction resolves relative paths against `MEDIA_ROOT` (`/var/bosla/media`). To split video delivery onto a second academy-owned VPS later:

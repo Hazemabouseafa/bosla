@@ -98,10 +98,12 @@ export class IntegrationsMailService {
   private getPublicApiOrigin(requestOrigin?: string): string {
     return (
       process.env.API_PUBLIC_URL ||
+      process.env.API_URL ||
       process.env.NEXT_PUBLIC_API_URL?.replace(/\/api\/v1\/?$/, '') ||
       process.env.WEB_PUBLIC_URL ||
+      process.env.APP_URL ||
       requestOrigin ||
-      'https://academy.bosla.com'
+      'https://bosla.academy'
     ).replace(/\/$/, '');
   }
 

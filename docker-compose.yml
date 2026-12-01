@@ -46,10 +46,10 @@ services:
       SESSION_SECRET: ${SESSION_SECRET}
       RECOVERY_CODE_PEPPER: ${RECOVERY_CODE_PEPPER}
       PLAYBACK_TOKEN_SECRET: ${PLAYBACK_TOKEN_SECRET}
-      APP_URL: ${APP_URL:-}
-      API_URL: ${API_URL:-}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
-      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      APP_URL: ${APP_URL:-https://bosla.academy}
+      API_URL: ${API_URL:-https://bosla.academy}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://bosla.academy,https://www.bosla.academy}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
       AUTO_SEED_ON_EMPTY: ${AUTO_SEED_ON_EMPTY:-false}
       COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
       BOSLA_OWNER_FULL_NAME: ${BOSLA_OWNER_FULL_NAME:-}
@@ -62,8 +62,8 @@ services:
       BOSLA_CONTACT_ADDRESS_AR: ${BOSLA_CONTACT_ADDRESS_AR:-}
       BOSLA_CONTACT_ADDRESS_EN: ${BOSLA_CONTACT_ADDRESS_EN:-}
       WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-BOSLA Academy}
-      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID}
-      WEBAUTHN_ORIGIN: ${WEBAUTHN_ORIGIN}
+      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-bosla.academy}
+      WEBAUTHN_ORIGIN: ${WEBAUTHN_ORIGIN:-https://bosla.academy,https://www.bosla.academy}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       ALLOW_TEST_GOOGLE_TOKENS: ${ALLOW_TEST_GOOGLE_TOKENS:-false}
@@ -87,7 +87,7 @@ services:
       AI_PROVIDER: ${AI_PROVIDER:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       PLAYBACK_TOKEN_TTL_SECONDS: ${PLAYBACK_TOKEN_TTL_SECONDS:-120}
-      ALLOWED_STREAM_ORIGINS: ${ALLOWED_STREAM_ORIGINS:-}
+      ALLOWED_STREAM_ORIGINS: ${ALLOWED_STREAM_ORIGINS:-https://bosla.academy,https://www.bosla.academy}
       STRICT_STREAM_REFERER: ${STRICT_STREAM_REFERER:-true}
       MAX_VIDEO_UPLOAD_BYTES: ${MAX_VIDEO_UPLOAD_BYTES:-2147483648}
       INSTRUCTOR_STORAGE_QUOTA_BYTES: ${INSTRUCTOR_STORAGE_QUOTA_BYTES:-21474836480}
@@ -105,6 +105,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+      start_period: 45s
 
   worker:
     build:
@@ -148,8 +149,8 @@ services:
       dockerfile: infrastructure/docker/Dockerfile.web
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api/v1}
-        NEXT_PUBLIC_APP_URL: ${APP_URL:-}
-        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-${APP_URL:-https://bosla.academy}}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-${GOOGLE_CLIENT_ID:-}}
     restart: unless-stopped
     depends_on:
       api:
@@ -159,10 +160,10 @@ services:
       PORT: 3000
       HOSTNAME: 0.0.0.0
       NODE_OPTIONS: ${WEB_NODE_OPTIONS:---max-old-space-size=384}
-      APP_URL: ${APP_URL:-}
-      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-${APP_URL:-}}
+      APP_URL: ${APP_URL:-https://bosla.academy}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-${APP_URL:-https://bosla.academy}}
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api/v1}
-      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-${GOOGLE_CLIENT_ID:-}}
       INTERNAL_API_URL: http://api:4000
 
   nginx:
