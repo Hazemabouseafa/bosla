@@ -80,9 +80,9 @@ services:
       SKIP_DB_MIGRATIONS: ${SKIP_DB_MIGRATIONS:-false}
       DATABASE_URL: postgresql://${POSTGRES_USER:-bosla}:${POSTGRES_PASSWORD:-bosla_change_me}@postgres:5432/${POSTGRES_DB:-bosla_academy}?schema=public
       REDIS_URL: redis://redis:6379
-      SESSION_SECRET: ${SESSION_SECRET}
-      RECOVERY_CODE_PEPPER: ${RECOVERY_CODE_PEPPER}
-      PLAYBACK_TOKEN_SECRET: ${PLAYBACK_TOKEN_SECRET}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      RECOVERY_CODE_PEPPER: ${RECOVERY_CODE_PEPPER:-}
+      PLAYBACK_TOKEN_SECRET: ${PLAYBACK_TOKEN_SECRET:-}
       APP_URL: ${APP_URL:-https://bosla.academy}
       API_URL: ${API_URL:-https://bosla.academy}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://bosla.academy,https://www.bosla.academy}
@@ -131,12 +131,14 @@ services:
       VIDEO_UPLOAD_SESSION_TTL_HOURS: ${VIDEO_UPLOAD_SESSION_TTL_HOURS:-24}
       DISK_ALERT_THRESHOLD_PERCENT: ${DISK_ALERT_THRESHOLD_PERCENT:-85}
       MEDIA_ROOT: /var/bosla/media
+      BOSLA_SECRETS_DIR: /var/bosla/secrets
       USE_NGINX_ACCEL: "true"
       NGINX_INTERNAL_HLS_PREFIX: /_internal_hls
       NGINX_INTERNAL_ATTACHMENTS_PREFIX: /_internal_attachments
       NGINX_INTERNAL_THUMBNAILS_PREFIX: /_internal_thumbnails
     volumes:
       - bosla_media_data:/var/bosla/media
+      - bosla_api_secrets:/var/bosla/secrets
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
@@ -159,6 +161,8 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      api:
         condition: service_healthy
     environment:
       NODE_ENV: production
@@ -251,3 +255,4 @@ volumes:
   bosla_pg_data:
   bosla_redis_data:
   bosla_media_data:
+  bosla_api_secrets:

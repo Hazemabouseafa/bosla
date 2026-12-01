@@ -59,11 +59,12 @@ COPY --from=build /app/packages/db/scripts ./packages/db/scripts
 COPY --from=build /app/apps/api/package.json ./apps/api/package.json
 COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY infrastructure/docker/api-entrypoint.sh /usr/local/bin/bosla-api-entrypoint
+COPY infrastructure/docker/ensure-runtime-secrets.cjs /usr/local/bin/bosla-ensure-runtime-secrets.cjs
 
-RUN sed -i 's/\r$//' /usr/local/bin/bosla-api-entrypoint \
-  && chmod +x /usr/local/bin/bosla-api-entrypoint \
-  && mkdir -p /var/bosla/media/uploads-tmp /var/bosla/media/sources /var/bosla/media/hls /var/bosla/media/attachments /var/bosla/media/thumbnails /var/bosla/media/captions /var/bosla/media/private-cvs \
-  && chown -R node:node /app /var/bosla/media
+RUN sed -i 's/\r$//' /usr/local/bin/bosla-api-entrypoint /usr/local/bin/bosla-ensure-runtime-secrets.cjs \
+  && chmod +x /usr/local/bin/bosla-api-entrypoint /usr/local/bin/bosla-ensure-runtime-secrets.cjs \
+  && mkdir -p /var/bosla/secrets /var/bosla/media/uploads-tmp /var/bosla/media/sources /var/bosla/media/hls /var/bosla/media/attachments /var/bosla/media/thumbnails /var/bosla/media/captions /var/bosla/media/private-cvs \
+  && chown -R node:node /app /var/bosla/media /var/bosla/secrets
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
