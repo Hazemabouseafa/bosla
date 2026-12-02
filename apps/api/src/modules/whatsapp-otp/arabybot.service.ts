@@ -1,0 +1,581 @@
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { createHmac } from 'node:crypto';
+import { ARABYBOT_OTP_BASE_URL, ARABYBOT_OTP_PROVIDER_KEY } from '@bosla/shared';
+import {
+  ARABYBOT_HTTP_TRANSPORT,
+  mapArabyBotErrorToBilingualMessage,
+  type OtpHttpResponse,
+  type OtpHttpTransport,
+  type OtpProviderCredentials,
+  type OtpProviderPingResult,
+  type OtpProviderPort,
+  type OtpProviderResendResult,
+  type OtpProviderSendInput,
+  type OtpProviderSendResult,
+  type OtpProviderStatusResult,
+  type OtpProviderVerifyResult,
+} from './otp-provider.interface';
+
+const ALLOWED_ARABYBOT_HOST = 'app.arabybot.com';
+const ALLOWED_ARABYBOT_PREFIX = '/wa_otp_api/';
+
+function assertSafeArabyBotUrl(fullUrl: string): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(fullUrl);
+  } catch {
+    throw new Error('Invalid ArabyBot endpoint URL');
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error('ArabyBot integration requires strict HTTPS transport');
+  }
+  if (parsed.hostname.toLowerCase() !== ALLOWED_ARABYBOT_HOST) {
+    throw new Error('Blocked unexpected outbound hostname for OTP provider (SSRF protection)');
+  }
+  if (!parsed.pathname.startsWith(ALLOWED_ARABYBOT_PREFIX)) {
+    throw new Error('Invalid ArabyBot API path');
+  }
+  return parsed;
+}
+
+function parseProviderDate(value: unknown): Date | undefined {
+  if (typeof value !== 'string' || !value.trim()) return undefined;
+  const trimmed = value.trim();
+  // ArabyBot examples show both ISO timestamps and "YYYY-MM-DD HH:mm:ss" UTC strings
+  const normalized =
+    /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}$/.test(trimmed)
+      ? `${trimmed.replace(' ', 'T')}Z`
+      : trimmed;
+  const dt = new Date(normalized);
+  return Number.isNaN(dt.getTime()) ? undefined : dt;
+}
+
+function redactSecretsForLog(msg: string): string {
+  return msg
+    .replace(/ab_otp_[A-Za-z0-9_-]+/g, 'ab_otp_[REDACTED]')
+    .replace(/sk_otp_[A-Za-z0-9_-]+/g, 'sk_otp_[REDACTED]')
+    .replace(/sha256=[A-Fa-f0-9]+/g, 'sha256=[REDACTED]');
+}
+
+@Injectable()
+export class ArabyBotService implements OtpProviderPort {
+  readonly providerKey = ARABYBOT_OTP_PROVIDER_KEY;
+  private readonly logger = new Logger(ArabyBotService.name);
+
+  constructor(
+    @Optional()
+    @Inject(ARABYBOT_HTTP_TRANSPORT)
+    private readonly customTransport?: OtpHttpTransport,
+  ) {}
+
+  /**
+   * Computes ArabyBot HMAC-SHA256 `X-Signature` header (`sha256=<hex>`)
+   * using the exact unparsed raw request body bytes (or "" on GET).
+   */
+  computeHmacSignature(rawBody: string, apiSecretKey: string): string {
+    const digest = createHmac('sha256', apiSecretKey)
+      .update(rawBody, 'utf8')
+      .digest('hex');
+    return `sha256=${digest}`;
+  }
+
+  private buildHeaders(params: {
+    method: 'GET' | 'POST';
+    rawBody: string;
+    creds: OtpProviderCredentials;
+  }): Record<string, string> {
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      'X-Public-Key': params.creds.apiPublicKey,
+    };
+
+    if (params.method === 'POST') {
+      headers['Content-Type'] = 'application/json';
+    }
+
+    if (params.creds.hmacEnabled) {
+      const secret = (params.creds.apiSecretKey || '').trim();
+      if (!secret) {
+        throw new Error('HMAC_SECRET_MISSING');
+      }
+      headers['X-Signature'] = this.computeHmacSignature(params.rawBody, secret);
+    }
+
+    return headers;
+  }
+
+  /**
+   * Executes a single non-retried HTTPS call against ArabyBot's official endpoint.
+   * Never automatically retries POST requests to guarantee zero duplicate billed OTPs.
+   */
+  private async executeRequest(params: {
+    path: string;
+    method: 'GET' | 'POST';
+    payload?: Record<string, unknown>;
+    creds: OtpProviderCredentials;
+  }): Promise<{
+    httpStatus: number | null;
+    json: Record<string, any> | null;
+    networkErrorCode?: 'provider_timeout' | 'provider_unavailable' | 'hmac_secret_missing';
+    latencyMs: number;
+  }> {
+    const startedAt = Date.now();
+    const cleanPath = params.path.startsWith('/') ? params.path : `/${params.path}`;
+    const fullUrl = `${ARABYBOT_OTP_BASE_URL}${cleanPath}`;
+    const parsedUrl = assertSafeArabyBotUrl(fullUrl);
+    const rawBody = params.method === 'POST' ? JSON.stringify(params.payload ?? {}) : '';
+
+    let headers: Record<string, string>;
+    try {
+      headers = this.buildHeaders({
+        method: params.method,
+        rawBody,
+        creds: params.creds,
+      });
+    } catch (err: any) {
+      if (err?.message === 'HMAC_SECRET_MISSING') {
+        return {
+          httpStatus: null,
+          json: null,
+          networkErrorCode: 'hmac_secret_missing',
+          latencyMs: Date.now() - startedAt,
+        };
+      }
+      throw err;
+    }
+
+    try {
+      let response: OtpHttpResponse;
+      if (this.customTransport) {
+        response = await this.customTransport({
+          url: parsedUrl.toString(),
+          method: params.method,
+          headers,
+          body: params.method === 'POST' ? rawBody : undefined,
+          timeoutMs: params.creds.timeoutMs,
+        });
+      } else {
+        const res = await fetch(parsedUrl.toString(), {
+          method: params.method,
+          headers,
+          body: params.method === 'POST' ? rawBody : undefined,
+          redirect: 'error',
+          signal: AbortSignal.timeout(params.creds.timeoutMs),
+        });
+        response = {
+          status: res.status,
+          bodyText: await res.text(),
+        };
+      }
+
+      let parsedJson: Record<string, any> | null = null;
+      if (response.bodyText && response.bodyText.trim()) {
+        try {
+          parsedJson = JSON.parse(response.bodyText);
+        } catch {
+          parsedJson = null;
+        }
+      }
+
+      return {
+        httpStatus: response.status,
+        json: parsedJson,
+        latencyMs: Date.now() - startedAt,
+      };
+    } catch (err: any) {
+      const name = String(err?.name || '');
+      const msg = redactSecretsForLog(String(err?.message || 'Unknown error'));
+      const isTimeout =
+        name === 'TimeoutError' ||
+        name === 'AbortError' ||
+        /timeout|aborted/i.test(msg);
+      this.logger.warn(
+        `ArabyBot ${params.method} ${cleanPath} failed (${isTimeout ? 'timeout' : 'network'}): ${msg}`,
+      );
+      return {
+        httpStatus: null,
+        json: null,
+        networkErrorCode: isTimeout ? 'provider_timeout' : 'provider_unavailable',
+        latencyMs: Date.now() - startedAt,
+      };
+    }
+  }
+
+  async ping(creds: OtpProviderCredentials): Promise<OtpProviderPingResult> {
+    const res = await this.executeRequest({
+      path: '/ping',
+      method: 'GET',
+      creds,
+    });
+
+    if (res.networkErrorCode === 'hmac_secret_missing') {
+      return {
+        ok: false,
+        httpStatus: null,
+        errorCode: 'missing_signature',
+        invalidCredentials: true,
+        messageAr: 'توقيع HMAC-SHA256 مفعّل، يرجى إدخال المفتاح السري (API Secret Key).',
+        messageEn: 'HMAC-SHA256 signing is enabled, but the API Secret Key is missing.',
+        latencyMs: res.latencyMs,
+      };
+    }
+
+    if (res.networkErrorCode) {
+      const mapped = mapArabyBotErrorToBilingualMessage(res.networkErrorCode);
+      return {
+        ok: false,
+        httpStatus: null,
+        errorCode: res.networkErrorCode,
+        invalidCredentials: false,
+        messageAr: mapped.messageAr,
+        messageEn: mapped.messageEn,
+        latencyMs: res.latencyMs,
+      };
+    }
+
+    const body = res.json;
+    if (res.httpStatus && res.httpStatus >= 200 && res.httpStatus < 300 && body?.success === true) {
+      return {
+        ok: true,
+        httpStatus: res.httpStatus,
+        messageAr: 'تم الاتصال بخدمة ArabyBot بنجاح.',
+        messageEn: 'Connected to ArabyBot OTP service successfully.',
+        latencyMs: res.latencyMs,
+        appSnapshot: {
+          appName: typeof body.app_name === 'string' ? body.app_name : null,
+          brandName: typeof body.brand_name === 'string' ? body.brand_name : null,
+          defaultLang: typeof body.default_lang === 'string' ? body.default_lang : null,
+          codeLength:
+            typeof body.code_length === 'number' && Number.isFinite(body.code_length)
+              ? body.code_length
+              : null,
+          validitySeconds:
+            typeof body.validity_seconds === 'number' && Number.isFinite(body.validity_seconds)
+              ? body.validity_seconds
+              : typeof body.expiry_seconds === 'number' && Number.isFinite(body.expiry_seconds)
+                ? body.expiry_seconds
+                : null,
+          providerStatus: typeof body.status === 'string' ? body.status : null,
+        },
+      };
+    }
+
+    const errorCode = typeof body?.error_code === 'string' ? body.error_code : undefined;
+    const mapped = mapArabyBotErrorToBilingualMessage(errorCode, res.httpStatus);
+    return {
+      ok: false,
+      httpStatus: res.httpStatus,
+      errorCode,
+      invalidCredentials: mapped.invalidCredentials,
+      messageAr: mapped.messageAr,
+      messageEn: mapped.messageEn,
+      latencyMs: res.latencyMs,
+    };
+  }
+
+  async sendOtp(
+    creds: OtpProviderCredentials,
+    input: OtpProviderSendInput,
+  ): Promise<OtpProviderSendResult> {
+    const payload: Record<string, unknown> = {
+      phone: input.phone,
+      lang: input.lang,
+      length: input.length,
+      expiry_seconds: input.expirySeconds,
+    };
+    if (input.metadata && Object.keys(input.metadata).length > 0) {
+      payload.metadata = input.metadata;
+    }
+
+    const res = await this.executeRequest({
+      path: '/send',
+      method: 'POST',
+      payload,
+      creds,
+    });
+
+    if (res.networkErrorCode === 'hmac_secret_missing') {
+      return {
+        ok: false,
+        httpStatus: null,
+        errorCode: 'missing_signature',
+        messageAr: 'توقيع الطلب مفعّل لكن المفتاح السري غير مضبوط.',
+        messageEn: 'HMAC request signing is enabled without a secret key.',
+        latencyMs: res.latencyMs,
+      };
+    }
+
+    if (res.networkErrorCode) {
+      const mapped = mapArabyBotErrorToBilingualMessage(res.networkErrorCode);
+      return {
+        ok: false,
+        httpStatus: null,
+        errorCode: res.networkErrorCode,
+        messageAr: mapped.messageAr,
+        messageEn: mapped.messageEn,
+        latencyMs: res.latencyMs,
+      };
+    }
+
+    const body = res.json;
+    if (
+      res.httpStatus &&
+      res.httpStatus >= 200 &&
+      res.httpStatus < 300 &&
+      body?.success === true &&
+      typeof body.request_id === 'string' &&
+      body.request_id.trim().length > 0
+    ) {
+      const expiresIn =
+        typeof body.expires_in === 'number' && Number.isFinite(body.expires_in)
+          ? body.expires_in
+          : input.expirySeconds;
+      const expiresAt =
+        parseProviderDate(body.expires_at) ?? new Date(Date.now() + expiresIn * 1000);
+      return {
+        ok: true,
+        httpStatus: res.httpStatus,
+        requestId: body.request_id.trim(),
+        expiresInSeconds: expiresIn,
+        expiresAt,
+        messageAr: 'تم إرسال رمز التحقق عبر واتساب بنجاح.',
+        messageEn: 'WhatsApp verification code sent successfully.',
+        latencyMs: res.latencyMs,
+      };
+    }
+
+    const errorCode = typeof body?.error_code === 'string' ? body.error_code : undefined;
+    const retryAfter =
+      typeof body?.retry_after === 'number' && Number.isFinite(body.retry_after)
+        ? body.retry_after
+        : undefined;
+    const mapped = mapArabyBotErrorToBilingualMessage(errorCode, res.httpStatus, retryAfter);
+    return {
+      ok: false,
+      httpStatus: res.httpStatus,
+      errorCode,
+      retryAfterSeconds: retryAfter,
+      messageAr: mapped.messageAr,
+      messageEn: mapped.messageEn,
+      latencyMs: res.latencyMs,
+      rawErrorSnapshot: body ? { error_code: errorCode, retry_after: retryAfter } : undefined,
+    };
+  }
+
+  async verifyOtp(
+    creds: OtpProviderCredentials,
+    input: { requestId: string; code: string },
+  ): Promise<OtpProviderVerifyResult> {
+    const res = await this.executeRequest({
+      path: '/verify',
+      method: 'POST',
+      payload: {
+        request_id: input.requestId,
+        code: input.code,
+      },
+      creds,
+    });
+
+    if (res.networkErrorCode === 'hmac_secret_missing') {
+      return {
+        ok: false,
+        httpStatus: null,
+        errorCode: 'missing_signature',
+        messageAr: 'توقيع الطلب مفعّل لكن المفتاح السري غير مضبوط.',
+        messageEn: 'HMAC request signing is enabled without a secret key.',
+        latencyMs: res.latencyMs,
+      };
+    }
+
+    if (res.networkErrorCode) {
+      const mapped = mapArabyBotErrorToBilingualMessage(res.networkErrorCode);
+      return {
+        ok: false,
+        httpStatus: null,
+        errorCode: res.networkErrorCode,
+        messageAr: mapped.messageAr,
+        messageEn: mapped.messageEn,
+        latencyMs: res.latencyMs,
+      };
+    }
+
+    const body = res.json;
+    if (res.httpStatus && res.httpStatus >= 200 && res.httpStatus < 300 && body?.success === true) {
+      return {
+        ok: true,
+        httpStatus: res.httpStatus,
+        requestId: typeof body.request_id === 'string' ? body.request_id : input.requestId,
+        phone: typeof body.phone === 'string' ? body.phone : undefined,
+        verifiedAt: parseProviderDate(body.verified_at) ?? new Date(),
+        messageAr: 'تم التحقق من الرمز بنجاح.',
+        messageEn: 'Verification code confirmed successfully.',
+        latencyMs: res.latencyMs,
+      };
+    }
+
+    const errorCode = typeof body?.error_code === 'string' ? body.error_code : undefined;
+    const retryAfter =
+      typeof body?.retry_after === 'number' && Number.isFinite(body.retry_after)
+        ? body.retry_after
+        : undefined;
+    const attemptsRemaining =
+      typeof body?.attempts_remaining === 'number' && Number.isFinite(body.attempts_remaining)
+        ? body.attempts_remaining
+        : undefined;
+    const mapped = mapArabyBotErrorToBilingualMessage(
+      errorCode,
+      res.httpStatus,
+      retryAfter,
+      attemptsRemaining,
+    );
+
+    return {
+      ok: false,
+      httpStatus: res.httpStatus,
+      errorCode,
+      retryAfterSeconds: retryAfter,
+      attemptsRemaining,
+      messageAr: mapped.messageAr,
+      messageEn: mapped.messageEn,
+      latencyMs: res.latencyMs,
+    };
+  }
+
+  async resendOtp(
+    creds: OtpProviderCredentials,
+    input: { requestId: string },
+  ): Promise<OtpProviderResendResult> {
+    const res = await this.executeRequest({
+      path: '/resend',
+      method: 'POST',
+      payload: {
+        request_id: input.requestId,
+      },
+      creds,
+    });
+
+    if (res.networkErrorCode === 'hmac_secret_missing') {
+      return {
+        ok: false,
+        httpStatus: null,
+        errorCode: 'missing_signature',
+        messageAr: 'توقيع الطلب مفعّل لكن المفتاح السري غير مضبوط.',
+        messageEn: 'HMAC request signing is enabled without a secret key.',
+        latencyMs: res.latencyMs,
+      };
+    }
+
+    if (res.networkErrorCode) {
+      const mapped = mapArabyBotErrorToBilingualMessage(res.networkErrorCode);
+      return {
+        ok: false,
+        httpStatus: null,
+        errorCode: res.networkErrorCode,
+        messageAr: mapped.messageAr,
+        messageEn: mapped.messageEn,
+        latencyMs: res.latencyMs,
+      };
+    }
+
+    const body = res.json;
+    if (res.httpStatus && res.httpStatus >= 200 && res.httpStatus < 300 && body?.success === true) {
+      const expiresIn =
+        typeof body.expires_in === 'number' && Number.isFinite(body.expires_in)
+          ? body.expires_in
+          : 300;
+      const expiresAt =
+        parseProviderDate(body.expires_at) ?? new Date(Date.now() + expiresIn * 1000);
+      return {
+        ok: true,
+        httpStatus: res.httpStatus,
+        requestId: typeof body.request_id === 'string' ? body.request_id : input.requestId,
+        expiresInSeconds: expiresIn,
+        expiresAt,
+        messageAr: 'تمت إعادة إرسال رمز التحقق عبر واتساب.',
+        messageEn: 'Verification code resent via WhatsApp.',
+        latencyMs: res.latencyMs,
+      };
+    }
+
+    const errorCode = typeof body?.error_code === 'string' ? body.error_code : undefined;
+    const retryAfter =
+      typeof body?.retry_after === 'number' && Number.isFinite(body.retry_after)
+        ? body.retry_after
+        : undefined;
+    const mapped = mapArabyBotErrorToBilingualMessage(errorCode, res.httpStatus, retryAfter);
+    return {
+      ok: false,
+      httpStatus: res.httpStatus,
+      errorCode,
+      retryAfterSeconds: retryAfter,
+      messageAr: mapped.messageAr,
+      messageEn: mapped.messageEn,
+      latencyMs: res.latencyMs,
+    };
+  }
+
+  async getStatus(
+    creds: OtpProviderCredentials,
+    requestId: string,
+  ): Promise<OtpProviderStatusResult> {
+    const cleanId = encodeURIComponent(requestId.trim());
+    const res = await this.executeRequest({
+      path: `/status/${cleanId}`,
+      method: 'GET',
+      creds,
+    });
+
+    if (res.networkErrorCode === 'hmac_secret_missing') {
+      return {
+        ok: false,
+        httpStatus: null,
+        errorCode: 'missing_signature',
+        messageAr: 'توقيع الطلب مفعّل لكن المفتاح السري غير مضبوط.',
+        messageEn: 'HMAC request signing is enabled without a secret key.',
+        latencyMs: res.latencyMs,
+      };
+    }
+
+    if (res.networkErrorCode) {
+      const mapped = mapArabyBotErrorToBilingualMessage(res.networkErrorCode);
+      return {
+        ok: false,
+        httpStatus: null,
+        errorCode: res.networkErrorCode,
+        messageAr: mapped.messageAr,
+        messageEn: mapped.messageEn,
+        latencyMs: res.latencyMs,
+      };
+    }
+
+    const body = res.json;
+    if (res.httpStatus && res.httpStatus >= 200 && res.httpStatus < 300 && body?.success === true) {
+      return {
+        ok: true,
+        httpStatus: res.httpStatus,
+        requestId: typeof body.request_id === 'string' ? body.request_id : requestId,
+        status: typeof body.status === 'string' ? body.status : undefined,
+        attempts:
+          typeof body.attempts === 'number' && Number.isFinite(body.attempts)
+            ? body.attempts
+            : undefined,
+        expiresAt: parseProviderDate(body.expires_at) ?? null,
+        verifiedAt: parseProviderDate(body.verified_at) ?? null,
+        messageAr: 'تم تحديث حالة الطلب من مزود التحقق.',
+        messageEn: 'OTP request status retrieved from provider.',
+        latencyMs: res.latencyMs,
+      };
+    }
+
+    const errorCode = typeof body?.error_code === 'string' ? body.error_code : undefined;
+    const mapped = mapArabyBotErrorToBilingualMessage(errorCode, res.httpStatus);
+    return {
+      ok: false,
+      httpStatus: res.httpStatus,
+      errorCode,
+      messageAr: mapped.messageAr,
+      messageEn: mapped.messageEn,
+      latencyMs: res.latencyMs,
+    };
+  }
+}

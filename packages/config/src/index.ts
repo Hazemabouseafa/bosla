@@ -106,6 +106,7 @@ export function assertProductionSecurityEnv(
   }
 
   for (const encKey of [
+    'INTEGRATION_ENCRYPTION_KEY',
     'PAYMOB_CONFIG_ENCRYPTION_KEY',
     'PAYMENT_GATEWAY_ENCRYPTION_KEY',
     'INTEGRATION_CONFIG_ENCRYPTION_KEY',

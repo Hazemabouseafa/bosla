@@ -15,6 +15,7 @@ import {
   Layers,
   LayoutDashboard,
   LifeBuoy,
+  MessageCircle,
   MessageSquare,
   Settings,
   Ticket,
@@ -47,7 +48,8 @@ export type AdminSectionKey =
   | 'live_editor'
   | 'cms_leads'
   | 'careers'
-  | 'settings';
+  | 'settings'
+  | 'settings_whatsapp';
 
 export interface AdminNavDescriptor {
   section: AdminSectionKey;
@@ -343,6 +345,18 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     breadcrumbGroupEn: 'Settings',
     requiredPerms: ['settings.manage'],
     icon: () => <Settings className="h-4 w-4" />,
+  },
+  {
+    section: 'settings_whatsapp',
+    href: '/admin/settings/integrations/whatsapp',
+    label: 'التكاملات الخارجية: التحقق عبر واتساب',
+    labelEn: 'External Integrations: WhatsApp OTP',
+    group: 'الإعدادات والتكاملات',
+    groupEn: 'Settings & Integrations',
+    breadcrumbGroup: 'الإعدادات ← التكاملات الخارجية',
+    breadcrumbGroupEn: 'Settings -> External Integrations',
+    requiredPerms: ['settings.manage'],
+    icon: () => <MessageCircle className="h-4 w-4" />,
   },
 ];
 

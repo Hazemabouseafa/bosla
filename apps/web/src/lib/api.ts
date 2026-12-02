@@ -2,17 +2,23 @@ export class ApiError extends Error {
   status: number;
   code?: string;
   errors?: Array<{ path: string; message: string }>;
+  retryAfterSeconds?: number;
+  attemptsRemaining?: number;
 
   constructor(
     status: number,
     message: string,
     code?: string,
     errors?: Array<{ path: string; message: string }>,
+    retryAfterSeconds?: number,
+    attemptsRemaining?: number,
   ) {
     super(message);
     this.status = status;
     this.code = code;
     this.errors = errors;
+    this.retryAfterSeconds = retryAfterSeconds;
+    this.attemptsRemaining = attemptsRemaining;
   }
 }
 
@@ -129,6 +135,8 @@ export async function apiFetch<T = any>(
         : payload?.message || (isEnCookie ? 'Request failed' : 'حدث خطأ في الطلب'),
       payload?.code,
       payload?.errors,
+      typeof payload?.retryAfterSeconds === 'number' ? payload.retryAfterSeconds : undefined,
+      typeof payload?.attemptsRemaining === 'number' ? payload.attemptsRemaining : undefined,
     );
   }
 

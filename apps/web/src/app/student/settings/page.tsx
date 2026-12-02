@@ -12,18 +12,24 @@ import {
   Globe,
   KeyRound,
   Lock,
+  MessageCircle,
+  Phone,
   Plus,
   RefreshCw,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { ApiError, apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { DashboardShell, type DashboardNavItem } from '@/components/layout/DashboardShell';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
+import {
+  WhatsAppOtpStepCard,
+  type WhatsAppOtpChallengeView,
+} from '@/components/auth/WhatsAppOtpStepCard';
 import {
   AlertBanner,
   Badge,
@@ -33,6 +39,7 @@ import {
   NativeModal,
   PasswordInput,
   inputClassName,
+  selectClassName,
 } from '@/components/ui/primitives';
 
 export default function StudentSettingsPage() {
@@ -64,14 +71,37 @@ export default function StudentSettingsPage() {
   const [verifyingEmail, setVerifyingEmail] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [phoneCountryCode, setPhoneCountryCode] = useState('+20');
+  const [phoneInput, setPhoneInput] = useState('');
+  const [phoneBusy, setPhoneBusy] = useState(false);
+  const [phoneOtpChallenge, setPhoneOtpChallenge] = useState<WhatsAppOtpChallengeView | null>(null);
+  const [phoneOtpError, setPhoneOtpError] = useState<string | null>(null);
+  const [phoneAttemptsRemaining, setPhoneAttemptsRemaining] = useState<number | null>(null);
+  const [phoneCooldownUntilMs, setPhoneCooldownUntilMs] = useState<number | null>(null);
+  const [phoneOtpResending, setPhoneOtpResending] = useState(false);
+  const [whatsappCaps, setWhatsappCaps] = useState<{
+    enabled: boolean;
+    verifyAddedPhone: boolean;
+    verifyPhoneChange: boolean;
+    optionalVerifyForGoogleUsers: boolean;
+    defaultCountryCode: string;
+  } | null>(null);
+
   const loadSecurityData = async () => {
     try {
-      const [pks, prefs] = await Promise.all([
+      const [pks, prefs, provs] = await Promise.all([
         apiFetch<any[]>('/auth/passkeys'),
         apiFetch<any>('/notifications/preferences').catch(() => null),
+        apiFetch<any>('/auth/providers').catch(() => null),
       ]);
       setPasskeys(pks);
       if (prefs) setNotifPrefs(prefs);
+      if (provs?.whatsappOtp) {
+        setWhatsappCaps(provs.whatsappOtp);
+        if (provs.whatsappOtp.defaultCountryCode) {
+          setPhoneCountryCode(provs.whatsappOtp.defaultCountryCode);
+        }
+      }
     } catch {
       setPasskeys([]);
     }
@@ -115,6 +145,7 @@ export default function StudentSettingsPage() {
     }
     setFullName(user.fullName || '');
     setEmail(user.email || '');
+    setPhoneInput(user.phoneE164 || '');
     setHeadlineAr(user.headlineAr || '');
     setBioAr(user.bioAr || '');
     void loadSecurityData();
@@ -170,6 +201,132 @@ export default function StudentSettingsPage() {
       );
     } finally {
       setVerifyingEmail(false);
+    }
+  };
+
+  const handleRequestPhoneOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setPhoneOtpError(null);
+    setPhoneBusy(true);
+    try {
+      const challenge = await apiFetch<WhatsAppOtpChallengeView>('/auth/phone/request-otp', {
+        method: 'POST',
+        body: JSON.stringify({
+          countryCode: phoneCountryCode,
+          phoneNumber: phoneInput.trim(),
+        }),
+      });
+      setPhoneOtpChallenge(challenge);
+      setPhoneAttemptsRemaining(null);
+      setPhoneCooldownUntilMs(null);
+      pushToast(
+        isEn
+          ? 'Verification code sent to your WhatsApp number'
+          : 'تم إرسال رمز التحقق إلى رقمك عبر واتساب',
+        'info',
+      );
+    } catch (err: any) {
+      setPhoneOtpError(
+        err?.message ||
+          formatApiError(err?.code, err?.message) ||
+          (isEn ? 'Failed to send WhatsApp verification code' : 'تعذر إرسال رمز التحقق عبر واتساب'),
+      );
+      if (err instanceof ApiError && typeof err.retryAfterSeconds === 'number') {
+        setPhoneCooldownUntilMs(Date.now() + err.retryAfterSeconds * 1000);
+      }
+    } finally {
+      setPhoneBusy(false);
+    }
+  };
+
+  const handleConfirmPhoneOtp = async (code: string) => {
+    if (!phoneOtpChallenge) return;
+    setPhoneBusy(true);
+    setPhoneOtpError(null);
+    try {
+      const res = await apiFetch<{ phoneE164: string; messageAr?: string }>(
+        '/auth/phone/confirm-otp',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            challengeToken: phoneOtpChallenge.challengeToken,
+            code,
+          }),
+        },
+      );
+      setPhoneOtpChallenge(null);
+      await refreshSession();
+      pushToast(
+        isEn
+          ? 'Phone number verified and updated successfully'
+          : res?.messageAr || 'تم توثيق رقم هاتفك عبر واتساب بنجاح',
+        'success',
+      );
+    } catch (err: any) {
+      setPhoneOtpError(
+        err?.message ||
+          formatApiError(err?.code, err?.message) ||
+          (isEn ? 'Verification failed' : 'فشل التحقق من الرمز'),
+      );
+      if (err instanceof ApiError && typeof err.attemptsRemaining === 'number') {
+        setPhoneAttemptsRemaining(err.attemptsRemaining);
+      }
+    } finally {
+      setPhoneBusy(false);
+    }
+  };
+
+  const handleResendPhoneOtp = async () => {
+    if (!phoneOtpChallenge) return;
+    setPhoneOtpResending(true);
+    setPhoneOtpError(null);
+    try {
+      const next = await apiFetch<WhatsAppOtpChallengeView>('/auth/phone/resend-otp', {
+        method: 'POST',
+        body: JSON.stringify({
+          challengeToken: phoneOtpChallenge.challengeToken,
+        }),
+      });
+      setPhoneOtpChallenge(next);
+      setPhoneCooldownUntilMs(null);
+      setPhoneAttemptsRemaining(null);
+    } catch (err: any) {
+      setPhoneOtpError(
+        err?.message ||
+          formatApiError(err?.code, err?.message) ||
+          (isEn ? 'Resend failed' : 'تعذر إعادة إرسال الرمز'),
+      );
+      if (err instanceof ApiError && typeof err.retryAfterSeconds === 'number') {
+        setPhoneCooldownUntilMs(Date.now() + err.retryAfterSeconds * 1000);
+      }
+    } finally {
+      setPhoneOtpResending(false);
+    }
+  };
+
+  const handleSavePhoneDirectly = async () => {
+    setPhoneOtpError(null);
+    setPhoneBusy(true);
+    try {
+      await apiFetch('/auth/phone/update', {
+        method: 'POST',
+        body: JSON.stringify({
+          countryCode: phoneCountryCode,
+          phoneNumber: phoneInput.trim(),
+        }),
+      });
+      await refreshSession();
+      pushToast(
+        isEn ? 'Phone number updated' : 'تم تحديث رقم الهاتف في حسابك',
+        'success',
+      );
+    } catch (err: any) {
+      setPhoneOtpError(
+        err?.message ||
+          (isEn ? 'Could not update phone number' : 'تعذر تحديث رقم الهاتف'),
+      );
+    } finally {
+      setPhoneBusy(false);
     }
   };
 
@@ -536,6 +693,190 @@ export default function StudentSettingsPage() {
               {t('settings.saveProfileBtn')}
             </Button>
           </form>
+        </Card>
+
+        {/* Phone Number & WhatsApp Verification */}
+        <Card className="p-6 sm:p-8 space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <h2 className="flex items-center gap-2 text-lg font-extrabold text-bosla-ink">
+                <Phone className="h-5 w-5 text-[var(--bosla-accent)]" />
+                {isEn
+                  ? 'Phone Number & WhatsApp Verification'
+                  : 'رقم الهاتف والتحقق عبر واتساب'}
+              </h2>
+              <p className="text-xs text-bosla-muted">
+                {isEn
+                  ? 'Keep your WhatsApp phone number verified for account protection and password recovery.'
+                  : 'توثيق رقم هاتفك عبر واتساب يحمي حسابك ويمكّنك من استعادة كلمة المرور عند الحاجة.'}
+              </p>
+            </div>
+
+            {user.phoneE164 ? (
+              user.phoneVerifiedAt ? (
+                <Badge tone="success">
+                  {isEn ? 'Verified via WhatsApp' : 'موثّق عبر واتساب'}
+                </Badge>
+              ) : (
+                <Badge tone="warning">
+                  {isEn ? 'Not Verified Yet' : 'غير موثّق بعد'}
+                </Badge>
+              )
+            ) : (
+              <Badge tone="neutral">
+                {isEn ? 'No Phone Linked' : 'لا يوجد رقم هاتف مسجل'}
+              </Badge>
+            )}
+          </div>
+
+          {user.phoneE164 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-bosla-line bg-bosla-abyss/45 px-3.5 py-2.5 text-xs sm:text-sm">
+              <span className="text-bosla-muted">
+                {isEn ? 'Current Account Phone:' : 'رقم الهاتف الحالي:'}
+              </span>
+              <bdi dir="ltr" className="font-mono font-bold tabular-nums text-bosla-ink">
+                {user.phoneE164}
+              </bdi>
+            </div>
+          )}
+
+          {!user.phoneVerifiedAt &&
+            user.hasGoogleLinked &&
+            whatsappCaps?.enabled &&
+            whatsappCaps?.optionalVerifyForGoogleUsers && (
+              <AlertBanner tone="info">
+                {isEn
+                  ? 'Google Sign-In Recommendation: Optionally link and verify your WhatsApp phone number below for backup recovery and notifications.'
+                  : 'توصية اختيارية لحسابات Google: يمكنك إضافة وتوثيق رقم هاتفك عبر واتساب أدناه لتسهيل التواصل واستعادة الحساب مستقبلاً.'}
+              </AlertBanner>
+            )}
+
+          {phoneOtpError && !phoneOtpChallenge && (
+            <AlertBanner tone="danger">{phoneOtpError}</AlertBanner>
+          )}
+
+          {phoneOtpChallenge ? (
+            <WhatsAppOtpStepCard
+              surface="dash"
+              challenge={phoneOtpChallenge}
+              title={isEn ? 'Verify your phone number' : 'تحقق من رقم هاتفك'}
+              subtitle={
+                isEn
+                  ? 'Enter the verification code sent to your WhatsApp number to confirm this phone.'
+                  : 'أرسلنا رمز التحقق إلى رقم هاتفك عبر واتساب. أدخل الرمز لتأكيد حفظ الرقم في حسابك.'
+              }
+              submitLabel={isEn ? 'Confirm code' : 'تأكيد الرمز'}
+              resendLabel={isEn ? 'Resend code' : 'إعادة إرسال الرمز'}
+              changePhoneLabel={isEn ? 'Change phone number' : 'تعديل رقم الهاتف'}
+              onVerify={handleConfirmPhoneOtp}
+              onResend={handleResendPhoneOtp}
+              onChangePhone={() => {
+                setPhoneOtpChallenge(null);
+                setPhoneOtpError(null);
+              }}
+              error={phoneOtpError}
+              attemptsRemaining={phoneAttemptsRemaining}
+              cooldownUntilMs={phoneCooldownUntilMs}
+              verifying={phoneBusy}
+              resending={phoneOtpResending}
+            />
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const isAdding = !user.phoneE164;
+                const isSameUnverified =
+                  Boolean(user.phoneE164 && !user.phoneVerifiedAt && phoneInput.trim() === user.phoneE164);
+                const requiresOtp =
+                  (isAdding && Boolean(whatsappCaps?.verifyAddedPhone)) ||
+                  (!isAdding &&
+                    phoneInput.trim() !== (user.phoneE164 || '') &&
+                    Boolean(whatsappCaps?.verifyPhoneChange));
+                if (requiresOtp || isSameUnverified || whatsappCaps?.enabled) {
+                  void handleRequestPhoneOtp();
+                } else {
+                  void handleSavePhoneDirectly();
+                }
+              }}
+              className="space-y-4"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div className="sm:col-span-4">
+                  <Field id="set-phone-cc" label={isEn ? 'Country Code' : 'رمز الدولة'}>
+                    <select
+                      id="set-phone-cc"
+                      value={phoneCountryCode}
+                      onChange={(e) => setPhoneCountryCode(e.target.value)}
+                      className={selectClassName}
+                    >
+                      <option value="+20">{isEn ? 'Egypt (+20)' : 'مصر (+20)'}</option>
+                      <option value="+966">{isEn ? 'Saudi Arabia (+966)' : 'السعودية (+966)'}</option>
+                      <option value="+971">{isEn ? 'UAE (+971)' : 'الإمارات (+971)'}</option>
+                      <option value="+965">{isEn ? 'Kuwait (+965)' : 'الكويت (+965)'}</option>
+                      <option value="+974">{isEn ? 'Qatar (+974)' : 'قطر (+974)'}</option>
+                      <option value="+962">{isEn ? 'Jordan (+962)' : 'الأردن (+962)'}</option>
+                    </select>
+                  </Field>
+                </div>
+                <div className="sm:col-span-8">
+                  <Field
+                    id="set-phone-num"
+                    label={isEn ? 'Mobile / WhatsApp Number' : 'رقم الموبايل (واتساب)'}
+                    required
+                  >
+                    <input
+                      id="set-phone-num"
+                      type="tel"
+                      dir="ltr"
+                      className={`${inputClassName} font-mono`}
+                      value={phoneInput}
+                      onChange={(e) => setPhoneInput(e.target.value)}
+                      placeholder="01012345678"
+                      required
+                    />
+                  </Field>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                {whatsappCaps?.enabled && (
+                  <Button type="submit" variant="primary" disabled={phoneBusy}>
+                    <MessageCircle className="h-4 w-4" />
+                    <span>
+                      {phoneBusy
+                        ? isEn
+                          ? 'Sending code...'
+                          : 'جارٍ الإرسال...'
+                        : !user.phoneE164
+                          ? isEn
+                            ? 'Add & Verify via WhatsApp'
+                            : 'إضافة وتوثيق الرقم عبر واتساب'
+                          : !user.phoneVerifiedAt && phoneInput.trim() === user.phoneE164
+                            ? isEn
+                              ? 'Verify Current Phone via WhatsApp'
+                              : 'توثيق الرقم الحالي عبر واتساب'
+                            : isEn
+                              ? 'Verify New Phone via WhatsApp'
+                              : 'تحديث وتوثيق الرقم عبر واتساب'}
+                    </span>
+                  </Button>
+                )}
+
+                {(!whatsappCaps?.enabled ||
+                  ((!user.phoneE164 && !whatsappCaps?.verifyAddedPhone) ||
+                    (Boolean(user.phoneE164) && !whatsappCaps?.verifyPhoneChange))) && (
+                  <Button
+                    type="button"
+                    variant={whatsappCaps?.enabled ? 'outline' : 'primary'}
+                    disabled={phoneBusy || !phoneInput.trim()}
+                    onClick={() => void handleSavePhoneDirectly()}
+                  >
+                    {isEn ? 'Save Phone Without OTP' : 'حفظ رقم الهاتف'}
+                  </Button>
+                )}
+              </div>
+            </form>
+          )}
         </Card>
 
         {/* Trusted Devices Management */}

@@ -49,6 +49,14 @@ export const authDictAr = {
   'auth.recoveryTitle': 'استعادة الوصول للحساب',
   'auth.recoverySubtitle': 'استعد الوصول عبر رمز التحقق أو البريد الإلكتروني الموثّق أو أكواد الاسترداد.',
   'auth.passkeySetupTitle': 'تفعيل بصمة الدخول (Passkey) وحفظ أكواد الاسترداد',
+
+  'auth.otpTitle': 'تحقق من رقم هاتفك',
+  'auth.otpSubtitle': 'أرسلنا رمز التحقق إلى رقم هاتفك عبر واتساب. أدخل الرمز لاستكمال العملية.',
+  'auth.otpConfirmBtn': 'تأكيد الرمز',
+  'auth.otpResendBtn': 'إعادة إرسال الرمز',
+  'auth.otpChangePhoneBtn': 'تعديل رقم الهاتف',
+  'auth.otpLoginTab': 'واتساب OTP',
+  'auth.otpLoginSendBtn': 'إرسال رمز الدخول عبر واتساب',
 } as const;
 
 export type AuthDictKey = keyof typeof authDictAr;
@@ -104,4 +112,12 @@ export const authDictEn: Record<AuthDictKey, string> = {
   'auth.recoveryTitle': 'Account Recovery',
   'auth.recoverySubtitle': 'Restore account access via your verified email, recovery code, or security request.',
   'auth.passkeySetupTitle': 'Enable Passkey Biometrics & Save Recovery Codes',
+
+  'auth.otpTitle': 'Verify your phone number',
+  'auth.otpSubtitle': 'We sent a verification code to your WhatsApp number. Enter the code to continue.',
+  'auth.otpConfirmBtn': 'Confirm code',
+  'auth.otpResendBtn': 'Resend code',
+  'auth.otpChangePhoneBtn': 'Change phone number',
+  'auth.otpLoginTab': 'WhatsApp OTP',
+  'auth.otpLoginSendBtn': 'Send WhatsApp Login Code',
 };

@@ -87,6 +87,7 @@ import {
 } from '@/components/ui/primitives';
 
 import { AdminGoogleAndMailSettingsPanel } from '@/components/admin/AdminGoogleAndMailSettingsPanel';
+import { AdminWhatsAppOtpSettingsPanel } from '@/components/admin/AdminWhatsAppOtpSettingsPanel';
 import { AdminSupportManualGrantPanel } from '@/components/admin/AdminSupportManualGrantPanel';
 import { AdminCmsExtrasPanel } from '@/components/admin/AdminCmsExtrasPanel';
 import { AdminRecommendationsPanel } from '@/components/admin/AdminRecommendationsPanel';
@@ -633,6 +634,8 @@ export function AdminControlCenterWorkspace({
       { section: 'users', item: { id: 'tab-users', label: isEn ? 'Users & Permissions 360°' : 'إدارة المستخدمين والصلاحيات 360°', category: catNav, onSelect: () => { navigateToSection('users'); } } },
       { section: 'memberships', item: { id: 'tab-memberships', label: isEn ? 'Memberships & Subscriptions' : 'العضويات والاشتراكات والمدفوعات', category: catNav, onSelect: () => { navigateToSection('memberships'); } } },
       { section: 'cms_leads', item: { id: 'tab-cms', label: isEn ? 'Platform Settings, Reviews & Alerts' : 'إعدادات المنصة والتقييمات والإشعارات', category: catNav, onSelect: () => { navigateToSection('cms_leads'); } } },
+      { section: 'settings', item: { id: 'tab-settings', label: isEn ? 'General Settings, Google, SMTP & Paymob' : 'الإعدادات والتكاملات (Google / SMTP / Paymob)', category: catNav, onSelect: () => { navigateToSection('settings'); } } },
+      { section: 'settings_whatsapp', item: { id: 'tab-settings-whatsapp', label: isEn ? 'External Integrations -> WhatsApp OTP (ArabyBot)' : 'الإعدادات <- التكاملات الخارجية <- التحقق عبر واتساب', category: catNav, onSelect: () => { navigateToSection('settings_whatsapp'); } } },
     ];
     const navCmds: CommandItem[] = candidateNavCmds
       .filter((c) => canAccessAdminSection(c.section, user))
@@ -2571,11 +2574,59 @@ export function AdminControlCenterWorkspace({
 
         {activeSection === 'careers' && <AdminCareersWorkspacePanel />}
 
-        {activeSection === 'settings' && (
-          <div className="space-y-8">
-            {settingsFocus !== 'paymob' && <AdminAppearanceSettingsCard />}
-            {settingsFocus !== 'paymob' && <AdminGoogleAndMailSettingsPanel mode="both" />}
-            <AdminPaymobSettingsPanel />
+        {(activeSection === 'settings' || activeSection === 'settings_whatsapp') && (
+          <div className="space-y-6">
+            <nav
+              aria-label={isEn ? 'Settings and External Integrations' : 'أقسام الإعدادات والتكاملات الخارجية'}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-bosla-line bg-bosla-surface p-3 sm:px-4"
+            >
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-bosla-muted">
+                <span>{isEn ? 'Settings' : 'الإعدادات'}</span>
+                <span aria-hidden="true">/</span>
+                <span>{isEn ? 'External Integrations' : 'التكاملات الخارجية'}</span>
+                {activeSection === 'settings_whatsapp' && (
+                  <>
+                    <span aria-hidden="true">/</span>
+                    <span className="font-semibold text-bosla-tealText">
+                      {isEn ? 'WhatsApp Verification' : 'التحقق عبر واتساب'}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href="/admin/settings"
+                  className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                    activeSection === 'settings'
+                      ? 'bg-bosla-primary text-bosla-ctaInk'
+                      : 'border border-bosla-line bg-bosla-abyss/50 text-bosla-muted hover:text-bosla-ink'
+                  }`}
+                >
+                  {isEn ? 'Google, SMTP & Paymob' : 'الإعدادات العامة، البريد وPaymob'}
+                </Link>
+                <Link
+                  href="/admin/settings/integrations/whatsapp"
+                  className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                    activeSection === 'settings_whatsapp'
+                      ? 'bg-bosla-primary text-bosla-ctaInk'
+                      : 'border border-bosla-line bg-bosla-abyss/50 text-bosla-muted hover:text-bosla-ink'
+                  }`}
+                >
+                  {isEn ? 'WhatsApp OTP (ArabyBot)' : 'التحقق عبر واتساب (ArabyBot)'}
+                </Link>
+              </div>
+            </nav>
+
+            {activeSection === 'settings' && (
+              <div className="space-y-8">
+                {settingsFocus !== 'paymob' && <AdminAppearanceSettingsCard />}
+                {settingsFocus !== 'paymob' && <AdminGoogleAndMailSettingsPanel mode="both" />}
+                <AdminPaymobSettingsPanel />
+              </div>
+            )}
+
+            {activeSection === 'settings_whatsapp' && <AdminWhatsAppOtpSettingsPanel />}
           </div>
         )}
           </>

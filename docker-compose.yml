@@ -46,6 +46,7 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:-}
       RECOVERY_CODE_PEPPER: ${RECOVERY_CODE_PEPPER:-}
       PLAYBACK_TOKEN_SECRET: ${PLAYBACK_TOKEN_SECRET:-}
+      INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:-}
       APP_URL: ${APP_URL:-https://bosla.academy}
       API_URL: ${API_URL:-https://bosla.academy}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://bosla.academy,https://www.bosla.academy}

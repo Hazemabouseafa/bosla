@@ -46,6 +46,7 @@ enum PasswordResetMethod {
   PASSKEY
   RECOVERY_CODE
   SUPPORT_ASSISTED
+  WHATSAPP_OTP
 }
 
 enum SupportRecoveryStatus {
@@ -315,6 +316,7 @@ model User {
   bioAr                 String?
   bioEn                 String?
   emailVerifiedAt       DateTime?
+  phoneVerifiedAt       DateTime?
   preferredPlaybackRate Float      @default(1)
   preferredLocale       String     @default("ar")
   preferredTheme        String     @default("light")
@@ -442,6 +444,7 @@ model User {
   revokedRecommendations          RecommendationRequest[] @relation("RecommendationRevoker")
   wishlistItems                   WishlistItem[]
   courseIntroStates               CourseIntroState[]
+  otpChallenges                   OtpVerificationChallenge[]
 
   @@index([role, status])
   @@index([phoneE164])
@@ -3686,4 +3689,132 @@ model WishlistItem {
   @@index([learningPathId])
   @@index([diplomaId])
 }
+
+// ============================================================
+// WHATSAPP OTP VERIFICATION & PROVIDER LIFECYCLE (ARABYBOT)
+// ============================================================
+
+enum OtpProviderType {
+  ARABYBOT_WHATSAPP
+}
+
+enum OtpVerificationPurpose {
+  REGISTRATION
+  ADD_PHONE
+  CHANGE_PHONE
+  PASSWORD_RECOVERY
+  PASSWORDLESS_LOGIN
+  GOOGLE_PHONE_LINK
+  ADMIN_TEST
+}
+
+enum OtpRequestStatus {
+  PENDING
+  VERIFIED
+  CONSUMED
+  EXPIRED
+  FAILED
+  LOCKED
+  CANCELLED
+}
+
+enum OtpProviderEventAction {
+  PING
+  SEND
+  VERIFY
+  RESEND
+  STATUS
+}
+
+model PendingRegistrationSession {
+  id                String    @id @default(cuid())
+  tokenHash         String    @unique
+  fullName          String
+  phoneE164         String
+  passwordHash      String
+  termsAcceptedAt   DateTime
+  privacyAcceptedAt DateTime
+  activeChallengeId String?
+  ipAddress         String?
+  userAgent         String?
+  expiresAt         DateTime
+  completedAt       DateTime?
+  createdUserId     String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  challenges OtpVerificationChallenge[]
+
+  @@index([phoneE164, expiresAt])
+  @@index([expiresAt])
+}
+
+model OtpVerificationChallenge {
+  id                    String                 @id @default(cuid())
+  provider              OtpProviderType        @default(ARABYBOT_WHATSAPP)
+  providerRequestId     String?                @unique
+  challengeTokenHash    String                 @unique
+  purpose               OtpVerificationPurpose
+  status                OtpRequestStatus       @default(PENDING)
+  userId                String?
+  sessionId             String?
+  registrationSessionId String?
+  phoneE164             String
+  maskedPhone           String
+  lang                  String                 @default("ar")
+  codeLength            Int                    @default(6)
+  expirySeconds         Int                    @default(300)
+  expiresAt             DateTime
+  lastResendAt          DateTime?
+  nextResendAt          DateTime?
+  verifiedAt            DateTime?
+  consumedAt            DateTime?
+  verifyAttempts        Int                    @default(0)
+  maxVerifyAttempts     Int                    @default(5)
+  resendCount           Int                    @default(0)
+  maxResendAttempts     Int                    @default(3)
+  ipAddress             String?
+  userAgent             String?
+  lastErrorCode         String?
+  lastErrorMessageAr    String?
+  metadata              Json?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+
+  user                User?                       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  registrationSession PendingRegistrationSession? @relation(fields: [registrationSessionId], references: [id], onDelete: Cascade)
+  events              OtpProviderEventLog[]
+
+  @@index([phoneE164, purpose, createdAt])
+  @@index([userId, purpose, status])
+  @@index([ipAddress, createdAt])
+  @@index([status, createdAt])
+}
+
+model OtpProviderEventLog {
+  id                String                  @id @default(cuid())
+  provider          OtpProviderType         @default(ARABYBOT_WHATSAPP)
+  action            OtpProviderEventAction
+  purpose           OtpVerificationPurpose?
+  challengeId       String?
+  providerRequestId String?
+  actorUserId       String?
+  maskedPhone       String?
+  success           Boolean
+  httpStatus        Int?
+  errorCode         String?
+  errorMessageAr    String?
+  errorMessageEn    String?
+  latencyMs         Int?
+  billableUnits     Int                     @default(0)
+  responseSnapshot  Json?
+  createdAt         DateTime                @default(now())
+
+  challenge OtpVerificationChallenge? @relation(fields: [challengeId], references: [id], onDelete: SetNull)
+
+  @@index([provider, createdAt])
+  @@index([action, createdAt])
+  @@index([success, createdAt])
+}
+
 

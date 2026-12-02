@@ -11,14 +11,19 @@ import {
   KeyRound,
   Lock,
   Mail,
+  MessageCircle,
   Phone,
   ShieldCheck,
 } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { ApiError, apiFetch } from '@/lib/api';
 import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { BoslaCompassSvg } from '@/components/svg/BoslaCompassSvg';
 import { StatusCheckSvg } from '@/components/svg/StatusCheckSvg';
+import {
+  WhatsAppOtpStepCard,
+  type WhatsAppOtpChallengeView,
+} from '@/components/auth/WhatsAppOtpStepCard';
 import {
   AlertBanner,
   Button,
@@ -43,7 +48,16 @@ export default function RecoveryPage() {
     methods: { passkey: boolean; recoveryCode: boolean; supportAssisted: boolean };
   } | null>(null);
 
-  const [activeMethod, setActiveMethod] = useState<'passkey' | 'code' | 'support'>('passkey');
+  const [activeMethod, setActiveMethod] = useState<'passkey' | 'code' | 'whatsapp' | 'support'>('passkey');
+  const [whatsappRecoveryEnabled, setWhatsappRecoveryEnabled] = useState(false);
+  const [whatsappCountryCode, setWhatsappCountryCode] = useState('+20');
+  const [waChallenge, setWaChallenge] = useState<WhatsAppOtpChallengeView | null>(null);
+  const [waOtpError, setWaOtpError] = useState<string | null>(null);
+  const [waAttemptsRemaining, setWaAttemptsRemaining] = useState<number | null>(null);
+  const [waCooldownUntilMs, setWaCooldownUntilMs] = useState<number | null>(null);
+  const [waSending, setWaSending] = useState(false);
+  const [waVerifying, setWaVerifying] = useState(false);
+  const [waResending, setWaResending] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState('');
   const [resetToken, setResetToken] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
@@ -64,6 +78,17 @@ export default function RecoveryPage() {
     if (token && token.trim()) {
       setEmailToken(token.trim());
     }
+    apiFetch<any>('/auth/providers')
+      .then((res) => {
+        if (!res) return;
+        setWhatsappRecoveryEnabled(
+          Boolean(res.whatsappOtp?.enabled && res.whatsappOtp?.enablePasswordRecovery),
+        );
+        if (res.whatsappOtp?.defaultCountryCode) {
+          setWhatsappCountryCode(res.whatsappOtp.defaultCountryCode);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const handleRequestEmailRecovery = async (e: React.FormEvent) => {
@@ -110,7 +135,10 @@ export default function RecoveryPage() {
         body: JSON.stringify({ countryCode: '+20', phoneNumber: phoneNumber.trim() }),
       });
       setIdentified(res);
+      setWaChallenge(null);
+      setWaOtpError(null);
       if (res.methods.passkey) setActiveMethod('passkey');
+      else if (whatsappRecoveryEnabled) setActiveMethod('whatsapp');
       else if (res.methods.recoveryCode) setActiveMethod('code');
       else setActiveMethod('support');
     } catch (err: any) {
@@ -158,6 +186,97 @@ export default function RecoveryPage() {
       );
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleRequestWhatsappRecoveryOtp = async () => {
+    setError(null);
+    setWaOtpError(null);
+    setWaSending(true);
+    try {
+      const res = await apiFetch<WhatsAppOtpChallengeView>('/auth/recovery/whatsapp/request', {
+        method: 'POST',
+        skipCsrf: true,
+        body: JSON.stringify({
+          countryCode: whatsappCountryCode || '+20',
+          phoneNumber: phoneNumber.trim(),
+        }),
+      });
+      setWaChallenge(res);
+      setWaAttemptsRemaining(null);
+      setWaCooldownUntilMs(null);
+    } catch (err: any) {
+      setWaOtpError(
+        err?.message ||
+          formatApiError(err?.code, err?.message) ||
+          (isEn ? 'Could not send WhatsApp verification code' : 'تعذر إرسال رمز التحقق عبر واتساب'),
+      );
+      if (err instanceof ApiError && typeof err.retryAfterSeconds === 'number') {
+        setWaCooldownUntilMs(Date.now() + err.retryAfterSeconds * 1000);
+      }
+    } finally {
+      setWaSending(false);
+    }
+  };
+
+  const handleVerifyWhatsappRecoveryOtp = async (code: string) => {
+    if (!waChallenge) return;
+    setWaVerifying(true);
+    setWaOtpError(null);
+    try {
+      const res = await apiFetch<{ verified: boolean; resetToken: string }>(
+        '/auth/recovery/whatsapp/verify',
+        {
+          method: 'POST',
+          skipCsrf: true,
+          body: JSON.stringify({
+            challengeToken: waChallenge.challengeToken,
+            code,
+          }),
+        },
+      );
+      setResetToken(res.resetToken);
+      setWaChallenge(null);
+    } catch (err: any) {
+      setWaOtpError(
+        err?.message ||
+          formatApiError(err?.code, err?.message) ||
+          (isEn ? 'Invalid verification code' : 'رمز التحقق غير صحيح'),
+      );
+      if (err instanceof ApiError && typeof err.attemptsRemaining === 'number') {
+        setWaAttemptsRemaining(err.attemptsRemaining);
+      }
+    } finally {
+      setWaVerifying(false);
+    }
+  };
+
+  const handleResendWhatsappRecoveryOtp = async () => {
+    if (!waChallenge) return;
+    setWaResending(true);
+    setWaOtpError(null);
+    try {
+      const next = await apiFetch<WhatsAppOtpChallengeView>('/auth/recovery/whatsapp/resend', {
+        method: 'POST',
+        skipCsrf: true,
+        body: JSON.stringify({
+          challengeToken: waChallenge.challengeToken,
+        }),
+      });
+      setWaChallenge(next);
+      setWaCooldownUntilMs(null);
+      setWaAttemptsRemaining(null);
+    } catch (err: any) {
+      setWaOtpError(
+        err?.message ||
+          formatApiError(err?.code, err?.message) ||
+          (isEn ? 'Could not resend verification code' : 'تعذر إعادة إرسال الرمز'),
+      );
+      if (err instanceof ApiError && typeof err.retryAfterSeconds === 'number') {
+        setWaCooldownUntilMs(Date.now() + err.retryAfterSeconds * 1000);
+      }
+    } finally {
+      setWaResending(false);
     }
   };
 
@@ -502,14 +621,18 @@ export default function RecoveryPage() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setIdentified(null)}
+                    onClick={() => {
+                      setIdentified(null);
+                      setWaChallenge(null);
+                      setWaOtpError(null);
+                    }}
                     className="font-bold text-[#8CA2FF] hover:underline cursor-pointer"
                   >
                     {isEn ? 'Change Number' : 'تغيير الرقم'}
                   </button>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className={`grid gap-2 ${whatsappRecoveryEnabled ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
                   <button
                     type="button"
                     onClick={() => setActiveMethod('passkey')}
@@ -522,6 +645,20 @@ export default function RecoveryPage() {
                     <Fingerprint className={`mx-auto h-4 w-4 mb-1 ${activeMethod === 'passkey' ? 'text-white' : 'text-[#C084FC]'}`} />
                     {isEn ? 'Device Passkey' : 'بصمة الجهاز'}
                   </button>
+                  {whatsappRecoveryEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveMethod('whatsapp')}
+                      className={`min-h-[44px] rounded-xl border p-2.5 text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
+                        activeMethod === 'whatsapp'
+                          ? 'border-[#C084FC]/60 bg-[#6B21A8] text-white'
+                          : 'border-[#8CA2FF]/18 bg-[#0B1440] text-[#EEF0FF] hover:border-[#C084FC]/50'
+                      }`}
+                    >
+                      <MessageCircle className={`mx-auto h-4 w-4 mb-1 ${activeMethod === 'whatsapp' ? 'text-white' : 'text-[#21B8D6]'}`} />
+                      {isEn ? 'WhatsApp OTP' : 'واتساب (OTP)'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setActiveMethod('code')}
@@ -576,6 +713,64 @@ export default function RecoveryPage() {
                             ? 'Verify With Your Device Now'
                             : 'التحقق عبر جهازك الآن'}
                     </Button>
+                  </div>
+                )}
+
+                {activeMethod === 'whatsapp' && whatsappRecoveryEnabled && (
+                  <div className="space-y-4 pt-2">
+                    {!waChallenge ? (
+                      <>
+                        <p className="text-xs sm:text-sm text-[#A9B1E0] leading-relaxed">
+                          {isEn
+                            ? 'Available exclusively for verified phone numbers. We will send a single-use verification code to your WhatsApp to let you reset your password.'
+                            : 'متاح للحسابات ذات رقم الهاتف الموثّق. سنرسل رمز تحقق لمرة واحدة عبر واتساب لتعيين كلمة مرور جديدة.'}
+                        </p>
+                        {waOtpError && <AlertBanner tone="danger">{waOtpError}</AlertBanner>}
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="lg"
+                          className="w-full"
+                          disabled={waSending}
+                          onClick={() => void handleRequestWhatsappRecoveryOtp()}
+                        >
+                          <MessageCircle className="h-4 w-4" />
+                          {waSending
+                            ? isEn
+                              ? 'Sending code...'
+                              : 'جاري إرسال الرمز...'
+                            : isEn
+                              ? 'Send WhatsApp Recovery Code'
+                              : 'إرسال رمز الاستعادة عبر واتساب'}
+                        </Button>
+                      </>
+                    ) : (
+                      <WhatsAppOtpStepCard
+                        surface="auth"
+                        challenge={waChallenge}
+                        title={isEn ? 'Verify your phone number' : 'تحقق من رقم هاتفك'}
+                        subtitle={
+                          isEn
+                            ? 'Enter the verification code sent via WhatsApp to reset your password.'
+                            : 'أرسلنا رمز التحقق إلى رقم هاتفك عبر واتساب. أدخل الرمز لاستكمال استعادة كلمة المرور.'
+                        }
+                        submitLabel={isEn ? 'Confirm code' : 'تأكيد الرمز'}
+                        resendLabel={isEn ? 'Resend code' : 'إعادة إرسال الرمز'}
+                        changePhoneLabel={isEn ? 'Change phone number' : 'تعديل رقم الهاتف'}
+                        onVerify={handleVerifyWhatsappRecoveryOtp}
+                        onResend={handleResendWhatsappRecoveryOtp}
+                        onChangePhone={() => {
+                          setWaChallenge(null);
+                          setWaOtpError(null);
+                          setIdentified(null);
+                        }}
+                        error={waOtpError}
+                        attemptsRemaining={waAttemptsRemaining}
+                        cooldownUntilMs={waCooldownUntilMs}
+                        verifying={waVerifying}
+                        resending={waResending}
+                      />
+                    )}
                   </div>
                 )}
 

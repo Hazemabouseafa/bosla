@@ -211,7 +211,8 @@ export class AuthController {
 
   @Post('register/phone')
   @SkipCsrf()
-  @ApiOperation({ summary: 'Option B: Register student with mobile (E.164) + Argon2id password in ENROLLMENT_PENDING state (NO OTP)' })
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Option B: Register student with mobile (E.164) + Argon2id password, optionally requiring WhatsApp OTP per admin policy' })
   async registerPhone(
     @Body() body: unknown,
     @Req() req: Request,
@@ -222,12 +223,46 @@ export class AuthController {
       req.ip,
       req.headers['user-agent'],
     );
+    if ('requiresPhoneOtp' in result && result.requiresPhoneOtp) {
+      return result;
+    }
+    this.setSessionCookie(req, res, result.rawToken, result.expiresAt);
+    return {
+      requiresPhoneOtp: false,
+      user: result.user,
+      csrfToken: result.csrfSecret,
+      requiresPasskeyEnrollment: result.requiresPasskeyEnrollment,
+    };
+  }
+
+  @Post('register/phone/verify-otp')
+  @SkipCsrf()
+  @Throttle({ default: { limit: 12, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Verify WhatsApp OTP for pending registration and activate student session' })
+  async verifyRegisterPhoneOtp(
+    @Body() body: unknown,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.verifyPhoneRegistrationOtp(
+      body,
+      req.ip,
+      req.headers['user-agent'],
+    );
     this.setSessionCookie(req, res, result.rawToken, result.expiresAt);
     return {
       user: result.user,
       csrfToken: result.csrfSecret,
       requiresPasskeyEnrollment: result.requiresPasskeyEnrollment,
     };
+  }
+
+  @Post('register/phone/resend-otp')
+  @SkipCsrf()
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Resend WhatsApp OTP for pending phone registration' })
+  resendRegisterPhoneOtp(@Body() body: unknown, @Req() req: Request) {
+    return this.authService.resendPhoneRegistrationOtp(body, req.ip);
   }
 
   @Post('login/phone')
@@ -515,6 +550,143 @@ export class AuthController {
   @ApiOperation({ summary: 'Consume single-use email password reset token and reset password' })
   confirmEmailRecovery(@Body() body: unknown, @Req() req: Request) {
     return this.authService.confirmEmailPasswordRecovery(body, req.ip);
+  }
+
+  @Post('recovery/whatsapp/request')
+  @SkipCsrf()
+  @Throttle({ default: { limit: 8, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Request WhatsApp OTP password recovery challenge for verified phone numbers' })
+  requestWhatsappRecovery(@Body() body: unknown, @Req() req: Request) {
+    return this.authService.requestWhatsappPasswordRecovery(body, req.ip);
+  }
+
+  @Post('recovery/whatsapp/resend')
+  @SkipCsrf()
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Resend WhatsApp OTP password recovery challenge' })
+  resendWhatsappRecovery(@Body() body: unknown, @Req() req: Request) {
+    return this.authService.resendWhatsappPasswordRecovery(body, req.ip);
+  }
+
+  @Post('recovery/whatsapp/verify')
+  @SkipCsrf()
+  @Throttle({ default: { limit: 12, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Verify WhatsApp OTP and issue single-use password reset token' })
+  verifyWhatsappRecovery(@Body() body: unknown, @Req() req: Request) {
+    return this.authService.verifyWhatsappPasswordRecovery(body, req.ip);
+  }
+
+  @Post('login/whatsapp/request')
+  @SkipCsrf()
+  @Throttle({ default: { limit: 8, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Request passwordless WhatsApp OTP login challenge (when enabled by admin)' })
+  requestWhatsappLogin(
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
+    return this.authService.requestWhatsappLogin(
+      body,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
+
+  @Post('login/whatsapp/resend')
+  @SkipCsrf()
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Resend passwordless WhatsApp OTP login challenge' })
+  resendWhatsappLogin(@Body() body: unknown, @Req() req: Request) {
+    return this.authService.resendWhatsappLogin(body, req.ip);
+  }
+
+  @Post('login/whatsapp/verify')
+  @SkipCsrf()
+  @Throttle({ default: { limit: 12, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Verify passwordless WhatsApp OTP login challenge and start session' })
+  async verifyWhatsappLogin(
+    @Body() body: unknown,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.verifyWhatsappLogin(
+      body,
+      req.ip,
+      req.headers['user-agent'],
+    );
+    this.setSessionCookie(req, res, result.rawToken, result.expiresAt);
+    return {
+      user: result.user,
+      csrfToken: result.csrfSecret,
+      requiresPasskeyEnrollment: result.requiresPasskeyEnrollment,
+    };
+  }
+
+  @Post('phone/request-otp')
+  @UseGuards(SessionAuthGuard, CsrfGuard)
+  @AllowPendingEnrollment()
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Request WhatsApp OTP to verify current phone, add phone, or verify phone change' })
+  requestUserPhoneOtp(
+    @CurrentUser() user: AuthenticatedContextUser,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
+    return this.authService.requestUserPhoneOtp(
+      user.id,
+      user.sessionId,
+      body,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
+
+  @Post('phone/resend-otp')
+  @UseGuards(SessionAuthGuard, CsrfGuard)
+  @AllowPendingEnrollment()
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Resend WhatsApp OTP for authenticated phone verification or change' })
+  resendUserPhoneOtp(
+    @CurrentUser() user: AuthenticatedContextUser,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
+    return this.authService.resendUserPhoneOtp(
+      user.id,
+      user.sessionId,
+      body,
+      req.ip,
+    );
+  }
+
+  @Post('phone/confirm-otp')
+  @UseGuards(SessionAuthGuard, CsrfGuard)
+  @AllowPendingEnrollment()
+  @Throttle({ default: { limit: 12, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Verify WhatsApp OTP and save verified phone on authenticated account' })
+  confirmUserPhoneOtp(
+    @CurrentUser() user: AuthenticatedContextUser,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
+    return this.authService.confirmUserPhoneOtp(
+      user.id,
+      user.sessionId,
+      body,
+      req.ip,
+    );
+  }
+
+  @Post('phone/update')
+  @UseGuards(SessionAuthGuard, CsrfGuard)
+  @AllowPendingEnrollment()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Add or change phone directly when WhatsApp OTP verification policy is not required' })
+  updateUserPhoneDirect(
+    @CurrentUser() user: AuthenticatedContextUser,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
+    return this.authService.updateUserPhoneDirectly(user.id, body, req.ip);
   }
 
   @Post('recovery/support-request')

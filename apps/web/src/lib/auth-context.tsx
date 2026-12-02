@@ -33,6 +33,7 @@ export interface SessionUser {
   bioEn?: string | null;
   hasGoogleLinked?: boolean;
   emailVerifiedAt?: string | null;
+  phoneVerifiedAt?: string | null;
   passkeyCount?: number;
   unusedRecoveryCodesCount?: number;
 }

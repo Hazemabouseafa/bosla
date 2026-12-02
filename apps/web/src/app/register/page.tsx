@@ -3,10 +3,14 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { normalizePhoneToE164 } from '@bosla/shared';
-import { apiFetch } from '@/lib/api';
+import { ApiError, apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { AuthSplitLayout, AuthSplitSkeleton } from '@/components/auth/AuthSplitLayout';
 import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
+import {
+  WhatsAppOtpStepCard,
+  type WhatsAppOtpChallengeView,
+} from '@/components/auth/WhatsAppOtpStepCard';
 import { useI18n } from '@/i18n/I18nProvider';
 import {
   AlertBanner,
@@ -27,7 +31,17 @@ interface FieldErrors {
 
 function RegisterContent() {
   const { refreshSession, pushToast } = useAuth();
-  const { t, formatApiError } = useI18n();
+  const { isEn, t, formatApiError } = useI18n();
+
+  const [otpStep, setOtpStep] = useState<{
+    registrationToken: string;
+    challenge: WhatsAppOtpChallengeView;
+  } | null>(null);
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [otpAttemptsRemaining, setOtpAttemptsRemaining] = useState<number | null>(null);
+  const [otpCooldownUntilMs, setOtpCooldownUntilMs] = useState<number | null>(null);
+  const [otpVerifying, setOtpVerifying] = useState(false);
+  const [otpResending, setOtpResending] = useState(false);
 
   const envClientId = (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '').trim();
   const [providers, setProviders] = useState<{
@@ -111,7 +125,7 @@ function RegisterContent() {
 
     setBusy(true);
     try {
-      await apiFetch('/auth/register/phone', {
+      const res = await apiFetch<any>('/auth/register/phone', {
         method: 'POST',
         skipCsrf: true,
         body: JSON.stringify({
@@ -124,6 +138,21 @@ function RegisterContent() {
           acceptPrivacy: true,
         }),
       });
+      if (res?.requiresPhoneOtp && res?.registrationToken && res?.challenge) {
+        setOtpStep({
+          registrationToken: res.registrationToken,
+          challenge: res.challenge,
+        });
+        setOtpError(null);
+        setOtpAttemptsRemaining(null);
+        setOtpCooldownUntilMs(null);
+        pushToast(
+          res.messageAr ||
+            (isEn ? 'Verification code sent via WhatsApp' : 'تم إرسال رمز التحقق عبر واتساب'),
+          'info',
+        );
+        return;
+      }
       await refreshSession();
       pushToast(t('auth.registerSuccessToast'), 'success');
       window.location.assign('/security/passkey-setup');
@@ -148,16 +177,100 @@ function RegisterContent() {
     }
   };
 
+  const handleVerifyRegisterOtp = async (code: string) => {
+    if (!otpStep) return;
+    setOtpVerifying(true);
+    setOtpError(null);
+    try {
+      await apiFetch('/auth/register/phone/verify-otp', {
+        method: 'POST',
+        skipCsrf: true,
+        body: JSON.stringify({
+          registrationToken: otpStep.registrationToken,
+          challengeToken: otpStep.challenge.challengeToken,
+          code,
+        }),
+      });
+      await refreshSession();
+      pushToast(t('auth.registerSuccessToast'), 'success');
+      window.location.assign('/security/passkey-setup');
+    } catch (err: any) {
+      setOtpError(formatApiError(err?.code, err?.message) || t('auth.registerFailed'));
+      if (err instanceof ApiError && typeof err.attemptsRemaining === 'number') {
+        setOtpAttemptsRemaining(err.attemptsRemaining);
+      }
+    } finally {
+      setOtpVerifying(false);
+    }
+  };
+
+  const handleResendRegisterOtp = async () => {
+    if (!otpStep) return;
+    setOtpResending(true);
+    setOtpError(null);
+    try {
+      const nextChallenge = await apiFetch<WhatsAppOtpChallengeView>(
+        '/auth/register/phone/resend-otp',
+        {
+          method: 'POST',
+          skipCsrf: true,
+          body: JSON.stringify({
+            registrationToken: otpStep.registrationToken,
+            challengeToken: otpStep.challenge.challengeToken,
+          }),
+        },
+      );
+      setOtpStep((prev) => (prev ? { ...prev, challenge: nextChallenge } : prev));
+      setOtpCooldownUntilMs(null);
+      setOtpAttemptsRemaining(null);
+      pushToast(
+        isEn ? 'New verification code sent via WhatsApp' : 'تم إرسال رمز تحقق جديد عبر واتساب',
+        'info',
+      );
+    } catch (err: any) {
+      setOtpError(formatApiError(err?.code, err?.message) || t('auth.registerFailed'));
+      if (err instanceof ApiError && typeof err.retryAfterSeconds === 'number') {
+        setOtpCooldownUntilMs(Date.now() + err.retryAfterSeconds * 1000);
+      }
+    } finally {
+      setOtpResending(false);
+    }
+  };
+
   return (
     <AuthSplitLayout
-      title={t('auth.registerTitle')}
+      title={otpStep ? t('auth.otpTitle') : t('auth.registerTitle')}
       titleKey="auth.registerTitle"
       formTestId="register-form-panel"
       visualTestId="register-visual-panel"
     >
-      {error && <AlertBanner tone="danger">{error}</AlertBanner>}
+      {otpStep ? (
+        <WhatsAppOtpStepCard
+          surface="auth"
+          challenge={otpStep.challenge}
+          title={t('auth.otpTitle')}
+          subtitle={t('auth.otpSubtitle')}
+          submitLabel={t('auth.otpConfirmBtn')}
+          resendLabel={t('auth.otpResendBtn')}
+          changePhoneLabel={t('auth.otpChangePhoneBtn')}
+          onVerify={handleVerifyRegisterOtp}
+          onResend={handleResendRegisterOtp}
+          onChangePhone={() => {
+            setOtpStep(null);
+            setOtpError(null);
+            setOtpAttemptsRemaining(null);
+          }}
+          error={otpError}
+          attemptsRemaining={otpAttemptsRemaining}
+          cooldownUntilMs={otpCooldownUntilMs}
+          verifying={otpVerifying}
+          resending={otpResending}
+        />
+      ) : (
+        <>
+          {error && <AlertBanner tone="danger">{error}</AlertBanner>}
 
-      <form onSubmit={handleRegister} noValidate className="space-y-4">
+          <form onSubmit={handleRegister} noValidate className="space-y-4">
         <Field
           id="reg-name"
           label={t('auth.fullNameLabel')}
@@ -358,6 +471,8 @@ function RegisterContent() {
           {t('auth.signInLink')}
         </Link>
       </p>
+        </>
+      )}
     </AuthSplitLayout>
   );
 }

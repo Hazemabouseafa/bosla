@@ -22,22 +22,29 @@ import type {
 import argon2 from 'argon2';
 import { OAuth2Client } from 'google-auth-library';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { User } from '@bosla/db';
+import type { OtpVerificationPurpose, User } from '@bosla/db';
 import {
   emailRecoveryConfirmSchema,
   emailRecoveryRequestSchema,
   emailVerifyConfirmSchema,
   emailVerifyRequestSchema,
   googleAuthSchema,
+  maskPhoneE164,
   normalizePhoneToE164,
   phoneLoginSchema,
+  phoneRegisterResendOtpSchema,
   phoneRegisterSchema,
+  phoneRegisterVerifyOtpSchema,
   recoveryIdentifySchema,
   recoveryWithCodeSchema,
   resetPasswordConfirmSchema,
   supportRecoverySchema,
   updateProfileSchema,
+  userPhoneUpdateDirectSchema,
   userPreferencesUpdateSchema,
+  whatsappOtpResendSchema,
+  whatsappOtpVerifySchema,
+  whatsappPhoneChallengeRequestSchema,
 } from '@bosla/shared';
 import { AuditService } from '../../core/audit.service';
 import { hashSessionToken } from '../../core/guards';
@@ -45,6 +52,8 @@ import { PrismaService } from '../../core/prisma.service';
 import { resolveUserAccess } from '../../core/rbac-resolver';
 import { RedisService } from '../../core/redis.service';
 import { IntegrationsMailService } from '../integrations-mail/integrations-mail.service';
+import { ArabyBotSettingsService } from '../whatsapp-otp/arabybot-settings.service';
+import { WhatsAppOtpService } from '../whatsapp-otp/whatsapp-otp.service';
 
 const SESSION_TTL_DAYS = 14;
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -61,6 +70,10 @@ export class AuthService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(IntegrationsMailService)
     private readonly mailIntegrations: IntegrationsMailService,
+    @Inject(ArabyBotSettingsService)
+    private readonly whatsappSettings: ArabyBotSettingsService,
+    @Inject(WhatsAppOtpService)
+    private readonly whatsappOtp: WhatsAppOtpService,
   ) {}
 
   private getWebAuthnConfig(requestOrigin?: string) {
@@ -140,6 +153,7 @@ export class AuthService {
     user: Pick<User, 'id' | 'role' | 'status' | 'fullName' | 'email' | 'phoneE164' | 'authProvider'> & {
       preferredLocale?: string | null;
       preferredTheme?: string | null;
+      phoneVerifiedAt?: Date | null;
     };
     ipAddress?: string;
     userAgent?: string;
@@ -170,6 +184,7 @@ export class AuthService {
         fullName: params.user.fullName,
         email: params.user.email,
         phoneE164: params.user.phoneE164,
+        phoneVerifiedAt: params.user.phoneVerifiedAt ?? null,
         role: params.user.role,
         status: params.user.status,
         authProvider: params.user.authProvider,
@@ -202,6 +217,7 @@ export class AuthService {
         fullName: true,
         email: true,
         emailVerifiedAt: true,
+        phoneVerifiedAt: true,
         phoneE164: true,
         googleSub: true,
         role: true,
@@ -244,7 +260,14 @@ export class AuthService {
   // ============================================================
 
   async getAuthCapabilities() {
-    return this.mailIntegrations.getPublicAuthCapabilities();
+    const [base, whatsappOtp] = await Promise.all([
+      this.mailIntegrations.getPublicAuthCapabilities(),
+      this.whatsappSettings.getPublicCapabilities(),
+    ]);
+    return {
+      ...base,
+      whatsappOtp,
+    };
   }
 
   private getOAuthStateSecret(): string {
@@ -591,6 +614,55 @@ export class AuthService {
       timeCost: 3,
       parallelism: 1,
     });
+
+    const whatsappCaps = await this.whatsappSettings.getPublicCapabilities();
+    if (whatsappCaps.requireOnRegister) {
+      const registrationToken = randomBytes(32).toString('base64url');
+      const tokenHash = createHash('sha256').update(registrationToken).digest('hex');
+      const now = new Date();
+      const pendingSession = await this.prisma.pendingRegistrationSession.create({
+        data: {
+          tokenHash,
+          fullName: parsed.fullName,
+          phoneE164,
+          passwordHash,
+          termsAcceptedAt: now,
+          privacyAcceptedAt: now,
+          ipAddress: ip ?? null,
+          userAgent: ua ?? null,
+          expiresAt: new Date(now.getTime() + 20 * 60_000),
+        },
+      });
+
+      try {
+        const challenge = await this.whatsappOtp.issueChallenge({
+          phoneE164,
+          purpose: 'REGISTRATION',
+          registrationSessionId: pendingSession.id,
+          ipAddress: ip,
+          userAgent: ua,
+          metadata: { flow: 'register_phone' },
+        });
+
+        await this.prisma.pendingRegistrationSession.update({
+          where: { id: pendingSession.id },
+          data: { activeChallengeId: challenge.challengeId },
+        });
+
+        return {
+          requiresPhoneOtp: true as const,
+          registrationToken,
+          maskedPhone: challenge.maskedPhone,
+          challenge,
+          messageAr: 'تم إرسال رمز التحقق عبر واتساب لإتمام إنشاء حسابك.',
+        };
+      } catch (err) {
+        await this.prisma.pendingRegistrationSession
+          .delete({ where: { id: pendingSession.id } })
+          .catch(() => undefined);
+        throw err;
+      }
+    }
 
     const user = await this.prisma.user.create({
       data: {
@@ -1712,6 +1784,7 @@ export class AuthService {
         fullName: true,
         email: true,
         emailVerifiedAt: true,
+        phoneVerifiedAt: true,
         phoneE164: true,
         role: true,
         status: true,
@@ -2115,6 +2188,946 @@ export class AuthService {
     return {
       resetCompleted: true,
       messageAr: 'تم تحديث كلمة المرور بنجاح عبر البريد الموثّق وإنهاء الجلسات السابقة.',
+    };
+  }
+
+  // ============================================================
+  // WHATSAPP OTP VERIFICATION FLOWS (REGISTRATION, RECOVERY, LOGIN, PROFILE)
+  // ============================================================
+
+  private hashOpaqueToken(rawToken: string): string {
+    return createHash('sha256').update(rawToken, 'utf8').digest('hex');
+  }
+
+  private signDummyWhatsappChallenge(payload: {
+    purpose: OtpVerificationPurpose;
+    maskedPhone: string;
+    expiresAtMs: number;
+    nextResendAtMs: number;
+    resendCooldownSeconds: number;
+    codeLength: number;
+    resendCount: number;
+    maxResendAttempts: number;
+    maxVerifyAttempts: number;
+  }): string {
+    const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+    const sig = createHmac('sha256', this.getOAuthStateSecret())
+      .update(body)
+      .digest('base64url');
+    return `dummy.${body}.${sig}`;
+  }
+
+  private verifyDummyWhatsappChallenge(token: string, expectedPurpose: OtpVerificationPurpose) {
+    const parts = token.split('.');
+    if (parts.length !== 3 || parts[0] !== 'dummy' || !parts[1] || !parts[2]) {
+      throw new UnauthorizedException({
+        message: 'جلسة التحقق غير صالحة أو منتهية الصلاحية.',
+        code: 'OTP_CHALLENGE_INVALID',
+      });
+    }
+    const expectedSig = createHmac('sha256', this.getOAuthStateSecret())
+      .update(parts[1])
+      .digest('base64url');
+    const sigBuf = Buffer.from(parts[2]);
+    const expBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) {
+      throw new UnauthorizedException({
+        message: 'جلسة التحقق غير صالحة.',
+        code: 'OTP_CHALLENGE_INVALID',
+      });
+    }
+    let parsed: {
+      purpose: OtpVerificationPurpose;
+      maskedPhone: string;
+      expiresAtMs: number;
+      nextResendAtMs: number;
+      resendCooldownSeconds: number;
+      codeLength: number;
+      resendCount: number;
+      maxResendAttempts: number;
+      maxVerifyAttempts: number;
+    };
+    try {
+      parsed = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    } catch {
+      throw new UnauthorizedException({
+        message: 'جلسة التحقق غير صالحة.',
+        code: 'OTP_CHALLENGE_INVALID',
+      });
+    }
+    if (parsed.purpose !== expectedPurpose) {
+      throw new UnauthorizedException({
+        message: 'رمز التحقق غير مخصص لهذه العملية.',
+        code: 'OTP_PURPOSE_MISMATCH',
+      });
+    }
+    if (parsed.expiresAtMs <= Date.now()) {
+      throw new BadRequestException({
+        message: 'انتهت صلاحية رمز التحقق. اطلب رمزًا جديدًا.',
+        code: 'OTP_EXPIRED',
+      });
+    }
+    return parsed;
+  }
+
+  private async ensureWhatsappProviderConfiguredOrThrow() {
+    const rt = await this.whatsappSettings.resolveRuntimeConfig();
+    if (!rt.isEnabled || !rt.apiPublicKey || (rt.hmacEnabled && !rt.apiSecretKey)) {
+      throw new HttpException(
+        {
+          message: 'خدمة التحقق عبر واتساب غير متاحة أو غير مهيأة حاليًا من قبل الإدارة.',
+          code: 'WHATSAPP_OTP_UNAVAILABLE',
+        },
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+    return rt;
+  }
+
+  private createDummyChallengeResponse(
+    purpose: OtpVerificationPurpose,
+    maskedPhone: string,
+    rt: {
+      otpLength: number;
+      expirySeconds: number;
+      resendCooldownSeconds: number;
+      maxVerifyAttempts: number;
+      maxResendAttempts: number;
+    },
+  ) {
+    const nowMs = Date.now();
+    const expiresAtMs = nowMs + rt.expirySeconds * 1000;
+    const nextResendAtMs = nowMs + rt.resendCooldownSeconds * 1000;
+    const challengeToken = this.signDummyWhatsappChallenge({
+      purpose,
+      maskedPhone,
+      expiresAtMs,
+      nextResendAtMs,
+      resendCooldownSeconds: rt.resendCooldownSeconds,
+      codeLength: rt.otpLength,
+      resendCount: 0,
+      maxResendAttempts: rt.maxResendAttempts,
+      maxVerifyAttempts: rt.maxVerifyAttempts,
+    });
+    return {
+      challengeId: `dummy_${nowMs}`,
+      challengeToken,
+      maskedPhone,
+      purpose,
+      codeLength: rt.otpLength,
+      expiresAt: new Date(expiresAtMs).toISOString(),
+      expiresInSeconds: rt.expirySeconds,
+      nextResendAt: new Date(nextResendAtMs).toISOString(),
+      resendCooldownSeconds: rt.resendCooldownSeconds,
+      maxVerifyAttempts: rt.maxVerifyAttempts,
+      maxResendAttempts: rt.maxResendAttempts,
+    };
+  }
+
+  private resendDummyChallengeResponse(
+    token: string,
+    purpose: OtpVerificationPurpose,
+  ) {
+    const parsed = this.verifyDummyWhatsappChallenge(token, purpose);
+    const nowMs = Date.now();
+    if (parsed.nextResendAtMs > nowMs) {
+      const waitSeconds = Math.max(1, Math.ceil((parsed.nextResendAtMs - nowMs) / 1000));
+      throw new HttpException(
+        {
+          message: `يرجى الانتظار ${waitSeconds} ثانية قبل إعادة الإرسال.`,
+          code: 'OTP_COOLDOWN_ACTIVE',
+          retryAfterSeconds: waitSeconds,
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    if (parsed.resendCount >= parsed.maxResendAttempts) {
+      throw new HttpException(
+        {
+          message: 'تم استنفاد الحد الأقصى لمرات إعادة إرسال الرمز.',
+          code: 'OTP_MAX_RESENDS',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    const nextResendCount = parsed.resendCount + 1;
+    const nextResendAtMs = nowMs + parsed.resendCooldownSeconds * 1000;
+    const nextExpiresAtMs = Math.max(parsed.expiresAtMs, nowMs + 120_000);
+    const challengeToken = this.signDummyWhatsappChallenge({
+      ...parsed,
+      expiresAtMs: nextExpiresAtMs,
+      nextResendAtMs,
+      resendCount: nextResendCount,
+    });
+    return {
+      challengeId: `dummy_${nowMs}`,
+      challengeToken,
+      maskedPhone: parsed.maskedPhone,
+      purpose,
+      codeLength: parsed.codeLength,
+      expiresAt: new Date(nextExpiresAtMs).toISOString(),
+      expiresInSeconds: Math.max(30, Math.round((nextExpiresAtMs - nowMs) / 1000)),
+      nextResendAt: new Date(nextResendAtMs).toISOString(),
+      resendCooldownSeconds: parsed.resendCooldownSeconds,
+      maxVerifyAttempts: parsed.maxVerifyAttempts,
+      maxResendAttempts: parsed.maxResendAttempts,
+      resendsRemaining: Math.max(0, parsed.maxResendAttempts - nextResendCount),
+    };
+  }
+
+  async verifyPhoneRegistrationOtp(rawInput: unknown, ip?: string, ua?: string) {
+    const parsed = phoneRegisterVerifyOtpSchema.parse(rawInput);
+    const pendingTokenHash = this.hashOpaqueToken(parsed.registrationToken);
+
+    const pending = await this.prisma.pendingRegistrationSession.findUnique({
+      where: { tokenHash: pendingTokenHash },
+    });
+    if (!pending || pending.completedAt || pending.expiresAt <= new Date()) {
+      throw new UnauthorizedException({
+        message: 'انتهت صلاحية جلسة التسجيل أو تم إتمامها مسبقًا. أعد إدخال بياناتك.',
+        code: 'REGISTRATION_SESSION_INVALID',
+      });
+    }
+
+    const verifiedChallenge = await this.whatsappOtp.verifyChallenge({
+      challengeToken: parsed.challengeToken,
+      code: parsed.code,
+      expectedPurpose: 'REGISTRATION',
+      expectedRegistrationSessionId: pending.id,
+      ipAddress: ip,
+      consumeImmediately: false,
+    });
+
+    const now = new Date();
+    const user = await this.prisma.$transaction(async (tx) => {
+      const existingUser = await tx.user.findUnique({
+        where: { phoneE164: pending.phoneE164 },
+        select: { id: true },
+      });
+      if (existingUser) {
+        throw new ConflictException('رقم الموبايل مسجل بالفعل في أكاديمية بوصلة');
+      }
+
+      const claimedPending = await tx.pendingRegistrationSession.updateMany({
+        where: {
+          id: pending.id,
+          completedAt: null,
+          expiresAt: { gt: now },
+        },
+        data: { completedAt: now },
+      });
+      if (claimedPending.count !== 1) {
+        throw new UnauthorizedException({
+          message: 'تم إتمام جلسة التسجيل مسبقًا أو انتهت صلاحيتها.',
+          code: 'REGISTRATION_SESSION_ALREADY_CONSUMED',
+        });
+      }
+
+      const createdUser = await tx.user.create({
+        data: {
+          fullName: pending.fullName,
+          phoneE164: pending.phoneE164,
+          phoneVerifiedAt: verifiedChallenge.verifiedAt ?? now,
+          passwordHash: pending.passwordHash,
+          role: 'STUDENT',
+          status: 'ENROLLMENT_PENDING',
+          authProvider: 'PHONE_PASSWORD',
+          termsAcceptedAt: pending.termsAcceptedAt,
+          privacyAcceptedAt: pending.privacyAcceptedAt,
+        },
+      });
+
+      await tx.pendingRegistrationSession.update({
+        where: { id: pending.id },
+        data: { createdUserId: createdUser.id },
+      });
+
+      const consumedChallenge = await tx.otpVerificationChallenge.updateMany({
+        where: {
+          id: verifiedChallenge.id,
+          status: 'VERIFIED',
+          consumedAt: null,
+        },
+        data: {
+          status: 'CONSUMED',
+          consumedAt: now,
+          userId: createdUser.id,
+        },
+      });
+      if (consumedChallenge.count !== 1) {
+        throw new UnauthorizedException({
+          message: 'تم استخدام رمز التحقق مسبقًا.',
+          code: 'OTP_REPLAY_DETECTED',
+        });
+      }
+
+      return createdUser;
+    });
+
+    await this.audit.log({
+      actorId: user.id,
+      actorRole: user.role,
+      action: 'REGISTER_PHONE_WHATSAPP_VERIFIED',
+      entityType: 'User',
+      entityId: user.id,
+      metadata: {
+        maskedPhone: maskPhoneE164(user.phoneE164),
+        challengeId: verifiedChallenge.id,
+      },
+      ipAddress: ip,
+    });
+
+    const sessionResult = await this.createSessionForUser({
+      user,
+      ipAddress: ip,
+      userAgent: ua,
+    });
+
+    return {
+      requiresPasskeyEnrollment: true,
+      ...sessionResult,
+    };
+  }
+
+  async resendPhoneRegistrationOtp(rawInput: unknown, ip?: string) {
+    const parsed = phoneRegisterResendOtpSchema.parse(rawInput);
+    const pendingTokenHash = this.hashOpaqueToken(parsed.registrationToken);
+
+    const pending = await this.prisma.pendingRegistrationSession.findUnique({
+      where: { tokenHash: pendingTokenHash },
+    });
+    if (!pending || pending.completedAt || pending.expiresAt <= new Date()) {
+      throw new UnauthorizedException({
+        message: 'انتهت صلاحية جلسة التسجيل. أعد المحاولة.',
+        code: 'REGISTRATION_SESSION_INVALID',
+      });
+    }
+
+    const existingUser = await this.prisma.user.findUnique({
+      where: { phoneE164: pending.phoneE164 },
+      select: { id: true },
+    });
+    if (existingUser) {
+      throw new ConflictException('رقم الموبايل مسجل بالفعل في أكاديمية بوصلة');
+    }
+
+    const resent = await this.whatsappOtp.resendChallenge({
+      challengeToken: parsed.challengeToken,
+      expectedPurpose: 'REGISTRATION',
+      expectedRegistrationSessionId: pending.id,
+      ipAddress: ip,
+    });
+
+    if (resent.challengeId !== pending.activeChallengeId) {
+      await this.prisma.pendingRegistrationSession.update({
+        where: { id: pending.id },
+        data: { activeChallengeId: resent.challengeId },
+      });
+    }
+
+    return resent;
+  }
+
+  async requestWhatsappPasswordRecovery(rawInput: unknown, ip?: string) {
+    const caps = await this.whatsappSettings.getPublicCapabilities();
+    if (!caps.enablePasswordRecovery) {
+      throw new ForbiddenException('استعادة كلمة المرور عبر واتساب غير مفعلة حاليًا من قبل الإدارة.');
+    }
+
+    const rt = await this.ensureWhatsappProviderConfiguredOrThrow();
+    const parsed = whatsappPhoneChallengeRequestSchema.parse(rawInput);
+    const phoneE164 = normalizePhoneToE164(parsed.phoneNumber, parsed.countryCode);
+    if (!phoneE164) {
+      throw new BadRequestException('أدخل رقم موبايل صحيحاً');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { phoneE164 },
+      select: {
+        id: true,
+        phoneE164: true,
+        phoneVerifiedAt: true,
+        status: true,
+        preferredLocale: true,
+      },
+    });
+
+    // Strict security & anti-enumeration: ONLY verified phones on non-suspended accounts trigger real OTP
+    if (
+      !user ||
+      !user.phoneVerifiedAt ||
+      user.status === 'SUSPENDED' ||
+      user.status === 'LOCKED'
+    ) {
+      return this.createDummyChallengeResponse(
+        'PASSWORD_RECOVERY',
+        maskPhoneE164(phoneE164),
+        rt,
+      );
+    }
+
+    return this.whatsappOtp.issueChallenge({
+      phoneE164,
+      purpose: 'PASSWORD_RECOVERY',
+      userId: user.id,
+      lang: parsed.lang || (user.preferredLocale === 'en' ? 'en' : 'ar'),
+      ipAddress: ip,
+      metadata: { flow: 'password_recovery' },
+    });
+  }
+
+  async resendWhatsappPasswordRecovery(rawInput: unknown, ip?: string) {
+    const caps = await this.whatsappSettings.getPublicCapabilities();
+    if (!caps.enablePasswordRecovery) {
+      throw new ForbiddenException('استعادة كلمة المرور عبر واتساب غير مفعلة حاليًا من قبل الإدارة.');
+    }
+    await this.ensureWhatsappProviderConfiguredOrThrow();
+    const parsed = whatsappOtpResendSchema.parse(rawInput);
+
+    if (parsed.challengeToken.startsWith('dummy.')) {
+      return this.resendDummyChallengeResponse(parsed.challengeToken, 'PASSWORD_RECOVERY');
+    }
+
+    return this.whatsappOtp.resendChallenge({
+      challengeToken: parsed.challengeToken,
+      expectedPurpose: 'PASSWORD_RECOVERY',
+      ipAddress: ip,
+    });
+  }
+
+  async verifyWhatsappPasswordRecovery(rawInput: unknown, ip?: string) {
+    const caps = await this.whatsappSettings.getPublicCapabilities();
+    if (!caps.enablePasswordRecovery) {
+      throw new ForbiddenException('استعادة كلمة المرور عبر واتساب غير مفعلة حاليًا من قبل الإدارة.');
+    }
+    await this.ensureWhatsappProviderConfiguredOrThrow();
+    const parsed = whatsappOtpVerifySchema.parse(rawInput);
+
+    if (parsed.challengeToken.startsWith('dummy.')) {
+      this.verifyDummyWhatsappChallenge(parsed.challengeToken, 'PASSWORD_RECOVERY');
+      throw new UnauthorizedException({
+        message: 'رمز التحقق غير صحيح أو الرقم غير موثّق للاستعادة.',
+        code: 'OTP_INVALID_CODE',
+      });
+    }
+
+    const verifiedChallenge = await this.whatsappOtp.verifyChallenge({
+      challengeToken: parsed.challengeToken,
+      code: parsed.code,
+      expectedPurpose: 'PASSWORD_RECOVERY',
+      ipAddress: ip,
+      consumeImmediately: false,
+    });
+
+    if (!verifiedChallenge.userId) {
+      throw new UnauthorizedException('تعذر مطابقة الحساب لطلب الاستعادة');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: verifiedChallenge.userId },
+      select: {
+        id: true,
+        fullName: true,
+        phoneE164: true,
+        phoneVerifiedAt: true,
+        status: true,
+      },
+    });
+    if (
+      !user ||
+      !user.phoneVerifiedAt ||
+      user.phoneE164 !== verifiedChallenge.phoneE164 ||
+      user.status === 'SUSPENDED' ||
+      user.status === 'LOCKED'
+    ) {
+      throw new ForbiddenException('هذا الحساب غير مؤهل للاستعادة عبر واتساب');
+    }
+
+    const rawResetToken = randomBytes(32).toString('base64url');
+    const tokenHash = this.hashOpaqueToken(rawResetToken);
+    const now = new Date();
+    const resetExpiresAt = new Date(now.getTime() + 15 * 60_000);
+
+    await this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.otpVerificationChallenge.updateMany({
+        where: {
+          id: verifiedChallenge.id,
+          status: 'VERIFIED',
+          consumedAt: null,
+        },
+        data: {
+          status: 'CONSUMED',
+          consumedAt: now,
+        },
+      });
+      if (consumed.count !== 1) {
+        throw new UnauthorizedException({
+          message: 'تم استخدام رمز التحقق مسبقًا.',
+          code: 'OTP_REPLAY_DETECTED',
+        });
+      }
+
+      await tx.passwordResetToken.create({
+        data: {
+          userId: user.id,
+          tokenHash,
+          method: 'WHATSAPP_OTP',
+          expiresAt: resetExpiresAt,
+        },
+      });
+    });
+
+    await this.audit.log({
+      actorId: user.id,
+      action: 'RECOVERY_WHATSAPP_VERIFIED',
+      entityType: 'User',
+      entityId: user.id,
+      metadata: {
+        maskedPhone: maskPhoneE164(user.phoneE164),
+        challengeId: verifiedChallenge.id,
+      },
+      ipAddress: ip,
+    });
+
+    return {
+      verified: true,
+      resetToken: rawResetToken,
+      fullName: user.fullName,
+      expiresAt: resetExpiresAt.toISOString(),
+      messageAr: 'تم التحقق من رقم هاتفك عبر واتساب. يمكنك الآن تعيين كلمة مرور جديدة.',
+    };
+  }
+
+  async requestWhatsappLogin(rawInput: unknown, ip?: string, ua?: string) {
+    const caps = await this.whatsappSettings.getPublicCapabilities();
+    if (!caps.enablePasswordlessLogin) {
+      throw new ForbiddenException('تسجيل الدخول برمز واتساب غير مفعل حاليًا من قبل الإدارة.');
+    }
+
+    const rt = await this.ensureWhatsappProviderConfiguredOrThrow();
+    const parsed = whatsappPhoneChallengeRequestSchema.parse(rawInput);
+    const phoneE164 = normalizePhoneToE164(parsed.phoneNumber, parsed.countryCode);
+    if (!phoneE164) {
+      throw new BadRequestException('أدخل رقم موبايل صحيحاً');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { phoneE164 },
+      select: {
+        id: true,
+        phoneVerifiedAt: true,
+        status: true,
+        lockedUntil: true,
+        preferredLocale: true,
+      },
+    });
+
+    if (
+      !user ||
+      !user.phoneVerifiedAt ||
+      user.status === 'SUSPENDED' ||
+      user.status === 'LOCKED' ||
+      (user.lockedUntil && user.lockedUntil > new Date())
+    ) {
+      return this.createDummyChallengeResponse('PASSWORDLESS_LOGIN', maskPhoneE164(phoneE164), rt);
+    }
+
+    return this.whatsappOtp.issueChallenge({
+      phoneE164,
+      purpose: 'PASSWORDLESS_LOGIN',
+      userId: user.id,
+      lang: parsed.lang || (user.preferredLocale === 'en' ? 'en' : 'ar'),
+      ipAddress: ip,
+      userAgent: ua,
+      metadata: { flow: 'passwordless_login' },
+    });
+  }
+
+  async resendWhatsappLogin(rawInput: unknown, ip?: string) {
+    const caps = await this.whatsappSettings.getPublicCapabilities();
+    if (!caps.enablePasswordlessLogin) {
+      throw new ForbiddenException('تسجيل الدخول برمز واتساب غير مفعل حاليًا من قبل الإدارة.');
+    }
+    await this.ensureWhatsappProviderConfiguredOrThrow();
+    const parsed = whatsappOtpResendSchema.parse(rawInput);
+
+    if (parsed.challengeToken.startsWith('dummy.')) {
+      return this.resendDummyChallengeResponse(parsed.challengeToken, 'PASSWORDLESS_LOGIN');
+    }
+
+    return this.whatsappOtp.resendChallenge({
+      challengeToken: parsed.challengeToken,
+      expectedPurpose: 'PASSWORDLESS_LOGIN',
+      ipAddress: ip,
+    });
+  }
+
+  async verifyWhatsappLogin(rawInput: unknown, ip?: string, ua?: string) {
+    const caps = await this.whatsappSettings.getPublicCapabilities();
+    if (!caps.enablePasswordlessLogin) {
+      throw new ForbiddenException('تسجيل الدخول برمز واتساب غير مفعل حاليًا من قبل الإدارة.');
+    }
+    await this.ensureWhatsappProviderConfiguredOrThrow();
+    const parsed = whatsappOtpVerifySchema.parse(rawInput);
+
+    if (parsed.challengeToken.startsWith('dummy.')) {
+      this.verifyDummyWhatsappChallenge(parsed.challengeToken, 'PASSWORDLESS_LOGIN');
+      throw new UnauthorizedException({
+        message: 'رمز التحقق غير صحيح أو الرقم غير موثّق للدخول عبر واتساب.',
+        code: 'OTP_INVALID_CODE',
+      });
+    }
+
+    const verifiedChallenge = await this.whatsappOtp.verifyChallenge({
+      challengeToken: parsed.challengeToken,
+      code: parsed.code,
+      expectedPurpose: 'PASSWORDLESS_LOGIN',
+      ipAddress: ip,
+      consumeImmediately: false,
+    });
+
+    if (!verifiedChallenge.userId) {
+      throw new UnauthorizedException('بيانات التحقق غير مرتبطة بحساب صالح');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: verifiedChallenge.userId },
+    });
+    if (
+      !user ||
+      !user.phoneVerifiedAt ||
+      user.phoneE164 !== verifiedChallenge.phoneE164 ||
+      user.status === 'SUSPENDED' ||
+      user.status === 'LOCKED'
+    ) {
+      throw new ForbiddenException('هذا الحساب غير مؤهل لتسجيل الدخول عبر واتساب');
+    }
+    if (user.lockedUntil && user.lockedUntil > new Date()) {
+      throw new HttpException(
+        'تم قفل الحساب مؤقتاً بسبب محاولات دخول فاشلة متكررة. حاول بعد 15 دقيقة.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.otpVerificationChallenge.updateMany({
+        where: {
+          id: verifiedChallenge.id,
+          status: 'VERIFIED',
+          consumedAt: null,
+        },
+        data: {
+          status: 'CONSUMED',
+          consumedAt: now,
+        },
+      });
+      if (consumed.count !== 1) {
+        throw new UnauthorizedException({
+          message: 'تم استخدام رمز التحقق مسبقًا.',
+          code: 'OTP_REPLAY_DETECTED',
+        });
+      }
+
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        },
+      });
+    });
+
+    await this.audit.log({
+      actorId: user.id,
+      actorRole: user.role,
+      action: 'LOGIN_WHATSAPP_OTP_SUCCESS',
+      entityType: 'User',
+      entityId: user.id,
+      metadata: {
+        maskedPhone: maskPhoneE164(user.phoneE164),
+        challengeId: verifiedChallenge.id,
+      },
+      ipAddress: ip,
+    });
+
+    const sessionResult = await this.createSessionForUser({
+      user,
+      ipAddress: ip,
+      userAgent: ua,
+    });
+
+    return {
+      requiresPasskeyEnrollment: user.status === 'ENROLLMENT_PENDING',
+      ...sessionResult,
+    };
+  }
+
+  async requestUserPhoneOtp(
+    userId: string,
+    sessionId: string,
+    rawInput: unknown,
+    ip?: string,
+    ua?: string,
+  ) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        phoneE164: true,
+        phoneVerifiedAt: true,
+        authProvider: true,
+        preferredLocale: true,
+      },
+    });
+    if (!user) throw new NotFoundException('المستخدم غير موجود');
+
+    const parsed = whatsappPhoneChallengeRequestSchema.parse(rawInput);
+    const phoneE164 = normalizePhoneToE164(parsed.phoneNumber, parsed.countryCode);
+    if (!phoneE164) {
+      throw new BadRequestException('أدخل رقم موبايل صحيحاً');
+    }
+
+    if (user.phoneE164 === phoneE164 && user.phoneVerifiedAt) {
+      throw new BadRequestException('رقم الهاتف هذا موثّق بالفعل في حسابك.');
+    }
+
+    const owner = await this.prisma.user.findUnique({
+      where: { phoneE164 },
+      select: { id: true },
+    });
+    if (owner && owner.id !== userId) {
+      throw new ConflictException('رقم الموبايل مسجل بالفعل في حساب آخر.');
+    }
+
+    const isChange = Boolean(user.phoneE164 && user.phoneE164 !== phoneE164);
+    const purpose: OtpVerificationPurpose = isChange
+      ? 'CHANGE_PHONE'
+      : user.authProvider === 'GOOGLE'
+        ? 'GOOGLE_PHONE_LINK'
+        : 'ADD_PHONE';
+
+    return this.whatsappOtp.issueChallenge({
+      phoneE164,
+      purpose,
+      userId,
+      sessionId,
+      lang: parsed.lang || (user.preferredLocale === 'en' ? 'en' : 'ar'),
+      ipAddress: ip,
+      userAgent: ua,
+      metadata: {
+        flow: isChange
+          ? 'phone_change'
+          : user.authProvider === 'GOOGLE'
+            ? 'google_phone_link'
+            : 'phone_add',
+      },
+    });
+  }
+
+  async resendUserPhoneOtp(
+    userId: string,
+    sessionId: string,
+    rawInput: unknown,
+    ip?: string,
+  ) {
+    const parsed = whatsappOtpResendSchema.parse(rawInput);
+    const challengeTokenHash = this.hashOpaqueToken(parsed.challengeToken);
+    const challenge = await this.prisma.otpVerificationChallenge.findUnique({
+      where: { challengeTokenHash },
+      select: { purpose: true },
+    });
+    if (
+      !challenge ||
+      (challenge.purpose !== 'ADD_PHONE' &&
+        challenge.purpose !== 'CHANGE_PHONE' &&
+        challenge.purpose !== 'GOOGLE_PHONE_LINK')
+    ) {
+      throw new UnauthorizedException({
+        message: 'جلسة التحقق غير صالحة لتحديث رقم الهاتف.',
+        code: 'OTP_CHALLENGE_INVALID',
+      });
+    }
+
+    return this.whatsappOtp.resendChallenge({
+      challengeToken: parsed.challengeToken,
+      expectedPurpose: challenge.purpose,
+      expectedUserId: userId,
+      expectedSessionId: sessionId,
+      ipAddress: ip,
+    });
+  }
+
+  async confirmUserPhoneOtp(
+    userId: string,
+    sessionId: string,
+    rawInput: unknown,
+    ip?: string,
+  ) {
+    const parsed = whatsappOtpVerifySchema.parse(rawInput);
+    const challengeTokenHash = this.hashOpaqueToken(parsed.challengeToken);
+    const preview = await this.prisma.otpVerificationChallenge.findUnique({
+      where: { challengeTokenHash },
+      select: { purpose: true },
+    });
+    if (
+      !preview ||
+      (preview.purpose !== 'ADD_PHONE' &&
+        preview.purpose !== 'CHANGE_PHONE' &&
+        preview.purpose !== 'GOOGLE_PHONE_LINK')
+    ) {
+      throw new UnauthorizedException({
+        message: 'جلسة التحقق غير صالحة أو منتهية الصلاحية.',
+        code: 'OTP_CHALLENGE_INVALID',
+      });
+    }
+
+    const verifiedChallenge = await this.whatsappOtp.verifyChallenge({
+      challengeToken: parsed.challengeToken,
+      code: parsed.code,
+      expectedPurpose: preview.purpose,
+      expectedUserId: userId,
+      expectedSessionId: sessionId,
+      ipAddress: ip,
+      consumeImmediately: false,
+    });
+
+    const now = new Date();
+    const updatedUser = await this.prisma.$transaction(async (tx) => {
+      const conflict = await tx.user.findUnique({
+        where: { phoneE164: verifiedChallenge.phoneE164 },
+        select: { id: true },
+      });
+      if (conflict && conflict.id !== userId) {
+        throw new ConflictException('رقم الموبايل مستخدم بالفعل في حساب آخر.');
+      }
+
+      const consumed = await tx.otpVerificationChallenge.updateMany({
+        where: {
+          id: verifiedChallenge.id,
+          status: 'VERIFIED',
+          consumedAt: null,
+        },
+        data: {
+          status: 'CONSUMED',
+          consumedAt: now,
+        },
+      });
+      if (consumed.count !== 1) {
+        throw new UnauthorizedException({
+          message: 'تم استخدام رمز التحقق مسبقًا.',
+          code: 'OTP_REPLAY_DETECTED',
+        });
+      }
+
+      return tx.user.update({
+        where: { id: userId },
+        data: {
+          phoneE164: verifiedChallenge.phoneE164,
+          phoneVerifiedAt: verifiedChallenge.verifiedAt ?? now,
+        },
+        select: {
+          id: true,
+          phoneE164: true,
+          phoneVerifiedAt: true,
+        },
+      });
+    });
+
+    await this.audit.log({
+      actorId: userId,
+      action:
+        preview.purpose === 'CHANGE_PHONE'
+          ? 'USER_PHONE_CHANGED_VERIFIED'
+          : preview.purpose === 'GOOGLE_PHONE_LINK'
+            ? 'GOOGLE_USER_PHONE_VERIFIED'
+            : 'USER_PHONE_WHATSAPP_VERIFIED',
+      entityType: 'User',
+      entityId: userId,
+      metadata: {
+        maskedPhone: maskPhoneE164(updatedUser.phoneE164),
+        challengeId: verifiedChallenge.id,
+      },
+      ipAddress: ip,
+    });
+
+    return {
+      verified: true,
+      phoneE164: updatedUser.phoneE164,
+      phoneVerifiedAt: updatedUser.phoneVerifiedAt?.toISOString() ?? null,
+      messageAr: 'تم توثيق رقم هاتفك عبر واتساب وتحديث الحساب بنجاح.',
+    };
+  }
+
+  async updateUserPhoneDirectly(userId: string, rawInput: unknown, ip?: string) {
+    const parsed = userPhoneUpdateDirectSchema.parse(rawInput);
+    const phoneE164 = normalizePhoneToE164(parsed.phoneNumber, parsed.countryCode);
+    if (!phoneE164) {
+      throw new BadRequestException('أدخل رقم موبايل صحيحاً');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, phoneE164: true, phoneVerifiedAt: true },
+    });
+    if (!user) throw new NotFoundException('المستخدم غير موجود');
+
+    const conflict = await this.prisma.user.findUnique({
+      where: { phoneE164 },
+      select: { id: true },
+    });
+    if (conflict && conflict.id !== userId) {
+      throw new ConflictException('رقم الموبايل مسجل بالفعل في حساب آخر.');
+    }
+
+    const isAdding = !user.phoneE164;
+    const isChanging = Boolean(user.phoneE164 && user.phoneE164 !== phoneE164);
+    const caps = await this.whatsappSettings.getPublicCapabilities();
+
+    if ((isAdding && caps.verifyAddedPhone) || (isChanging && caps.verifyPhoneChange)) {
+      throw new BadRequestException({
+        message: 'تتطلب سياسة المنصة التحقق من رقم الهاتف عبر واتساب لإتمام هذا الإجراء.',
+        code: 'WHATSAPP_OTP_REQUIRED',
+      });
+    }
+
+    if (!isAdding && !isChanging) {
+      return {
+        updated: true,
+        phoneE164: user.phoneE164,
+        phoneVerifiedAt: user.phoneVerifiedAt?.toISOString() ?? null,
+      };
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        phoneE164,
+        phoneVerifiedAt: null,
+      },
+      select: {
+        id: true,
+        phoneE164: true,
+        phoneVerifiedAt: true,
+      },
+    });
+
+    await this.audit.log({
+      actorId: userId,
+      action: isChanging ? 'USER_PHONE_CHANGED_UNVERIFIED' : 'USER_PHONE_ADDED_UNVERIFIED',
+      entityType: 'User',
+      entityId: userId,
+      metadata: {
+        maskedPhone: maskPhoneE164(updated.phoneE164),
+      },
+      ipAddress: ip,
+    });
+
+    return {
+      updated: true,
+      phoneE164: updated.phoneE164,
+      phoneVerifiedAt: null,
+      messageAr: 'تم تحديث رقم الهاتف في حسابك.',
     };
   }
 }
