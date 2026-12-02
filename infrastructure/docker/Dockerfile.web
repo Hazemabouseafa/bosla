@@ -16,7 +16,7 @@ RUN --mount=type=cache,id=bosla-build-lock,sharing=locked,target=/tmp/.bosla-loc
   npm ci --no-audit --no-fund --prefer-offline --workspace=@bosla/web --workspace=@bosla/shared --workspace=@bosla/ui --include-workspace-root
 
 FROM deps AS build
-ENV NODE_OPTIONS="--max-old-space-size=1024" \
+ENV NODE_OPTIONS="--max-old-space-size=512" \
     BOSLA_DOCKER_BUILD=true \
     NEXT_TELEMETRY_DISABLED=1
 COPY tsconfig.base.json ./
@@ -35,7 +35,7 @@ ENV NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID
 RUN --mount=type=cache,id=bosla-build-lock,sharing=locked,target=/tmp/.bosla-lock \
   npm run build --workspace=@bosla/shared \
   && npm run build --workspace=@bosla/ui \
-  && npm run build --workspace=@bosla/web
+  && (cd apps/web && ../../node_modules/.bin/next build)
 
 FROM base AS runner
 ENV NODE_ENV=production \
