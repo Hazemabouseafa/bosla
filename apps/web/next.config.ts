@@ -21,12 +21,26 @@ const cspHeader = [
   "frame-ancestors 'self'",
 ].join('; ');
 
+const isDockerLowMemBuild = process.env.BOSLA_DOCKER_BUILD === 'true';
+
 const nextConfig: NextConfig = {
   output: 'standalone',
   images: {
     unoptimized: true,
   },
   transpilePackages: ['@bosla/shared', '@bosla/ui'],
+  ...(isDockerLowMemBuild
+    ? {
+        eslint: {
+          ignoreDuringBuilds: true,
+        },
+        experimental: {
+          cpus: 1,
+          memoryBasedWorkersCount: true,
+          webpackMemoryOptimizations: true,
+        },
+      }
+    : {}),
   async headers() {
     const securityHeaders = [
       { key: 'Content-Security-Policy', value: cspHeader },

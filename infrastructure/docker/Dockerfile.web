@@ -11,10 +11,13 @@ COPY package.json package-lock.json ./
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/ui/package.json ./packages/ui/
 COPY apps/web/package.json ./apps/web/
-RUN --mount=type=cache,target=/root/.npm \
-  npm ci --workspace=@bosla/web --workspace=@bosla/shared --workspace=@bosla/ui --include-workspace-root
+RUN --mount=type=cache,id=bosla-npm,sharing=locked,target=/root/.npm \
+  npm ci --no-audit --no-fund --prefer-offline --workspace=@bosla/web --workspace=@bosla/shared --workspace=@bosla/ui --include-workspace-root
 
 FROM deps AS build
+ENV NODE_OPTIONS="--max-old-space-size=1024" \
+    BOSLA_DOCKER_BUILD=true \
+    NEXT_TELEMETRY_DISABLED=1
 COPY tsconfig.base.json ./
 COPY packages/shared ./packages/shared
 COPY packages/ui ./packages/ui

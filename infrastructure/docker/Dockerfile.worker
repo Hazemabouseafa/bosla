@@ -15,10 +15,11 @@ COPY packages/shared/package.json ./packages/shared/
 COPY packages/config/package.json ./packages/config/
 COPY packages/db/package.json ./packages/db/
 COPY apps/worker/package.json ./apps/worker/
-RUN --mount=type=cache,target=/root/.npm \
-  npm ci --workspace=@bosla/worker --workspace=@bosla/shared --workspace=@bosla/config --workspace=@bosla/db --include-workspace-root
+RUN --mount=type=cache,id=bosla-npm,sharing=locked,target=/root/.npm \
+  npm ci --no-audit --no-fund --prefer-offline --workspace=@bosla/worker --workspace=@bosla/shared --workspace=@bosla/config --workspace=@bosla/db --include-workspace-root
 
 FROM deps AS build
+ENV NODE_OPTIONS="--max-old-space-size=512"
 COPY tsconfig.base.json ./
 COPY packages/shared ./packages/shared
 COPY packages/config ./packages/config
@@ -30,14 +31,9 @@ RUN npm run build --workspace=@bosla/shared \
   && npm run build --workspace=@bosla/db \
   && npm run build --workspace=@bosla/worker
 
-FROM base AS prod-deps
-COPY package.json package-lock.json ./
-COPY packages/shared/package.json ./packages/shared/
-COPY packages/config/package.json ./packages/config/
-COPY packages/db/package.json ./packages/db/
-COPY apps/worker/package.json ./apps/worker/
-RUN --mount=type=cache,target=/root/.npm \
-  npm ci --omit=dev --workspace=@bosla/worker --workspace=@bosla/shared --workspace=@bosla/config --workspace=@bosla/db --include-workspace-root
+FROM deps AS prod-deps
+RUN --mount=type=cache,id=bosla-npm,sharing=locked,target=/root/.npm \
+  npm ci --omit=dev --no-audit --no-fund --prefer-offline --workspace=@bosla/worker --workspace=@bosla/shared --workspace=@bosla/config --workspace=@bosla/db --include-workspace-root
 COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
 
 FROM base AS runner
