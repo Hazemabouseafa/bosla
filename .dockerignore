@@ -1,7 +1,10 @@
-# Git & IDE metadata
+# Git, IDE & agent metadata
 .git/
 .gitignore
 .github/
+.agent/
+.agents/
+.impeccable/
 .vscode/
 .idea/
 *.swp
@@ -36,8 +39,12 @@ build/
 coverage/
 playwright-report/
 apps/*/playwright-report/
+apps/*/playwright.config.ts
+apps/*/e2e/
+apps/*/test/
 test-results/
 apps/*/test-results/
+infrastructure/scripts/
 .embedded-postgres/
 *.log
 npm-debug.log*

@@ -11,11 +11,12 @@ COPY package.json package-lock.json ./
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/ui/package.json ./packages/ui/
 COPY apps/web/package.json ./apps/web/
-RUN --mount=type=cache,id=bosla-npm,sharing=locked,target=/root/.npm \
+RUN --mount=type=cache,id=bosla-build-lock,sharing=locked,target=/tmp/.bosla-lock \
+    --mount=type=cache,id=bosla-npm,sharing=shared,target=/root/.npm \
   npm ci --no-audit --no-fund --prefer-offline --workspace=@bosla/web --workspace=@bosla/shared --workspace=@bosla/ui --include-workspace-root
 
 FROM deps AS build
-ENV NODE_OPTIONS="--max-old-space-size=1024" \
+ENV NODE_OPTIONS="--max-old-space-size=768" \
     BOSLA_DOCKER_BUILD=true \
     NEXT_TELEMETRY_DISABLED=1
 COPY tsconfig.base.json ./
@@ -31,7 +32,8 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
 ENV NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID
 
-RUN npm run build --workspace=@bosla/shared \
+RUN --mount=type=cache,id=bosla-build-lock,sharing=locked,target=/tmp/.bosla-lock \
+  npm run build --workspace=@bosla/shared \
   && npm run build --workspace=@bosla/ui \
   && npm run build --workspace=@bosla/web
 
