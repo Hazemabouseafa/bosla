@@ -16,7 +16,7 @@ RUN --mount=type=cache,id=bosla-build-lock,sharing=locked,target=/tmp/.bosla-loc
   npm ci --no-audit --no-fund --prefer-offline --workspace=@bosla/web --workspace=@bosla/shared --workspace=@bosla/ui --include-workspace-root
 
 FROM deps AS build
-ENV NODE_OPTIONS="--max-old-space-size=768" \
+ENV NODE_OPTIONS="--max-old-space-size=1024" \
     BOSLA_DOCKER_BUILD=true \
     NEXT_TELEMETRY_DISABLED=1
 COPY tsconfig.base.json ./
