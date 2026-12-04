@@ -4,40 +4,39 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
-import { createHmac } from 'node:crypto';
 import {
+  type BilingualMuseAssistantSettings,
   type BoslaLocale,
+  DEFAULT_MUSE_ASSISTANT_SETTINGS,
+  DEFAULT_MUSE_ASSISTANT_URL,
   LIVE_EDITOR_SHARED_PAGE_KEY,
   type LiveSectionInstance,
+  type LiveSiteAssistantConfig,
   type LiveSiteLayoutConfig,
   REMOVED_LEGACY_SECTION_IDS,
   applyTextLimitsToLayout,
   buildCanonicalSectionsFromLayout,
-  encryptSecretAesGcm,
+  buildLayoutAssistantFromSettings,
   getLiveLayoutTranslationReport,
-  isMaskedSecretPlaceholder,
   liveEditorCopyLocaleSchema,
   liveEditorDraftSaveSchema,
   liveEditorPublishSchema,
-  maskSecretValue,
+  museAssistantSettingsUpdateSchema,
+  normalizeBilingualMuseAssistantSettings,
   normalizeBoslaLocale,
   normalizeLiveEditorPageKey,
-  paymobSettingsUpdateSchema,
   resolveBoslaThemeConfig,
   resolveBoslaTypographyConfig,
   sanitizeLiveEditorConfig,
   validateI18nOverrideMap,
+  validateMuseAssistantUrl,
 } from '@bosla/shared';
 import { AuditService } from '../../core/audit.service';
 import type { AuthenticatedContextUser } from '../../core/decorators';
-import {
-  LEGACY_PAYMOB_PROVIDER_KEYS,
-  PAYMOB_PROVIDER_KEY,
-  decryptPaymobSecretWithFallback,
-  getCanonicalPaymobEncryptionKey,
-} from '../../core/paymob-config.helper';
 import { PrismaService } from '../../core/prisma.service';
+import { PaymentSettingsService } from '../membership/payment-settings.service';
 
 export type { LiveSectionInstance, LiveSiteLayoutConfig };
 
@@ -46,15 +45,18 @@ export class LiveEditorAndPaymobService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Optional()
+    @Inject(PaymentSettingsService)
+    private readonly paymentSettings?: PaymentSettingsService,
   ) {}
 
-  private getEncryptionKey(): string {
-    return getCanonicalPaymobEncryptionKey();
+  private getPaymentSettingsService(): PaymentSettingsService {
+    return this.paymentSettings ?? new PaymentSettingsService(this.prisma, this.audit);
   }
 
   async buildDefaultLayoutFromCurrentCms(locale: BoslaLocale = 'ar'): Promise<LiveSiteLayoutConfig> {
     const visibilityKey = locale === 'en' ? 'section_visibility_en' : 'section_visibility';
-    const [homeCms, contactCms, plans, platformSetting, visibilityRows] = await Promise.all([
+    const [homeCms, contactCms, plans, platformSetting, visibilityRows, museSettingRow] = await Promise.all([
       this.prisma.cmsPage.findUnique({ where: { slug: 'home' } }).catch(() => null),
       this.prisma.cmsPage.findUnique({ where: { slug: 'contact' } }).catch(() => null),
       this.prisma.membershipPlan
@@ -68,7 +70,9 @@ export class LiveEditorAndPaymobService {
       this.prisma.siteSetting
         .findMany({ where: { key: { in: [visibilityKey, 'section_visibility'] } } })
         .catch(() => []),
+      this.prisma.siteSetting.findUnique({ where: { key: 'muse_assistant' } }).catch(() => null),
     ]);
+    const museSettings = normalizeBilingualMuseAssistantSettings(museSettingRow?.value);
     const platformVal = (platformSetting?.value as Record<string, any> | null) ?? {};
     const socialVal = (platformVal.socialLinks as Record<string, any> | null) ?? {};
     const exactVis = visibilityRows.find((r) => r.key === visibilityKey);
@@ -118,6 +122,7 @@ export class LiveEditorAndPaymobService {
         announcementAr: 'مرحباً بك في أكاديمية بوصلة للتأهيل التطبيقي',
         announcementEn: 'Welcome to BOSLA Academy for Applied Training',
       },
+      assistant: buildLayoutAssistantFromSettings(museSettings, locale),
       hero: {
         visible: true,
         badgeAr: 'أكاديمية بوصلة للتأهيل الميداني',
@@ -139,17 +144,17 @@ export class LiveEditorAndPaymobService {
         secondaryCtaHref: '/register',
         scrollHintAr: 'اسحب لفتح البوابة',
         scrollHintEn: 'Scroll to enter',
-        backgroundDesktopUrl: '/images/homepage/bosla-door-poster-desktop.webp',
-        backgroundMobileUrl: '/images/homepage/bosla-door-poster-mobile.webp',
-        heroImage1Url: '/images/homepage/bosla-door-poster-desktop.webp',
-        heroImage2Url: '/images/homepage/bosla-door-poster-mobile.webp',
-        heroVideoDesktopUrl: '/videos/bosla-door-hero-desktop.mp4',
-        heroVideoMobileUrl: '/videos/bosla-door-hero-mobile.mp4',
+        backgroundDesktopUrl: '/images/homepage/bosla-door-poster-desktop.webp?v=20261202',
+        backgroundMobileUrl: '/images/homepage/bosla-door-poster-mobile.webp?v=20261202',
+        heroImage1Url: '/images/homepage/bosla-door-poster-desktop.webp?v=20261202',
+        heroImage2Url: '/images/homepage/bosla-door-poster-mobile.webp?v=20261202',
+        heroVideoDesktopUrl: '/videos/bosla-door-hero-desktop.mp4?v=20261202',
+        heroVideoMobileUrl: '/videos/bosla-door-hero-mobile.mp4?v=20261202',
         posterAltAr: 'بوابة أكاديمية بوصلة للتأهيل التطبيقي',
         posterAltEn: 'BOSLA Academy practical training portal',
         fitMode: 'cover',
         focalX: 50,
-        focalY: 20,
+        focalY: 8,
       },
       courses: {
         visible: visibilityVal?.courses !== false,
@@ -342,6 +347,8 @@ export class LiveEditorAndPaymobService {
     const mergedHero = { ...base.hero, ...(cleaned.hero || {}) };
     if (
       !mergedHero.backgroundDesktopUrl ||
+      mergedHero.backgroundDesktopUrl === '/images/homepage/bosla-door-poster-desktop.webp' ||
+      mergedHero.backgroundDesktopUrl === '/images/homepage/bosla-hero-poster-desktop.webp' ||
       mergedHero.backgroundDesktopUrl === '/images/homepage/bosla-light-hero-studio.webp' ||
       mergedHero.backgroundDesktopUrl === '/images/homepage-threshold/hero-scene1-desktop.webp'
     ) {
@@ -349,6 +356,8 @@ export class LiveEditorAndPaymobService {
     }
     if (
       !mergedHero.backgroundMobileUrl ||
+      mergedHero.backgroundMobileUrl === '/images/homepage/bosla-door-poster-mobile.webp' ||
+      mergedHero.backgroundMobileUrl === '/images/homepage/bosla-hero-poster-mobile.webp' ||
       mergedHero.backgroundMobileUrl === '/images/homepage/bosla-light-hero-studio.webp' ||
       mergedHero.backgroundMobileUrl === '/images/homepage-threshold/hero-scene1-mobile.webp'
     ) {
@@ -356,19 +365,36 @@ export class LiveEditorAndPaymobService {
     }
     if (
       !mergedHero.heroImage1Url ||
+      mergedHero.heroImage1Url === '/images/homepage/bosla-door-poster-desktop.webp' ||
+      mergedHero.heroImage1Url === '/images/homepage/bosla-hero-poster-desktop.webp' ||
       mergedHero.heroImage1Url === '/images/homepage/bosla-light-hero-studio.webp' ||
       mergedHero.heroImage1Url === '/images/homepage-threshold/hero-scene1-desktop.webp'
     ) {
       mergedHero.heroImage1Url = base.hero.heroImage1Url;
     }
-    if (!mergedHero.heroImage2Url) {
+    if (
+      !mergedHero.heroImage2Url ||
+      mergedHero.heroImage2Url === '/images/homepage/bosla-door-poster-mobile.webp' ||
+      mergedHero.heroImage2Url === '/images/homepage/bosla-hero-poster-mobile.webp'
+    ) {
       mergedHero.heroImage2Url = base.hero.heroImage2Url;
     }
-    if (!mergedHero.heroVideoDesktopUrl) {
+    if (
+      !mergedHero.heroVideoDesktopUrl ||
+      mergedHero.heroVideoDesktopUrl === '/videos/bosla-door-hero-desktop.mp4' ||
+      mergedHero.heroVideoDesktopUrl === '/videos/bosla-hero-desktop.mp4'
+    ) {
       mergedHero.heroVideoDesktopUrl = base.hero.heroVideoDesktopUrl;
     }
-    if (!mergedHero.heroVideoMobileUrl) {
+    if (
+      !mergedHero.heroVideoMobileUrl ||
+      mergedHero.heroVideoMobileUrl === '/videos/bosla-door-hero-mobile.mp4' ||
+      mergedHero.heroVideoMobileUrl === '/videos/bosla-hero-mobile.mp4'
+    ) {
       mergedHero.heroVideoMobileUrl = base.hero.heroVideoMobileUrl;
+    }
+    if (mergedHero.focalY === 20) {
+      mergedHero.focalY = base.hero.focalY;
     }
     if (!mergedHero.primaryCtaLabelAr || mergedHero.primaryCtaLabelAr === 'استكشف المحتوى') {
       mergedHero.primaryCtaLabelAr = base.hero.primaryCtaLabelAr;
@@ -383,6 +409,26 @@ export class LiveEditorAndPaymobService {
       deletedSectionIds,
       sections: [],
       header: { ...base.header, ...(cleaned.header || {}) },
+      assistant: (() => {
+        const baseA = base.assistant ?? buildLayoutAssistantFromSettings(DEFAULT_MUSE_ASSISTANT_SETTINGS, 'ar');
+        const rawA =
+          cleaned.assistant && typeof cleaned.assistant === 'object' ? cleaned.assistant : {};
+        const urlCheck = validateMuseAssistantUrl(
+          typeof rawA.museUrl === 'string' ? rawA.museUrl : '',
+        );
+        return {
+          enabled: typeof rawA.enabled === 'boolean' ? rawA.enabled : baseA.enabled,
+          buttonLabelAr: String(rawA.buttonLabelAr || baseA.buttonLabelAr || 'اسأل سارة').trim(),
+          buttonLabelEn: String(rawA.buttonLabelEn || baseA.buttonLabelEn || 'Ask Sara').trim(),
+          pageTitleAr: String(rawA.pageTitleAr || baseA.pageTitleAr || 'اسأل سارة').trim(),
+          pageTitleEn: String(rawA.pageTitleEn || baseA.pageTitleEn || 'Ask Sara').trim(),
+          museUrl: urlCheck.valid && urlCheck.normalizedUrl ? urlCheck.normalizedUrl : baseA.museUrl,
+          displayMode:
+            rawA.displayMode === 'EMBED' || rawA.displayMode === 'NEW_TAB'
+              ? rawA.displayMode
+              : baseA.displayMode,
+        };
+      })(),
       hero: mergedHero,
       courses: {
         ...base.courses,
@@ -723,10 +769,11 @@ export class LiveEditorAndPaymobService {
       const def = await this.buildDefaultLayoutFromCurrentCms('en');
       if (arBaseline?.config && typeof arBaseline.config === 'object') {
         const cloned = structuredClone(arBaseline.config) as Record<string, any>;
-        // Never leak Arabic inline text overrides or shared text overrides into English
+        // Never leak Arabic inline text overrides, shared text overrides, or assistant locale settings into English
         delete cloned.textOverrides;
         delete cloned.sharedTextOverrides;
         delete cloned.pageOverrides;
+        delete cloned.assistant;
         seedConfig = this.mergeWithDefaultLayout(def, cloned);
         seedConfig.textOverrides = {};
         seedConfig.sharedTextOverrides = {};
@@ -801,6 +848,7 @@ export class LiveEditorAndPaymobService {
         return {
           config: {
             header: rawShared.header || homeCfg.header,
+            assistant: rawShared.assistant || homeCfg.assistant,
             footer: rawShared.footer || homeCfg.footer,
             typography: rawShared.typography || homeCfg.typography,
             theme: rawShared.theme || homeCfg.theme,
@@ -912,6 +960,7 @@ export class LiveEditorAndPaymobService {
     if (pageKey !== 'home' && sharedState.publishedRev?.config) {
       const sc = sharedState.publishedRev.config as Record<string, any>;
       if (sc.header) publishedConfigRaw.header = { ...publishedConfigRaw.header, ...sc.header };
+      if (sc.assistant) publishedConfigRaw.assistant = { ...publishedConfigRaw.assistant, ...sc.assistant };
       if (sc.footer) publishedConfigRaw.footer = { ...publishedConfigRaw.footer, ...sc.footer };
       if (sc.typography) publishedConfigRaw.typography = resolveBoslaTypographyConfig(sc.typography);
       if (sc.theme) publishedConfigRaw.theme = resolveBoslaThemeConfig(sc.theme);
@@ -924,6 +973,7 @@ export class LiveEditorAndPaymobService {
     if (pageKey !== 'home' && sharedState.config) {
       const sc = sharedState.config as Record<string, any>;
       if (sc.header) activeDraftConfigRaw.header = { ...activeDraftConfigRaw.header, ...sc.header };
+      if (sc.assistant) activeDraftConfigRaw.assistant = { ...activeDraftConfigRaw.assistant, ...sc.assistant };
       if (sc.footer) activeDraftConfigRaw.footer = { ...activeDraftConfigRaw.footer, ...sc.footer };
       if (sc.typography) activeDraftConfigRaw.typography = resolveBoslaTypographyConfig(sc.typography);
       if (sc.theme) activeDraftConfigRaw.theme = resolveBoslaThemeConfig(sc.theme);
@@ -1065,6 +1115,14 @@ export class LiveEditorAndPaymobService {
       });
     }
 
+    const rawIncomingAssistant = (parsed.config as any)?.assistant;
+    if (rawIncomingAssistant && typeof rawIncomingAssistant.museUrl === 'string') {
+      const urlCheck = validateMuseAssistantUrl(rawIncomingAssistant.museUrl);
+      if (!urlCheck.valid) {
+        throw new BadRequestException(urlCheck.errorAr || 'رابط المساعد على Muse غير صالح');
+      }
+    }
+
     const sanitizedConfig = this.mergeWithDefaultLayout(defaultLayout, {
       ...parsed.config,
       textOverrides: validatedOverrides.textOverrides,
@@ -1075,7 +1133,9 @@ export class LiveEditorAndPaymobService {
     const shouldSyncShared =
       parsed.sharedTextOverrides !== undefined ||
       parsed.syncSharedChrome === true ||
-      pageKey === 'home';
+      Boolean(rawIncomingAssistant) ||
+      pageKey === 'home' ||
+      pageKey === 'ask-sara';
 
     const draft = await this.prisma.$transaction(async (tx) => {
       const txDraft = currentDraft
@@ -1153,6 +1213,7 @@ export class LiveEditorAndPaymobService {
         const nextSharedCfg = {
           ...sharedBaseCfg,
           header: sanitizedConfig.header,
+          assistant: sanitizedConfig.assistant,
           footer: sanitizedConfig.footer,
           typography: sanitizedConfig.typography,
           theme: sanitizedConfig.theme,
@@ -1316,6 +1377,30 @@ export class LiveEditorAndPaymobService {
       }
 
       await this.syncSettingAndCmsInTx(tx, actor.id, pageKey, locale, finalConfig);
+      if (finalConfig.assistant) {
+        const curSetting = await tx.siteSetting.findUnique({ where: { key: 'muse_assistant' } }).catch(() => null);
+        const norm = normalizeBilingualMuseAssistantSettings(curSetting?.value);
+        const nextSide = {
+          enabled: finalConfig.assistant.enabled !== false,
+          buttonLabel:
+            (locale === 'en'
+              ? finalConfig.assistant.buttonLabelEn
+              : finalConfig.assistant.buttonLabelAr) || norm[locale].buttonLabel,
+          pageTitle:
+            (locale === 'en'
+              ? finalConfig.assistant.pageTitleEn
+              : finalConfig.assistant.pageTitleAr) || norm[locale].pageTitle,
+          museUrl: finalConfig.assistant.museUrl || norm[locale].museUrl,
+          displayMode: finalConfig.assistant.displayMode || norm[locale].displayMode,
+        };
+        const updatedSettings = { ...norm, [locale]: nextSide };
+        await tx.siteSetting.upsert({
+          where: { key: 'muse_assistant' },
+          update: { value: updatedSettings as any, updatedById: actor.id },
+          create: { key: 'muse_assistant', value: updatedSettings as any, updatedById: actor.id },
+        });
+        await this.syncAssistantIntoRevisionsTx(tx, locale, buildLayoutAssistantFromSettings(updatedSettings, locale));
+      }
       return createdPub;
     });
 
@@ -1527,6 +1612,11 @@ export class LiveEditorAndPaymobService {
       if (sharedCfg.sharedTextOverrides && typeof sharedCfg.sharedTextOverrides === 'object') {
         layout.sharedTextOverrides = sharedCfg.sharedTextOverrides;
       }
+      if (sharedCfg.assistant) {
+        layout.assistant = this.mergeWithDefaultLayout(defaultLayout, {
+          assistant: sharedCfg.assistant,
+        }).assistant;
+      }
       if (pageKey !== 'home') {
         if (sharedCfg.header) layout.header = { ...layout.header, ...sharedCfg.header };
         if (sharedCfg.footer) layout.footer = { ...layout.footer, ...sharedCfg.footer };
@@ -1544,6 +1634,11 @@ export class LiveEditorAndPaymobService {
       const hc = (homePub?.config as Record<string, any> | undefined) ?? undefined;
       if (hc) {
         if (hc.header) layout.header = { ...layout.header, ...hc.header };
+        if (hc.assistant) {
+          layout.assistant = this.mergeWithDefaultLayout(defaultLayout, {
+            assistant: hc.assistant,
+          }).assistant;
+        }
         if (hc.footer) layout.footer = { ...layout.footer, ...hc.footer };
         if (hc.typography) layout.typography = resolveBoslaTypographyConfig(hc.typography);
         if (hc.theme) layout.theme = resolveBoslaThemeConfig(hc.theme);
@@ -1710,396 +1805,125 @@ export class LiveEditorAndPaymobService {
     };
   }
 
-  // ==========================================================================
-  // SECTION 8: ENCRYPTED PAYMOB CONFIGURATION (TEST & LIVE)
-  // ==========================================================================
-
-  private decryptOrEmpty(cipherText?: string | null): string {
-    return decryptPaymobSecretWithFallback(cipherText);
-  }
-
-  private buildWebhookUrls() {
-    const publicBase = (
-      process.env.NEXT_PUBLIC_APP_URL ||
-      process.env.APP_URL ||
-      process.env.APP_BASE_URL ||
-      'https://bosla.academy'
-    ).replace(/\/$/, '');
-    return {
-      transactionWebhookUrl: `${publicBase}/api/v1/payments/paymob/webhook`,
-      commerceWebhookUrl: `${publicBase}/api/v1/commerce/webhooks/paymob`,
-      returnCallbackUrl: `${publicBase}/membership/checkout-result`,
-    };
-  }
-
-  private computePaymobReadiness(params: {
-    isEnabled: boolean;
-    mode: 'TEST' | 'LIVE';
-    testApiKeyPlain: string;
-    testIntegrationId?: string | null;
-    testIframeId?: string | null;
-    testHmacPlain: string;
-    liveApiKeyPlain: string;
-    liveIntegrationId?: string | null;
-    liveIframeId?: string | null;
-    liveHmacPlain: string;
-  }) {
-    const testMissing: string[] = [];
-    if (!params.testApiKeyPlain) testMissing.push('API Key (بيئة الاختبار Test)');
-    if (!params.testIntegrationId?.trim()) testMissing.push('Integration ID (بطاقات Test)');
-    if (!params.testIframeId?.trim()) testMissing.push('iFrame ID (بيئة الاختبار Test)');
-    if (!params.testHmacPlain) testMissing.push('HMAC Secret (بيئة الاختبار Test)');
-
-    const liveMissing: string[] = [];
-    if (!params.liveApiKeyPlain) liveMissing.push('API Key (بيئة الإنتاج Live)');
-    if (!params.liveIntegrationId?.trim()) liveMissing.push('Integration ID (بطاقات Live)');
-    if (!params.liveIframeId?.trim()) liveMissing.push('iFrame ID (بيئة الإنتاج Live)');
-    if (!params.liveHmacPlain) liveMissing.push('HMAC Secret (بيئة الإنتاج Live)');
-
-    const testReady = testMissing.length === 0;
-    const liveReady = liveMissing.length === 0;
-    const activeMissing = params.mode === 'LIVE' ? liveMissing : testMissing;
-    const activeModeReady = params.mode === 'LIVE' ? liveReady : testReady;
-
-    return {
-      testReady,
-      liveReady,
-      activeModeReady,
-      testMissing,
-      liveMissing,
-      activeMissing,
-    };
-  }
-
-  private async findPaymobConfigRow() {
-    const rows = await this.prisma.paymentGatewayConfig.findMany({
-      where: { providerKey: { in: [...LEGACY_PAYMOB_PROVIDER_KEYS] } },
+  private async syncAssistantIntoRevisionsTx(
+    tx: any,
+    locale: BoslaLocale,
+    assistantCfg: LiveSiteAssistantConfig,
+  ) {
+    const targetPages = [LIVE_EDITOR_SHARED_PAGE_KEY, 'home', 'ask-sara'];
+    const rows = await tx.siteLayoutRevision.findMany({
+      where: {
+        pageKey: { in: targetPages },
+        locale,
+        status: { in: ['PUBLISHED', 'DRAFT'] },
+      },
+      orderBy: { versionNumber: 'desc' },
     });
-    return (
-      rows.find((r) => r.providerKey === PAYMOB_PROVIDER_KEY) ??
-      rows.find((r) => r.providerKey === 'paymob') ??
-      null
-    );
+    const seen = new Set<string>();
+    for (const r of rows) {
+      const k = `${r.pageKey}:${r.status}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const prevCfg = r.config && typeof r.config === 'object' ? (r.config as Record<string, any>) : {};
+      await tx.siteLayoutRevision.update({
+        where: { id: r.id },
+        data: {
+          config: { ...prevCfg, assistant: assistantCfg } as any,
+        },
+      });
+    }
   }
 
-  async getPaymobConfigForAdmin() {
-    const row = await this.findPaymobConfigRow();
+  // ==========================================================================
+  // SECTION 7B: MUSE AI ASSISTANT SETTINGS (BILINGUAL AR/EN + LIVE SYNC)
+  // ==========================================================================
 
-    const testApiKeyPlain = this.decryptOrEmpty(row?.testApiKeyEnc) || process.env.PAYMOB_API_KEY || '';
-    const testHmacPlain =
-      this.decryptOrEmpty(row?.testHmacSecretEnc) || process.env.PAYMOB_HMAC_SECRET || '';
-    const testSecretPlain = this.decryptOrEmpty(row?.testSecretKeyEnc);
-
-    const liveApiKeyPlain = this.decryptOrEmpty(row?.liveApiKeyEnc);
-    const liveHmacPlain = this.decryptOrEmpty(row?.liveHmacSecretEnc);
-    const liveSecretPlain = this.decryptOrEmpty(row?.liveSecretKeyEnc);
-
-    const mode = (row?.mode || 'TEST') as 'TEST' | 'LIVE';
-    const isEnabled = row ? row.isEnabled : Boolean(process.env.PAYMOB_API_KEY);
-    const testIntegrationId = row?.testIntegrationId ?? process.env.PAYMOB_INTEGRATION_ID ?? '';
-    const testWalletIntegrationId = row?.testWalletIntegrationId ?? '';
-    const testIframeId = row?.testIframeId ?? process.env.PAYMOB_IFRAME_ID ?? '';
-    const testPublicKey = row?.testPublicKey ?? '';
-
-    const liveIntegrationId = row?.liveIntegrationId ?? '';
-    const liveWalletIntegrationId = row?.liveWalletIntegrationId ?? '';
-    const liveIframeId = row?.liveIframeId ?? '';
-    const livePublicKey = row?.livePublicKey ?? '';
-
-    const readiness = this.computePaymobReadiness({
-      isEnabled,
-      mode,
-      testApiKeyPlain,
-      testIntegrationId,
-      testIframeId,
-      testHmacPlain,
-      liveApiKeyPlain,
-      liveIntegrationId,
-      liveIframeId,
-      liveHmacPlain,
-    });
-
+  async getMuseAssistantSettingsForAdmin(): Promise<{
+    settings: BilingualMuseAssistantSettings;
+    defaultUrl: string;
+    embedNoticeAr: string;
+    embedNoticeEn: string;
+  }> {
+    const row = await this.prisma.siteSetting
+      .findUnique({ where: { key: 'muse_assistant' } })
+      .catch(() => null);
+    const settings = normalizeBilingualMuseAssistantSettings(row?.value);
     return {
-      providerKey: 'PAYMOB',
-      isEnabled,
-      mode,
-      currency: row?.currency || 'EGP',
-      testIntegrationId,
-      testWalletIntegrationId,
-      testIframeId,
-      testPublicKey,
-      testApiKeyMasked: maskSecretValue(testApiKeyPlain),
-      testHmacSecretMasked: maskSecretValue(testHmacPlain),
-      testSecretKeyMasked: maskSecretValue(testSecretPlain),
-      hasTestApiKey: Boolean(testApiKeyPlain),
-      hasTestHmacSecret: Boolean(testHmacPlain),
-      hasTestSecretKey: Boolean(testSecretPlain),
-      liveIntegrationId,
-      liveWalletIntegrationId,
-      liveIframeId,
-      livePublicKey,
-      liveApiKeyMasked: maskSecretValue(liveApiKeyPlain),
-      liveHmacSecretMasked: maskSecretValue(liveHmacPlain),
-      liveSecretKeyMasked: maskSecretValue(liveSecretPlain),
-      hasLiveApiKey: Boolean(liveApiKeyPlain),
-      hasLiveHmacSecret: Boolean(liveHmacPlain),
-      hasLiveSecretKey: Boolean(liveSecretPlain),
-      updatedByName: row?.updatedByName || null,
-      updatedAt: row?.updatedAt || null,
-      lastVerifiedAt: row?.lastVerifiedAt || null,
-      lastVerifyStatus: row?.lastVerifyStatus || null,
-      lastVerifyMessageAr: row?.lastVerifyMessageAr || null,
-      readiness,
-      webhooks: this.buildWebhookUrls(),
-      fieldGuides: [
-        {
-          field: 'API Key',
-          whereToGetAr:
-            'من لوحة تحكم Paymob Accept مصر ← Settings ← Account Info ← API Key.',
-        },
-        {
-          field: 'Integration ID',
-          whereToGetAr:
-            'من Developers ← Payment Integrations ← انسخ رقم Integration ID الخاص بالبطاقات البنكية (Online Card) أو المحافظ.',
-        },
-        {
-          field: 'iFrame ID',
-          whereToGetAr:
-            'من Developers ← iFrames ← انسخ رقم الإطار (iFrame ID) المخصص لصفحة إدخال البطاقة.',
-        },
-        {
-          field: 'HMAC Secret',
-          whereToGetAr:
-            'من Settings ← Account Info ← HMAC Secret (يُستخدم للتحقق التشفيري SHA-512 من إشعارات الدفع Webhook).',
-        },
-      ],
+      settings,
+      defaultUrl: DEFAULT_MUSE_ASSISTANT_URL,
+      embedNoticeAr:
+        'تنبيه التضمين: روابط المشاركة العامة على muse.ai/s/... ترسل ترويسة frame-ancestors تمنع عرضها داخل iframe على مواقع أخرى؛ لذا يُنصح بوضع «فتح في نافذة جديدة» مع رابط المشاركة الحالي حتى يتوفر رابط تضمين رسمي من Muse. كما لا يرسل بوصلة أي بيانات طالب لـ Muse، وفي حال الرغبة بقصر المحادثة على المشتركين فقط يجب تفعيل التحكم بالوصول من إعدادات Muse نفسها.',
+      embedNoticeEn:
+        'Embed policy note: Muse public share links (muse.ai/s/...) send Content-Security-Policy frame-ancestors restrictions that block cross-site iframe rendering; "Open in new tab" works immediately while internal embed requires an official embeddable Muse URL. BOSLA sends zero student/course/session data to Muse; subscriber-only access control must be configured inside Muse.',
     };
   }
 
-  async updatePaymobConfigForAdmin(
+  async updateMuseAssistantSettings(
     actor: AuthenticatedContextUser,
     rawBody: unknown,
     ip?: string,
   ) {
-    const parsed = paymobSettingsUpdateSchema.parse(rawBody);
-    const existing = await this.findPaymobConfigRow();
-    const key = this.getEncryptionKey();
-
-    const resolveEncryptedField = (
-      incomingVal: string | null | undefined,
-      existingCipher: string | null | undefined,
-    ): string | null => {
-      if (incomingVal === undefined) {
-        return existingCipher ?? null;
-      }
-      const trimmed = (incomingVal || '').trim();
-      if (!trimmed) {
-        return null;
-      }
-      if (isMaskedSecretPlaceholder(trimmed)) {
-        return existingCipher ?? null;
-      }
-      return encryptSecretAesGcm(trimmed, key);
-    };
-
-    const testApiKeyEnc = resolveEncryptedField(parsed.testApiKey, existing?.testApiKeyEnc);
-    const testHmacSecretEnc = resolveEncryptedField(
-      parsed.testHmacSecret,
-      existing?.testHmacSecretEnc,
-    );
-    const testSecretKeyEnc = resolveEncryptedField(
-      parsed.testSecretKey,
-      existing?.testSecretKeyEnc,
-    );
-
-    const liveApiKeyEnc = resolveEncryptedField(parsed.liveApiKey, existing?.liveApiKeyEnc);
-    const liveHmacSecretEnc = resolveEncryptedField(
-      parsed.liveHmacSecret,
-      existing?.liveHmacSecretEnc,
-    );
-    const liveSecretKeyEnc = resolveEncryptedField(
-      parsed.liveSecretKey,
-      existing?.liveSecretKeyEnc,
-    );
-
-    const changedFields: string[] = ['isEnabled', 'mode', 'currency'];
-    if (parsed.testApiKey && !isMaskedSecretPlaceholder(parsed.testApiKey)) {
-      changedFields.push('testApiKey');
+    const parsed = museAssistantSettingsUpdateSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException(
+        parsed.error.issues[0]?.message || 'بيانات إعدادات مساعد Muse غير صالحة',
+      );
     }
-    if (parsed.testHmacSecret && !isMaskedSecretPlaceholder(parsed.testHmacSecret)) {
-      changedFields.push('testHmacSecret');
-    }
-    if (parsed.liveApiKey && !isMaskedSecretPlaceholder(parsed.liveApiKey)) {
-      changedFields.push('liveApiKey');
-    }
-    if (parsed.liveHmacSecret && !isMaskedSecretPlaceholder(parsed.liveHmacSecret)) {
-      changedFields.push('liveHmacSecret');
-    }
+    const nextSettings = normalizeBilingualMuseAssistantSettings(parsed.data);
 
-    await this.prisma.paymentGatewayConfig.upsert({
-      where: { providerKey: PAYMOB_PROVIDER_KEY },
-      update: {
-        isEnabled: parsed.isEnabled,
-        mode: parsed.mode,
-        currency: parsed.currency || 'EGP',
-        testApiKeyEnc,
-        testIntegrationId:
-          parsed.testIntegrationId !== undefined
-            ? parsed.testIntegrationId?.trim() || null
-            : existing?.testIntegrationId,
-        testWalletIntegrationId:
-          parsed.testWalletIntegrationId !== undefined
-            ? parsed.testWalletIntegrationId?.trim() || null
-            : existing?.testWalletIntegrationId,
-        testIframeId:
-          parsed.testIframeId !== undefined
-            ? parsed.testIframeId?.trim() || null
-            : existing?.testIframeId,
-        testHmacSecretEnc,
-        testPublicKey:
-          parsed.testPublicKey !== undefined
-            ? parsed.testPublicKey?.trim() || null
-            : existing?.testPublicKey,
-        testSecretKeyEnc,
-        liveApiKeyEnc,
-        liveIntegrationId:
-          parsed.liveIntegrationId !== undefined
-            ? parsed.liveIntegrationId?.trim() || null
-            : existing?.liveIntegrationId,
-        liveWalletIntegrationId:
-          parsed.liveWalletIntegrationId !== undefined
-            ? parsed.liveWalletIntegrationId?.trim() || null
-            : existing?.liveWalletIntegrationId,
-        liveIframeId:
-          parsed.liveIframeId !== undefined
-            ? parsed.liveIframeId?.trim() || null
-            : existing?.liveIframeId,
-        liveHmacSecretEnc,
-        livePublicKey:
-          parsed.livePublicKey !== undefined
-            ? parsed.livePublicKey?.trim() || null
-            : existing?.livePublicKey,
-        liveSecretKeyEnc,
-        updatedById: actor.id,
-        updatedByName: actor.fullName,
-      },
-      create: {
-        providerKey: 'PAYMOB',
-        isEnabled: parsed.isEnabled,
-        mode: parsed.mode,
-        currency: parsed.currency || 'EGP',
-        testApiKeyEnc,
-        testIntegrationId: parsed.testIntegrationId?.trim() || null,
-        testWalletIntegrationId: parsed.testWalletIntegrationId?.trim() || null,
-        testIframeId: parsed.testIframeId?.trim() || null,
-        testHmacSecretEnc,
-        testPublicKey: parsed.testPublicKey?.trim() || null,
-        testSecretKeyEnc,
-        liveApiKeyEnc,
-        liveIntegrationId: parsed.liveIntegrationId?.trim() || null,
-        liveWalletIntegrationId: parsed.liveWalletIntegrationId?.trim() || null,
-        liveIframeId: parsed.liveIframeId?.trim() || null,
-        liveHmacSecretEnc,
-        livePublicKey: parsed.livePublicKey?.trim() || null,
-        liveSecretKeyEnc,
-        updatedById: actor.id,
-        updatedByName: actor.fullName,
-      },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.siteSetting.upsert({
+        where: { key: 'muse_assistant' },
+        update: { value: nextSettings as any, updatedById: actor.id },
+        create: { key: 'muse_assistant', value: nextSettings as any, updatedById: actor.id },
+      });
+      await this.syncAssistantIntoRevisionsTx(
+        tx,
+        'ar',
+        buildLayoutAssistantFromSettings(nextSettings, 'ar'),
+      );
+      await this.syncAssistantIntoRevisionsTx(
+        tx,
+        'en',
+        buildLayoutAssistantFromSettings(nextSettings, 'en'),
+      );
     });
 
     await this.audit.log({
       actorId: actor.id,
       actorRole: actor.role,
-      action: 'ADMIN_PAYMOB_CONFIG_UPDATED',
-      entityType: 'PaymentGatewayConfig',
-      entityId: 'PAYMOB',
+      action: 'ADMIN_MUSE_ASSISTANT_UPDATED',
+      entityType: 'SiteSetting',
+      entityId: 'muse_assistant',
       metadata: {
-        isEnabled: parsed.isEnabled,
-        mode: parsed.mode,
-        currency: parsed.currency,
-        changedFields,
+        arEnabled: nextSettings.ar.enabled,
+        arDisplayMode: nextSettings.ar.displayMode,
+        enEnabled: nextSettings.en.enabled,
+        enDisplayMode: nextSettings.en.displayMode,
       },
       ipAddress: ip,
     });
 
-    await this.prisma.paymentGatewayConfig
-      .deleteMany({ where: { providerKey: 'paymob' } })
-      .catch(() => {});
-
-    return this.getPaymobConfigForAdmin();
+    return this.getMuseAssistantSettingsForAdmin();
   }
 
-  async verifyPaymobConfigForAdmin(actor: AuthenticatedContextUser, ip?: string) {
-    const row = await this.findPaymobConfigRow();
+  // ==========================================================================
+  // SECTION 8: ENCRYPTED PAYMOB CONFIGURATION (DELEGATED TO PaymentSettingsService)
+  // ==========================================================================
 
-    const testApiKeyPlain = this.decryptOrEmpty(row?.testApiKeyEnc) || process.env.PAYMOB_API_KEY || '';
-    const testHmacPlain =
-      this.decryptOrEmpty(row?.testHmacSecretEnc) || process.env.PAYMOB_HMAC_SECRET || '';
-    const liveApiKeyPlain = this.decryptOrEmpty(row?.liveApiKeyEnc);
-    const liveHmacPlain = this.decryptOrEmpty(row?.liveHmacSecretEnc);
+  getPaymobConfigForAdmin() {
+    return this.getPaymentSettingsService().getPaymobConfigForAdmin();
+  }
 
-    const mode = (row?.mode || 'TEST') as 'TEST' | 'LIVE';
-    const isEnabled = row ? row.isEnabled : false;
-    const readiness = this.computePaymobReadiness({
-      isEnabled,
-      mode,
-      testApiKeyPlain,
-      testIntegrationId: row?.testIntegrationId ?? process.env.PAYMOB_INTEGRATION_ID,
-      testIframeId: row?.testIframeId ?? process.env.PAYMOB_IFRAME_ID,
-      testHmacPlain,
-      liveApiKeyPlain,
-      liveIntegrationId: row?.liveIntegrationId,
-      liveIframeId: row?.liveIframeId,
-      liveHmacPlain,
-    });
+  updatePaymobConfigForAdmin(
+    actor: AuthenticatedContextUser,
+    rawBody: unknown,
+    ip?: string,
+  ) {
+    return this.getPaymentSettingsService().updatePaymobConfigForAdmin(actor, rawBody, ip);
+  }
 
-    const activeHmac = mode === 'LIVE' ? liveHmacPlain : testHmacPlain;
-    let hmacSelfTestOk = false;
-    if (activeHmac) {
-      const digest = createHmac('sha512', activeHmac).update('bosla-paymob-self-test').digest('hex');
-      hmacSelfTestOk = digest.length === 128;
-    }
-
-    const readyForActiveMode = readiness.activeModeReady && hmacSelfTestOk;
-    const status = readyForActiveMode ? 'READY' : 'INCOMPLETE';
-    const messageAr = readyForActiveMode
-      ? `إعدادات Paymob لبيئة (${mode === 'LIVE' ? 'الإنتاج الفعلي Live' : 'الاختبار Test'}) مكتملة وجاهزة ومفاتيح التوقيع SHA-512 صالحة.`
-      : `توجد حقول مطلوبة غير مكتملة في بيئة (${mode === 'LIVE' ? 'Live' : 'Test'}): ${readiness.activeMissing.join('، ')}`;
-
-    if (row) {
-      await this.prisma.paymentGatewayConfig.update({
-        where: { id: row.id },
-        data: {
-          lastVerifiedAt: new Date(),
-          lastVerifyStatus: status,
-          lastVerifyMessageAr: messageAr,
-        },
-      });
-    }
-
-    await this.audit.log({
-      actorId: actor.id,
-      actorRole: actor.role,
-      action: 'ADMIN_PAYMOB_CONFIG_VERIFIED',
-      entityType: 'PaymentGatewayConfig',
-      entityId: 'PAYMOB',
-      metadata: {
-        mode,
-        readyForActiveMode,
-        missingCount: readiness.activeMissing.length,
-      },
-      ipAddress: ip,
-    });
-
-    return {
-      mode,
-      isEnabled,
-      readyForActiveMode,
-      hmacSelfTestOk,
-      status,
-      messageAr,
-      readiness,
-      webhooks: this.buildWebhookUrls(),
-    };
+  verifyPaymobConfigForAdmin(actor: AuthenticatedContextUser, ip?: string) {
+    return this.getPaymentSettingsService().verifyPaymobConfigForAdmin(actor, ip);
   }
 }

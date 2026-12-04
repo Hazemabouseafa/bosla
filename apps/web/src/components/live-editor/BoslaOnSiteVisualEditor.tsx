@@ -58,6 +58,7 @@ const SESSION_EDITOR_LOCALE_KEY = 'bosla_onsite_editor_locale';
 const SECTION_TO_TAB: Record<string, InspectorAreaKey> = {
   hero: 'hero',
   header: 'header',
+  assistant: 'header',
   courses: 'courses',
   pricing: 'pricing',
   trainers: 'trainers',
@@ -120,6 +121,7 @@ function getEditableRoutes(uiIsEn: boolean) {
     { label: uiIsEn ? 'Partner /partner-apply' : 'الشراكة /partner-apply', href: '/partner-apply?liveEdit=1', key: 'partner-apply' },
     { label: uiIsEn ? 'Contact /contact' : 'التواصل /contact', href: '/contact?liveEdit=1', key: 'contact' },
     { label: uiIsEn ? 'About /about' : 'عن بوصلة /about', href: '/about?liveEdit=1', key: 'about' },
+    { label: uiIsEn ? 'Ask Sara /ask-sara' : 'اسأل سارة /ask-sara', href: '/ask-sara?liveEdit=1', key: 'ask-sara' },
     { label: uiIsEn ? 'Careers /careers' : 'التوظيف /careers', href: '/careers?liveEdit=1', key: 'careers' },
     { label: uiIsEn ? 'Community /community' : 'المجتمع /community', href: '/community?liveEdit=1', key: 'community' },
     { label: uiIsEn ? 'Certificates Verify /certificates/verify' : 'التحقق من الشهادة /certificates/verify', href: '/certificates/verify?liveEdit=1', key: 'certificates-verify' },
@@ -500,7 +502,10 @@ export function BoslaOnSiteVisualEditor({
             config: configToSave,
             textOverrides: configToSave?.textOverrides ?? {},
             sharedTextOverrides: configToSave?.sharedTextOverrides ?? {},
-            syncSharedChrome: normalizedPageKey === 'home',
+            syncSharedChrome:
+              normalizedPageKey === 'home' ||
+              normalizedPageKey === 'ask-sara' ||
+              Boolean(configToSave?.assistant),
           }),
         });
         const nextVer =

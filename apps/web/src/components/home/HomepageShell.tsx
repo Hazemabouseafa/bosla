@@ -6,15 +6,18 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRight,
+  ExternalLink,
   LayoutDashboard,
   LogOut,
   Menu,
   Pause,
   Play,
   ShieldCheck,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
+import { useMuseAssistant } from '@/lib/useMuseAssistant';
 import { getDefaultDashboardForUser } from '@/lib/labels';
 import { useI18n } from '@/i18n/I18nProvider';
 import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
@@ -45,6 +48,7 @@ export function HomepageShell({
   const { user, requiresPasskeyEnrollment, logout } = useAuth();
   const { locale: uiLocale, t } = useI18n();
   const { editorContentLocale } = useBoslaLiveTheme();
+  const assistant = useMuseAssistant();
   const activeLocale = editorContentLocale ?? uiLocale;
   const isEn = activeLocale === 'en';
   const ArrowIcon = isEn ? ArrowRight : ArrowLeft;
@@ -271,7 +275,7 @@ export function HomepageShell({
                 href={item.href}
                 data-bosla-live-field={item.field}
                 onClick={(e) => handleAnchorNav(e, item.href)}
-                className="rounded-full px-2.5 xl:px-3 py-1.5 text-[0.8rem] xl:text-[0.84rem] font-bold text-[var(--bosla-color-ink)] transition-colors hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white whitespace-nowrap"
+                className="rounded-full px-2 xl:px-3 py-1.5 text-[0.76rem] xl:text-[0.84rem] font-bold text-[var(--bosla-color-ink)] transition-colors hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white whitespace-nowrap"
               >
                 {item.label}
               </a>
@@ -280,10 +284,35 @@ export function HomepageShell({
             <Link
               href="/courses"
               data-bosla-i18n-key="home.nav.allCourses"
-              className="rounded-full px-2.5 xl:px-3 py-1.5 text-[0.8rem] xl:text-[0.84rem] font-extrabold text-[var(--bosla-color-purple-ink)] transition-colors hover:bg-[var(--bosla-color-purple-soft)] whitespace-nowrap"
+              className="rounded-full px-2 xl:px-3 py-1.5 text-[0.76rem] xl:text-[0.84rem] font-extrabold text-[var(--bosla-color-purple-ink)] transition-colors hover:bg-[var(--bosla-color-purple-soft)] whitespace-nowrap"
             >
               {t('home.nav.allCourses')}
             </Link>
+            {assistant.enabled &&
+              (assistant.displayMode === 'EMBED' ? (
+                <Link
+                  href="/ask-sara"
+                  data-bosla-live-field="assistant.buttonLabel"
+                  data-testid="nav-ask-sara-desktop"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#C084FC]/45 bg-[#6B21A8]/25 px-2.5 xl:px-3 py-1.5 text-[0.76rem] xl:text-[0.84rem] font-extrabold text-[#E9D5FF] transition-colors hover:bg-[#6B21A8]/45 hover:text-white whitespace-nowrap"
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{assistant.buttonLabel}</span>
+                </Link>
+              ) : (
+                <a
+                  href={assistant.museUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  referrerPolicy="no-referrer"
+                  data-bosla-live-field="assistant.buttonLabel"
+                  data-testid="nav-ask-sara-desktop"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#C084FC]/45 bg-[#6B21A8]/25 px-2.5 xl:px-3 py-1.5 text-[0.76rem] xl:text-[0.84rem] font-extrabold text-[#E9D5FF] transition-colors hover:bg-[#6B21A8]/45 hover:text-white whitespace-nowrap"
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{assistant.buttonLabel}</span>
+                </a>
+              ))}
             {careersVisible && (
               <Link
                 href="/careers"
@@ -466,6 +495,39 @@ export function HomepageShell({
                   <span>{t('home.nav.fullCatalog')}</span>
                   <ArrowIcon className="h-4 w-4" aria-hidden="true" />
                 </Link>
+                {assistant.enabled &&
+                  (assistant.displayMode === 'EMBED' ? (
+                    <Link
+                      href="/ask-sara"
+                      onClick={() => setMobileOpen(false)}
+                      data-bosla-live-field="assistant.buttonLabel"
+                      data-testid="nav-ask-sara-mobile"
+                      className="flex min-h-[48px] items-center justify-between px-2 text-sm font-extrabold text-[#E9D5FF] bg-[#6B21A8]/18 hover:bg-[#6B21A8]/35"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Sparkles className="h-4 w-4 text-[#C084FC]" aria-hidden="true" />
+                        <span>{assistant.buttonLabel}</span>
+                      </span>
+                      <ArrowIcon className="h-4 w-4 text-[#C084FC]" aria-hidden="true" />
+                    </Link>
+                  ) : (
+                    <a
+                      href={assistant.museUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      referrerPolicy="no-referrer"
+                      onClick={() => setMobileOpen(false)}
+                      data-bosla-live-field="assistant.buttonLabel"
+                      data-testid="nav-ask-sara-mobile"
+                      className="flex min-h-[48px] items-center justify-between px-2 text-sm font-extrabold text-[#E9D5FF] bg-[#6B21A8]/18 hover:bg-[#6B21A8]/35"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Sparkles className="h-4 w-4 text-[#C084FC]" aria-hidden="true" />
+                        <span>{assistant.buttonLabel}</span>
+                      </span>
+                      <ExternalLink className="h-4 w-4 text-[#C084FC]" aria-hidden="true" />
+                    </a>
+                  ))}
                 <Link
                   href="/partner-apply"
                   onClick={() => setMobileOpen(false)}

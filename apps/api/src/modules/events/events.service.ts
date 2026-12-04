@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { OfflineEventStatus } from '@bosla/db';
@@ -17,6 +18,8 @@ import {
 import { AuditService } from '../../core/audit.service';
 import { lockOfflineEventAndCheckCapacity } from '../../core/event-capacity.helper';
 import { PrismaService } from '../../core/prisma.service';
+import { MembershipService } from '../membership/membership.service';
+import { PaymentSettingsService } from '../membership/payment-settings.service';
 import { PaymobClient } from '../membership/paymob.client';
 
 @Injectable()
@@ -25,6 +28,10 @@ export class EventsService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(PaymobClient) private readonly paymob: PaymobClient,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Optional() @Inject(MembershipService) private readonly membership?: MembershipService,
+    @Optional()
+    @Inject(PaymentSettingsService)
+    private readonly paymentSettings?: PaymentSettingsService,
   ) {}
 
   private generateTicketCode(): string {
@@ -305,9 +312,15 @@ export class EventsService {
       };
     }
 
+    const settingsSvc =
+      this.paymentSettings ?? new PaymentSettingsService(this.prisma, this.audit, this.paymob);
+    const chosenGateway = await settingsSvc
+      .resolveCheckoutGateway(parsed.gateway)
+      .catch((err: any) => {
+        throw new BadRequestException(err?.message || 'بوابة الدفع المحددة غير متاحة حالياً');
+      });
+
     const merchantOrderId = `BOSLA-EVT-${Date.now()}-${randomUUID().slice(0, 8)}`;
-    const appUrl = process.env.APP_URL || 'http://localhost:3000';
-    const apiUrl = process.env.API_URL || 'http://localhost:4000';
 
     const { tx, registration } = await this.prisma.$transaction(async (db) => {
       const createdTx = await db.paymentTransaction.create({
@@ -315,6 +328,8 @@ export class EventsService {
           userId: user.id,
           targetType: 'OFFLINE_EVENT',
           eventId: event.id,
+          provider: chosenGateway.id,
+          providerMode: chosenGateway.mode,
           amountCents,
           currency: event.currency,
           status: 'INITIATED',
@@ -346,32 +361,53 @@ export class EventsService {
         ? `${event.titleAr} (${parsed.seatsCount} مقاعد)`
         : event.titleAr;
 
-    const paymobResult = await this.paymob.createCheckout({
-      amountCents,
-      currency: event.currency,
-      merchantOrderId,
-      billingUser: {
-        fullName: attendeeNameAr,
-        email: user.email,
-        phoneE164: attendeePhoneE164 ?? user.phoneE164,
-      },
-      planNameAr: itemTitle,
-      returnUrl: `${appUrl}/membership/checkout-result?merchantOrderId=${encodeURIComponent(
-        merchantOrderId,
-      )}`,
-      webhookUrl: `${apiUrl}/api/v1/payments/paymob/webhook`,
-    });
-
-    await this.prisma.paymentTransaction.update({
-      where: { id: tx.id },
-      data: {
-        status: 'PENDING',
-        paymobOrderId: paymobResult.paymobOrderId,
-        paymobIntentionId: paymobResult.paymobIntentionId,
-        paymentKey: paymobResult.paymentKey,
-        rawInitPayload: paymobResult.rawPayload as any,
-      },
-    });
+    const gatewayResult = this.membership
+      ? await this.membership.initiateGatewaySessionForTransaction({
+          txId: tx.id,
+          gateway: chosenGateway.id,
+          amountCents,
+          currency: event.currency,
+          merchantOrderId,
+          itemTitleAr: itemTitle,
+          targetType: 'OFFLINE_EVENT',
+          locale: parsed.locale,
+          billingUser: {
+            userId: user.id,
+            fullName: attendeeNameAr,
+            email: user.email,
+            phoneE164: attendeePhoneE164 ?? user.phoneE164,
+          },
+        })
+      : await (async () => {
+          const appUrl = process.env.APP_URL || 'http://localhost:3000';
+          const apiUrl = process.env.API_URL || 'http://localhost:4000';
+          const paymobResult = await this.paymob.createCheckout({
+            amountCents,
+            currency: event.currency,
+            merchantOrderId,
+            billingUser: {
+              fullName: attendeeNameAr,
+              email: user.email,
+              phoneE164: attendeePhoneE164 ?? user.phoneE164,
+            },
+            planNameAr: itemTitle,
+            returnUrl: `${appUrl}/membership/checkout-result?merchantOrderId=${encodeURIComponent(
+              merchantOrderId,
+            )}`,
+            webhookUrl: `${apiUrl}/api/v1/payments/paymob/webhook`,
+          });
+          await this.prisma.paymentTransaction.update({
+            where: { id: tx.id },
+            data: {
+              status: 'PENDING',
+              paymobOrderId: paymobResult.paymobOrderId,
+              paymobIntentionId: paymobResult.paymobIntentionId,
+              paymentKey: paymobResult.paymentKey,
+              rawInitPayload: paymobResult.rawPayload as any,
+            },
+          });
+          return { mode: paymobResult.mode, checkoutUrl: paymobResult.checkoutUrl };
+        })();
 
     await this.audit.log({
       actorId: user.id,
@@ -380,11 +416,12 @@ export class EventsService {
       entityType: 'PaymentTransaction',
       entityId: tx.id,
       metadata: {
+        provider: chosenGateway.id,
         eventId: event.id,
         registrationId: registration.id,
         seatsCount: parsed.seatsCount,
         amountCents,
-        mode: paymobResult.mode,
+        mode: gatewayResult.mode,
       },
     });
 
@@ -395,8 +432,9 @@ export class EventsService {
       ticketCode,
       amountCents,
       currency: event.currency,
-      mode: paymobResult.mode,
-      checkoutUrl: paymobResult.checkoutUrl,
+      provider: chosenGateway.id,
+      mode: gatewayResult.mode,
+      checkoutUrl: gatewayResult.checkoutUrl,
     };
   }
 

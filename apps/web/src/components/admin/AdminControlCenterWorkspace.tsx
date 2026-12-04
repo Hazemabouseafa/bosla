@@ -47,6 +47,7 @@ import { AdminCommunitiesPanel } from '@/components/community/AdminCommunitiesPa
 import { AdminCmsSettingsPanel } from '@/components/admin/AdminCmsSettingsPanel';
 import { AdminCareersWorkspacePanel } from '@/components/admin/AdminCareersWorkspacePanel';
 import { AdminAppearanceSettingsCard } from '@/components/admin/AdminAppearanceSettingsCard';
+import { AdminMuseAssistantSettingsCard } from '@/components/admin/AdminMuseAssistantSettingsCard';
 import { AdminOfflineEventsPanel } from '@/components/admin/AdminOfflineEventsPanel';
 import { AdminOverviewLedger } from '@/components/admin/AdminOverviewLedger';
 import { AdminSectionVisibilityPanel } from '@/components/admin/AdminSectionVisibilityPanel';
@@ -75,7 +76,7 @@ import {
 } from '@/components/admin/AdminUserControlPanel';
 import { AdminCouponsAndTemplatesPanel } from '@/components/admin/AdminCouponsAndTemplatesPanel';
 import { AdminLiveSiteEditorPanel } from '@/components/admin/AdminLiveSiteEditorPanel';
-import { AdminPaymobSettingsPanel } from '@/components/admin/AdminPaymobSettingsPanel';
+import { AdminPaymentGatewaysPanel } from '@/components/admin/AdminPaymentGatewaysPanel';
 import {
   Badge,
   Button,
@@ -183,13 +184,16 @@ export function AdminControlCenterWorkspace({
 
 
   const [liveArea, setLiveArea] = useState<'editor' | 'sections'>('editor');
-  const [settingsFocus, setSettingsFocus] = useState<'all' | 'paymob'>('all');
+  const [settingsFocus, setSettingsFocus] = useState<'all' | 'paymob' | 'assistant'>('all');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const sp = new URLSearchParams(window.location.search);
     if (sp.get('area') === 'sections') setLiveArea('sections');
-    if (sp.get('section') === 'paymob') setSettingsFocus('paymob');
+    const secParam = sp.get('section');
+    if (secParam === 'paymob' || secParam === 'payments') setSettingsFocus('paymob');
+    else if (secParam === 'assistant') setSettingsFocus('assistant');
+    else setSettingsFocus('all');
   }, []);
 
   const userPerms = useMemo(() => new Set(user?.permissions || []), [user?.permissions]);
@@ -2597,13 +2601,36 @@ export function AdminControlCenterWorkspace({
               <div className="flex flex-wrap items-center gap-2">
                 <Link
                   href="/admin/settings"
+                  onClick={() => setSettingsFocus('all')}
                   className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
-                    activeSection === 'settings'
+                    activeSection === 'settings' && settingsFocus === 'all'
                       ? 'bg-bosla-primary text-bosla-ctaInk'
                       : 'border border-bosla-line bg-bosla-abyss/50 text-bosla-muted hover:text-bosla-ink'
                   }`}
                 >
-                  {isEn ? 'Google, SMTP & Paymob' : 'الإعدادات العامة، البريد وPaymob'}
+                  {isEn ? 'General, Google & SMTP' : 'الإعدادات العامة والبريد'}
+                </Link>
+                <Link
+                  href="/admin/settings?section=assistant"
+                  onClick={() => setSettingsFocus('assistant')}
+                  className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                    activeSection === 'settings' && settingsFocus === 'assistant'
+                      ? 'bg-bosla-primary text-bosla-ctaInk'
+                      : 'border border-bosla-line bg-bosla-abyss/50 text-bosla-muted hover:text-bosla-ink'
+                  }`}
+                >
+                  {isEn ? 'Ask Sara (Muse AI)' : 'المساعد الذكي (اسأل سارة)'}
+                </Link>
+                <Link
+                  href="/admin/settings?section=payments"
+                  onClick={() => setSettingsFocus('paymob')}
+                  className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                    activeSection === 'settings' && settingsFocus === 'paymob'
+                      ? 'bg-bosla-primary text-bosla-ctaInk'
+                      : 'border border-bosla-line bg-bosla-abyss/50 text-bosla-muted hover:text-bosla-ink'
+                  }`}
+                >
+                  {isEn ? 'Payment Settings (Paymob, Kashier, Sha7nawy)' : 'إعدادات الدفع (Paymob • Kashier • شحناوي)'}
                 </Link>
                 <Link
                   href="/admin/settings/integrations/whatsapp"
@@ -2620,9 +2647,16 @@ export function AdminControlCenterWorkspace({
 
             {activeSection === 'settings' && (
               <div className="space-y-8">
-                {settingsFocus !== 'paymob' && <AdminAppearanceSettingsCard />}
-                {settingsFocus !== 'paymob' && <AdminGoogleAndMailSettingsPanel mode="both" />}
-                <AdminPaymobSettingsPanel />
+                {settingsFocus === 'assistant' && <AdminMuseAssistantSettingsCard />}
+                {settingsFocus === 'all' && (
+                  <>
+                    <AdminAppearanceSettingsCard />
+                    <AdminMuseAssistantSettingsCard />
+                    <AdminGoogleAndMailSettingsPanel mode="both" />
+                    <AdminPaymentGatewaysPanel />
+                  </>
+                )}
+                {settingsFocus === 'paymob' && <AdminPaymentGatewaysPanel />}
               </div>
             )}
 

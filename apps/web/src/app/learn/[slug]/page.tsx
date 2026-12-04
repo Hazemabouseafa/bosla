@@ -28,6 +28,10 @@ import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { BoslaHlsPlayer } from '@/components/player/BoslaHlsPlayer';
 import { ProgressRingSvg } from '@/components/svg/ProgressRingSvg';
 import {
+  PaymentGatewaySelector,
+  useAvailablePaymentGateways,
+} from '@/components/checkout/PaymentGatewaySelector';
+import {
   AlertBanner,
   Badge,
   Button,
@@ -73,6 +77,13 @@ export default function CoursePlayerPage() {
   const [compEvidenceUrl, setCompEvidenceUrl] = useState('');
   const [compBusy, setCompBusy] = useState(false);
   const [buyBusy, setBuyBusy] = useState(false);
+  const {
+    loading: gatewaysLoading,
+    gateways: activeGateways,
+    selectedGateway,
+    setSelectedGateway,
+    hasNoneAvailable,
+  } = useAvailablePaymentGateways();
 
   const [revCourseRating, setRevCourseRating] = useState(5);
   const [revInstructorRating, setRevInstructorRating] = useState(5);
@@ -356,10 +367,19 @@ export default function CoursePlayerPage() {
     try {
       const res = await apiFetch<{ checkoutUrl: string }>('/memberships/checkout-item', {
         method: 'POST',
-        body: JSON.stringify({ targetType: 'COURSE', targetId: data.course.id }),
+        body: JSON.stringify({
+          targetType: 'COURSE',
+          targetId: data.course.id,
+          gateway: selectedGateway,
+          locale: isEn ? 'en' : 'ar',
+        }),
       });
       if (res?.checkoutUrl) {
-        window.location.href = res.checkoutUrl;
+        if (res.checkoutUrl.startsWith('/')) {
+          window.location.href = res.checkoutUrl;
+        } else {
+          window.location.assign(res.checkoutUrl);
+        }
       }
     } catch (err: any) {
       pushToast(
@@ -658,6 +678,17 @@ export default function CoursePlayerPage() {
                       ? 'You can purchase this course individually with no recurring commitment, or subscribe to a monthly/annual membership to access included programs.'
                       : 'يمكنك شراء هذا الكورس بمفرده دون التزام باشتراك شهري، أو الاشتراك في العضوية الشهرية أو السنوية لفتح الباقات المشمولة.'}
                 </p>
+                {(activeGateways.length > 1 || hasNoneAvailable) && (
+                  <div className="max-w-md mx-auto">
+                    <PaymentGatewaySelector
+                      gateways={activeGateways}
+                      selectedGateway={selectedGateway}
+                      onSelectGateway={setSelectedGateway}
+                      loading={gatewaysLoading}
+                    />
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   {data.course.allowIndividualPurchase !== false &&
                     Number(data.course.priceCents) > 0 && (
@@ -665,7 +696,7 @@ export default function CoursePlayerPage() {
                         type="button"
                         variant="gold"
                         size="lg"
-                        disabled={buyBusy}
+                        disabled={buyBusy || hasNoneAvailable}
                         onClick={() => void handleDirectCoursePurchase()}
                       >
                         <CreditCard className="h-4 w-4" />

@@ -25,6 +25,10 @@ import {
   toggleGuestWishlistItem,
 } from '@/lib/guest-commerce';
 import { Button, inputClassName } from '@/components/ui/primitives';
+import {
+  PaymentGatewaySelector,
+  useAvailablePaymentGateways,
+} from '@/components/checkout/PaymentGatewaySelector';
 
 export function SmartLearningCta({
   kind,
@@ -58,6 +62,13 @@ export function SmartLearningCta({
   const router = useRouter();
   const { user, pushToast } = useAuth();
   const { isEn, isRtl, formatEgp, formatApiError } = useI18n();
+  const {
+    loading: gatewaysLoading,
+    gateways: activeGateways,
+    selectedGateway,
+    setSelectedGateway,
+    hasNoneAvailable,
+  } = useAvailablePaymentGateways();
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
   const [hasAccess, setHasAccess] = useState(Boolean(isFree));
   const [buying, setBuying] = useState(false);
@@ -265,10 +276,16 @@ export function SmartLearningCta({
           targetType,
           targetId,
           couponCode: couponCode.trim() || undefined,
+          gateway: selectedGateway,
+          locale: isEn ? 'en' : 'ar',
         }),
       });
       if (res?.checkoutUrl) {
-        router.push(res.checkoutUrl);
+        if (res.checkoutUrl.startsWith('/')) {
+          router.push(res.checkoutUrl);
+        } else {
+          window.location.assign(res.checkoutUrl);
+        }
       }
     } catch (err: any) {
       pushToast(
@@ -400,7 +417,7 @@ export function SmartLearningCta({
                     type="button"
                     variant="gold"
                     size="lg"
-                    disabled={buying}
+                    disabled={buying || hasNoneAvailable}
                     onClick={() => void handleDirectPurchase()}
                   >
                     <CreditCard className="h-4 w-4" />
@@ -466,6 +483,16 @@ export function SmartLearningCta({
           </Button>
         </div>
         {couponBar}
+        {canBuyStandalone && !hasAccess && (activeGateways.length > 1 || hasNoneAvailable) && (
+          <div className="max-w-md pt-1">
+            <PaymentGatewaySelector
+              gateways={activeGateways}
+              selectedGateway={selectedGateway}
+              onSelectGateway={setSelectedGateway}
+              loading={gatewaysLoading}
+            />
+          </div>
+        )}
         {canBuyStandalone && !hasAccess && compareAtPriceCents && compareAtPriceCents > priceCents && (
           <p className="text-xs text-[#A9B1E0]">
             {isEn ? 'Single purchase price: ' : 'السعر الفردي: '}
@@ -511,7 +538,7 @@ export function SmartLearningCta({
                 type="button"
                 variant="gold"
                 size="lg"
-                disabled={buying}
+                disabled={buying || hasNoneAvailable}
                 onClick={() => void handleDirectPurchase()}
               >
                 <CreditCard className="h-4 w-4" />
@@ -553,6 +580,16 @@ export function SmartLearningCta({
         )}
       </div>
       {couponBar}
+      {canBuyStandalone && !hasAccess && (activeGateways.length > 1 || hasNoneAvailable) && (
+        <div className="max-w-md pt-1">
+          <PaymentGatewaySelector
+            gateways={activeGateways}
+            selectedGateway={selectedGateway}
+            onSelectGateway={setSelectedGateway}
+            loading={gatewaysLoading}
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -5,9 +5,12 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  type OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@bosla/db';
 import {
+  type ElectronicPaymentGatewayKey,
   cartAddItemSchema,
   couponCreateSchema,
   manualAllocationOverrideSchema,
@@ -29,18 +32,56 @@ import {
 import type { AuthenticatedContextUser } from '../../core/decorators';
 import { PrismaService } from '../../core/prisma.service';
 import { CommissionEngineService } from '../finance/commission-engine.service';
+import { KashierClient } from '../membership/kashier.client';
+import {
+  MembershipService,
+  type OrderGatewayWebhookDelegate,
+} from '../membership/membership.service';
+import { PaymentSettingsService } from '../membership/payment-settings.service';
 import { PaymobClient } from '../membership/paymob.client';
+import { Sha7nawyClient } from '../membership/sha7nawy.client';
 import { SellersService } from '../sellers/sellers.service';
 
 @Injectable()
-export class CommerceService {
+export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegate {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(SellersService) private readonly sellers: SellersService,
     @Inject(CommissionEngineService) private readonly commissionEngine: CommissionEngineService,
     @Inject(PaymobClient) private readonly paymob: PaymobClient,
+    @Optional() @Inject(KashierClient) private readonly kashier?: KashierClient,
+    @Optional() @Inject(Sha7nawyClient) private readonly sha7nawy?: Sha7nawyClient,
+    @Optional()
+    @Inject(PaymentSettingsService)
+    private readonly paymentSettings?: PaymentSettingsService,
+    @Optional() @Inject(MembershipService) private readonly membership?: MembershipService,
   ) {}
+
+  onModuleInit() {
+    this.membership?.registerOrderWebhookDelegate(this);
+  }
+
+  private getKashierClient(): KashierClient {
+    return this.kashier ?? new KashierClient(this.prisma);
+  }
+
+  private getSha7nawyClient(): Sha7nawyClient {
+    return this.sha7nawy ?? new Sha7nawyClient(this.prisma);
+  }
+
+  private getSettingsService(): PaymentSettingsService {
+    return (
+      this.paymentSettings ??
+      new PaymentSettingsService(
+        this.prisma,
+        this.audit,
+        this.paymob,
+        this.getKashierClient(),
+        this.getSha7nawyClient(),
+      )
+    );
+  }
 
   // ============================================================
   // 1. SHOPPING CART
@@ -941,16 +982,46 @@ export class CommerceService {
       });
     }
 
-    // Online payment initiation (PaymobCard / PaymobWallet) — internal gateway only, never expose brand in UI labels
+    // Online payment initiation (Paymob / Kashier / Sha7nawy) — route via active ready gateway
     let checkoutUrl: string | null = null;
-    if (
-      priced.totalPiasters > 0 &&
-      (priced.data.paymentMethod === 'PAYMOB_CARD' || priced.data.paymentMethod === 'PAYMOB_WALLET')
-    ) {
+    const isElectronicMethod =
+      priced.data.paymentMethod === 'PAYMOB_CARD' ||
+      priced.data.paymentMethod === 'PAYMOB_WALLET' ||
+      priced.data.paymentMethod === 'KASHIER' ||
+      priced.data.paymentMethod === 'SHA7NAWY' ||
+      Boolean(priced.data.gateway);
+
+    if (priced.totalPiasters > 0 && isElectronicMethod) {
+      const explicitGateway: ElectronicPaymentGatewayKey | undefined =
+        priced.data.gateway ??
+        (priced.data.paymentMethod === 'KASHIER'
+          ? 'KASHIER'
+          : priced.data.paymentMethod === 'SHA7NAWY'
+            ? 'SHA7NAWY'
+            : undefined);
+
+      const chosenGateway = await this.getSettingsService()
+        .resolveCheckoutGateway(explicitGateway)
+        .catch((err: any) => {
+          throw new BadRequestException(err?.message || 'بوابة الدفع المحددة غير متاحة حالياً');
+        });
+
+      const resolvedChannel =
+        chosenGateway.id === 'KASHIER'
+          ? 'KASHIER'
+          : chosenGateway.id === 'SHA7NAWY'
+            ? 'SHA7NAWY'
+            : priced.data.paymentMethod === 'PAYMOB_WALLET'
+              ? 'PAYMOB_WALLET'
+              : 'PAYMOB_CARD';
+
       const pendingPayment = await this.prisma.orderPayment.create({
         data: {
           orderId: created.id,
-          paymentMethod: priced.data.paymentMethod,
+          paymentMethod: resolvedChannel,
+          provider: chosenGateway.id,
+          providerMode: chosenGateway.mode,
+          providerReference: created.orderNumber,
           status: 'PENDING',
           amount: piastersToDecimalString(priced.totalPiasters),
           allocatedAmount: '0.00',
@@ -959,24 +1030,88 @@ export class CommerceService {
 
       const appBase = (process.env.APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
       const apiBase = (process.env.API_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
-      const checkout = await this.paymob.createCheckout({
-        merchantOrderId: created.orderNumber,
-        amountCents: priced.totalPiasters,
-        currency: 'EGP',
-        planNameAr: `طلب رقم ${created.orderNumber} (${created.items.length} دورات)`,
-        billingUser: {
-          fullName: user.fullName,
-          email: user.email || 'student@bosla-academy.com',
-          phoneE164: user.phoneE164 || '+201000000000',
-        },
-        returnUrl: `${appBase}/cart?order=${encodeURIComponent(created.orderNumber)}`,
-        webhookUrl: `${apiBase}/api/v1/commerce/webhooks/paymob`,
-      });
-      checkoutUrl = checkout.checkoutUrl;
-      await this.prisma.orderPayment.update({
-        where: { id: pendingPayment.id },
-        data: { receiptReference: checkout.paymobOrderId ?? checkout.paymobIntentionId ?? null },
-      });
+      const returnUrl = `${appBase}/cart?order=${encodeURIComponent(
+        created.orderNumber,
+      )}&provider=${encodeURIComponent(chosenGateway.id)}`;
+      const itemLabelAr = `طلب رقم ${created.orderNumber} (${created.items.length} دورات)`;
+
+      if (chosenGateway.id === 'KASHIER') {
+        const res = await this.getKashierClient().createPaymentSession({
+          amountCents: priced.totalPiasters,
+          currency: 'EGP',
+          merchantOrderId: created.orderNumber,
+          planNameAr: itemLabelAr,
+          returnUrl,
+          webhookUrl: `${apiBase}/api/v1/commerce/webhooks/kashier`,
+          locale: priced.data.locale,
+          targetType: 'ORDER',
+          billingUser: {
+            userId: user.id,
+            fullName: user.fullName,
+            email: user.email || 'student@bosla-academy.com',
+            phoneE164: user.phoneE164 || '+201000000000',
+          },
+        });
+        checkoutUrl = res.checkoutUrl;
+        await this.prisma.orderPayment.update({
+          where: { id: pendingPayment.id },
+          data: {
+            providerSessionId: res.sessionId,
+            merchantAccountRef: res.merchantAccountRef,
+            checkoutUrl: res.checkoutUrl,
+            receiptReference: res.sessionId,
+          },
+        });
+      } else if (chosenGateway.id === 'SHA7NAWY') {
+        const res = await this.getSha7nawyClient().createPaymentLink({
+          amountCents: priced.totalPiasters,
+          currency: 'EGP',
+          merchantOrderId: created.orderNumber,
+          planNameAr: itemLabelAr,
+          returnUrl,
+          failUrl: `${returnUrl}&status=failed`,
+          webhookUrl: `${apiBase}/api/v1/commerce/webhooks/sha7nawy`,
+          targetType: 'ORDER',
+          billingUser: {
+            userId: user.id,
+            fullName: user.fullName,
+            email: user.email || 'student@bosla-academy.com',
+            phoneE164: user.phoneE164 || '+201000000000',
+          },
+        });
+        checkoutUrl = res.checkoutUrl;
+        await this.prisma.orderPayment.update({
+          where: { id: pendingPayment.id },
+          data: {
+            providerSessionId: res.token,
+            merchantAccountRef: res.merchantAccountRef,
+            checkoutUrl: res.checkoutUrl,
+            receiptReference: res.token,
+          },
+        });
+      } else {
+        const checkout = await this.paymob.createCheckout({
+          merchantOrderId: created.orderNumber,
+          amountCents: priced.totalPiasters,
+          currency: 'EGP',
+          planNameAr: itemLabelAr,
+          billingUser: {
+            fullName: user.fullName,
+            email: user.email || 'student@bosla-academy.com',
+            phoneE164: user.phoneE164 || '+201000000000',
+          },
+          returnUrl,
+          webhookUrl: `${apiBase}/api/v1/commerce/webhooks/paymob`,
+        });
+        checkoutUrl = checkout.checkoutUrl;
+        await this.prisma.orderPayment.update({
+          where: { id: pendingPayment.id },
+          data: {
+            checkoutUrl: checkout.checkoutUrl,
+            receiptReference: checkout.paymobOrderId ?? checkout.paymobIntentionId ?? null,
+          },
+        });
+      }
     }
 
     return {
@@ -1082,11 +1217,241 @@ export class CommerceService {
     });
   }
 
+  async handleExternalGatewayOutcome(params: {
+    provider: 'KASHIER' | 'SHA7NAWY';
+    orderNumber: string;
+    outcome: 'PAID' | 'FAILED' | 'REFUNDED' | 'PENDING';
+    externalTxId?: string;
+    providerSessionId?: string;
+    amountCents?: number;
+    currency?: string;
+    merchantId?: string;
+    channel?: string;
+    rawPayload: Record<string, any>;
+    failureReason?: string;
+  }) {
+    const order = await this.prisma.order.findFirst({
+      where: {
+        OR: [
+          ...(params.orderNumber ? [{ orderNumber: params.orderNumber }] : []),
+          ...(params.providerSessionId
+            ? [
+                {
+                  payments: {
+                    some: {
+                      provider: params.provider,
+                      providerSessionId: params.providerSessionId,
+                    },
+                  },
+                },
+              ]
+            : []),
+        ],
+      },
+      include: {
+        payments: {
+          orderBy: { createdAt: 'desc' },
+        },
+      },
+    });
+
+    if (!order) {
+      return null;
+    }
+
+    if (params.outcome === 'PENDING') {
+      return { processed: false, status: order.status, reason: 'PENDING' };
+    }
+
+    if (params.outcome === 'FAILED') {
+      const pending = order.payments.find(
+        (p) => p.status === 'PENDING' && (!p.provider || p.provider === params.provider),
+      );
+      if (pending) {
+        await this.prisma.orderPayment.update({
+          where: { id: pending.id },
+          data: {
+            status: 'FAILED',
+            providerChannel: params.channel ?? pending.providerChannel,
+            rawCallbackPayload: params.rawPayload as any,
+            verifiedSignature: true,
+            notesAr: params.failureReason || pending.notesAr,
+          },
+        });
+      }
+      return { processed: true, status: order.status, outcome: 'FAILED' };
+    }
+
+    if (params.outcome === 'REFUNDED') {
+      await this.audit.log({
+        actorId: order.userId,
+        action: `EXTERNAL_ORDER_REFUND_SIGNAL_${params.provider}`,
+        entityType: 'Order',
+        entityId: order.id,
+        metadata: {
+          orderNumber: order.orderNumber,
+          externalTxId: params.externalTxId,
+          provider: params.provider,
+        },
+      });
+      return { processed: true, status: order.status, outcome: 'REFUNDED' };
+    }
+
+    const expectedCurrency = (order.currency || 'EGP').toUpperCase();
+    if (params.currency && params.currency.trim().toUpperCase() !== expectedCurrency) {
+      await this.audit.log({
+        actorId: order.userId,
+        action: 'ORDER_PAYMENT_CURRENCY_MISMATCH_REJECTED',
+        entityType: 'Order',
+        entityId: order.id,
+        metadata: { provider: params.provider, expectedCurrency, received: params.currency },
+      });
+      throw new BadRequestException('عملة الدفع غير مطابقة لعملة الطلب');
+    }
+
+    const totalOrderPiasters = toPiasters(order.totalAmount.toString());
+    if (
+      params.amountCents !== undefined &&
+      Number(params.amountCents) !== totalOrderPiasters
+    ) {
+      await this.audit.log({
+        actorId: order.userId,
+        action: 'ORDER_PAYMENT_AMOUNT_MISMATCH_REJECTED',
+        entityType: 'Order',
+        entityId: order.id,
+        metadata: {
+          provider: params.provider,
+          expectedPiasters: totalOrderPiasters,
+          receivedPiasters: params.amountCents,
+        },
+      });
+      throw new BadRequestException('مبلغ الدفع لا يطابق قيمة الطلب');
+    }
+
+    const latestAttempt = order.payments.find((p) => p.provider === params.provider);
+    if (
+      params.provider === 'KASHIER' &&
+      params.merchantId &&
+      latestAttempt?.merchantAccountRef &&
+      params.merchantId !== latestAttempt.merchantAccountRef
+    ) {
+      await this.audit.log({
+        actorId: order.userId,
+        action: 'ORDER_PAYMENT_MERCHANT_MISMATCH_REJECTED',
+        entityType: 'Order',
+        entityId: order.id,
+        metadata: {
+          provider: 'KASHIER',
+          expected: latestAttempt.merchantAccountRef,
+          received: params.merchantId,
+        },
+      });
+      throw new BadRequestException('معرف التاجر في إشعار الدفع غير مطابق للطلب');
+    }
+
+    const externalTxId =
+      params.externalTxId ||
+      `${params.provider.toLowerCase()}-${order.orderNumber}-${params.providerSessionId || 'tx'}`;
+
+    return this.settleExternalOrderPayment({
+      orderNumber: order.orderNumber,
+      externalTxId,
+      amountPiasters: params.amountCents ?? totalOrderPiasters,
+      paymentMethod: params.provider,
+      provider: params.provider,
+      providerSessionId: params.providerSessionId,
+      providerChannel: params.channel,
+      rawCallbackPayload: params.rawPayload,
+      strictTotalMatch: true,
+    });
+  }
+
+  async getOrderStatusAndReconcile(userId: string, orderNumber: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { orderNumber },
+      include: {
+        items: { orderBy: { sortOrder: 'asc' } },
+        payments: { orderBy: { createdAt: 'desc' } },
+      },
+    });
+    if (!order || order.userId !== userId) {
+      throw new NotFoundException('الطلب غير موجود');
+    }
+
+    if (order.status === 'PENDING_PAYMENT') {
+      const pendingAttempt = order.payments.find((p) => p.status === 'PENDING');
+      if (pendingAttempt?.provider === 'KASHIER') {
+        const rec = await this.getKashierClient()
+          .reconcileAttempt({
+            merchantOrderId: order.orderNumber,
+            sessionId: pendingAttempt.providerSessionId,
+            modeHint:
+              pendingAttempt.providerMode === 'LIVE'
+                ? 'LIVE'
+                : pendingAttempt.providerMode === 'TEST'
+                  ? 'TEST'
+                  : null,
+          })
+          .catch(() => null);
+        if (rec && rec.outcome !== 'PENDING') {
+          await this.handleExternalGatewayOutcome({
+            provider: 'KASHIER',
+            orderNumber: order.orderNumber,
+            outcome: rec.outcome,
+            externalTxId: rec.providerTransactionId,
+            providerSessionId: pendingAttempt.providerSessionId ?? undefined,
+            amountCents: rec.amountCents,
+            currency: rec.currency,
+            merchantId: rec.merchantId,
+            channel: rec.method,
+            rawPayload: rec.rawPayload || { reconciled: true },
+            failureReason: rec.failureReason,
+          }).catch(() => {});
+        }
+      } else if (pendingAttempt?.provider === 'SHA7NAWY') {
+        const rec = await this.getSha7nawyClient()
+          .reconcilePaymentLink({
+            token: pendingAttempt.providerSessionId,
+            merchantOrderId: order.orderNumber,
+          })
+          .catch(() => null);
+        if (rec && rec.outcome !== 'PENDING') {
+          await this.handleExternalGatewayOutcome({
+            provider: 'SHA7NAWY',
+            orderNumber: order.orderNumber,
+            outcome: rec.outcome,
+            externalTxId: rec.transactionId,
+            providerSessionId: pendingAttempt.providerSessionId ?? rec.token,
+            amountCents: rec.amountCents,
+            currency: rec.currency,
+            channel: rec.method,
+            rawPayload: rec.rawPayload || { reconciled: true },
+            failureReason: rec.failureReason,
+          }).catch(() => {});
+        }
+      }
+    }
+
+    const fresh = await this.prisma.order.findUnique({
+      where: { orderNumber },
+      include: {
+        items: { orderBy: { sortOrder: 'asc' } },
+        payments: { orderBy: { createdAt: 'desc' } },
+      },
+    });
+    return fresh!;
+  }
+
   async settleExternalOrderPayment(params: {
     orderNumber: string;
     externalTxId: string;
     amountPiasters: number;
-    paymentMethod: 'PAYMOB_CARD' | 'PAYMOB_WALLET';
+    paymentMethod: 'PAYMOB_CARD' | 'PAYMOB_WALLET' | 'KASHIER' | 'SHA7NAWY';
+    provider?: string;
+    providerSessionId?: string;
+    providerChannel?: string;
+    rawCallbackPayload?: Record<string, any>;
+    strictTotalMatch?: boolean;
     paidAtUtc?: Date;
   }) {
     const paidAt = params.paidAtUtc ?? new Date();
@@ -1117,12 +1482,54 @@ export class CommerceService {
           }
 
           const totalOrderPiasters = toPiasters(order.totalAmount.toString());
+          if (params.strictTotalMatch && params.amountPiasters !== totalOrderPiasters) {
+            throw new BadRequestException('مبلغ الدفع لا يطابق قيمة الطلب');
+          }
+
           const alreadyPaidPiasters = toPiasters(order.paidAmount.toString());
           const remaining = Math.max(0, totalOrderPiasters - alreadyPaidPiasters);
           const appliedAmount = Math.min(params.amountPiasters, remaining);
 
           if (appliedAmount <= 0) {
-            return { idempotent: true, orderNumber: params.orderNumber, alreadyFullyPaid: true };
+            // Different externalTxId succeeded against an ALREADY-PAID order -> record audit alert without double grant!
+            const note = `محاولة دفع ثانية ناجحة (${params.provider || params.paymentMethod}) برقم (${params.externalTxId}) على طلب مسدد مسبقاً (${order.orderNumber}).`;
+            const pendingExtra = await tx.orderPayment.findFirst({
+              where: { orderId: order.id, status: 'PENDING', externalTxId: null },
+              orderBy: { createdAt: 'desc' },
+            });
+            if (pendingExtra) {
+              await tx.orderPayment.update({
+                where: { id: pendingExtra.id },
+                data: {
+                  duplicatePaymentFlagged: true,
+                  duplicateReviewNoteAr: note,
+                  rawCallbackPayload: params.rawCallbackPayload as any,
+                  verifiedSignature: true,
+                },
+              });
+            } else {
+              const latestPaid = await tx.orderPayment.findFirst({
+                where: { orderId: order.id, status: 'PAID' },
+                orderBy: { createdAt: 'desc' },
+              });
+              if (latestPaid) {
+                await tx.orderPayment.update({
+                  where: { id: latestPaid.id },
+                  data: {
+                    duplicatePaymentFlagged: true,
+                    duplicateReviewNoteAr: latestPaid.duplicateReviewNoteAr
+                      ? `${latestPaid.duplicateReviewNoteAr}\n${note}`
+                      : note,
+                  },
+                });
+              }
+            }
+            return {
+              idempotent: true,
+              duplicatePaidAttemptFlagged: true,
+              orderNumber: params.orderNumber,
+              alreadyFullyPaid: true,
+            };
           }
 
           const pending = await tx.orderPayment.findFirst({
@@ -1135,8 +1542,14 @@ export class CommerceService {
                 where: { id: pending.id },
                 data: {
                   status: 'PAID',
+                  paymentMethod: params.paymentMethod,
+                  provider: params.provider ?? pending.provider,
+                  providerSessionId: params.providerSessionId ?? pending.providerSessionId,
+                  providerChannel: params.providerChannel ?? pending.providerChannel,
                   amount: piastersToDecimalString(appliedAmount),
                   externalTxId: params.externalTxId,
+                  rawCallbackPayload: params.rawCallbackPayload as any,
+                  verifiedSignature: true,
                   paidAt,
                 },
               })
@@ -1144,10 +1557,15 @@ export class CommerceService {
                 data: {
                   orderId: order.id,
                   paymentMethod: params.paymentMethod,
+                  provider: params.provider ?? 'PAYMOB',
+                  providerSessionId: params.providerSessionId ?? null,
+                  providerChannel: params.providerChannel ?? null,
                   status: 'PAID',
                   amount: piastersToDecimalString(appliedAmount),
                   allocatedAmount: '0.00',
                   externalTxId: params.externalTxId,
+                  rawCallbackPayload: params.rawCallbackPayload as any,
+                  verifiedSignature: true,
                   paidAt,
                 },
               });
@@ -1609,25 +2027,33 @@ export class CommerceService {
             ? 'بطاقة بنكية إلكترونية'
             : p.paymentMethod === 'PAYMOB_WALLET'
               ? 'محفظة إلكترونية'
-              : p.paymentMethod === 'BANK_TRANSFER'
-                ? 'تحويل بنكي'
-                : p.paymentMethod === 'MANUAL_CASH'
-                  ? 'دفع نقدي مباشر'
-                  : p.paymentMethod === 'OFFLINE_TRAINING'
-                    ? 'سداد تدريب حضوري'
-                    : 'سداد مؤسسي (B2B)',
+              : p.paymentMethod === 'KASHIER'
+                ? 'Kashier (بطاقة / محفظة)'
+                : p.paymentMethod === 'SHA7NAWY'
+                  ? 'شحناوي (محافظ إلكترونية)'
+                  : p.paymentMethod === 'BANK_TRANSFER'
+                    ? 'تحويل بنكي'
+                    : p.paymentMethod === 'MANUAL_CASH'
+                      ? 'دفع نقدي مباشر'
+                      : p.paymentMethod === 'OFFLINE_TRAINING'
+                        ? 'سداد تدريب حضوري'
+                        : 'سداد مؤسسي (B2B)',
         methodLabelEn:
           p.paymentMethod === 'PAYMOB_CARD'
             ? 'Online Bank Card'
             : p.paymentMethod === 'PAYMOB_WALLET'
               ? 'Mobile Wallet'
-              : p.paymentMethod === 'BANK_TRANSFER'
-                ? 'Bank Transfer'
-                : p.paymentMethod === 'MANUAL_CASH'
-                  ? 'Manual Cash Settlement'
-                  : p.paymentMethod === 'OFFLINE_TRAINING'
-                    ? 'On-Site Training Settlement'
-                    : 'Corporate Invoice (B2B)',
+              : p.paymentMethod === 'KASHIER'
+                ? 'Kashier Online Payment'
+                : p.paymentMethod === 'SHA7NAWY'
+                  ? 'Sha7nawy E-Wallet'
+                  : p.paymentMethod === 'BANK_TRANSFER'
+                    ? 'Bank Transfer'
+                    : p.paymentMethod === 'MANUAL_CASH'
+                      ? 'Manual Cash Settlement'
+                      : p.paymentMethod === 'OFFLINE_TRAINING'
+                        ? 'On-Site Training Settlement'
+                        : 'Corporate Invoice (B2B)',
         status: p.status,
         amountEgp: Number(p.amount),
         receiptReference: p.receiptReference,

@@ -13,7 +13,7 @@ const cspHeader = [
   "font-src 'self' data:",
   "media-src 'self' blob: data:",
   "worker-src 'self' blob:",
-  "frame-src 'self' https://accounts.google.com https://accept.paymob.com",
+  "frame-src 'self' https://accounts.google.com https://accept.paymob.com https://payments.kashier.io https://gate.sha7nawy.com https://muse.ai",
   connectSrc,
   "object-src 'none'",
   "base-uri 'self'",

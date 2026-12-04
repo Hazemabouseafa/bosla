@@ -22,6 +22,8 @@ import {
   BOSLA_FONT_OPTIONS,
   BOSLA_THEME_PRESET_IDS,
   BOSLA_THEME_PRESETS,
+  DEFAULT_MUSE_ASSISTANT_SETTINGS,
+  DEFAULT_MUSE_ASSISTANT_URL,
   LIVE_EDITOR_TEXT_LIMITS,
   LIVE_SECTION_TEMPLATE_REGISTRY,
   type BoslaFontKey,
@@ -29,6 +31,7 @@ import {
   type BoslaLocale,
   type I18nOverrideScope,
   type LiveSectionType,
+  validateMuseAssistantUrl,
 } from '@bosla/shared';
 import { apiFetch, API_BASE_URL, ensureCsrfToken } from '@/lib/api';
 import { getFontFamilyStackCss } from '@/lib/bosla-fonts';
@@ -422,7 +425,7 @@ export function BoslaLiveInspectorPanels({
             <input
               dir="ltr"
               className={fieldCls}
-              value={hero.heroVideoDesktopUrl ?? '/videos/bosla-door-hero-desktop.mp4'}
+              value={hero.heroVideoDesktopUrl ?? '/videos/bosla-door-hero-desktop.mp4?v=20261202'}
               onChange={(e) =>
                 updateDraft((prev) => ({
                   ...prev,
@@ -436,7 +439,7 @@ export function BoslaLiveInspectorPanels({
             <input
               dir="ltr"
               className={fieldCls}
-              value={hero.heroVideoMobileUrl ?? '/videos/bosla-door-hero-mobile.mp4'}
+              value={hero.heroVideoMobileUrl ?? '/videos/bosla-door-hero-mobile.mp4?v=20261202'}
               onChange={(e) =>
                 updateDraft((prev) => ({
                   ...prev,
@@ -1008,6 +1011,124 @@ export function BoslaLiveInspectorPanels({
             }
           />
         )}
+
+        {(() => {
+          const a = draftConfig?.assistant ?? {
+            enabled: true,
+            buttonLabelAr: DEFAULT_MUSE_ASSISTANT_SETTINGS.ar.buttonLabel,
+            buttonLabelEn: DEFAULT_MUSE_ASSISTANT_SETTINGS.en.buttonLabel,
+            pageTitleAr: DEFAULT_MUSE_ASSISTANT_SETTINGS.ar.pageTitle,
+            pageTitleEn: DEFAULT_MUSE_ASSISTANT_SETTINGS.en.pageTitle,
+            museUrl: DEFAULT_MUSE_ASSISTANT_URL,
+            displayMode: 'NEW_TAB',
+          };
+          const urlCheck = validateMuseAssistantUrl(a.museUrl || '');
+          return (
+            <div className="border-t border-white/12 pt-3 space-y-2.5">
+              <p className="text-[11px] font-extrabold text-[#D8CEFF]">
+                {isEn ? 'Muse AI Assistant (Ask Sara)' : 'مساعد سارة الذكي (Muse AI)'}
+              </p>
+              <label className="flex items-center justify-between rounded-xl border border-white/15 bg-[#142660] px-3 py-2 text-xs font-bold text-white cursor-pointer">
+                <span>{isEn ? 'Show Ask Sara in Navigation' : 'تفعيل وظهور «اسأل سارة» لهذه اللغة'}</span>
+                <input
+                  type="checkbox"
+                  checked={a.enabled !== false}
+                  onChange={(e) =>
+                    updateDraft((prev) => ({
+                      ...prev,
+                      assistant: { ...a, ...(prev.assistant || {}), enabled: e.target.checked },
+                    }))
+                  }
+                />
+              </label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <BilingualTextField
+                  labelAr="نص زر التنقل"
+                  labelEn="Nav Button Label"
+                  valueAr={a.buttonLabelAr}
+                  valueEn={a.buttonLabelEn}
+                  contentLocale={contentLocale}
+                  maxLength={LIVE_EDITOR_TEXT_LIMITS.ctaLabel}
+                  dataTestId="onsite-assistant-button-label-input"
+                  uiIsEn={isEn}
+                  onChange={(val, loc) =>
+                    updateDraft((prev) => ({
+                      ...prev,
+                      assistant: {
+                        ...a,
+                        ...(prev.assistant || {}),
+                        ...(loc === 'en' ? { buttonLabelEn: val } : { buttonLabelAr: val }),
+                      },
+                    }))
+                  }
+                />
+                <BilingualTextField
+                  labelAr="عنوان صفحة /ask-sara"
+                  labelEn="/ask-sara Page Title"
+                  valueAr={a.pageTitleAr}
+                  valueEn={a.pageTitleEn}
+                  contentLocale={contentLocale}
+                  maxLength={LIVE_EDITOR_TEXT_LIMITS.title}
+                  dataTestId="onsite-assistant-page-title-input"
+                  uiIsEn={isEn}
+                  onChange={(val, loc) =>
+                    updateDraft((prev) => ({
+                      ...prev,
+                      assistant: {
+                        ...a,
+                        ...(prev.assistant || {}),
+                        ...(loc === 'en' ? { pageTitleEn: val } : { pageTitleAr: val }),
+                      },
+                    }))
+                  }
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-[#C2C9EC]">
+                  {isEn ? 'Display Mode' : 'طريقة العرض'}
+                </label>
+                <select
+                  className={selectCls}
+                  value={a.displayMode === 'EMBED' ? 'EMBED' : 'NEW_TAB'}
+                  onChange={(e) =>
+                    updateDraft((prev) => ({
+                      ...prev,
+                      assistant: {
+                        ...a,
+                        ...(prev.assistant || {}),
+                        displayMode: e.target.value === 'EMBED' ? 'EMBED' : 'NEW_TAB',
+                      },
+                    }))
+                  }
+                >
+                  <option value="NEW_TAB">{isEn ? 'Open in new tab' : 'في نافذة جديدة'}</option>
+                  <option value="EMBED">{isEn ? 'Inside BOSLA (/ask-sara)' : 'داخل صفحة بوصلة (/ask-sara)'}</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-[#C2C9EC]">
+                  {isEn ? 'Muse HTTPS URL (muse.ai only)' : 'رابط Muse (HTTPS من muse.ai)'}
+                </label>
+                <input
+                  dir="ltr"
+                  className={fieldCls}
+                  value={a.museUrl || DEFAULT_MUSE_ASSISTANT_URL}
+                  onChange={(e) =>
+                    updateDraft((prev) => ({
+                      ...prev,
+                      assistant: { ...a, ...(prev.assistant || {}), museUrl: e.target.value },
+                    }))
+                  }
+                />
+                {!urlCheck.valid && (
+                  <p className="text-[10px] text-[#FF9CAA]">
+                    {isEn ? urlCheck.errorEn : urlCheck.errorAr}
+                  </p>
+                )}
+              </div>
+            </div>
+          );
+        })()}
       </div>
     );
   }

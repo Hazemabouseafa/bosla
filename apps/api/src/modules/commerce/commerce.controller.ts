@@ -4,7 +4,10 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
+  HttpCode,
   Inject,
+  Optional,
   Param,
   Patch,
   Post,
@@ -12,6 +15,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import type { RawBodyRequest } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import {
@@ -21,13 +25,17 @@ import {
   SkipCsrf,
 } from '../../core/decorators';
 import { CsrfGuard, RolesGuard, SessionAuthGuard } from '../../core/guards';
+import { MembershipService } from '../membership/membership.service';
 import { REFERRAL_COOKIE_NAME } from '../sellers/sellers.service';
 import { CommerceService } from './commerce.service';
 
 @ApiTags('E-Commerce Cart, Coupons, Orders & Payments')
 @Controller('commerce')
 export class CommerceController {
-  constructor(@Inject(CommerceService) private readonly commerce: CommerceService) {}
+  constructor(
+    @Inject(CommerceService) private readonly commerce: CommerceService,
+    @Optional() @Inject(MembershipService) private readonly membership?: MembershipService,
+  ) {}
 
   // ---- Cart ----
   @Get('cart')
@@ -158,6 +166,16 @@ export class CommerceController {
     return this.commerce.getOrderInvoice(user, orderId);
   }
 
+  @Get('orders/:orderNumber/status')
+  @UseGuards(SessionAuthGuard)
+  @ApiOperation({ summary: 'Get order payment status with authoritative gateway reconciliation when pending' })
+  getOrderStatus(
+    @CurrentUser() user: AuthenticatedContextUser,
+    @Param('orderNumber') orderNumber: string,
+  ) {
+    return this.commerce.getOrderStatusAndReconcile(user.id, orderNumber);
+  }
+
   // ---- Sandbox Confirmation (Only enabled when PAYMOB_MODE=sandbox) ----
   @Post('orders/:orderNumber/sandbox-confirm')
   @UseGuards(SessionAuthGuard, CsrfGuard)
@@ -178,12 +196,49 @@ export class CommerceController {
     });
   }
 
-  // ---- Electronic Payment Gateway Webhook (Idempotent on externalTxId) ----
+  // ---- Electronic Payment Gateway Webhooks (Idempotent on externalTxId) ----
   @Post('webhooks/paymob')
   @SkipCsrf()
   @ApiOperation({ summary: 'Idempotent HMAC-verified payment webhook for multi-course orders' })
   handlePaymobWebhook(@Body() body: any, @Query('hmac') hmac?: string) {
     return this.commerce.handlePaymobOrderWebhook(body, hmac);
+  }
+
+  @Post('webhooks/kashier')
+  @SkipCsrf()
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Idempotent HMAC-SHA256 Kashier webhook for commerce orders' })
+  handleKashierOrderWebhook(
+    @Body() payload: Record<string, any>,
+    @Headers('x-kashier-signature') signature?: string,
+  ) {
+    if (!this.membership) {
+      throw new BadRequestException('خدمة معالجة إشعارات Kashier غير مهيأة');
+    }
+    return this.membership.processKashierWebhook(payload, signature);
+  }
+
+  @Post('webhooks/sha7nawy')
+  @SkipCsrf()
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Idempotent HMAC/API-verified Sha7nawy webhook for commerce orders' })
+  handleSha7nawyOrderWebhook(
+    @Req() req: RawBodyRequest<Request>,
+    @Body() payload: Record<string, any>,
+    @Headers('x-sha7nawy-signature-256') signatureHeader?: string,
+    @Headers('x-sha7nawy-event') eventHeader?: string,
+    @Headers('x-sha7nawy-delivery') deliveryHeader?: string,
+  ) {
+    if (!this.membership) {
+      throw new BadRequestException('خدمة معالجة إشعارات شحناوي غير مهيأة');
+    }
+    return this.membership.processSha7nawyWebhook({
+      rawBody: req.rawBody,
+      payload,
+      signatureHeader,
+      eventHeader,
+      deliveryHeader,
+    });
   }
 
   // ---- Admin / Finance Order Operations ----

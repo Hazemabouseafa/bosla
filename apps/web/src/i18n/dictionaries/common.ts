@@ -15,6 +15,7 @@ export const commonDictAr = {
   'nav.community': 'المجتمع',
   'nav.pricing': 'الباقات والأسعار',
   'nav.about': 'عن بوصلة',
+  'nav.askSara': 'اسأل سارة',
   'nav.contact': 'تواصل معنا',
   'nav.careers': 'الوظائف',
   'nav.instructors': 'المدربون والخبراء',
@@ -152,6 +153,15 @@ export const commonDictAr = {
   'difficulty.PROFESSIONAL': 'احترافي / متقدم',
   'interval.MONTHLY': 'شهرياً',
   'interval.ANNUAL': 'سنوياً',
+
+  'assistant.openInNewTab': 'فتح المساعد في نافذة جديدة',
+  'assistant.iframeTitle': 'اسأل سارة — مساعد أكاديمية بوصلة على Muse AI',
+  'assistant.unavailableTitle': 'المساعد غير متاح حالياً بهذه اللغة',
+  'assistant.unavailableDesc': 'تم إيقاف عرض مساعد «اسأل سارة» لهذه اللغة من إعدادات الموقع.',
+  'assistant.backHome': 'العودة إلى الرئيسية',
+  'assistant.privacyNote': 'يعمل مساعد سارة عبر رابط خارجي مستقل على Muse بدون إرسال بيانات حسابك أو بريدك أو اشتراكاتك من بوصلة.',
+  'assistant.embedBlockedHint': 'ملاحظة: إذا لم يظهر الإطار لأن رابط مشاركة Muse العام يمنع التضمين عبر سياسة الأمان، استخدم زر «فتح المساعد في نافذة جديدة» أعلاه؛ ويتطلب التضمين الداخلي رابط تضمين رسمياً من Muse.',
+  'assistant.newTabSubtitle': 'افتح مساعد سارة في نافذة مستقلة لطرح أسئلتك حول الكورسات والمسارات والباقات مباشرة عبر Muse.',
 } as const;
 
 export type CommonDictKey = keyof typeof commonDictAr;
@@ -173,6 +183,7 @@ export const commonDictEn: Record<CommonDictKey, string> = {
   'nav.community': 'Community',
   'nav.pricing': 'Pricing',
   'nav.about': 'About',
+  'nav.askSara': 'Ask Sara',
   'nav.contact': 'Contact',
   'nav.careers': 'Careers',
   'nav.instructors': 'Instructors',
@@ -310,4 +321,13 @@ export const commonDictEn: Record<CommonDictKey, string> = {
   'difficulty.PROFESSIONAL': 'Professional',
   'interval.MONTHLY': 'Monthly',
   'interval.ANNUAL': 'Annual',
+
+  'assistant.openInNewTab': 'Open assistant in a new tab',
+  'assistant.iframeTitle': 'Ask Sara — BOSLA Academy Assistant on Muse AI',
+  'assistant.unavailableTitle': 'Assistant unavailable in this language',
+  'assistant.unavailableDesc': 'Ask Sara is currently disabled for this language in site settings.',
+  'assistant.backHome': 'Back to Homepage',
+  'assistant.privacyNote': 'Sara connects directly to Muse via an external link — no student name, email, course, or BOSLA session data is shared.',
+  'assistant.embedBlockedHint': 'Note: If the embedded frame remains blank because Muse share links restrict cross-site framing, use "Open assistant in a new tab" above; inline embedding requires an official embeddable URL from Muse.',
+  'assistant.newTabSubtitle': 'Launch Sara in a dedicated tab to ask about BOSLA courses, tracks, and memberships directly on Muse.',
 };

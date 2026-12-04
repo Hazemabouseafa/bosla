@@ -47,10 +47,64 @@ export interface BoslaHeroEditorialProps {
   onSelectSectionInEditor?: () => void;
 }
 
-const DEFAULT_VIDEO_DESKTOP = '/videos/bosla-door-hero-desktop.mp4';
-const DEFAULT_VIDEO_MOBILE = '/videos/bosla-door-hero-mobile.mp4';
-const DEFAULT_POSTER_DESKTOP = '/images/homepage/bosla-door-poster-desktop.webp';
-const DEFAULT_POSTER_MOBILE = '/images/homepage/bosla-door-poster-mobile.webp';
+const HERO_ASSET_VERSION = '20261202';
+const DEFAULT_VIDEO_DESKTOP = `/videos/bosla-door-hero-desktop.mp4?v=${HERO_ASSET_VERSION}`;
+const DEFAULT_VIDEO_MOBILE = `/videos/bosla-door-hero-mobile.mp4?v=${HERO_ASSET_VERSION}`;
+const DEFAULT_POSTER_DESKTOP = `/images/homepage/bosla-door-poster-desktop.webp?v=${HERO_ASSET_VERSION}`;
+const DEFAULT_POSTER_MOBILE = `/images/homepage/bosla-door-poster-mobile.webp?v=${HERO_ASSET_VERSION}`;
+
+const LEGACY_DEFAULT_HERO_PATHS = new Set([
+  '/videos/bosla-door-hero-desktop.mp4',
+  '/videos/bosla-door-hero-mobile.mp4',
+  '/videos/bosla-hero-desktop.mp4',
+  '/videos/bosla-hero-mobile.mp4',
+  '/images/homepage/bosla-door-poster-desktop.webp',
+  '/images/homepage/bosla-door-poster-mobile.webp',
+  '/images/homepage/bosla-hero-poster-desktop.webp',
+  '/images/homepage/bosla-hero-poster-mobile.webp',
+  '/images/homepage/bosla-light-hero-studio.webp',
+  '/images/homepage-threshold/hero-scene1-desktop.webp',
+  '/images/homepage-threshold/hero-scene1-mobile.webp',
+]);
+
+function resolveCanonicalHeroUrl(raw: string | null | undefined, fallback: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed || LEGACY_DEFAULT_HERO_PATHS.has(trimmed)) {
+    return fallback;
+  }
+  return trimmed;
+}
+
+/**
+ * Maps normalized scroll progress (`0..1`) within the door-opening phase (`0..0.82`)
+ * to exact video time so frame movement stays tightly locked to the physical door slide
+ * (for the 7.92s BOSLA Business Academy entrance video, doors begin separating ~0.75s
+ * and reach full open ~5.30s, then settle).
+ */
+function resolveDoorScrubDesiredTime(
+  scrollProgress: number,
+  durationSeconds: number,
+  activeSrc: string,
+): number {
+  const safeEnd = Math.max(0.1, durationSeconds - 0.04);
+  const scrubT = clamp(scrollProgress / 0.82, 0, 1);
+  if (scrubT <= 0) return 0;
+
+  const isBoslaDoorAsset =
+    activeSrc.includes('/videos/bosla-door-hero-') ||
+    (durationSeconds >= 7.2 && durationSeconds <= 8.5);
+  if (!isBoslaDoorAsset) {
+    return scrubT * safeEnd;
+  }
+
+  const doorMoveStart = Math.min(0.75, safeEnd * 0.2);
+  const doorMoveEnd = Math.min(5.3, safeEnd);
+  if (scrubT <= 0.08) {
+    return (scrubT / 0.08) * doorMoveStart;
+  }
+  const doorRatio = (scrubT - 0.08) / 0.92;
+  return doorMoveStart + doorRatio * (doorMoveEnd - doorMoveStart);
+}
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -100,10 +154,10 @@ export function BoslaHeroEditorial({
   const [videoErrored, setVideoErrored] = useState(false);
   const [heroCopyInactive, setHeroCopyInactive] = useState(false);
 
-  const resolvedPosterDesktop = heroPosterDesktopUrl?.trim() || DEFAULT_POSTER_DESKTOP;
-  const resolvedPosterMobile = heroPosterMobileUrl?.trim() || DEFAULT_POSTER_MOBILE;
-  const resolvedVideoDesktop = heroVideoDesktopUrl?.trim() || DEFAULT_VIDEO_DESKTOP;
-  const resolvedVideoMobile = heroVideoMobileUrl?.trim() || DEFAULT_VIDEO_MOBILE;
+  const resolvedPosterDesktop = resolveCanonicalHeroUrl(heroPosterDesktopUrl, DEFAULT_POSTER_DESKTOP);
+  const resolvedPosterMobile = resolveCanonicalHeroUrl(heroPosterMobileUrl, DEFAULT_POSTER_MOBILE);
+  const resolvedVideoDesktop = resolveCanonicalHeroUrl(heroVideoDesktopUrl, DEFAULT_VIDEO_DESKTOP);
+  const resolvedVideoMobile = resolveCanonicalHeroUrl(heroVideoMobileUrl, DEFAULT_VIDEO_MOBILE);
 
   const activePoster = isMobileViewport ? resolvedPosterMobile : resolvedPosterDesktop;
   const activeVideoSrc = isMobileViewport ? resolvedVideoMobile : resolvedVideoDesktop;
@@ -298,8 +352,7 @@ export function BoslaHeroEditorial({
       if (videoEl.readyState >= 2) {
         setVideoReady(true);
       }
-      const safeEnd = Math.max(0.1, duration - 0.04);
-      desiredTime = clamp(progress / 0.8, 0, 1) * safeEnd;
+      desiredTime = resolveDoorScrubDesiredTime(progress, duration, activeVideoSrc);
       flushNextSeek();
     };
 
@@ -387,8 +440,7 @@ export function BoslaHeroEditorial({
         invalidateOnRefresh: true,
         onUpdate: (self) => {
           progress = clamp(self.progress, 0, 1);
-          const safeEnd = Math.max(0.1, duration - 0.04);
-          desiredTime = clamp(progress / 0.82, 0, 1) * safeEnd;
+          desiredTime = resolveDoorScrubDesiredTime(progress, duration, activeVideoSrc);
           applyStageTransforms(progress);
         },
       });
@@ -422,10 +474,11 @@ export function BoslaHeroEditorial({
       ? 'BOSLA Academy Applied Training Threshold'
       : 'بوابة أكاديمية بوصلة للتأهيل التطبيقي');
   const safeFocalX = clamp(Number.isFinite(Number(focalX)) ? Number(focalX) : 50, 0, 100);
-  const safeFocalY = clamp(Number.isFinite(Number(focalY)) ? Number(focalY) : 20, 0, 100);
+  const rawFocalY = Number.isFinite(Number(focalY)) ? Number(focalY) : 8;
+  const safeFocalY = clamp(rawFocalY === 20 ? 8 : rawFocalY, 0, 100);
   const mediaInlineStyle: React.CSSProperties = !isMobileViewport
     ? {
-        objectFit: fitMode === 'contain' ? 'contain' : 'cover',
+        ...(fitMode === 'contain' ? { objectFit: 'contain' as const } : {}),
         objectPosition: `${safeFocalX}% ${safeFocalY}%`,
         filter: 'none',
       }
@@ -578,11 +631,11 @@ export function BoslaHeroEditorial({
         <div
           ref={heroCopyRef}
           aria-hidden={heroCopyInactive}
-          className={`relative z-20 order-2 mx-auto w-full max-w-[680px] px-4 text-center lg:absolute lg:bottom-7 lg:inset-x-0 lg:px-6 ${
+          className={`relative z-20 order-2 mx-auto w-full max-w-[680px] lg:max-w-[540px] px-4 text-center lg:absolute lg:bottom-4 lg:inset-x-0 lg:px-4 ${
             heroCopyInactive ? 'pointer-events-none' : 'pointer-events-auto'
           }`}
         >
-          <div className="mx-auto rounded-2xl border border-[var(--bosla-home-border-strong)] bg-[rgba(8,15,58,0.88)] px-4 py-4 sm:px-6 sm:py-5 backdrop-blur-md shadow-[0_24px_56px_-22px_rgba(4,8,28,0.82)] space-y-2.5 sm:space-y-3">
+          <div className="mx-auto rounded-2xl border border-[var(--bosla-home-border-strong)] bg-[rgba(8,15,58,0.88)] px-4 py-3.5 sm:px-5 sm:py-4 backdrop-blur-md shadow-[0_24px_56px_-22px_rgba(4,8,28,0.82)] space-y-2 sm:space-y-2.5">
             {badgeAr && (
               <p
                 data-bosla-live-field="hero.badge"

@@ -7,6 +7,7 @@ import {
   courseIntroStateUpdateSchema,
   createCommunityPostSchema,
   createCourseSchema,
+  DEFAULT_MUSE_ASSISTANT_URL,
   evaluateCommunityAccess,
   evaluateCourseAccess,
   extractI18nPlaceholders,
@@ -14,6 +15,7 @@ import {
   getLiveEditorPageLabel,
   jobApplicationPublicSchema,
   LIVE_SECTION_TEMPLATE_REGISTRY,
+  museAssistantSettingsUpdateSchema,
   normalizeBoslaDashTheme,
   normalizeLiveEditorPageKey,
   normalizePhoneToE164,
@@ -22,9 +24,11 @@ import {
   resolvePlanCourseIds,
   sanitizeCommunityText,
   sanitizeI18nOverrideText,
+  sanitizeLiveEditorConfig,
   selectTranscodeQualities,
   validateI18nOverrideMap,
   validateI18nOverridePlaceholders,
+  validateMuseAssistantUrl,
 } from './index';
 
 describe('normalizePhoneToE164', () => {
@@ -593,5 +597,58 @@ describe('Course Intro Video Schemas', () => {
       introVideoId: null,
     });
     expect(cleared.introVideoId).toBeNull();
+  });
+});
+
+describe('Muse AI Assistant (Ask Sara) Validation & Security', () => {
+  it('accepts official HTTPS muse.ai and subdomain URLs and preserves them on sanitization', () => {
+    const ok1 = validateMuseAssistantUrl(DEFAULT_MUSE_ASSISTANT_URL);
+    expect(ok1.valid).toBe(true);
+    expect(ok1.normalizedUrl).toBe(DEFAULT_MUSE_ASSISTANT_URL);
+
+    const ok2 = validateMuseAssistantUrl('https://embed.muse.ai/s/bosla/sara');
+    expect(ok2.valid).toBe(true);
+    expect(ok2.normalizedUrl).toBe('https://embed.muse.ai/s/bosla/sara');
+
+    const sanitized = sanitizeLiveEditorConfig({
+      assistant: { museUrl: DEFAULT_MUSE_ASSISTANT_URL },
+    });
+    expect(sanitized.assistant.museUrl).toBe(DEFAULT_MUSE_ASSISTANT_URL);
+  });
+
+  it('rejects non-HTTPS, spoofing lookalike hosts, embedded HTML snippets, and userinfo URLs', () => {
+    expect(validateMuseAssistantUrl('http://muse.ai/s/abc/def').valid).toBe(false);
+    expect(validateMuseAssistantUrl('https://muse.ai.evil.com/s/abc').valid).toBe(false);
+    expect(validateMuseAssistantUrl('https://evilmuse.ai/s/abc').valid).toBe(false);
+    expect(validateMuseAssistantUrl('javascript:alert(1)').valid).toBe(false);
+    expect(validateMuseAssistantUrl('<iframe src="https://muse.ai/s/abc"></iframe>').valid).toBe(false);
+    expect(validateMuseAssistantUrl('https://user:pass@muse.ai/s/abc').valid).toBe(false);
+    expect(validateMuseAssistantUrl('https://muse.ai/').valid).toBe(false);
+  });
+
+  it('validates independent bilingual assistant settings schema and ask-sara pageKey', () => {
+    expect(normalizeLiveEditorPageKey('/ask-sara')).toBe('ask-sara');
+    expect(getLiveEditorPageLabel('ask-sara', 'ar')).toContain('سارة');
+    expect(getLiveEditorPageLabel('ask-sara', 'en')).toContain('Ask Sara');
+
+    const parsed = museAssistantSettingsUpdateSchema.parse({
+      ar: {
+        enabled: true,
+        buttonLabel: 'اسأل سارة',
+        pageTitle: 'اسأل سارة',
+        museUrl: DEFAULT_MUSE_ASSISTANT_URL,
+        displayMode: 'NEW_TAB',
+      },
+      en: {
+        enabled: false,
+        buttonLabel: 'Ask Sara',
+        pageTitle: 'Ask Sara',
+        museUrl: 'https://muse.ai/s/custom/path',
+        displayMode: 'EMBED',
+      },
+    });
+    expect(parsed.ar.enabled).toBe(true);
+    expect(parsed.en.enabled).toBe(false);
+    expect(parsed.en.displayMode).toBe('EMBED');
   });
 });

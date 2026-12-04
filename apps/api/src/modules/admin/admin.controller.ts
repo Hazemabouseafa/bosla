@@ -1,17 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Inject,
-  Param,
-  Patch,
-  Post,
-  Put,
-  Query,
-  Req,
-  UseGuards,
-} from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Inject, Optional, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import type {
@@ -30,6 +17,7 @@ import {
 import { CsrfGuard, RolesGuard, SessionAuthGuard } from '../../core/guards';
 import { VideoService } from '../video/video.service';
 import { IntegrationsMailService } from '../integrations-mail/integrations-mail.service';
+import { PaymentSettingsService } from '../membership/payment-settings.service';
 import { RecommendationsService } from '../learning/recommendations.service';
 import { AdminOperationsService } from './admin-operations.service';
 import { AdminService } from './admin.service';
@@ -50,6 +38,9 @@ export class AdminController {
     private readonly integrationsMail: IntegrationsMailService,
     @Inject(RecommendationsService)
     private readonly recommendations: RecommendationsService,
+    @Optional()
+    @Inject(PaymentSettingsService)
+    private readonly paymentSettings?: PaymentSettingsService,
   ) {}
 
   @Get('overview')
@@ -635,6 +626,26 @@ export class AdminController {
     return this.videoService.deleteCoverImageForAdmin(admin.id, filename, req.ip);
   }
 
+  @Get('settings/assistant')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('settings.manage')
+  @ApiOperation({ summary: 'Get bilingual Muse AI assistant (Ask Sara) settings for Arabic & English' })
+  getMuseAssistantSettings() {
+    return this.livePaymob.getMuseAssistantSettingsForAdmin();
+  }
+
+  @Put('settings/assistant')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('settings.manage')
+  @ApiOperation({ summary: 'Update bilingual Muse AI assistant settings and sync with published site layouts' })
+  updateMuseAssistantSettings(
+    @CurrentUser() admin: AuthenticatedContextUser,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
+    return this.livePaymob.updateMuseAssistantSettings(admin, body, req.ip);
+  }
+
   @Put('settings/:key')
   upsertSetting(
     @CurrentUser() admin: AuthenticatedContextUser,
@@ -785,8 +796,70 @@ export class AdminController {
   }
 
   // ==========================================================================
-  // SECTION 8: ENCRYPTED PAYMOB SETTINGS (TEST & LIVE)
+  // SECTION 8: ENCRYPTED MULTI-GATEWAY PAYMENT SETTINGS (PAYMOB / KASHIER / SHA7NAWY)
   // ==========================================================================
+  @Get('payments/gateways')
+  @ApiOperation({ summary: 'Get masked payment configuration, readiness, field guides, and webhook URLs for all gateways' })
+  getAllPaymentGateways() {
+    if (!this.paymentSettings) {
+      throw new BadRequestException('خدمة إعدادات الدفع غير متاحة');
+    }
+    return this.paymentSettings.getAllGatewaysForAdmin();
+  }
+
+  @Put('payments/gateways/paymob')
+  @ApiOperation({ summary: 'Save Paymob configuration with AES-256-GCM encryption for secrets' })
+  updatePaymobGatewayConfig(
+    @CurrentUser() admin: AuthenticatedContextUser,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
+    return this.livePaymob.updatePaymobConfigForAdmin(admin, body, req.ip);
+  }
+
+  @Put('payments/gateways/kashier')
+  @ApiOperation({ summary: 'Save Kashier Test/Live configuration with AES-256-GCM encryption for secrets' })
+  updateKashierGatewayConfig(
+    @CurrentUser() admin: AuthenticatedContextUser,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
+    if (!this.paymentSettings) {
+      throw new BadRequestException('خدمة إعدادات الدفع غير متاحة');
+    }
+    return this.paymentSettings.updateKashierConfigForAdmin(admin, body, req.ip);
+  }
+
+  @Put('payments/gateways/sha7nawy')
+  @ApiOperation({ summary: 'Save Sha7nawy Gate configuration with AES-256-GCM encryption for keys' })
+  updateSha7nawyGatewayConfig(
+    @CurrentUser() admin: AuthenticatedContextUser,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
+    if (!this.paymentSettings) {
+      throw new BadRequestException('خدمة إعدادات الدفع غير متاحة');
+    }
+    return this.paymentSettings.updateSha7nawyConfigForAdmin(admin, body, req.ip);
+  }
+
+  @Post('payments/gateways/:provider/verify')
+  @ApiOperation({ summary: 'Verify gateway credentials & live connectivity safely without charging' })
+  verifyPaymentGateway(
+    @CurrentUser() admin: AuthenticatedContextUser,
+    @Param('provider') provider: string,
+    @Req() req: Request,
+  ) {
+    const key = String(provider || '').trim().toUpperCase();
+    if (key !== 'PAYMOB' && key !== 'KASHIER' && key !== 'SHA7NAWY') {
+      throw new BadRequestException('بوابة الدفع غير معروفة');
+    }
+    if (!this.paymentSettings) {
+      throw new BadRequestException('خدمة إعدادات الدفع غير متاحة');
+    }
+    return this.paymentSettings.verifyGatewayForAdmin(admin, key, req.ip);
+  }
+
   @Get('payments/paymob/config')
   @ApiOperation({ summary: 'Get masked Paymob configuration, readiness checklist, and copyable webhook URLs' })
   getPaymobConfig() {

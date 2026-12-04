@@ -8,6 +8,10 @@ import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n } from '@/i18n/I18nProvider';
 import { AlertBanner, Badge, Button, Card, inputClassName } from '@/components/ui/primitives';
+import {
+  PaymentGatewaySelector,
+  useAvailablePaymentGateways,
+} from '@/components/checkout/PaymentGatewaySelector';
 
 export interface PublicPlan {
   id: string;
@@ -52,6 +56,13 @@ export function PricingClient({
     Record<string, { discountCents: number; finalAmountCents: number; couponCode: string }>
   >({});
   const [previewBusy, setPreviewBusy] = useState(false);
+  const {
+    loading: gatewaysLoading,
+    gateways: activeGateways,
+    selectedGateway,
+    setSelectedGateway,
+    hasNoneAvailable,
+  } = useAvailablePaymentGateways();
 
   const handlePreviewPlanCoupon = async () => {
     setError(null);
@@ -124,14 +135,17 @@ export function PricingClient({
         body: JSON.stringify({
           planId: plan.id,
           couponCode: couponCode.trim() || undefined,
+          gateway: selectedGateway,
+          locale: isEn ? 'en' : 'ar',
         }),
       });
       pushToast(isEn ? 'Payment session initialized' : 'تم تجهيز طلب الدفع الإلكتروني', 'info');
-      if (res.mode === 'SANDBOX') {
+      if (res.mode === 'SANDBOX' || res.checkoutUrl?.startsWith('/')) {
         router.push(
-          `/membership/sandbox-checkout?merchantOrderId=${encodeURIComponent(
-            res.merchantOrderId,
-          )}&amountCents=${res.amountCents}&planName=${encodeURIComponent(planLabel)}`,
+          res.checkoutUrl ||
+            `/membership/sandbox-checkout?merchantOrderId=${encodeURIComponent(
+              res.merchantOrderId,
+            )}&amountCents=${res.amountCents}&planName=${encodeURIComponent(planLabel)}`,
         );
       } else {
         window.location.href = res.checkoutUrl;
@@ -183,6 +197,17 @@ export function PricingClient({
           </p>
         )}
       </Card>
+
+      {(activeGateways.length > 1 || hasNoneAvailable) && (
+        <div className="max-w-xl mx-auto">
+          <PaymentGatewaySelector
+            gateways={activeGateways}
+            selectedGateway={selectedGateway}
+            onSelectGateway={setSelectedGateway}
+            loading={gatewaysLoading}
+          />
+        </div>
+      )}
 
       <div className="grid gap-6 md:grid-cols-2 max-w-4xl mx-auto">
         {plans.map((plan) => {
@@ -281,7 +306,7 @@ export function PricingClient({
                   variant={isHighlighted ? 'primary' : 'outline'}
                   size="lg"
                   className="w-full"
-                  disabled={authLoading || busyPlanId === plan.id}
+                  disabled={authLoading || busyPlanId === plan.id || hasNoneAvailable}
                   onClick={() => handleSubscribe(plan)}
                 >
                   {busyPlanId === plan.id

@@ -277,11 +277,11 @@ export function BoslaCustomSectionBlock({
     if (section.type === 'video') {
       const videoSrc = normalizeSafeMediaSrc(
         d.videoUrl,
-        '/videos/bosla-door-hero-desktop.mp4',
+        '/videos/bosla-door-hero-desktop.mp4?v=20261202',
       );
       const posterSrc = normalizeSafeMediaSrc(
         d.posterUrl,
-        '/images/homepage/bosla-door-poster-desktop.webp',
+        '/images/homepage/bosla-door-poster-desktop.webp?v=20261202',
       );
       return (
         <div className="bosla-stage bosla-section-y space-y-6">

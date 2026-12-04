@@ -105,7 +105,7 @@ export async function configureApp(app: INestApplication) {
 
 async function bootstrap() {
   assertProductionSecurityEnv(process.env);
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   await configureApp(app);
   app.enableShutdownHooks();
 

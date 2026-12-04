@@ -96,8 +96,19 @@ export const orderPreviewOrCreateSchema = z.object({
   sellerCode: z.string().trim().optional().nullable(),
   clearSellerPrefill: z.boolean().optional(),
   paymentMethod: z
-    .enum(['PAYMOB_CARD', 'PAYMOB_WALLET', 'BANK_TRANSFER', 'MANUAL_CASH', 'OFFLINE_TRAINING', 'INSTITUTIONAL'])
+    .enum([
+      'PAYMOB_CARD',
+      'PAYMOB_WALLET',
+      'KASHIER',
+      'SHA7NAWY',
+      'BANK_TRANSFER',
+      'MANUAL_CASH',
+      'OFFLINE_TRAINING',
+      'INSTITUTIONAL',
+    ])
     .default('PAYMOB_CARD'),
+  gateway: z.enum(['PAYMOB', 'KASHIER', 'SHA7NAWY']).optional(),
+  locale: z.enum(['ar', 'en']).optional(),
   deviceFingerprint: z.string().trim().max(120).optional().nullable(),
   notesAr: z.string().trim().max(1000).optional().nullable(),
 });

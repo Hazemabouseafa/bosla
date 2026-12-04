@@ -83,6 +83,207 @@ export interface LiveSectionInstance {
   data: Record<string, any>;
 }
 
+export const DEFAULT_MUSE_ASSISTANT_URL =
+  'https://muse.ai/s/ms-d-sr-kdymy-bwsl-xfb710o0odtxf/R30DC0XKxIw6APpSTi-5jN3PZ2Qlt9MsRzW0PEf7alY';
+
+export type MuseAssistantDisplayMode = 'NEW_TAB' | 'EMBED';
+
+export interface MuseAssistantLocaleConfig {
+  enabled: boolean;
+  buttonLabel: string;
+  pageTitle: string;
+  museUrl: string;
+  displayMode: MuseAssistantDisplayMode;
+}
+
+export interface BilingualMuseAssistantSettings {
+  ar: MuseAssistantLocaleConfig;
+  en: MuseAssistantLocaleConfig;
+}
+
+export interface LiveSiteAssistantConfig {
+  enabled: boolean;
+  buttonLabelAr: string;
+  buttonLabelEn: string;
+  pageTitleAr: string;
+  pageTitleEn: string;
+  museUrl: string;
+  displayMode: MuseAssistantDisplayMode;
+}
+
+export const DEFAULT_MUSE_ASSISTANT_SETTINGS: BilingualMuseAssistantSettings = {
+  ar: {
+    enabled: true,
+    buttonLabel: 'اسأل سارة',
+    pageTitle: 'اسأل سارة',
+    museUrl: DEFAULT_MUSE_ASSISTANT_URL,
+    displayMode: 'NEW_TAB',
+  },
+  en: {
+    enabled: true,
+    buttonLabel: 'Ask Sara',
+    pageTitle: 'Ask Sara',
+    museUrl: DEFAULT_MUSE_ASSISTANT_URL,
+    displayMode: 'NEW_TAB',
+  },
+};
+
+/**
+ * Strict Origin & URL validation for Muse AI share/embed URLs.
+ * Allows ONLY HTTPS URLs on exact `muse.ai` or `*.muse.ai` hosts without HTML or credentials.
+ */
+export function validateMuseAssistantUrl(rawUrl: string): {
+  valid: boolean;
+  normalizedUrl?: string;
+  errorAr?: string;
+  errorEn?: string;
+} {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) {
+    return {
+      valid: false,
+      errorAr: 'رابط المساعد على Muse مطلوب.',
+      errorEn: 'Muse assistant URL is required.',
+    };
+  }
+  if (/[<>]/.test(trimmed)) {
+    return {
+      valid: false,
+      errorAr: 'أدخل رابط URL مباشر من muse.ai فقط — لا تلصق كود HTML أو <iframe>.',
+      errorEn: 'Enter a direct muse.ai HTTPS URL only — do not paste HTML or <iframe> markup.',
+    };
+  }
+  try {
+    const parsed = new URL(trimmed);
+    const originGlobal = (globalThis as { Origin?: { from?: (v: unknown) => { isSameSite?: (o: unknown) => boolean } } }).Origin;
+    if (originGlobal && typeof originGlobal.from === 'function') {
+      const candidateOrigin = originGlobal.from(trimmed);
+      const trustedMuseOrigin = originGlobal.from('https://muse.ai');
+      if (typeof candidateOrigin?.isSameSite === 'function' && !candidateOrigin.isSameSite(trustedMuseOrigin)) {
+        return {
+          valid: false,
+          errorAr: 'يجب أن يكون الرابط على النطاق المعتمد muse.ai عبر HTTPS.',
+          errorEn: 'URL must use HTTPS on the trusted muse.ai domain.',
+        };
+      }
+    }
+    if (parsed.origin === 'null' || parsed.protocol !== 'https:') {
+      return {
+        valid: false,
+        errorAr: 'يجب أن يبدأ رابط Muse ببروتوكول https:// الآمن.',
+        errorEn: 'Muse assistant URL must use https://.',
+      };
+    }
+    if (parsed.username || parsed.password) {
+      return {
+        valid: false,
+        errorAr: 'غير مسموح ببيانات اعتماد داخل رابط URL.',
+        errorEn: 'Credentials are not allowed inside the URL.',
+      };
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (host !== 'muse.ai' && !host.endsWith('.muse.ai')) {
+      return {
+        valid: false,
+        errorAr: 'النطاق المعتمد للرابط هو muse.ai أو نطاقاته الفرعية فقط.',
+        errorEn: 'Only muse.ai (or *.muse.ai) hosts are permitted.',
+      };
+    }
+    if (!parsed.pathname || parsed.pathname === '/') {
+      return {
+        valid: false,
+        errorAr: 'أدخل رابط المساعد الكامل من Muse (مثال: https://muse.ai/s/...).',
+        errorEn: 'Provide the full Muse assistant URL (e.g. https://muse.ai/s/...).',
+      };
+    }
+    return { valid: true, normalizedUrl: parsed.toString() };
+  } catch {
+    return {
+      valid: false,
+      errorAr: 'صيغة رابط Muse غير صالحة.',
+      errorEn: 'Invalid Muse URL format.',
+    };
+  }
+}
+
+export const museAssistantUrlSchema = z
+  .string()
+  .trim()
+  .max(1000, 'الرابط طويل جداً')
+  .superRefine((val, ctx) => {
+    const check = validateMuseAssistantUrl(val);
+    if (!check.valid) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: check.errorAr || 'رابط Muse غير صالح',
+      });
+    }
+  })
+  .transform((val) => validateMuseAssistantUrl(val).normalizedUrl || val.trim());
+
+export const museAssistantLocaleSchema = z.object({
+  enabled: z.boolean(),
+  buttonLabel: z.string().trim().min(1, 'نص الزر مطلوب').max(60, 'نص الزر طويل جداً'),
+  pageTitle: z.string().trim().min(1, 'عنوان الصفحة مطلوب').max(120, 'عنوان الصفحة طويل جداً'),
+  museUrl: museAssistantUrlSchema,
+  displayMode: z.enum(['NEW_TAB', 'EMBED']),
+});
+
+export const museAssistantSettingsUpdateSchema = z.object({
+  ar: museAssistantLocaleSchema,
+  en: museAssistantLocaleSchema,
+});
+
+export function normalizeBilingualMuseAssistantSettings(
+  raw: unknown,
+): BilingualMuseAssistantSettings {
+  const input = raw && typeof raw === 'object' ? (raw as Record<string, any>) : {};
+  const normalizeSide = (
+    sideRaw: unknown,
+    fallback: MuseAssistantLocaleConfig,
+  ): MuseAssistantLocaleConfig => {
+    const obj = sideRaw && typeof sideRaw === 'object' ? (sideRaw as Record<string, any>) : {};
+    const urlCheck = validateMuseAssistantUrl(typeof obj.museUrl === 'string' ? obj.museUrl : '');
+    return {
+      enabled: typeof obj.enabled === 'boolean' ? obj.enabled : fallback.enabled,
+      buttonLabel:
+        typeof obj.buttonLabel === 'string' && sanitizeLiveEditorString(obj.buttonLabel)
+          ? sanitizeLiveEditorString(obj.buttonLabel).slice(0, 60)
+          : fallback.buttonLabel,
+      pageTitle:
+        typeof obj.pageTitle === 'string' && sanitizeLiveEditorString(obj.pageTitle)
+          ? sanitizeLiveEditorString(obj.pageTitle).slice(0, 120)
+          : fallback.pageTitle,
+      museUrl: urlCheck.valid && urlCheck.normalizedUrl ? urlCheck.normalizedUrl : fallback.museUrl,
+      displayMode:
+        obj.displayMode === 'EMBED' || obj.displayMode === 'NEW_TAB'
+          ? obj.displayMode
+          : fallback.displayMode,
+    };
+  };
+
+  return {
+    ar: normalizeSide(input.ar, DEFAULT_MUSE_ASSISTANT_SETTINGS.ar),
+    en: normalizeSide(input.en, DEFAULT_MUSE_ASSISTANT_SETTINGS.en),
+  };
+}
+
+export function buildLayoutAssistantFromSettings(
+  settings: BilingualMuseAssistantSettings,
+  locale: 'ar' | 'en',
+): LiveSiteAssistantConfig {
+  const primary = locale === 'en' ? settings.en : settings.ar;
+  return {
+    enabled: primary.enabled,
+    buttonLabelAr: settings.ar.buttonLabel,
+    buttonLabelEn: settings.en.buttonLabel,
+    pageTitleAr: settings.ar.pageTitle,
+    pageTitleEn: settings.en.pageTitle,
+    museUrl: primary.museUrl,
+    displayMode: primary.displayMode,
+  };
+}
+
 export interface LiveSiteHeaderConfig {
   brandNameAr: string;
   brandNameEn: string;
@@ -141,6 +342,7 @@ export interface LiveSiteLayoutConfig {
   deletedSectionIds: string[];
   sections: LiveSectionInstance[];
   header: LiveSiteHeaderConfig;
+  assistant?: LiveSiteAssistantConfig;
   hero: {
     visible: boolean;
     badgeAr: string;
@@ -352,6 +554,7 @@ export const LIVE_EDITOR_PAGE_LABELS: Readonly<
   careers: { labelAr: 'الوظائف والفرص', labelEn: 'Careers' },
   'career-detail': { labelAr: 'تفاصيل الوظيفة', labelEn: 'Career Vacancy Detail' },
   about: { labelAr: 'عن الأكاديمية', labelEn: 'About BOSLA' },
+  'ask-sara': { labelAr: 'اسأل سارة (المساعد الذكي)', labelEn: 'Ask Sara (AI Assistant)' },
   contact: { labelAr: 'تواصل معنا', labelEn: 'Contact Us' },
   privacy: { labelAr: 'سياسة الخصوصية', labelEn: 'Privacy Policy' },
   terms: { labelAr: 'الشروط والأحكام', labelEn: 'Terms of Service' },
@@ -668,8 +871,8 @@ export const LIVE_SECTION_TEMPLATE_REGISTRY: Readonly<
       titleEn: 'Inside the BOSLA Learning Experience',
       subtitleAr: 'تعرّف على بيئة التعلم الميدانية وكيفية متابعة تقدمك وشهاداتك.',
       subtitleEn: 'See how field video modules, labs, and verified credentials work together.',
-      videoUrl: '/videos/bosla-door-hero-desktop.mp4',
-      posterUrl: '/images/homepage/bosla-door-poster-desktop.webp',
+      videoUrl: '/videos/bosla-door-hero-desktop.mp4?v=20261202',
+      posterUrl: '/images/homepage/bosla-door-poster-desktop.webp?v=20261202',
       ctaLabelAr: 'ابدأ رحلتك الآن',
       ctaLabelEn: 'Start Your Journey',
       ctaHref: '/register',
@@ -901,6 +1104,34 @@ export function applyTextLimitsToLayout(cfg: LiveSiteLayoutConfig): LiveSiteLayo
     LIVE_EDITOR_TEXT_LIMITS.ctaLabel,
   );
   cfg.header.primaryCtaHref = sanitizeLiveEditorHref(cfg.header.primaryCtaHref);
+  if (cfg.assistant) {
+    const fallbackUrl = DEFAULT_MUSE_ASSISTANT_URL;
+    const urlCheck = validateMuseAssistantUrl(cfg.assistant.museUrl || '');
+    cfg.assistant = {
+      enabled: cfg.assistant.enabled !== false,
+      buttonLabelAr: trimToLimit(
+        cfg.assistant.buttonLabelAr || DEFAULT_MUSE_ASSISTANT_SETTINGS.ar.buttonLabel,
+        LIVE_EDITOR_TEXT_LIMITS.ctaLabel,
+      ),
+      buttonLabelEn: trimToLimit(
+        cfg.assistant.buttonLabelEn || DEFAULT_MUSE_ASSISTANT_SETTINGS.en.buttonLabel,
+        LIVE_EDITOR_TEXT_LIMITS.ctaLabel,
+      ),
+      pageTitleAr: trimToLimit(
+        cfg.assistant.pageTitleAr || DEFAULT_MUSE_ASSISTANT_SETTINGS.ar.pageTitle,
+        LIVE_EDITOR_TEXT_LIMITS.title,
+      ),
+      pageTitleEn: trimToLimit(
+        cfg.assistant.pageTitleEn || DEFAULT_MUSE_ASSISTANT_SETTINGS.en.pageTitle,
+        LIVE_EDITOR_TEXT_LIMITS.title,
+      ),
+      museUrl: urlCheck.valid && urlCheck.normalizedUrl ? urlCheck.normalizedUrl : fallbackUrl,
+      displayMode:
+        cfg.assistant.displayMode === 'EMBED' || cfg.assistant.displayMode === 'NEW_TAB'
+          ? cfg.assistant.displayMode
+          : 'NEW_TAB',
+    };
+  }
   cfg.hero.badgeAr = trimToLimit(cfg.hero.badgeAr, LIVE_EDITOR_TEXT_LIMITS.badge);
   cfg.hero.badgeEn = trimToLimit(cfg.hero.badgeEn, LIVE_EDITOR_TEXT_LIMITS.badge);
   cfg.hero.titleAr = trimToLimit(cfg.hero.titleAr, LIVE_EDITOR_TEXT_LIMITS.title);
@@ -1002,6 +1233,24 @@ export function getLiveLayoutTranslationReport(cfg: LiveSiteLayoutConfig): {
     ['contact', 'contact.address', 'العنوان', cfg.contact.addressAr, cfg.contact.addressEn],
     ['footer', 'footer.copyright', 'حقوق النشر في الفوتر', cfg.footer.copyrightAr, cfg.footer.copyrightEn],
     ['footer', 'footer.tagline', 'سطر الفوتر التعريفي', cfg.footer.taglineAr, cfg.footer.taglineEn],
+    ...(cfg.assistant
+      ? ([
+          [
+            'header',
+            'assistant.buttonLabel',
+            'نص زر مساعد سارة',
+            cfg.assistant.buttonLabelAr,
+            cfg.assistant.buttonLabelEn,
+          ],
+          [
+            'assistant',
+            'assistant.pageTitle',
+            'عنوان صفحة مساعد سارة',
+            cfg.assistant.pageTitleAr,
+            cfg.assistant.pageTitleEn,
+          ],
+        ] as Array<[string, string, string, string, string]>)
+      : []),
   ];
 
   // Also inspect added custom sections

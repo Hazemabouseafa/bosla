@@ -49,8 +49,8 @@ export function BoslaHeroVideo({ motionPaused }: BoslaHeroVideoProps) {
   }, []);
 
   const videoSrc = isMobileViewport
-    ? '/videos/bosla-hero-mobile.mp4'
-    : '/videos/bosla-hero-desktop.mp4';
+    ? '/videos/bosla-door-hero-mobile.mp4?v=20261202'
+    : '/videos/bosla-door-hero-desktop.mp4?v=20261202';
 
   useEffect(() => {
     const video = videoRef.current;
@@ -136,10 +136,10 @@ export function BoslaHeroVideo({ motionPaused }: BoslaHeroVideoProps) {
         <picture>
           <source
             media="(max-width: 767px)"
-            srcSet="/images/homepage/bosla-hero-poster-mobile.webp"
+            srcSet="/images/homepage/bosla-door-poster-mobile.webp?v=20261202"
           />
           <img
-            src="/images/homepage/bosla-hero-poster-desktop.webp"
+            src="/images/homepage/bosla-door-poster-desktop.webp?v=20261202"
             alt={
               isEn
                 ? 'BOSLA Academy Veterinary & Agricultural Precision Studio'
@@ -161,8 +161,8 @@ export function BoslaHeroVideo({ motionPaused }: BoslaHeroVideoProps) {
             src={videoSrc}
             poster={
               isMobileViewport
-                ? '/images/homepage/bosla-hero-poster-mobile.webp'
-                : '/images/homepage/bosla-hero-poster-desktop.webp'
+                ? '/images/homepage/bosla-door-poster-mobile.webp?v=20261202'
+                : '/images/homepage/bosla-door-poster-desktop.webp?v=20261202'
             }
             autoPlay={!shouldSuppressPlayback}
             muted

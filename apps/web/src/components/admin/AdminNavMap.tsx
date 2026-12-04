@@ -337,8 +337,8 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
   {
     section: 'settings',
     href: '/admin/settings',
-    label: 'الإعدادات، Google، SMTP، وPaymob',
-    labelEn: 'Settings, Google, SMTP & Paymob',
+    label: 'الإعدادات وإعدادات الدفع والربط',
+    labelEn: 'Settings & Payment Gateways',
     group: 'الإعدادات والتكاملات',
     groupEn: 'Settings & Integrations',
     breadcrumbGroup: 'الإعدادات والتكاملات',

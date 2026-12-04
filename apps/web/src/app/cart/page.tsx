@@ -38,6 +38,7 @@ import {
   NativeModal,
   inputClassName,
 } from '@/components/ui/primitives';
+import { useAvailablePaymentGateways } from '@/components/checkout/PaymentGatewaySelector';
 
 export default function CartAndCheckoutPage() {
   const { user, isLoading: loading, pushToast } = useAuth();
@@ -56,6 +57,26 @@ export default function CartAndCheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [selectedInvoice, setSelectedInvoice] = useState<any>(null);
+  const {
+    gateways: activeGateways,
+    loading: gatewaysLoading,
+  } = useAvailablePaymentGateways();
+
+  const activeIds = new Set(activeGateways.map((g) => g.id));
+  const hasPaymob = activeIds.has('PAYMOB');
+  const hasKashier = activeIds.has('KASHIER');
+  const hasSha7nawy = activeIds.has('SHA7NAWY');
+
+  useEffect(() => {
+    if (gatewaysLoading || activeGateways.length === 0) return;
+    setPaymentMethod((prev) => {
+      if (prev === 'BANK_TRANSFER' || prev === 'OFFLINE_TRAINING') return prev;
+      if ((prev === 'PAYMOB_CARD' || prev === 'PAYMOB_WALLET') && hasPaymob) return prev;
+      if (prev === 'KASHIER' && hasKashier) return prev;
+      if (prev === 'SHA7NAWY' && hasSha7nawy) return prev;
+      return activeGateways[0].defaultCartPaymentMethod;
+    });
+  }, [gatewaysLoading, activeGateways, hasPaymob, hasKashier, hasSha7nawy]);
 
   const refreshGuestStorage = useCallback(() => {
     setGuestCart(getGuestCartItems());
@@ -73,6 +94,11 @@ export default function CartAndCheckoutPage() {
 
     if (!user) return;
     try {
+      const sp = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+      const returnOrder = sp?.get('order');
+      if (returnOrder) {
+        await apiFetch(`/commerce/orders/${encodeURIComponent(returnOrder)}/status`).catch(() => null);
+      }
       const [c, myOrders, myWish] = await Promise.all([
         apiFetch<any>('/commerce/cart'),
         apiFetch<any[]>('/commerce/orders/my'),
@@ -187,6 +213,14 @@ export default function CartAndCheckoutPage() {
     setBusy(true);
     setErrorMsg('');
     try {
+      const gatewayParam =
+        paymentMethod === 'KASHIER'
+          ? 'KASHIER'
+          : paymentMethod === 'SHA7NAWY'
+            ? 'SHA7NAWY'
+            : paymentMethod === 'PAYMOB_CARD' || paymentMethod === 'PAYMOB_WALLET'
+              ? 'PAYMOB'
+              : undefined;
       const res = await apiFetch<any>('/commerce/orders', {
         method: 'POST',
         body: JSON.stringify({
@@ -195,8 +229,18 @@ export default function CartAndCheckoutPage() {
           sellerCode: sellerCode.trim() || null,
           clearSellerPrefill: clearPrefill,
           paymentMethod,
+          gateway: gatewayParam,
+          locale: isEn ? 'en' : 'ar',
         }),
       });
+      if (
+        res?.checkoutUrl &&
+        /^https?:\/\//i.test(res.checkoutUrl) &&
+        !res.checkoutUrl.includes('/membership/sandbox-checkout')
+      ) {
+        window.location.assign(res.checkoutUrl);
+        return;
+      }
       pushToast(
         isEn
           ? `Order #${res.order.orderNumber} created successfully`
@@ -650,17 +694,36 @@ export default function CartAndCheckoutPage() {
                   <Field label={isEn ? 'Payment Method' : 'وسيلة السداد'}>
                     <select
                       className={inputClassName}
+                      data-testid="cart-payment-method-select"
                       value={paymentMethod}
                       onChange={(e) => setPaymentMethod(e.target.value)}
                     >
-                      <option value="PAYMOB_CARD">
-                        {isEn
-                          ? 'Debit / Credit Card (Visa / Mastercard / Meeza)'
-                          : 'بطاقة بنكية إلكترونية (فيزا / ماستركارد / ميزة)'}
-                      </option>
-                      <option value="PAYMOB_WALLET">
-                        {isEn ? 'Mobile E-Wallet' : 'محفظة إلكترونية'}
-                      </option>
+                      {(hasPaymob || gatewaysLoading || activeGateways.length === 0) && (
+                        <>
+                          <option value="PAYMOB_CARD">
+                            {isEn
+                              ? 'Debit / Credit Card (Visa / Mastercard / Meeza)'
+                              : 'بطاقة بنكية إلكترونية (فيزا / ماستركارد / ميزة)'}
+                          </option>
+                          <option value="PAYMOB_WALLET">
+                            {isEn ? 'Mobile E-Wallet' : 'محفظة إلكترونية'}
+                          </option>
+                        </>
+                      )}
+                      {hasKashier && (
+                        <option value="KASHIER">
+                          {isEn
+                            ? 'Kashier Online Checkout (Cards & Wallets)'
+                            : 'كاشير — الدفع الإلكتروني بالبطاقة أو المحفظة (Kashier)'}
+                        </option>
+                      )}
+                      {hasSha7nawy && (
+                        <option value="SHA7NAWY">
+                          {isEn
+                            ? 'Sha7nawy E-Wallets (Vodafone / Orange / Etisalat Cash)'
+                            : 'شحناوي — محافظ مصر (فودافون / أورانج / اتصالات كاش)'}
+                        </option>
+                      )}
                       <option value="BANK_TRANSFER">
                         {isEn ? 'Bank Transfer (Requires finance review)' : 'تحويل بنكي (يتطلب توثيق مالي)'}
                       </option>

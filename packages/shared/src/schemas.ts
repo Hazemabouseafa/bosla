@@ -603,11 +603,18 @@ export const offlineEventSchema = z.object({
   featuredOrder: z.coerce.number().int().min(0).max(9999).optional().nullable(),
 });
 
+export const ELECTRONIC_PAYMENT_GATEWAYS = ['PAYMOB', 'KASHIER', 'SHA7NAWY'] as const;
+export type ElectronicPaymentGatewayKey = (typeof ELECTRONIC_PAYMENT_GATEWAYS)[number];
+export const SHA7NAWY_WALLET_METHODS = ['vf_cash', 'or_cash', 'et_cash'] as const;
+export type Sha7nawyWalletMethod = (typeof SHA7NAWY_WALLET_METHODS)[number];
+
 export const offlineEventCheckoutSchema = z.object({
   seatsCount: z.coerce.number().int().min(1).max(5).default(1),
   attendeeNameAr: z.string().trim().min(2, 'اسم الحاضر مطلوب').max(120).optional(),
   attendeePhone: z.string().trim().max(30).optional().nullable(),
   notes: z.string().trim().max(500).optional().nullable(),
+  gateway: z.enum(ELECTRONIC_PAYMENT_GATEWAYS).optional(),
+  locale: z.enum(['ar', 'en']).optional(),
 });
 
 export const adminEventRegistrationStatusSchema = z.object({
@@ -618,11 +625,15 @@ export const directItemCheckoutSchema = z.object({
   targetType: z.enum(['COURSE', 'LEARNING_PATH', 'DIPLOMA']),
   targetId: z.string().trim().min(1, 'معرف الكورس أو البرنامج مطلوب'),
   couponCode: z.string().trim().max(40).optional().nullable(),
+  gateway: z.enum(ELECTRONIC_PAYMENT_GATEWAYS).optional(),
+  locale: z.enum(['ar', 'en']).optional(),
 });
 
 export const membershipCheckoutInitSchema = z.object({
   planId: z.string().trim().min(1, 'خطة العضوية مطلوبة'),
   couponCode: z.string().trim().max(40).optional().nullable(),
+  gateway: z.enum(ELECTRONIC_PAYMENT_GATEWAYS).optional(),
+  locale: z.enum(['ar', 'en']).optional(),
 });
 
 export const programInstructorAssignmentsSchema = z.object({
@@ -735,6 +746,34 @@ export const paymobSettingsUpdateSchema = z.object({
   liveHmacSecret: z.string().trim().max(500).optional().nullable(),
   livePublicKey: z.string().trim().max(500).optional().nullable(),
   liveSecretKey: z.string().trim().max(1000).optional().nullable(),
+});
+
+export const kashierSettingsUpdateSchema = z.object({
+  isEnabled: z.boolean().default(false),
+  mode: z.enum(['TEST', 'LIVE']).default('TEST'),
+  currency: z.string().trim().min(3).max(8).default('EGP'),
+  allowedMethods: z.string().trim().min(2).max(120).optional().default('card,wallet'),
+  testMerchantId: z.string().trim().max(120).optional().nullable(),
+  testApiKey: z.string().trim().max(2000).optional().nullable(),
+  testSecretKey: z.string().trim().max(2000).optional().nullable(),
+  liveMerchantId: z.string().trim().max(120).optional().nullable(),
+  liveApiKey: z.string().trim().max(2000).optional().nullable(),
+  liveSecretKey: z.string().trim().max(2000).optional().nullable(),
+});
+
+export const sha7nawySettingsUpdateSchema = z.object({
+  isEnabled: z.boolean().default(false),
+  mode: z.enum(['TEST', 'LIVE']).default('LIVE'),
+  currency: z.string().trim().min(3).max(8).default('EGP'),
+  appName: z.string().trim().min(1).max(120).optional().default('BOSLA Academy'),
+  methods: z
+    .array(z.enum(SHA7NAWY_WALLET_METHODS))
+    .min(1, 'اختر محفظة إلكترونية واحدة على الأقل')
+    .max(3)
+    .optional()
+    .default(['vf_cash', 'or_cash', 'et_cash']),
+  publicKey: z.string().trim().max(2000).optional().nullable(),
+  secretKey: z.string().trim().max(2000).optional().nullable(),
 });
 
 // ============================================================================

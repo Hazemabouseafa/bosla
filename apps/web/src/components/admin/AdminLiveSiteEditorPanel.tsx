@@ -820,8 +820,8 @@ export function AdminLiveSiteEditorPanel({
                     <input
                       dir="ltr"
                       data-testid="live-editor-hero-video-desktop"
-                      placeholder="/videos/bosla-door-hero-desktop.mp4"
-                      value={draftConfig.hero?.heroVideoDesktopUrl ?? '/videos/bosla-door-hero-desktop.mp4'}
+                      placeholder="/videos/bosla-door-hero-desktop.mp4?v=20261202"
+                      value={draftConfig.hero?.heroVideoDesktopUrl ?? '/videos/bosla-door-hero-desktop.mp4?v=20261202'}
                       onChange={(e) =>
                         setDraftConfig({
                           ...draftConfig,
@@ -839,8 +839,8 @@ export function AdminLiveSiteEditorPanel({
                     <input
                       dir="ltr"
                       data-testid="live-editor-hero-video-mobile"
-                      placeholder="/videos/bosla-door-hero-mobile.mp4"
-                      value={draftConfig.hero?.heroVideoMobileUrl ?? '/videos/bosla-door-hero-mobile.mp4'}
+                      placeholder="/videos/bosla-door-hero-mobile.mp4?v=20261202"
+                      value={draftConfig.hero?.heroVideoMobileUrl ?? '/videos/bosla-door-hero-mobile.mp4?v=20261202'}
                       onChange={(e) =>
                         setDraftConfig({
                           ...draftConfig,
@@ -854,12 +854,12 @@ export function AdminLiveSiteEditorPanel({
 
                 <div className="grid gap-3 sm:grid-cols-2 rounded-xl border border-slate-800 bg-slate-900/70 p-3">
                   <label className="space-y-1 text-xs text-slate-300">
-                    <span>نقطة الارتكاز الأفقي لـ Hero ({draftConfig.hero?.focalX ?? 55}%)</span>
+                    <span>نقطة الارتكاز الأفقي لـ Hero ({draftConfig.hero?.focalX ?? 50}%)</span>
                     <input
                       type="range"
                       min={0}
                       max={100}
-                      value={draftConfig.hero?.focalX ?? 55}
+                      value={draftConfig.hero?.focalX ?? 50}
                       onChange={(e) =>
                         setDraftConfig({
                           ...draftConfig,
@@ -870,12 +870,12 @@ export function AdminLiveSiteEditorPanel({
                     />
                   </label>
                   <label className="space-y-1 text-xs text-slate-300">
-                    <span>نقطة الارتكاز الرأسي لـ Hero ({draftConfig.hero?.focalY ?? 48}%)</span>
+                    <span>نقطة الارتكاز الرأسي لـ Hero ({draftConfig.hero?.focalY ?? 8}%)</span>
                     <input
                       type="range"
                       min={0}
                       max={100}
-                      value={draftConfig.hero?.focalY ?? 48}
+                      value={draftConfig.hero?.focalY ?? 8}
                       onChange={(e) =>
                         setDraftConfig({
                           ...draftConfig,
@@ -1867,9 +1867,10 @@ export function AdminLiveSiteEditorPanel({
                 if (secType === 'hero') {
                   const previewPosterUrl =
                     draftConfig.hero?.heroImage1Url &&
-                    draftConfig.hero.heroImage1Url !== '/images/homepage/bosla-light-hero-studio.webp'
+                    draftConfig.hero.heroImage1Url !== '/images/homepage/bosla-light-hero-studio.webp' &&
+                    draftConfig.hero.heroImage1Url !== '/images/homepage/bosla-door-poster-desktop.webp'
                       ? draftConfig.hero.heroImage1Url
-                      : '/images/homepage/bosla-door-poster-desktop.webp';
+                      : '/images/homepage/bosla-door-poster-desktop.webp?v=20261202';
                   const heroTitle =
                     contentLocale === 'en'
                       ? draftConfig.hero?.titleEn || draftConfig.hero?.titleAr

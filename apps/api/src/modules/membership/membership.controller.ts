@@ -2,13 +2,19 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
+  HttpCode,
   Inject,
   Param,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { RawBodyRequest } from '@nestjs/common';
+import type { Request } from 'express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { ElectronicPaymentGatewayKey } from '@bosla/shared';
 import {
   AuthenticatedContextUser,
   CurrentUser,
@@ -17,7 +23,7 @@ import {
 import { CsrfGuard, SessionAuthGuard } from '../../core/guards';
 import { MembershipService } from './membership.service';
 
-@ApiTags('Memberships & Paymob Payments')
+@ApiTags('Memberships & Multi-Gateway Payments')
 @Controller()
 export class MembershipController {
   constructor(@Inject(MembershipService) private readonly membership: MembershipService) {}
@@ -53,12 +59,24 @@ export class MembershipController {
 
   @Post('memberships/checkout')
   @UseGuards(SessionAuthGuard, CsrfGuard)
-  @ApiOperation({ summary: 'Initialize Paymob checkout for monthly or annual membership' })
+  @ApiOperation({ summary: 'Initialize checkout for monthly or annual membership using active gateway' })
   initiateCheckout(
     @CurrentUser() user: AuthenticatedContextUser,
-    @Body() body: { planId: string; couponCode?: string | null },
+    @Body()
+    body: {
+      planId: string;
+      couponCode?: string | null;
+      gateway?: ElectronicPaymentGatewayKey;
+      locale?: 'ar' | 'en';
+    },
   ) {
-    return this.membership.initiateCheckout(user.id, body.planId, body?.couponCode);
+    return this.membership.initiateCheckout(
+      user.id,
+      body.planId,
+      body?.couponCode,
+      body?.gateway,
+      body?.locale,
+    );
   }
 
   @Post('memberships/checkout-item/preview')
@@ -109,6 +127,37 @@ export class MembershipController {
     @Query('hmac') hmac?: string,
   ) {
     return this.membership.processPaymobWebhook(payload, hmac);
+  }
+
+  @Post('payments/kashier/webhook')
+  @SkipCsrf()
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Authenticated & idempotent Kashier payment webhook (HMAC-SHA256)' })
+  handleKashierWebhook(
+    @Body() payload: Record<string, any>,
+    @Headers('x-kashier-signature') signature?: string,
+  ) {
+    return this.membership.processKashierWebhook(payload, signature);
+  }
+
+  @Post('payments/sha7nawy/webhook')
+  @SkipCsrf()
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Authenticated & idempotent Sha7nawy Gate webhook (HMAC-SHA256 + link verification)' })
+  handleSha7nawyWebhook(
+    @Req() req: RawBodyRequest<Request>,
+    @Body() payload: Record<string, any>,
+    @Headers('x-sha7nawy-signature-256') signatureHeader?: string,
+    @Headers('x-sha7nawy-event') eventHeader?: string,
+    @Headers('x-sha7nawy-delivery') deliveryHeader?: string,
+  ) {
+    return this.membership.processSha7nawyWebhook({
+      rawBody: req.rawBody,
+      payload,
+      signatureHeader,
+      eventHeader,
+      deliveryHeader,
+    });
   }
 
   @Post('payments/paymob/sandbox-simulate')

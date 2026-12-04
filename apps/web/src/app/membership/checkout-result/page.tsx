@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { CheckCircle2, Clock, XCircle } from 'lucide-react';
@@ -16,19 +16,20 @@ function CheckoutResultContent() {
 
   const [tx, setTx] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
+  const [rechecking, setRechecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!merchantOrderId) {
-      setError(isEn ? 'Order transaction ID is missing.' : 'لم يتم تحديد رقم المعاملة.');
-      setLoading(false);
-      return;
-    }
-    apiFetch<any>(
-      `/memberships/transactions/${encodeURIComponent(merchantOrderId)}`,
-    )
-      .then(setTx)
-      .catch((err: any) =>
+  const verifyStatus = useCallback(
+    async (isManual = false) => {
+      if (!merchantOrderId) return;
+      if (isManual) setRechecking(true);
+      try {
+        const nextTx = await apiFetch<any>(
+          `/memberships/transactions/${encodeURIComponent(merchantOrderId)}`,
+        );
+        setTx(nextTx);
+        setError(null);
+      } catch (err: any) {
         setError(
           formatApiError(
             err?.code,
@@ -37,10 +38,32 @@ function CheckoutResultContent() {
                 ? 'Failed to verify payment status from the server.'
                 : 'تعذر التحقق من حالة المعاملة من الخادم.'),
           ),
-        ),
-      )
-      .finally(() => setLoading(false));
-  }, [merchantOrderId, formatApiError, isEn]);
+        );
+      } finally {
+        setLoading(false);
+        if (isManual) setRechecking(false);
+      }
+    },
+    [merchantOrderId, formatApiError, isEn],
+  );
+
+  useEffect(() => {
+    if (!merchantOrderId) {
+      setError(isEn ? 'Order transaction ID is missing.' : 'لم يتم تحديد رقم المعاملة.');
+      setLoading(false);
+      return;
+    }
+    void verifyStatus(false);
+  }, [merchantOrderId, verifyStatus, isEn]);
+
+  const txStatus = tx?.status;
+  useEffect(() => {
+    if (txStatus !== 'PENDING' && txStatus !== 'INITIATED') return;
+    const timer = window.setTimeout(() => {
+      void verifyStatus(false);
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [txStatus, verifyStatus]);
 
   const directProgramName =
     pick(tx?.course?.publishedVersion, 'title').text ||
@@ -197,9 +220,25 @@ function CheckoutResultContent() {
                 </h1>
                 <p className="text-sm text-[#A9B1E0]">
                   {isEn
-                    ? 'Waiting for confirmation from the payment gateway. Refresh in a moment or check your portal.'
-                    : 'جاري انتظار تأكيد عملية الدفع من بوابة السداد. حدّث الصفحة خلال لحظات أو راجع لوحتك.'}
+                    ? 'Waiting for confirmation from the payment gateway. Click verify or refresh in a moment.'
+                    : 'جاري انتظار تأكيد عملية الدفع من بوابة السداد والتحقق التلقائي من النتيجة...'}
                 </p>
+                <div className="pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={rechecking}
+                    onClick={() => void verifyStatus(true)}
+                  >
+                    {rechecking
+                      ? isEn
+                        ? 'Checking status...'
+                        : 'جاري التحقق الآن...'
+                      : isEn
+                        ? 'Re-verify Payment Status'
+                        : 'تحقق من حالة الدفع الآن'}
+                  </Button>
+                </div>
               </>
             ) : (
               <>

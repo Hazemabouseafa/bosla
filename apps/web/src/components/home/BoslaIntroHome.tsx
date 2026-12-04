@@ -342,6 +342,14 @@ function BoslaIntroHomeInner({
     const trimmed = (raw || '').trim();
     if (
       !trimmed ||
+      trimmed === '/videos/bosla-door-hero-desktop.mp4' ||
+      trimmed === '/videos/bosla-door-hero-mobile.mp4' ||
+      trimmed === '/videos/bosla-hero-desktop.mp4' ||
+      trimmed === '/videos/bosla-hero-mobile.mp4' ||
+      trimmed === '/images/homepage/bosla-door-poster-desktop.webp' ||
+      trimmed === '/images/homepage/bosla-door-poster-mobile.webp' ||
+      trimmed === '/images/homepage/bosla-hero-poster-desktop.webp' ||
+      trimmed === '/images/homepage/bosla-hero-poster-mobile.webp' ||
       trimmed === '/images/homepage/bosla-light-hero-studio.webp' ||
       trimmed === '/images/homepage-threshold/hero-scene1-desktop.webp' ||
       trimmed === '/images/homepage-threshold/hero-scene1-mobile.webp'
@@ -558,19 +566,19 @@ function BoslaIntroHomeInner({
               }
               heroVideoDesktopUrl={resolveHeroAssetUrl(
                 liveConfig?.hero?.heroVideoDesktopUrl,
-                '/videos/bosla-door-hero-desktop.mp4',
+                '/videos/bosla-door-hero-desktop.mp4?v=20261202',
               )}
               heroVideoMobileUrl={resolveHeroAssetUrl(
                 liveConfig?.hero?.heroVideoMobileUrl,
-                '/videos/bosla-door-hero-mobile.mp4',
+                '/videos/bosla-door-hero-mobile.mp4?v=20261202',
               )}
               heroPosterDesktopUrl={resolveHeroAssetUrl(
                 liveConfig?.hero?.heroImage1Url || liveConfig?.hero?.backgroundDesktopUrl,
-                '/images/homepage/bosla-door-poster-desktop.webp',
+                '/images/homepage/bosla-door-poster-desktop.webp?v=20261202',
               )}
               heroPosterMobileUrl={resolveHeroAssetUrl(
                 liveConfig?.hero?.heroImage2Url || liveConfig?.hero?.backgroundMobileUrl,
-                '/images/homepage/bosla-door-poster-mobile.webp',
+                '/images/homepage/bosla-door-poster-mobile.webp?v=20261202',
               )}
               posterAltAr={
                 isEn

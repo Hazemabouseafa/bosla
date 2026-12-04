@@ -4,14 +4,17 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
+  type ElectronicPaymentGatewayKey,
   directItemCheckoutSchema,
   evaluateCourseAccess,
   hasAnyRole,
   isAdminRole,
+  membershipCheckoutInitSchema,
   resolvePlanCourseIds,
   type SystemRoleCode,
 } from '@bosla/shared';
@@ -24,18 +27,77 @@ import {
 } from '../../core/coupon-redemption.helper';
 import { lockOfflineEventAndCheckCapacity } from '../../core/event-capacity.helper';
 import { PrismaService } from '../../core/prisma.service';
+import { KashierClient } from './kashier.client';
+import { PaymentSettingsService } from './payment-settings.service';
 import { PaymobClient } from './paymob.client';
+import { Sha7nawyClient } from './sha7nawy.client';
+
+export interface OrderGatewayWebhookDelegate {
+  handleExternalGatewayOutcome(params: {
+    provider: 'KASHIER' | 'SHA7NAWY';
+    orderNumber: string;
+    outcome: 'PAID' | 'FAILED' | 'REFUNDED' | 'PENDING';
+    externalTxId?: string;
+    providerSessionId?: string;
+    amountCents?: number;
+    currency?: string;
+    merchantId?: string;
+    channel?: string;
+    rawPayload: Record<string, any>;
+    failureReason?: string;
+  }): Promise<Record<string, any> | null>;
+}
 
 @Injectable()
 export class MembershipService {
+  private orderWebhookDelegate: OrderGatewayWebhookDelegate | null = null;
+
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(PaymobClient) private readonly paymob: PaymobClient,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Optional() @Inject(KashierClient) private readonly kashier?: KashierClient,
+    @Optional() @Inject(Sha7nawyClient) private readonly sha7nawy?: Sha7nawyClient,
+    @Optional()
+    @Inject(PaymentSettingsService)
+    private readonly paymentSettings?: PaymentSettingsService,
   ) {}
 
-  getPublicPaymentGatewayConfig() {
-    return this.paymob.getPublicConfigAsync();
+  registerOrderWebhookDelegate(delegate: OrderGatewayWebhookDelegate) {
+    this.orderWebhookDelegate = delegate;
+  }
+
+  private getKashierClient(): KashierClient {
+    return this.kashier ?? new KashierClient(this.prisma);
+  }
+
+  private getSha7nawyClient(): Sha7nawyClient {
+    return this.sha7nawy ?? new Sha7nawyClient(this.prisma);
+  }
+
+  private getSettingsService(): PaymentSettingsService {
+    return (
+      this.paymentSettings ??
+      new PaymentSettingsService(
+        this.prisma,
+        this.audit,
+        this.paymob,
+        this.getKashierClient(),
+        this.getSha7nawyClient(),
+      )
+    );
+  }
+
+  async getPublicPaymentGatewayConfig() {
+    const [paymobCfg, activeGateways] = await Promise.all([
+      this.paymob.getPublicConfigAsync(),
+      this.getSettingsService().listAvailableCheckoutGateways(),
+    ]);
+    return {
+      ...paymobCfg,
+      activeGateways,
+      autoRedirectSingleGateway: activeGateways.length === 1,
+    };
   }
 
   async listPublicPlans() {
@@ -615,9 +677,13 @@ export class MembershipService {
       subtotalCents,
     });
 
+    const chosenGateway = await this.getSettingsService()
+      .resolveCheckoutGateway(parsed.gateway)
+      .catch((err: any) => {
+        throw new BadRequestException(err?.message || 'بوابة الدفع المحددة غير متاحة حالياً');
+      });
+
     const merchantOrderId = `BOSLA-PRG-${Date.now()}-${randomUUID().slice(0, 8)}`;
-    const appUrl = process.env.APP_URL || 'http://localhost:3000';
-    const apiUrl = process.env.API_URL || 'http://localhost:4000';
 
     const { tx, amountCents } = await this.prisma.$transaction(async (db) => {
       let finalAmount = subtotalCents;
@@ -631,6 +697,8 @@ export class MembershipService {
           courseId,
           learningPathId,
           diplomaId,
+          provider: chosenGateway.id,
+          providerMode: chosenGateway.mode,
           amountCents: subtotalCents,
           currency,
           status: 'INITIATED',
@@ -667,30 +735,20 @@ export class MembershipService {
       return { tx: createdTx, amountCents: finalAmount };
     });
 
-    const paymobResult = await this.paymob.createCheckout({
+    const gatewayResult = await this.initiateGatewaySessionForTransaction({
+      txId: tx.id,
+      gateway: chosenGateway.id,
       amountCents,
       currency,
       merchantOrderId,
+      itemTitleAr,
+      targetType: parsed.targetType,
+      locale: parsed.locale,
       billingUser: {
+        userId: user.id,
         fullName: user.fullName,
         email: user.email,
         phoneE164: user.phoneE164,
-      },
-      planNameAr: itemTitleAr,
-      returnUrl: `${appUrl}/membership/checkout-result?merchantOrderId=${encodeURIComponent(
-        merchantOrderId,
-      )}`,
-      webhookUrl: `${apiUrl}/api/v1/payments/paymob/webhook`,
-    });
-
-    await this.prisma.paymentTransaction.update({
-      where: { id: tx.id },
-      data: {
-        status: 'PENDING',
-        paymobOrderId: paymobResult.paymobOrderId,
-        paymobIntentionId: paymobResult.paymobIntentionId,
-        paymentKey: paymobResult.paymentKey,
-        rawInitPayload: paymobResult.rawPayload as any,
       },
     });
 
@@ -701,6 +759,7 @@ export class MembershipService {
       entityType: 'PaymentTransaction',
       entityId: tx.id,
       metadata: {
+        provider: chosenGateway.id,
         targetType: parsed.targetType,
         courseId,
         learningPathId,
@@ -715,15 +774,34 @@ export class MembershipService {
       merchantOrderId,
       amountCents,
       currency,
-      mode: paymobResult.mode,
-      checkoutUrl: paymobResult.checkoutUrl,
+      provider: chosenGateway.id,
+      mode: gatewayResult.mode,
+      checkoutUrl: gatewayResult.checkoutUrl,
     };
   }
 
-  async initiateCheckout(userId: string, planId: string, rawCouponCode?: string | null) {
+  async initiateCheckout(
+    userId: string,
+    planId: string,
+    rawCouponCode?: string | null,
+    requestedGateway?: ElectronicPaymentGatewayKey,
+    locale?: 'ar' | 'en',
+  ) {
+    const parsedMeta = membershipCheckoutInitSchema.parse({
+      planId,
+      couponCode: rawCouponCode ?? null,
+      gateway: requestedGateway,
+      locale,
+    });
+    const chosenGateway = await this.getSettingsService()
+      .resolveCheckoutGateway(parsedMeta.gateway)
+      .catch((err: any) => {
+        throw new BadRequestException(err?.message || 'بوابة الدفع المحددة غير متاحة حالياً');
+      });
+
     const [user, plan] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: userId } }),
-      this.prisma.membershipPlan.findUnique({ where: { id: planId } }),
+      this.prisma.membershipPlan.findUnique({ where: { id: parsedMeta.planId } }),
     ]);
 
     if (!user || user.status !== 'ACTIVE') {
@@ -734,7 +812,7 @@ export class MembershipService {
     }
 
     const couponPreview = await previewCouponForSingleTarget(this.prisma, {
-      rawCouponCode,
+      rawCouponCode: parsedMeta.couponCode,
       userId: user.id,
       targetType: 'MEMBERSHIP_PLAN',
       targetId: plan.id,
@@ -742,14 +820,14 @@ export class MembershipService {
     });
 
     const merchantOrderId = `BOSLA-${Date.now()}-${randomUUID().slice(0, 8)}`;
-    const appUrl = process.env.APP_URL || 'http://localhost:3000';
-    const apiUrl = process.env.API_URL || 'http://localhost:4000';
 
     const { tx, finalAmountCents } = await this.prisma.$transaction(async (db) => {
       const createdTx = await db.paymentTransaction.create({
         data: {
           userId: user.id,
           planId: plan.id,
+          provider: chosenGateway.id,
+          providerMode: chosenGateway.mode,
           amountCents: plan.priceCents,
           currency: plan.currency,
           status: 'INITIATED',
@@ -782,30 +860,20 @@ export class MembershipService {
       return { tx: createdTx, finalAmountCents: plan.priceCents };
     });
 
-    const paymobResult = await this.paymob.createCheckout({
+    const gatewayResult = await this.initiateGatewaySessionForTransaction({
+      txId: tx.id,
+      gateway: chosenGateway.id,
       amountCents: finalAmountCents,
       currency: plan.currency,
       merchantOrderId,
+      itemTitleAr: plan.nameAr,
+      targetType: 'MEMBERSHIP',
+      locale: parsedMeta.locale,
       billingUser: {
+        userId: user.id,
         fullName: user.fullName,
         email: user.email,
         phoneE164: user.phoneE164,
-      },
-      planNameAr: plan.nameAr,
-      returnUrl: `${appUrl}/membership/checkout-result?merchantOrderId=${encodeURIComponent(
-        merchantOrderId,
-      )}`,
-      webhookUrl: `${apiUrl}/api/v1/payments/paymob/webhook`,
-    });
-
-    await this.prisma.paymentTransaction.update({
-      where: { id: tx.id },
-      data: {
-        status: 'PENDING',
-        paymobOrderId: paymobResult.paymobOrderId,
-        paymobIntentionId: paymobResult.paymobIntentionId,
-        paymentKey: paymobResult.paymentKey,
-        rawInitPayload: paymobResult.rawPayload as any,
       },
     });
 
@@ -815,7 +883,12 @@ export class MembershipService {
       action: 'PAYMENT_CHECKOUT_INITIATED',
       entityType: 'PaymentTransaction',
       entityId: tx.id,
-      metadata: { planId: plan.id, amountCents: finalAmountCents, mode: paymobResult.mode },
+      metadata: {
+        provider: chosenGateway.id,
+        planId: plan.id,
+        amountCents: finalAmountCents,
+        mode: gatewayResult.mode,
+      },
     });
 
     return {
@@ -823,9 +896,134 @@ export class MembershipService {
       merchantOrderId,
       amountCents: finalAmountCents,
       currency: plan.currency,
-      mode: paymobResult.mode,
-      checkoutUrl: paymobResult.checkoutUrl,
+      provider: chosenGateway.id,
+      mode: gatewayResult.mode,
+      checkoutUrl: gatewayResult.checkoutUrl,
     };
+  }
+
+  /**
+   * Shared checkout initiator for PaymentTransaction (Membership, Direct Programs, Offline Events).
+   */
+  async initiateGatewaySessionForTransaction(params: {
+    txId: string;
+    gateway: ElectronicPaymentGatewayKey;
+    amountCents: number;
+    currency: string;
+    merchantOrderId: string;
+    itemTitleAr: string;
+    targetType: string;
+    locale?: 'ar' | 'en';
+    billingUser: {
+      userId?: string;
+      fullName: string;
+      email: string | null;
+      phoneE164: string | null;
+    };
+  }): Promise<{ mode: string; checkoutUrl: string }> {
+    const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
+    const apiUrl = (process.env.API_URL || 'http://localhost:4000').replace(/\/+$/, '');
+    const returnUrl = `${appUrl}/membership/checkout-result?merchantOrderId=${encodeURIComponent(
+      params.merchantOrderId,
+    )}&provider=${encodeURIComponent(params.gateway)}`;
+
+    try {
+      if (params.gateway === 'KASHIER') {
+        const res = await this.getKashierClient().createPaymentSession({
+          amountCents: params.amountCents,
+          currency: params.currency,
+          merchantOrderId: params.merchantOrderId,
+          planNameAr: params.itemTitleAr,
+          returnUrl,
+          webhookUrl: `${apiUrl}/api/v1/payments/kashier/webhook`,
+          locale: params.locale,
+          targetType: params.targetType,
+          billingUser: params.billingUser,
+        });
+        await this.prisma.paymentTransaction.update({
+          where: { id: params.txId },
+          data: {
+            status: 'PENDING',
+            provider: 'KASHIER',
+            providerMode: res.mode,
+            providerSessionId: res.sessionId,
+            checkoutUrl: res.checkoutUrl,
+            merchantAccountRef: res.merchantAccountRef,
+            expiresAt: res.expiresAt,
+            rawInitPayload: res.rawPayload as any,
+          },
+        });
+        return { mode: res.mode, checkoutUrl: res.checkoutUrl };
+      }
+
+      if (params.gateway === 'SHA7NAWY') {
+        const res = await this.getSha7nawyClient().createPaymentLink({
+          amountCents: params.amountCents,
+          currency: params.currency,
+          merchantOrderId: params.merchantOrderId,
+          planNameAr: params.itemTitleAr,
+          returnUrl,
+          failUrl: `${returnUrl}&status=failed`,
+          webhookUrl: `${apiUrl}/api/v1/payments/sha7nawy/webhook`,
+          targetType: params.targetType,
+          billingUser: params.billingUser,
+        });
+        await this.prisma.paymentTransaction.update({
+          where: { id: params.txId },
+          data: {
+            status: 'PENDING',
+            provider: 'SHA7NAWY',
+            providerMode: res.mode,
+            providerSessionId: res.token,
+            checkoutUrl: res.checkoutUrl,
+            merchantAccountRef: res.merchantAccountRef,
+            expiresAt: res.expiresAt,
+            rawInitPayload: res.rawPayload as any,
+          },
+        });
+        return { mode: res.mode, checkoutUrl: res.checkoutUrl };
+      }
+
+      const paymobResult = await this.paymob.createCheckout({
+        amountCents: params.amountCents,
+        currency: params.currency,
+        merchantOrderId: params.merchantOrderId,
+        billingUser: {
+          fullName: params.billingUser.fullName,
+          email: params.billingUser.email,
+          phoneE164: params.billingUser.phoneE164,
+        },
+        planNameAr: params.itemTitleAr,
+        returnUrl,
+        webhookUrl: `${apiUrl}/api/v1/payments/paymob/webhook`,
+      });
+      await this.prisma.paymentTransaction.update({
+        where: { id: params.txId },
+        data: {
+          status: 'PENDING',
+          provider: 'PAYMOB',
+          providerMode: paymobResult.mode === 'live' ? 'LIVE' : 'TEST',
+          paymobOrderId: paymobResult.paymobOrderId,
+          paymobIntentionId: paymobResult.paymobIntentionId,
+          paymentKey: paymobResult.paymentKey,
+          checkoutUrl: paymobResult.checkoutUrl,
+          rawInitPayload: paymobResult.rawPayload as any,
+        },
+      });
+      return { mode: paymobResult.mode, checkoutUrl: paymobResult.checkoutUrl };
+    } catch (err: any) {
+      await this.prisma.$transaction(async (db) => {
+        await db.paymentTransaction.update({
+          where: { id: params.txId },
+          data: {
+            status: 'FAILED',
+            failureReason: String(err?.message || 'Gateway session init failed').slice(0, 500),
+          },
+        });
+        await releaseCouponRedemptionForPaymentTx(db, params.txId);
+      });
+      throw new BadRequestException(err?.message || 'تعذر بدء جلسة الدفع الإلكتروني حالياً');
+    }
   }
 
   /**
@@ -906,66 +1104,212 @@ export class MembershipService {
       throw new NotFoundException('معاملة الدفع غير موجودة');
     }
 
-    // If this exact paymobTransactionId was already settled to PAID, skip idempotently
     const isSuccess = obj.success === true || obj.success === 'true';
     const isRefunded = obj.is_refunded === true || obj.is_refunded === 'true';
     const isVoided = obj.is_voided === true || obj.is_voided === 'true';
     const isPending = obj.pending === true || obj.pending === 'true';
 
-    if (tx.status === 'PAID' && tx.paymobTransactionId === paymobTxId && !isRefunded && !isVoided) {
-      await this.prisma.webhookEvent.update({
-        where: { externalEventId },
-        data: { processedAt: new Date() },
-      });
+    const outcome: 'PAID' | 'FAILED' | 'REFUNDED' | 'CANCELLED' | 'PENDING' = isRefunded
+      ? 'REFUNDED'
+      : isVoided
+        ? 'CANCELLED'
+        : isSuccess && !isPending
+          ? 'PAID'
+          : !isPending
+            ? 'FAILED'
+            : 'PENDING';
+
+    const result = await this.applyPaymentTransactionOutcome({
+      tx,
+      provider: 'PAYMOB',
+      outcome,
+      providerTransactionId: paymobTxId,
+      providerOrderId: paymobOrderId,
+      incomingAmountCents: obj.amount_cents !== undefined ? Number(obj.amount_cents) : tx.amountCents,
+      incomingCurrency: obj.currency ? String(obj.currency) : tx.currency,
+      rawPayload: payload,
+      failureReason: String(obj.data?.message || 'Payment declined'),
+    });
+
+    await this.prisma.webhookEvent.update({
+      where: { externalEventId },
+      data: { processedAt: new Date() },
+    });
+
+    return result;
+  }
+
+  /**
+   * Shared, idempotent PaymentTransaction outcome processor across Paymob, Kashier & Sha7nawy.
+   * Enforces exact amount, currency, merchant ref match, single-grant guarantee,
+   * and duplicate-paid-attempt audit flagging without corrupting enrollments/revenue.
+   */
+  private async applyPaymentTransactionOutcome(params: {
+    tx: any;
+    provider: 'PAYMOB' | 'KASHIER' | 'SHA7NAWY';
+    outcome: 'PAID' | 'FAILED' | 'REFUNDED' | 'CANCELLED' | 'PENDING';
+    providerTransactionId?: string;
+    providerOrderId?: string;
+    providerMethod?: string;
+    incomingAmountCents?: number;
+    incomingCurrency?: string;
+    incomingMerchantId?: string;
+    rawPayload: Record<string, any>;
+    failureReason?: string;
+  }) {
+    const { tx, provider, outcome } = params;
+    const providerTxId = params.providerTransactionId;
+
+    // 1. Same exact transaction already settled
+    const existingProviderTxId =
+      provider === 'PAYMOB' ? tx.paymobTransactionId : tx.providerTransactionId;
+    if (
+      tx.status === 'PAID' &&
+      outcome === 'PAID' &&
+      providerTxId &&
+      existingProviderTxId === providerTxId
+    ) {
       return { deduplicated: true, transactionId: tx.id, status: tx.status };
     }
 
-    if (isRefunded || isVoided) {
+    // 2. DIFFERENT paid attempt arriving against an already-PAID transaction -> record audit flag WITHOUT double grant!
+    if (tx.status === 'PAID' && outcome === 'PAID') {
+      const note = `تم رصد محاولة دفع إضافية ناجحة عبر ${provider} برقم مرجعي (${
+        providerTxId || params.providerOrderId || 'غير محدد'
+      }) على معاملة مدفوعة مسبقاً (${tx.merchantOrderId}). يلزم المراجعة المالية قبل أي إجراء.`;
+      await this.prisma.paymentTransaction.update({
+        where: { id: tx.id },
+        data: {
+          duplicatePaymentDetected: true,
+          duplicateReviewNotesAr: tx.duplicateReviewNotesAr
+            ? `${tx.duplicateReviewNotesAr}\n${note}`
+            : note,
+        },
+      });
+      await this.audit.log({
+        actorId: tx.userId,
+        action: 'DUPLICATE_PAID_ATTEMPT_RECORDED',
+        entityType: 'PaymentTransaction',
+        entityId: tx.id,
+        metadata: {
+          provider,
+          merchantOrderId: tx.merchantOrderId,
+          originalTxId: existingProviderTxId,
+          duplicateTxId: providerTxId,
+          amountCents: params.incomingAmountCents ?? tx.amountCents,
+        },
+      });
+      return {
+        deduplicated: true,
+        duplicatePaidAttemptFlagged: true,
+        transactionId: tx.id,
+        status: tx.status,
+      };
+    }
+
+    if (outcome === 'REFUNDED' || outcome === 'CANCELLED') {
+      const targetStatus = outcome === 'REFUNDED' ? 'REFUNDED' : 'CANCELLED';
       await this.prisma.$transaction(async (db) => {
         await db.paymentTransaction.update({
           where: { id: tx.id },
           data: {
-            status: isRefunded ? 'REFUNDED' : 'CANCELLED',
+            status: targetStatus,
             refundedAt: new Date(),
-            paymobTransactionId: paymobTxId ?? tx.paymobTransactionId,
-            rawCallbackPayload: payload as any,
+            ...(provider === 'PAYMOB'
+              ? { paymobTransactionId: providerTxId ?? tx.paymobTransactionId }
+              : { providerTransactionId: providerTxId ?? tx.providerTransactionId }),
+            rawCallbackPayload: params.rawPayload as any,
             verifiedHmac: true,
           },
         });
         if (tx.subscriptionId) {
           await db.subscription.update({
             where: { id: tx.subscriptionId },
-            data: { status: 'REFUNDED', cancelledAt: new Date() },
+            data: { status: targetStatus, cancelledAt: new Date() },
           });
         }
         if (tx.targetType === 'OFFLINE_EVENT' && tx.eventRegistration) {
           await db.offlineEventRegistration.update({
             where: { id: tx.eventRegistration.id },
-            data: {
-              status: isRefunded ? 'REFUNDED' : 'CANCELLED',
-              cancelledAt: new Date(),
-            },
+            data: { status: targetStatus, cancelledAt: new Date() },
           });
         }
         if (tx.directPurchase) {
           await db.directPurchase.update({
             where: { id: tx.directPurchase.id },
-            data: {
-              status: isRefunded ? 'REFUNDED' : 'CANCELLED',
-              revokedAt: new Date(),
-            },
+            data: { status: targetStatus, revokedAt: new Date() },
           });
         }
       });
-    } else if (isSuccess && !isPending) {
-      // Verify paid currency and amount match expected order currency and amount
-      const incomingCurrency = String(obj.currency || 'EGP').trim().toUpperCase();
+    } else if (outcome === 'PAID') {
+      const incomingCurrency = String(params.incomingCurrency || tx.currency || 'EGP')
+        .trim()
+        .toUpperCase();
       if (incomingCurrency !== (tx.currency || 'EGP').toUpperCase()) {
+        await this.audit.log({
+          actorId: tx.userId,
+          action: 'PAYMENT_CURRENCY_MISMATCH_REJECTED',
+          entityType: 'PaymentTransaction',
+          entityId: tx.id,
+          metadata: { provider, expected: tx.currency, received: incomingCurrency },
+        });
         throw new BadRequestException('عملة الدفع لا تطابق عملة الطلب');
       }
-      if (Number(obj.amount_cents) !== tx.amountCents) {
+
+      if (
+        params.incomingAmountCents !== undefined &&
+        Number(params.incomingAmountCents) !== tx.amountCents
+      ) {
+        await this.audit.log({
+          actorId: tx.userId,
+          action: 'PAYMENT_AMOUNT_MISMATCH_REJECTED',
+          entityType: 'PaymentTransaction',
+          entityId: tx.id,
+          metadata: {
+            provider,
+            expectedCents: tx.amountCents,
+            receivedCents: params.incomingAmountCents,
+          },
+        });
         throw new BadRequestException('مبلغ الدفع لا يطابق قيمة الطلب');
       }
+
+      if (
+        provider === 'KASHIER' &&
+        params.incomingMerchantId &&
+        tx.merchantAccountRef &&
+        params.incomingMerchantId !== tx.merchantAccountRef
+      ) {
+        await this.audit.log({
+          actorId: tx.userId,
+          action: 'PAYMENT_MERCHANT_MISMATCH_REJECTED',
+          entityType: 'PaymentTransaction',
+          entityId: tx.id,
+          metadata: {
+            provider,
+            expectedMerchant: tx.merchantAccountRef,
+            receivedMerchant: params.incomingMerchantId,
+          },
+        });
+        throw new BadRequestException('معرف حساب التاجر في إشعار الدفع لا يطابق حساب المعاملة');
+      }
+
+      const commonTxUpdateData = {
+        status: 'PAID' as const,
+        paidAt: new Date(),
+        ...(provider === 'PAYMOB'
+          ? {
+              paymobTransactionId: providerTxId,
+              paymobOrderId: params.providerOrderId ?? tx.paymobOrderId,
+            }
+          : {
+              providerTransactionId: providerTxId,
+              providerOrderId: params.providerOrderId ?? tx.providerOrderId,
+              providerPaymentMethod: params.providerMethod ?? tx.providerPaymentMethod,
+            }),
+        rawCallbackPayload: params.rawPayload as any,
+        verifiedHmac: true,
+      };
 
       if (tx.targetType === 'OFFLINE_EVENT' && tx.eventId) {
         const eventSettlement = await this.prisma.$transaction(async (db) => {
@@ -973,42 +1317,37 @@ export class MembershipService {
           if (currentTx?.status === 'PAID') {
             return { activated: false as const, reason: 'ALREADY_PAID' as const };
           }
-
           const now = new Date();
-          if (tx.eventId) {
-            const cap = await lockOfflineEventAndCheckCapacity(db, {
-              eventId: tx.eventId,
-              requestedSeats: tx.eventRegistration?.seatsCount ?? 1,
-              excludeRegistrationId: tx.eventRegistration?.id,
-            });
-            if (!cap.allowed) {
-              if (tx.eventRegistration) {
-                await db.offlineEventRegistration.update({
-                  where: { id: tx.eventRegistration.id },
-                  data: { status: 'CANCELLED', cancelledAt: now },
-                });
-              }
-              await db.paymentTransaction.update({
-                where: { id: tx.id },
-                data: {
-                  status: 'FAILED',
-                  paymobTransactionId: paymobTxId,
-                  rawCallbackPayload: payload as any,
-                  verifiedHmac: true,
-                  failureReason: 'Event capacity exceeded during webhook settlement',
-                },
+          const cap = await lockOfflineEventAndCheckCapacity(db, {
+            eventId: tx.eventId,
+            requestedSeats: tx.eventRegistration?.seatsCount ?? 1,
+            excludeRegistrationId: tx.eventRegistration?.id,
+          });
+          if (!cap.allowed) {
+            if (tx.eventRegistration) {
+              await db.offlineEventRegistration.update({
+                where: { id: tx.eventRegistration.id },
+                data: { status: 'CANCELLED', cancelledAt: now },
               });
-              return { activated: false as const, reason: 'CAPACITY_EXCEEDED' as const };
             }
+            await db.paymentTransaction.update({
+              where: { id: tx.id },
+              data: {
+                status: 'FAILED',
+                ...(provider === 'PAYMOB'
+                  ? { paymobTransactionId: providerTxId }
+                  : { providerTransactionId: providerTxId }),
+                rawCallbackPayload: params.rawPayload as any,
+                verifiedHmac: true,
+                failureReason: 'Event capacity exceeded during webhook settlement',
+              },
+            });
+            return { activated: false as const, reason: 'CAPACITY_EXCEEDED' as const };
           }
           if (tx.eventRegistration) {
             await db.offlineEventRegistration.update({
               where: { id: tx.eventRegistration.id },
-              data: {
-                status: 'CONFIRMED',
-                paidAt: now,
-                cancelledAt: null,
-              },
+              data: { status: 'CONFIRMED', paidAt: now, cancelledAt: null },
             });
           } else {
             const payer = await db.user.findUnique({ where: { id: tx.userId } });
@@ -1028,38 +1367,23 @@ export class MembershipService {
               },
             });
           }
-
           await db.paymentTransaction.update({
             where: { id: tx.id },
-            data: {
-              status: 'PAID',
-              paidAt: now,
-              paymobTransactionId: paymobTxId,
-              paymobOrderId: paymobOrderId ?? tx.paymobOrderId,
-              rawCallbackPayload: payload as any,
-              verifiedHmac: true,
-            },
+            data: commonTxUpdateData,
           });
           return { activated: true as const, reason: 'ACTIVATED' as const };
         });
 
-        if (eventSettlement.activated) {
-          await this.audit.log({
-            actorId: tx.userId,
-            action: 'EVENT_TICKET_ACTIVATED_PAYMOB',
-            entityType: 'PaymentTransaction',
-            entityId: tx.id,
-            metadata: { paymobTxId, merchantOrderId, eventId: tx.eventId },
-          });
-        } else if (eventSettlement.reason === 'CAPACITY_EXCEEDED') {
-          await this.audit.log({
-            actorId: tx.userId,
-            action: 'EVENT_TICKET_CAPACITY_REJECTED_PAYMOB',
-            entityType: 'PaymentTransaction',
-            entityId: tx.id,
-            metadata: { paymobTxId, merchantOrderId, eventId: tx.eventId },
-          });
-        }
+        await this.audit.log({
+          actorId: tx.userId,
+          action:
+            eventSettlement.reason === 'CAPACITY_EXCEEDED'
+              ? `EVENT_TICKET_CAPACITY_REJECTED_${provider}`
+              : `EVENT_TICKET_ACTIVATED_${provider}`,
+          entityType: 'PaymentTransaction',
+          entityId: tx.id,
+          metadata: { providerTxId, merchantOrderId: tx.merchantOrderId, eventId: tx.eventId },
+        });
       } else if (
         tx.targetType === 'COURSE' ||
         tx.targetType === 'LEARNING_PATH' ||
@@ -1068,10 +1392,7 @@ export class MembershipService {
         const certTargetType = tx.targetType as CertificateTargetType;
         await this.prisma.$transaction(async (db) => {
           const currentTx = await db.paymentTransaction.findUnique({ where: { id: tx.id } });
-          if (currentTx?.status === 'PAID') {
-            return;
-          }
-
+          if (currentTx?.status === 'PAID') return;
           const now = new Date();
           await db.directPurchase.create({
             data: {
@@ -1088,7 +1409,6 @@ export class MembershipService {
             },
           });
 
-          // Auto-enroll in purchased course(s)
           const enrollCourseIds: string[] = [];
           if (tx.courseId) {
             enrollCourseIds.push(tx.courseId);
@@ -1105,7 +1425,6 @@ export class MembershipService {
             });
             enrollCourseIds.push(...links.map((l) => l.courseId));
           }
-
           for (const cid of enrollCourseIds) {
             await db.courseEnrollment.upsert({
               where: { userId_courseId: { userId: tx.userId, courseId: cid } },
@@ -1120,14 +1439,7 @@ export class MembershipService {
 
           await db.paymentTransaction.update({
             where: { id: tx.id },
-            data: {
-              status: 'PAID',
-              paidAt: now,
-              paymobTransactionId: paymobTxId,
-              paymobOrderId: paymobOrderId ?? tx.paymobOrderId,
-              rawCallbackPayload: payload as any,
-              verifiedHmac: true,
-            },
+            data: commonTxUpdateData,
           });
 
           await this.settleProgramPaymentInDb(db, {
@@ -1144,6 +1456,12 @@ export class MembershipService {
               'برنامج تدريبي',
             grossAmountCents: tx.amountCents,
             currency: tx.currency,
+            paymentMethodLabelAr:
+              provider === 'SHA7NAWY'
+                ? 'شحناوي (محافظ إلكترونية)'
+                : provider === 'KASHIER'
+                  ? 'Kashier (بطاقة / محفظة)'
+                  : 'الدفع الإلكتروني',
           });
         });
 
@@ -1153,27 +1471,21 @@ export class MembershipService {
           entityType: 'PaymentTransaction',
           entityId: tx.id,
           metadata: {
-            paymobTxId,
-            merchantOrderId,
+            provider,
+            providerTxId,
+            merchantOrderId: tx.merchantOrderId,
             targetType: tx.targetType,
-            courseId: tx.courseId,
-            learningPathId: tx.learningPathId,
-            diplomaId: tx.diplomaId,
             amountCents: tx.amountCents,
           },
         });
       } else {
         await this.prisma.$transaction(async (db) => {
           const currentTx = await db.paymentTransaction.findUnique({ where: { id: tx.id } });
-          if (currentTx?.status === 'PAID') {
-            return;
-          }
+          if (currentTx?.status === 'PAID') return;
           if (!tx.planId || !tx.plan) {
             throw new BadRequestException('خطة العضوية المرتبطة بالمعاملة غير موجودة');
           }
-
           const now = new Date();
-          // Check if user already has an active subscription to extend/renew seamlessly
           const existingActive = await db.subscription.findFirst({
             where: {
               userId: tx.userId,
@@ -1182,47 +1494,39 @@ export class MembershipService {
             },
             orderBy: { currentPeriodEnd: 'desc' },
           });
-
           const baseStart = existingActive ? existingActive.currentPeriodEnd : now;
           const durationDays = tx.plan.interval === 'ANNUAL' ? 365 : 30;
           const periodEnd = new Date(baseStart.getTime() + durationDays * 24 * 60 * 60 * 1000);
-
-          const revisionId = tx.plan.currentRevisionId!;
           const sub = await db.subscription.create({
             data: {
               userId: tx.userId,
               planId: tx.planId,
-              planRevisionId: revisionId,
+              planRevisionId: tx.plan.currentRevisionId!,
               status: 'ACTIVE',
               currentPeriodStart: now,
               currentPeriodEnd: periodEnd,
-              autoRenewSupported: this.paymob.hasRecurringEnabled,
+              autoRenewSupported:
+                provider === 'PAYMOB' ? this.paymob.hasRecurringEnabled : false,
             },
           });
-
           await db.paymentTransaction.update({
             where: { id: tx.id },
             data: {
-              status: 'PAID',
-              paidAt: now,
+              ...commonTxUpdateData,
               subscriptionId: sub.id,
-              paymobTransactionId: paymobTxId,
-              paymobOrderId: paymobOrderId ?? tx.paymobOrderId,
-              rawCallbackPayload: payload as any,
-              verifiedHmac: true,
             },
           });
         });
 
         await this.audit.log({
           actorId: tx.userId,
-          action: 'SUBSCRIPTION_ACTIVATED_PAYMOB',
+          action: `SUBSCRIPTION_ACTIVATED_${provider}`,
           entityType: 'PaymentTransaction',
           entityId: tx.id,
-          metadata: { paymobTxId, merchantOrderId },
+          metadata: { providerTxId, merchantOrderId: tx.merchantOrderId },
         });
       }
-    } else if (!isPending) {
+    } else if (outcome === 'FAILED') {
       await this.prisma.$transaction(async (db) => {
         const currentTx = await db.paymentTransaction.findUnique({ where: { id: tx.id } });
         if (currentTx?.status === 'PAID' || currentTx?.status === 'REFUNDED') {
@@ -1232,10 +1536,12 @@ export class MembershipService {
           where: { id: tx.id },
           data: {
             status: 'FAILED',
-            paymobTransactionId: paymobTxId,
-            rawCallbackPayload: payload as any,
+            ...(provider === 'PAYMOB'
+              ? { paymobTransactionId: providerTxId }
+              : { providerTransactionId: providerTxId }),
+            rawCallbackPayload: params.rawPayload as any,
             verifiedHmac: true,
-            failureReason: String(obj.data?.message || 'Payment declined'),
+            failureReason: params.failureReason || 'Payment declined',
           },
         });
         await releaseCouponRedemptionForPaymentTx(db, tx.id);
@@ -1248,17 +1554,315 @@ export class MembershipService {
       });
     }
 
-    await this.prisma.webhookEvent.update({
-      where: { externalEventId },
-      data: { processedAt: new Date() },
-    });
-
     const updated = await this.prisma.paymentTransaction.findUnique({ where: { id: tx.id } });
     return {
       deduplicated: false,
       transactionId: tx.id,
       status: updated?.status,
     };
+  }
+
+  /**
+   * Verified & idempotent Kashier webhook processor (handles both PaymentTransaction & Order webhooks).
+   */
+  async processKashierWebhook(payload: Record<string, any>, headerSignature?: string) {
+    const data = payload?.data ?? {};
+    const merchantOrderId = data?.merchantOrderId ? String(data.merchantOrderId) : '';
+    const existingTx = merchantOrderId
+      ? await this.prisma.paymentTransaction.findFirst({
+          where: { merchantOrderId },
+          include: {
+            plan: true,
+            event: true,
+            eventRegistration: true,
+            course: { include: { publishedVersion: { select: { titleAr: true, titleEn: true } } } },
+            learningPath: true,
+            diploma: true,
+            directPurchase: true,
+          },
+        })
+      : null;
+
+    const modeHint =
+      existingTx?.providerMode === 'LIVE'
+        ? 'LIVE'
+        : existingTx?.providerMode === 'TEST'
+          ? 'TEST'
+          : null;
+
+    const kashierClient = this.getKashierClient();
+    const sigCheck = await kashierClient.verifyWebhookSignatureAsync(
+      payload,
+      headerSignature,
+      modeHint,
+    );
+
+    if (!sigCheck.valid) {
+      await this.prisma.webhookEvent
+        .create({
+          data: {
+            provider: 'KASHIER',
+            externalEventId: `invalid_kashier_${randomUUID()}`,
+            eventType: String(payload?.event || 'pay'),
+            signatureValid: false,
+            payload: payload as any,
+            processingError: sigCheck.reason || 'Invalid Kashier HMAC signature',
+          },
+        })
+        .catch(() => {});
+      throw new UnauthorizedException('توقيع إشعار Kashier غير صالح');
+    }
+
+    const kashierTxId = data.transactionId
+      ? String(data.transactionId)
+      : data.kashierOrderId
+        ? String(data.kashierOrderId)
+        : undefined;
+    const statusUpper = String(data.status || '').toUpperCase();
+    const eventLower = String(payload?.event || 'pay').toLowerCase();
+    const externalEventId = `kashier_${
+      kashierTxId || merchantOrderId || randomUUID()
+    }_${eventLower}_${statusUpper}`;
+
+    const existingEvent = await this.prisma.webhookEvent.findUnique({
+      where: { externalEventId },
+    });
+    if (existingEvent) {
+      return { deduplicated: true, processedAt: existingEvent.processedAt };
+    }
+
+    await this.prisma.webhookEvent.create({
+      data: {
+        provider: 'KASHIER',
+        externalEventId,
+        eventType: String(payload?.event || 'pay'),
+        signatureValid: true,
+        payload: payload as any,
+      },
+    });
+
+    const outcome: 'PAID' | 'FAILED' | 'REFUNDED' | 'CANCELLED' | 'PENDING' =
+      eventLower === 'refund' || eventLower === 'partial_refund' || eventLower === 'reversal'
+        ? 'REFUNDED'
+        : eventLower === 'void'
+          ? 'CANCELLED'
+          : statusUpper === 'SUCCESS'
+            ? 'PAID'
+            : statusUpper === 'FAILURE' || statusUpper === 'FAILED' || eventLower === 'reject'
+              ? 'FAILED'
+              : 'PENDING';
+
+    const amountCents =
+      data.amount !== undefined && data.amount !== null
+        ? Math.round(Number(data.amount) * 100)
+        : undefined;
+    const currency = data.currency ? String(data.currency).toUpperCase() : undefined;
+    const merchantId = data.merchantId ? String(data.merchantId) : undefined;
+
+    if (!existingTx) {
+      if (merchantOrderId && this.orderWebhookDelegate) {
+        const ordRes = await this.orderWebhookDelegate.handleExternalGatewayOutcome({
+          provider: 'KASHIER',
+          orderNumber: merchantOrderId,
+          outcome: outcome === 'CANCELLED' ? 'FAILED' : outcome,
+          externalTxId: kashierTxId,
+          providerSessionId: undefined,
+          amountCents,
+          currency,
+          merchantId,
+          channel: data.method ? String(data.method) : undefined,
+          rawPayload: payload,
+          failureReason: String(data?.transactionResponseMessage?.ar || data?.status || 'Failed'),
+        });
+        if (ordRes) {
+          await this.prisma.webhookEvent.update({
+            where: { externalEventId },
+            data: { processedAt: new Date() },
+          });
+          return ordRes;
+        }
+      }
+      await this.prisma.webhookEvent.update({
+        where: { externalEventId },
+        data: { processingError: 'Transaction not found' },
+      });
+      throw new NotFoundException('معاملة الدفع غير موجودة');
+    }
+
+    const res = await this.applyPaymentTransactionOutcome({
+      tx: existingTx,
+      provider: 'KASHIER',
+      outcome,
+      providerTransactionId: kashierTxId,
+      providerOrderId: data.kashierOrderId ? String(data.kashierOrderId) : undefined,
+      providerMethod: data.method ? String(data.method) : undefined,
+      incomingAmountCents: amountCents,
+      incomingCurrency: currency,
+      incomingMerchantId: merchantId,
+      rawPayload: payload,
+      failureReason: String(
+        data?.transactionResponseMessage?.en || data?.transactionResponseCode || 'Kashier payment failed',
+      ),
+    });
+
+    await this.prisma.webhookEvent.update({
+      where: { externalEventId },
+      data: { processedAt: new Date() },
+    });
+
+    return res;
+  }
+
+  /**
+   * Verified & idempotent Sha7nawy webhook processor.
+   * Verifies `X-Sha7nawy-Signature-256` against exact raw request body bytes via Secret Key;
+   * if header/rawBody cannot verify locally, reconciles directly with `GET /api/v2/payment-link/info/{token|order_id}`
+   * before granting access or marking PAID.
+   */
+  async processSha7nawyWebhook(params: {
+    rawBody?: Buffer | string;
+    payload: Record<string, any>;
+    signatureHeader?: string;
+    eventHeader?: string;
+    deliveryHeader?: string;
+  }) {
+    const shaClient = this.getSha7nawyClient();
+    const creds = await shaClient.resolveRuntimeCredentials();
+    const parsedFromBody = shaClient.parseLinkInfoOutcome({
+      ...params.payload,
+      event: params.eventHeader || params.payload?.event,
+    });
+
+    let hmacVerified = Boolean(
+      creds.secretKey &&
+        shaClient.verifyWebhookHmacRaw(params.rawBody, params.signatureHeader, creds.secretKey),
+    );
+    let authoritativeData = parsedFromBody;
+    let combinedPayload: Record<string, any> = params.payload;
+
+    if (!hmacVerified) {
+      // Never accept an unsigned/forged webhook on faith: query authoritative endpoint via Secret Key
+      // Only trust fallback lookup if authoritative server explicitly confirms a terminal paid/failed state
+      const lookupOrderId = parsedFromBody.orderId || '';
+      const lookupToken = parsedFromBody.token || null;
+      if ((lookupOrderId || lookupToken) && creds.secretKey) {
+        const reconciled = await shaClient.reconcilePaymentLink({
+          token: lookupToken,
+          merchantOrderId: lookupOrderId,
+        });
+        if (reconciled.rawPayload && reconciled.outcome !== 'PENDING') {
+          hmacVerified = true;
+          authoritativeData = reconciled;
+          combinedPayload = { webhook: params.payload, reconciled: reconciled.rawPayload };
+        }
+      }
+    }
+
+    if (!hmacVerified) {
+      await this.prisma.webhookEvent
+        .create({
+          data: {
+            provider: 'SHA7NAWY',
+            externalEventId: `invalid_sha7nawy_${randomUUID()}`,
+            eventType: String(params.eventHeader || params.payload?.event || 'webhook'),
+            signatureValid: false,
+            payload: params.payload as any,
+            processingError: 'Invalid Sha7nawy signature and authoritative lookup failed',
+          },
+        })
+        .catch(() => {});
+      throw new UnauthorizedException('توقيع إشعار شحناوي غير صالح أو تعذر التحقق من مصدره');
+    }
+
+    const orderRef = authoritativeData.orderId || parsedFromBody.orderId || '';
+    const tokenRef = authoritativeData.token || parsedFromBody.token || '';
+    const externalEventId = `sha7nawy_${
+      params.deliveryHeader || authoritativeData.transactionId || tokenRef || orderRef || randomUUID()
+    }_${authoritativeData.outcome}`;
+
+    const existingEvent = await this.prisma.webhookEvent.findUnique({
+      where: { externalEventId },
+    });
+    if (existingEvent) {
+      return { deduplicated: true, processedAt: existingEvent.processedAt };
+    }
+
+    await this.prisma.webhookEvent.create({
+      data: {
+        provider: 'SHA7NAWY',
+        externalEventId,
+        eventType: String(params.eventHeader || params.payload?.event || authoritativeData.outcome),
+        signatureValid: true,
+        payload: combinedPayload as any,
+      },
+    });
+
+    const existingTx = await this.prisma.paymentTransaction.findFirst({
+      where: {
+        OR: [
+          ...(orderRef ? [{ merchantOrderId: orderRef }] : []),
+          ...(tokenRef ? [{ provider: 'SHA7NAWY', providerSessionId: tokenRef }] : []),
+        ],
+      },
+      include: {
+        plan: true,
+        event: true,
+        eventRegistration: true,
+        course: { include: { publishedVersion: { select: { titleAr: true, titleEn: true } } } },
+        learningPath: true,
+        diploma: true,
+        directPurchase: true,
+      },
+    });
+
+    if (!existingTx) {
+      if ((orderRef || tokenRef) && this.orderWebhookDelegate) {
+        const ordRes = await this.orderWebhookDelegate.handleExternalGatewayOutcome({
+          provider: 'SHA7NAWY',
+          orderNumber: orderRef,
+          providerSessionId: tokenRef || undefined,
+          outcome: authoritativeData.outcome,
+          externalTxId: authoritativeData.transactionId,
+          amountCents: authoritativeData.amountCents,
+          currency: authoritativeData.currency,
+          channel: authoritativeData.method,
+          rawPayload: combinedPayload,
+          failureReason: authoritativeData.failureReason,
+        });
+        if (ordRes) {
+          await this.prisma.webhookEvent.update({
+            where: { externalEventId },
+            data: { processedAt: new Date() },
+          });
+          return ordRes;
+        }
+      }
+      await this.prisma.webhookEvent.update({
+        where: { externalEventId },
+        data: { processingError: 'Transaction not found' },
+      });
+      throw new NotFoundException('معاملة الدفع غير موجودة');
+    }
+
+    const res = await this.applyPaymentTransactionOutcome({
+      tx: existingTx,
+      provider: 'SHA7NAWY',
+      outcome: authoritativeData.outcome,
+      providerTransactionId: authoritativeData.transactionId,
+      providerOrderId: orderRef || tokenRef,
+      providerMethod: authoritativeData.method,
+      incomingAmountCents: authoritativeData.amountCents,
+      incomingCurrency: authoritativeData.currency,
+      rawPayload: combinedPayload,
+      failureReason: authoritativeData.failureReason,
+    });
+
+    await this.prisma.webhookEvent.update({
+      where: { externalEventId },
+      data: { processedAt: new Date() },
+    });
+
+    return res;
   }
 
   /**
@@ -1279,6 +1883,7 @@ export class MembershipService {
       programTitleSnapshot: string;
       grossAmountCents: number;
       currency: string;
+      paymentMethodLabelAr?: string;
     },
   ) {
     // 1. Resolve instructor assignments for this program
@@ -1329,7 +1934,7 @@ export class MembershipService {
         instructorShareCents: totalInstructorShareCents,
         platformShareCents,
         currency: params.currency,
-        paymentMethodAr: 'الدفع الإلكتروني',
+        paymentMethodAr: params.paymentMethodLabelAr || 'الدفع الإلكتروني',
         status: 'PAID',
         notesAr: `سداد اشتراك مستقل في: ${params.programTitleSnapshot}`,
       },
@@ -1487,53 +2092,116 @@ export class MembershipService {
   }
 
   async getTransactionStatus(userId: string, merchantOrderId: string) {
-    const tx = await this.prisma.paymentTransaction.findUnique({
-      where: { merchantOrderId },
-      include: {
-        plan: { select: { nameAr: true, nameEn: true, interval: true } },
-        subscription: true,
-        course: {
-          select: {
-            id: true,
-            slug: true,
-            publishedVersion: { select: { titleAr: true, titleEn: true, thumbnailUrl: true } },
-          },
-        },
-        learningPath: {
-          select: { id: true, slug: true, titleAr: true, titleEn: true, thumbnailUrl: true },
-        },
-        diploma: {
-          select: { id: true, slug: true, titleAr: true, titleEn: true, thumbnailUrl: true },
-        },
-        directPurchase: true,
-        event: {
-          select: {
-            id: true,
-            slug: true,
-            titleAr: true,
-            titleEn: true,
-            cityAr: true,
-            cityEn: true,
-            venueNameAr: true,
-            venueNameEn: true,
-            startsAt: true,
-            thumbnailUrl: true,
-          },
-        },
-        eventRegistration: {
-          select: {
-            id: true,
-            ticketCode: true,
-            status: true,
-            seatsCount: true,
-            attendeeNameAr: true,
-          },
+    const includeShape = {
+      plan: { select: { nameAr: true, nameEn: true, interval: true, currentRevisionId: true } },
+      subscription: true,
+      course: {
+        select: {
+          id: true,
+          slug: true,
+          publishedVersion: { select: { titleAr: true, titleEn: true, thumbnailUrl: true } },
         },
       },
+      learningPath: {
+        select: { id: true, slug: true, titleAr: true, titleEn: true, thumbnailUrl: true },
+      },
+      diploma: {
+        select: { id: true, slug: true, titleAr: true, titleEn: true, thumbnailUrl: true },
+      },
+      directPurchase: true,
+      event: {
+        select: {
+          id: true,
+          slug: true,
+          titleAr: true,
+          titleEn: true,
+          cityAr: true,
+          cityEn: true,
+          venueNameAr: true,
+          venueNameEn: true,
+          startsAt: true,
+          thumbnailUrl: true,
+        },
+      },
+      eventRegistration: {
+        select: {
+          id: true,
+          ticketCode: true,
+          status: true,
+          seatsCount: true,
+          attendeeNameAr: true,
+        },
+      },
+    } as const;
+
+    let tx = await this.prisma.paymentTransaction.findUnique({
+      where: { merchantOrderId },
+      include: includeShape,
     });
     if (!tx || tx.userId !== userId) {
       throw new NotFoundException('معاملة الدفع غير موجودة');
     }
+
+    // Reconcile directly with authoritative gateway API when user returns / reopens tab while still PENDING
+    if (tx.status === 'INITIATED' || tx.status === 'PENDING') {
+      if (tx.provider === 'KASHIER') {
+        const rec = await this.getKashierClient()
+          .reconcileAttempt({
+            merchantOrderId: tx.merchantOrderId,
+            sessionId: tx.providerSessionId,
+            modeHint:
+              tx.providerMode === 'LIVE' ? 'LIVE' : tx.providerMode === 'TEST' ? 'TEST' : null,
+          })
+          .catch(() => null);
+        if (rec && rec.outcome !== 'PENDING') {
+          await this.applyPaymentTransactionOutcome({
+            tx,
+            provider: 'KASHIER',
+            outcome: rec.outcome,
+            providerTransactionId: rec.providerTransactionId,
+            providerOrderId: rec.providerOrderId,
+            providerMethod: rec.method,
+            incomingAmountCents: rec.amountCents,
+            incomingCurrency: rec.currency,
+            incomingMerchantId: rec.merchantId,
+            rawPayload: rec.rawPayload || { reconciled: true },
+            failureReason: rec.failureReason,
+          }).catch(() => {});
+          tx =
+            (await this.prisma.paymentTransaction.findUnique({
+              where: { merchantOrderId },
+              include: includeShape,
+            })) ?? tx;
+        }
+      } else if (tx.provider === 'SHA7NAWY') {
+        const rec = await this.getSha7nawyClient()
+          .reconcilePaymentLink({
+            token: tx.providerSessionId,
+            merchantOrderId: tx.merchantOrderId,
+          })
+          .catch(() => null);
+        if (rec && rec.outcome !== 'PENDING') {
+          await this.applyPaymentTransactionOutcome({
+            tx,
+            provider: 'SHA7NAWY',
+            outcome: rec.outcome,
+            providerTransactionId: rec.transactionId,
+            providerOrderId: rec.orderId || rec.token,
+            providerMethod: rec.method,
+            incomingAmountCents: rec.amountCents,
+            incomingCurrency: rec.currency,
+            rawPayload: rec.rawPayload || { reconciled: true },
+            failureReason: rec.failureReason,
+          }).catch(() => {});
+          tx =
+            (await this.prisma.paymentTransaction.findUnique({
+              where: { merchantOrderId },
+              include: includeShape,
+            })) ?? tx;
+        }
+      }
+    }
+
     return tx;
   }
 

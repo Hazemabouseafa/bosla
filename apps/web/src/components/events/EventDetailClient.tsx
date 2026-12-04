@@ -28,6 +28,10 @@ import {
   inputClassName,
   textareaClassName,
 } from '@/components/ui/primitives';
+import {
+  PaymentGatewaySelector,
+  useAvailablePaymentGateways,
+} from '@/components/checkout/PaymentGatewaySelector';
 
 export interface EventDetailData {
   id: string;
@@ -95,6 +99,13 @@ export function EventDetailClient({ initialEvent }: { initialEvent: EventDetailD
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const {
+    loading: gatewaysLoading,
+    gateways: activeGateways,
+    selectedGateway,
+    setSelectedGateway,
+    hasNoneAvailable,
+  } = useAvailablePaymentGateways();
 
   useEffect(() => {
     if (user) {
@@ -157,6 +168,8 @@ export function EventDetailClient({ initialEvent }: { initialEvent: EventDetailD
           attendeeNameAr: attendeeNameAr.trim() || user.fullName,
           attendeePhone: attendeePhone.trim() || null,
           notes: notes.trim() || null,
+          gateway: selectedGateway,
+          locale: isEn ? 'en' : 'ar',
         }),
       });
 
@@ -507,12 +520,21 @@ export function EventDetailClient({ initialEvent }: { initialEvent: EventDetailD
                     />
                   </Field>
 
+                  {totalAmountCents > 0 && (activeGateways.length > 1 || hasNoneAvailable) && (
+                    <PaymentGatewaySelector
+                      gateways={activeGateways}
+                      selectedGateway={selectedGateway}
+                      onSelectGateway={setSelectedGateway}
+                      loading={gatewaysLoading}
+                    />
+                  )}
+
                   <Button
                     type="submit"
                     variant="primary"
                     size="lg"
                     className="w-full"
-                    disabled={busy}
+                    disabled={busy || (totalAmountCents > 0 && hasNoneAvailable)}
                   >
                     {busy
                       ? isEn

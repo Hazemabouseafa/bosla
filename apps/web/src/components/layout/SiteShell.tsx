@@ -7,6 +7,7 @@ import {
   Award,
   BookOpen,
   Compass,
+  ExternalLink,
   GraduationCap,
   LayoutDashboard,
   Lock,
@@ -14,10 +15,12 @@ import {
   Menu,
   Search,
   ShieldCheck,
+  Sparkles,
   UserCheck,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
+import { useMuseAssistant } from '@/lib/useMuseAssistant';
 import { getDefaultDashboardForUser } from '@/lib/labels';
 import { useI18n, I18nScopeLoader } from '@/i18n/I18nProvider';
 import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
@@ -34,6 +37,7 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
   const router = useRouter();
   const { user, requiresPasskeyEnrollment, logout } = useAuth();
   const { locale, t } = useI18n();
+  const assistant = useMuseAssistant();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -136,7 +140,7 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
 
           <nav
             aria-label={t('a11y.mainNav')}
-            className="hidden xl:flex items-center gap-4 2xl:gap-5"
+            className="hidden xl:flex items-center gap-3 2xl:gap-4"
           >
             {navLinks.map((item) => {
               const active =
@@ -147,6 +151,7 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={active ? 'page' : undefined}
                   className={`relative whitespace-nowrap py-2 text-xs 2xl:text-sm font-medium transition-colors duration-150 ${
                     active
                       ? isRolePortal
@@ -173,6 +178,37 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                 </Link>
               );
             })}
+            {!isRolePortal &&
+              assistant.enabled &&
+              (assistant.displayMode === 'EMBED' ? (
+                <Link
+                  href="/ask-sara"
+                  aria-current={pathname.startsWith('/ask-sara') ? 'page' : undefined}
+                  data-bosla-live-field="assistant.buttonLabel"
+                  data-testid="nav-ask-sara-desktop"
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-extrabold transition-colors ${
+                    pathname.startsWith('/ask-sara')
+                      ? 'border-[#C084FC] bg-[#6B21A8] text-white'
+                      : 'border-[#C084FC]/45 bg-[#6B21A8]/25 text-[#E9D5FF] hover:bg-[#6B21A8]/45 hover:text-white'
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{assistant.buttonLabel}</span>
+                </Link>
+              ) : (
+                <a
+                  href={assistant.museUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  referrerPolicy="no-referrer"
+                  data-bosla-live-field="assistant.buttonLabel"
+                  data-testid="nav-ask-sara-desktop"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#C084FC]/45 bg-[#6B21A8]/25 px-3 py-1.5 text-xs font-extrabold text-[#E9D5FF] transition-colors hover:bg-[#6B21A8]/45 hover:text-white"
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{assistant.buttonLabel}</span>
+                </a>
+              ))}
           </nav>
 
           <div className="hidden md:flex items-center gap-2 shrink-0">
@@ -347,6 +383,7 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                   <Link
                     key={item.href}
                     href={item.href}
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => setMobileOpen(false)}
                     className={`min-h-[44px] flex items-center rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
                       active
@@ -366,6 +403,44 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                   </Link>
                 );
               })}
+              {!isRolePortal &&
+                assistant.enabled &&
+                (assistant.displayMode === 'EMBED' ? (
+                  <Link
+                    href="/ask-sara"
+                    aria-current={pathname.startsWith('/ask-sara') ? 'page' : undefined}
+                    onClick={() => setMobileOpen(false)}
+                    data-bosla-live-field="assistant.buttonLabel"
+                    data-testid="nav-ask-sara-mobile"
+                    className={`min-h-[44px] flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-sm font-extrabold transition-colors ${
+                      pathname.startsWith('/ask-sara')
+                        ? 'border-[#C084FC] bg-[#6B21A8] text-white'
+                        : 'border-[#C084FC]/40 bg-[#6B21A8]/20 text-[#E9D5FF] hover:bg-[#6B21A8]/35'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 text-[#C084FC]" aria-hidden="true" />
+                      <span>{assistant.buttonLabel}</span>
+                    </span>
+                  </Link>
+                ) : (
+                  <a
+                    href={assistant.museUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    referrerPolicy="no-referrer"
+                    onClick={() => setMobileOpen(false)}
+                    data-bosla-live-field="assistant.buttonLabel"
+                    data-testid="nav-ask-sara-mobile"
+                    className="min-h-[44px] flex items-center justify-between rounded-xl border border-[#C084FC]/40 bg-[#6B21A8]/20 px-3.5 py-2.5 text-sm font-extrabold text-[#E9D5FF] transition-colors hover:bg-[#6B21A8]/35"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 text-[#C084FC]" aria-hidden="true" />
+                      <span>{assistant.buttonLabel}</span>
+                    </span>
+                    <ExternalLink className="h-4 w-4 text-[#C084FC]" aria-hidden="true" />
+                  </a>
+                ))}
             </nav>
             <div
               className={`flex flex-col gap-2.5 border-t pt-3 ${

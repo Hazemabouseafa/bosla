@@ -918,10 +918,10 @@ html.lenis {
   filter: none !important;
 }
 
-@media (min-width: 1024px) and (min-aspect-ratio: 6/5) {
+@media (min-width: 1024px) and (min-aspect-ratio: 3/2) {
   .bosla-hero-door-media {
     object-fit: cover;
-    object-position: 50% 20%;
+    object-position: 50% 8%;
   }
 }
 

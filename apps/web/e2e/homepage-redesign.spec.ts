@@ -119,8 +119,8 @@ test.describe('BOSLA Scroll-Driven Door Video Hero Verification', () => {
     expect(initialAudit.muted).toBe(true);
     expect(initialAudit.playsInline).toBe(true);
     expect(initialAudit.paused).toBe(true);
-    expect(initialAudit.duration).toBeGreaterThan(3.1);
-    expect(initialAudit.duration).toBeLessThan(4.2);
+    expect(initialAudit.duration).toBeGreaterThan(7.0);
+    expect(initialAudit.duration).toBeLessThan(8.5);
     expect(initialAudit.currentTime).toBeLessThan(0.15);
     expect(initialAudit.src).toContain('/videos/bosla-door-hero-desktop.mp4');
 
@@ -147,8 +147,8 @@ test.describe('BOSLA Scroll-Driven Door Video Hero Verification', () => {
       };
     });
     expect(midStats.paused).toBe(true);
-    expect(midStats.currentTime).toBeGreaterThan(0.9);
-    expect(midStats.currentTime).toBeLessThan(3.3);
+    expect(midStats.currentTime).toBeGreaterThan(1.4);
+    expect(midStats.currentTime).toBeLessThan(4.9);
     expect(midStats.h1Opacity).toBeLessThan(0.15);
     await expect(page.locator('#hero-stage h1')).not.toBeVisible();
 
@@ -163,7 +163,7 @@ test.describe('BOSLA Scroll-Driven Door Video Hero Verification', () => {
     const openTime = await page.evaluate(
       () => (document.querySelector('[data-testid="hero-door-video"]') as HTMLVideoElement).currentTime,
     );
-    expect(openTime).toBeGreaterThan(2.6);
+    expect(openTime).toBeGreaterThan(4.2);
 
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, '02b-hero-door-open-1280.png'),
@@ -329,14 +329,14 @@ test.describe('BOSLA Scroll-Driven Door Video Hero Verification', () => {
     await expect(p2.locator('html.lenis')).toHaveCount(1);
 
     // Simulate broken video load -> crisp Poster + Headline + CTA stay intact
-    await p2.route('**/videos/bosla-door-hero-*.mp4', (route) => route.abort());
+    await p2.route('**/videos/bosla-door-hero-*.mp4*', (route) => route.abort());
     await p2.goto('/');
     await p2.waitForTimeout(500);
     expect(pageErrors).toEqual([]);
     await expect(p2.getByTestId('hero-door-poster')).toBeVisible();
     await expect(p2.locator('#hero-stage h1')).toBeVisible();
     await expect(p2.locator('#hero-primary-cta')).toBeVisible();
-    await p2.unroute('**/videos/bosla-door-hero-*.mp4');
+    await p2.unroute('**/videos/bosla-door-hero-*.mp4*');
 
     // 11. Reduced Motion Static Image + Immediate Bypass to Courses
     await p2.emulateMedia({ reducedMotion: 'reduce' });
