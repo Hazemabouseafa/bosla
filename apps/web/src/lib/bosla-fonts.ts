@@ -1,12 +1,4 @@
 import {
-  Cairo,
-  IBM_Plex_Sans_Arabic,
-  Noto_Kufi_Arabic,
-  Plus_Jakarta_Sans,
-  Readex_Pro,
-  Tajawal,
-} from 'next/font/google';
-import {
   BOSLA_FONT_CATALOG,
   type BoslaFontKey,
   type BoslaLiveThemeConfig,
@@ -16,53 +8,42 @@ import {
   resolveBoslaTypographyConfig,
 } from '@bosla/shared';
 
-export const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-plus-jakarta',
-  display: 'swap',
-  preload: true,
-});
+interface BoslaLocalFontHandle {
+  readonly variable: string;
+  readonly className: string;
+}
 
-export const ibmArabic = IBM_Plex_Sans_Arabic({
-  subsets: ['arabic', 'latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-ibm-arabic',
-  display: 'swap',
-  preload: true,
-});
+// Self-hosted @font-face declarations and :root --font-* CSS variables live in
+// `app/bosla-fonts.css` so builds never fail when Google Fonts CDN changes asset URLs.
+export const plusJakarta: BoslaLocalFontHandle = {
+  variable: 'bosla-font-plus-jakarta',
+  className: 'bosla-font-plus-jakarta',
+};
 
-export const tajawal = Tajawal({
-  subsets: ['arabic', 'latin'],
-  weight: ['400', '500', '700'],
-  variable: '--font-tajawal',
-  display: 'swap',
-  preload: false,
-});
+export const ibmArabic: BoslaLocalFontHandle = {
+  variable: 'bosla-font-ibm-arabic',
+  className: 'bosla-font-ibm-arabic',
+};
 
-export const cairo = Cairo({
-  subsets: ['arabic', 'latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-cairo',
-  display: 'swap',
-  preload: false,
-});
+export const tajawal: BoslaLocalFontHandle = {
+  variable: 'bosla-font-tajawal',
+  className: 'bosla-font-tajawal',
+};
 
-export const notoKufi = Noto_Kufi_Arabic({
-  subsets: ['arabic', 'latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-noto-kufi',
-  display: 'swap',
-  preload: false,
-});
+export const cairo: BoslaLocalFontHandle = {
+  variable: 'bosla-font-cairo',
+  className: 'bosla-font-cairo',
+};
 
-export const readexPro = Readex_Pro({
-  subsets: ['arabic', 'latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-readex-pro',
-  display: 'swap',
-  preload: false,
-});
+export const notoKufi: BoslaLocalFontHandle = {
+  variable: 'bosla-font-noto-kufi',
+  className: 'bosla-font-noto-kufi',
+};
+
+export const readexPro: BoslaLocalFontHandle = {
+  variable: 'bosla-font-readex-pro',
+  className: 'bosla-font-readex-pro',
+};
 
 export const BOSLA_FONT_VAR_CLASS_MAP: Readonly<Record<BoslaFontKey, string>> = {
   IBM_PLEX_SANS_ARABIC: ibmArabic.variable,

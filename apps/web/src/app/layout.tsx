@@ -10,6 +10,7 @@ import { I18nProvider } from '@/i18n/I18nProvider';
 import { getBoslaDir } from '@/i18n/types';
 import { getRequestLocale, getServerDictionaries } from '@/i18n/server';
 import { resolvePublicSiteUrl } from '@/lib/site-url';
+import './bosla-fonts.css';
 import './globals.css';
 
 export const dynamic = 'force-dynamic';

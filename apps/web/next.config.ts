@@ -39,7 +39,9 @@ const nextConfig: NextConfig = {
         },
         experimental: {
           cpus: 1,
-          memoryBasedWorkersCount: true,
+          // Keep false so Next.js 15 does not fall back to `Math.max(..., 4)` static
+          // workers on 1-2 vCPU hosts where `cpus: 1` matches `defaultConfig.cpus`.
+          memoryBasedWorkersCount: false,
           webpackMemoryOptimizations: true,
         },
       }

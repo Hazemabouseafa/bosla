@@ -106,8 +106,13 @@ function main() {
       ...baseTargets,
       { srcDir: 'apps/worker/src', outDir: 'apps/worker/dist', decorators: false },
     ];
+  } else if (mode === 'web') {
+    targets = [
+      { srcDir: 'packages/shared/src', outDir: 'packages/shared/dist', decorators: false },
+      { srcDir: 'packages/ui/src', outDir: 'packages/ui/dist', decorators: false },
+    ];
   } else {
-    throw new Error(`Usage: node fast-transpile.cjs <api|worker> (got "${mode}")`);
+    throw new Error(`Usage: node fast-transpile.cjs <api|worker|web> (got "${mode}")`);
   }
 
   const startedAt = Date.now();

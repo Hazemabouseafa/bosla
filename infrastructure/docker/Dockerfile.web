@@ -13,13 +13,18 @@ COPY packages/ui/package.json ./packages/ui/
 COPY apps/web/package.json ./apps/web/
 RUN --mount=type=cache,id=bosla-build-lock,sharing=locked,target=/tmp/.bosla-lock \
     --mount=type=cache,id=bosla-npm,sharing=shared,target=/root/.npm \
-  npm ci --no-audit --no-fund --prefer-offline --workspace=@bosla/web --workspace=@bosla/shared --workspace=@bosla/ui --include-workspace-root
+  npm ci --include=dev --no-audit --no-fund --prefer-offline --workspace=@bosla/web --workspace=@bosla/shared --workspace=@bosla/ui --include-workspace-root
 
 FROM deps AS build
-ENV NODE_OPTIONS="--max-old-space-size=512" \
+ENV NODE_OPTIONS="--max-old-space-size=896" \
     BOSLA_DOCKER_BUILD=true \
-    NEXT_TELEMETRY_DISABLED=1
+    NEXT_TELEMETRY_DISABLED=1 \
+    NEXT_WEBPACK_PARALLELISM=1 \
+    RAYON_NUM_THREADS=1 \
+    UV_THREADPOOL_SIZE=2 \
+    MALLOC_ARENA_MAX=2
 COPY tsconfig.base.json ./
+COPY infrastructure/docker/fast-transpile.cjs ./infrastructure/docker/fast-transpile.cjs
 COPY packages/shared ./packages/shared
 COPY packages/ui ./packages/ui
 COPY apps/web ./apps/web
@@ -33,8 +38,7 @@ ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
 ENV NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID
 
 RUN --mount=type=cache,id=bosla-build-lock,sharing=locked,target=/tmp/.bosla-lock \
-  npm run build --workspace=@bosla/shared \
-  && npm run build --workspace=@bosla/ui \
+  node infrastructure/docker/fast-transpile.cjs web \
   && (cd apps/web && ../../node_modules/.bin/next build)
 
 FROM base AS runner
