@@ -724,7 +724,16 @@ export class LmsAdvancedService {
 
   async listInstructorProfilesAndContracts() {
     const instructors = await this.prisma.user.findMany({
-      where: { role: 'INSTRUCTOR' },
+      where: {
+        OR: [
+          { role: 'INSTRUCTOR' },
+          {
+            assignedUserRoles: {
+              some: { role: { code: 'INSTRUCTOR' } },
+            },
+          },
+        ],
+      },
       orderBy: { fullName: 'asc' },
       select: {
         id: true,

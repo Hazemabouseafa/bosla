@@ -10,6 +10,7 @@ import {
   Edit3,
   Eye,
   FileVideo,
+  GraduationCap,
   Layers,
   Plus,
   Send,
@@ -180,11 +181,26 @@ export default function InstructorDashboardPage() {
       }
       navItems={navItems}
       headerActions={
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
+          <Link href="/student" data-testid="instructor-open-student-portal">
+            <Button
+              variant="outline"
+              size="sm"
+              className="!min-h-[38px] !px-2.5 text-xs whitespace-nowrap"
+            >
+              <GraduationCap className="h-4 w-4 shrink-0" />
+              <span>{isEn ? 'Student Portal' : 'واجهة المتدرب'}</span>
+            </Button>
+          </Link>
           <Link href="/instructor/videos">
-            <Button variant="secondary" size="sm">
-              <FileVideo className="h-4 w-4" />
-              {t('instructor.videosTab')}
+            <Button
+              variant="secondary"
+              size="sm"
+              className="!min-h-[38px] !px-2.5 text-xs whitespace-nowrap"
+            >
+              <FileVideo className="h-4 w-4 shrink-0" />
+              <span className="hidden 2xl:inline">{t('instructor.videosTab')}</span>
+              <span className="2xl:hidden">{isEn ? 'Videos' : 'الفيديوهات'}</span>
             </Button>
           </Link>
           <Button
@@ -192,19 +208,23 @@ export default function InstructorDashboardPage() {
             variant="primary"
             size="sm"
             data-testid="instructor-new-course-wizard-btn"
+            className="!min-h-[38px] !px-2.5 xl:!px-3 text-xs whitespace-nowrap"
             onClick={() => {
               setSection('courses');
               setShowNewCourseWizard((v) => !v);
             }}
           >
-            <Plus className="h-4 w-4" />
-            {showNewCourseWizard
-              ? isEn
-                ? 'Hide Course Wizard'
-                : 'إخفاء معالج الإنشاء'
-              : isEn
-                ? 'Create Course (4 Steps)'
-                : 'إنشاء كورس جديد (4 خطوات)'}
+            <Plus className="h-4 w-4 shrink-0" />
+            {showNewCourseWizard ? (
+              <span>{isEn ? 'Hide Wizard' : 'إخفاء المعالج'}</span>
+            ) : (
+              <>
+                <span className="hidden 2xl:inline">
+                  {isEn ? 'Create Course (4 Steps)' : 'إنشاء كورس جديد (4 خطوات)'}
+                </span>
+                <span className="2xl:hidden">{isEn ? 'New Course' : 'كورس جديد'}</span>
+              </>
+            )}
           </Button>
         </div>
       }

@@ -932,7 +932,18 @@ export class AdminOperationsService {
       const users = await this.prisma.user.findMany({
         where: {
           status: 'ACTIVE',
-          ...(roleFilter ? { role: roleFilter } : {}),
+          ...(roleFilter
+            ? {
+                OR: [
+                  { role: roleFilter },
+                  {
+                    assignedUserRoles: {
+                      some: { role: { code: roleFilter } },
+                    },
+                  },
+                ],
+              }
+            : {}),
         },
         select: { id: true },
       });

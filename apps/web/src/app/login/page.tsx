@@ -4,11 +4,16 @@ import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { startAuthentication } from '@simplewebauthn/browser';
-import { Fingerprint, Mail, MessageCircle, Phone } from 'lucide-react';
+import { Fingerprint, GraduationCap, Mail, MessageCircle, Phone, ShieldCheck } from 'lucide-react';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { syncGuestCommerceOnAuth } from '@/lib/guest-commerce';
 import { getDefaultDashboardForUser } from '@/lib/labels';
+import {
+  clearPendingPostAuthNext,
+  sanitizeRelativeNextPath,
+  savePendingPostAuthNext,
+} from '@/lib/post-auth-redirect';
 import { AuthSplitLayout, AuthSplitSkeleton } from '@/components/auth/AuthSplitLayout';
 import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import {
@@ -26,7 +31,9 @@ import {
 
 function LoginContent() {
   const searchParams = useSearchParams();
-  const nextPath = searchParams.get('next');
+  const nextPath = sanitizeRelativeNextPath(searchParams.get('next'));
+  const initialPortal = searchParams.get('portal') === 'instructor' ? 'instructor' : 'default';
+  const [entryPortal, setEntryPortal] = useState<'default' | 'instructor'>(initialPortal);
   const { refreshSession, pushToast } = useAuth();
   const { locale, t, formatApiError } = useI18n();
 
@@ -72,12 +79,33 @@ function LoginContent() {
   }, []);
 
   const routeAfterAuth = (user: any, requiresPasskey?: boolean) => {
+    const allRoles = new Set<string>([user?.role || '', ...((user?.roles || []) as string[])]);
+    const instructorPortalTarget = allRoles.has('INSTRUCTOR')
+      ? '/instructor'
+      : allRoles.has('SUPER_ADMIN') || allRoles.has('ADMIN')
+        ? '/admin'
+        : '/apply-instructor';
+
     if (requiresPasskey) {
-      window.location.assign('/security/passkey-setup');
+      const postPasskeyNext =
+        nextPath || (entryPortal === 'instructor' ? instructorPortalTarget : null);
+      if (postPasskeyNext) {
+        savePendingPostAuthNext(postPasskeyNext);
+        window.location.assign(`/security/passkey-setup?next=${encodeURIComponent(postPasskeyNext)}`);
+      } else {
+        clearPendingPostAuthNext();
+        window.location.assign('/security/passkey-setup');
+      }
       return;
     }
-    if (nextPath && nextPath.startsWith('/')) {
+
+    clearPendingPostAuthNext();
+    if (nextPath) {
       window.location.assign(nextPath);
+      return;
+    }
+    if (entryPortal === 'instructor') {
+      window.location.assign(instructorPortalTarget);
       return;
     }
     const target = getDefaultDashboardForUser(user, locale);
@@ -315,6 +343,64 @@ function LoginContent() {
       {error && <AlertBanner tone="danger">{error}</AlertBanner>}
 
       <div
+        role="group"
+        aria-label={t('auth.loginPortalLabel')}
+        className="space-y-2 rounded-xl border border-[#EDEDFD]/14 bg-[#101D54] p-2.5"
+      >
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            data-testid="login-student-entry"
+            aria-pressed={entryPortal === 'default'}
+            onClick={() => {
+              setEntryPortal('default');
+              setError(null);
+            }}
+            className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg px-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+              entryPortal === 'default'
+                ? 'bg-[#5E22DC] text-white'
+                : 'bg-[#142660] text-[#EDEDFD]/80 hover:text-white'
+            }`}
+          >
+            <GraduationCap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {t('auth.loginStudentEntry')}
+          </button>
+          <button
+            type="button"
+            data-testid="login-instructor-entry"
+            aria-pressed={entryPortal === 'instructor'}
+            onClick={() => {
+              setEntryPortal('instructor');
+              setError(null);
+            }}
+            className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg px-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+              entryPortal === 'instructor'
+                ? 'bg-[#5E22DC] text-white'
+                : 'bg-[#142660] text-[#EDEDFD]/80 hover:text-white'
+            }`}
+          >
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {t('auth.loginInstructorEntry')}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] sm:text-xs text-[#C2C9EC]">
+          {entryPortal === 'instructor' && (
+            <p className="leading-relaxed text-[#D8CEFF]">
+              {t('auth.loginInstructorNotice')}
+            </p>
+          )}
+          <Link
+            href="/apply-instructor"
+            data-testid="login-apply-instructor-link"
+            className="font-semibold text-[#77E2B5] underline underline-offset-4 hover:text-white ms-auto"
+          >
+            {t('auth.applyAsInstructorLink')}
+          </Link>
+        </div>
+      </div>
+
+      <div
         role="tablist"
         aria-label={t('auth.loginMethodAria')}
         className={`grid ${
@@ -527,7 +613,9 @@ function LoginContent() {
               <GoogleSignInButton
                 clientIdOverride={providers.googleClientId}
                 codeFlowEnabled={providers.googleOAuthCodeFlowEnabled}
-                nextPath={nextPath}
+                nextPath={
+                  nextPath || (entryPortal === 'instructor' ? '/apply-instructor' : undefined)
+                }
                 onSuccess={async () => {
                   const user = await refreshSession();
                   routeAfterAuth(user, false);
@@ -541,7 +629,13 @@ function LoginContent() {
       <p className="pt-1 text-center text-sm text-[#C2C9EC]">
         {t('auth.noAccountPrompt')}{' '}
         <Link
-          href="/register"
+          href={
+            entryPortal === 'instructor'
+              ? '/register?track=instructor'
+              : nextPath
+                ? `/register?next=${encodeURIComponent(nextPath)}`
+                : '/register'
+          }
           className="font-semibold text-white underline decoration-[#5E22DC] underline-offset-4 hover:text-[#D8CEFF] transition-colors duration-150"
         >
           {t('auth.createAccountLink')}

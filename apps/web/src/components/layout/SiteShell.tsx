@@ -622,14 +622,31 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                 <>
                   {(() => {
                     const primaryDash = getDefaultDashboardForUser(user, locale);
+                    const allRoles = new Set<string>([user.role, ...(user.roles || [])]);
                     return (
-                      primaryDash.href !== '/student' && (
-                        <Link href={primaryDash.href} onClick={() => setMobileOpen(false)}>
-                          <Button variant="gold" className="w-full">
-                            {primaryDash.label}
-                          </Button>
-                        </Link>
-                      )
+                      <>
+                        {primaryDash.href !== '/student' && (
+                          <Link href={primaryDash.href} onClick={() => setMobileOpen(false)}>
+                            <Button variant="gold" className="w-full">
+                              {primaryDash.label}
+                            </Button>
+                          </Link>
+                        )}
+                        {allRoles.has('INSTRUCTOR') && primaryDash.href !== '/instructor' && (
+                          <Link href="/instructor" onClick={() => setMobileOpen(false)}>
+                            <Button variant="outline" className="w-full">
+                              {t('nav.instructorPortal')}
+                            </Button>
+                          </Link>
+                        )}
+                        {allRoles.has('AFFILIATE_SELLER') && primaryDash.href !== '/seller' && (
+                          <Link href="/seller" onClick={() => setMobileOpen(false)}>
+                            <Button variant="outline" className="w-full">
+                              {t('nav.sellerPortal')}
+                            </Button>
+                          </Link>
+                        )}
+                      </>
                     );
                   })()}
                   <Link
@@ -964,6 +981,7 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
               <li><BoslaEditorialLink href={fLink('footer.events', '/events')} linkId={!isRolePortal ? 'footer.events' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.events')}</BoslaEditorialLink></li>
               <li><BoslaEditorialLink href={fLink('footer.pricing', '/pricing')} linkId={!isRolePortal ? 'footer.pricing' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.pricing')}</BoslaEditorialLink></li>
               <li><BoslaEditorialLink href={fLink('footer.instructors', '/instructors')} linkId={!isRolePortal ? 'footer.instructors' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.instructors">{t('nav.instructors')}</span></BoslaEditorialLink></li>
+              <li><BoslaEditorialLink href={fLink('footer.applyInstructor', '/apply-instructor')} linkId={!isRolePortal ? 'footer.applyInstructor' : undefined} data-testid="footer-apply-instructor-link" className="inline-block py-1 text-bosla-tealText font-medium hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.applyInstructor">{t('nav.applyInstructor')}</span></BoslaEditorialLink></li>
               <li><BoslaEditorialLink href={fLink('footer.careers', '/careers')} linkId={!isRolePortal ? 'footer.careers' : undefined} data-testid="footer-careers-link" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.careers" data-bosla-live-field="footer.careersLabel">{careersLinkText}</span></BoslaEditorialLink></li>
               <li><BoslaEditorialLink href={fLink('footer.verify', '/certificates/verify')} linkId={!isRolePortal ? 'footer.verify' : undefined} data-testid="footer-verify-link" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.verifyCert" data-bosla-live-field="footer.verifyLabel">{verifyLinkText}</span></BoslaEditorialLink></li>
             </ul>

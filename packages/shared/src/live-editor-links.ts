@@ -61,6 +61,7 @@ export const BOSLA_INTERNAL_PAGE_OPTIONS: readonly BoslaRoutePickerOption[] = [
     labelEn: 'Return & Refund Policy',
     kind: 'internal',
   },
+  { value: '/apply-instructor', labelAr: 'التقديم كمدرب', labelEn: 'Apply as Instructor', kind: 'internal' },
   { value: '/login', labelAr: 'تسجيل الدخول', labelEn: 'Sign In', kind: 'internal' },
   { value: '/register', labelAr: 'إنشاء حساب جديد', labelEn: 'Create Account', kind: 'internal' },
 ];

@@ -105,7 +105,17 @@ export class CatalogService {
         orderBy: [{ featuredOrder: 'asc' }, { publishedAt: 'desc' }],
       }),
       this.prisma.user.findMany({
-        where: { role: 'INSTRUCTOR', status: 'ACTIVE' },
+        where: {
+          status: 'ACTIVE',
+          OR: [
+            { role: 'INSTRUCTOR' },
+            {
+              assignedUserRoles: {
+                some: { role: { code: 'INSTRUCTOR' } },
+              },
+            },
+          ],
+        },
         select: {
           id: true,
           fullName: true,

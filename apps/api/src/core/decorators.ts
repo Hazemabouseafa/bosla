@@ -5,6 +5,9 @@ import type { PermissionCode, SystemRoleCode } from '@bosla/shared';
 export const ROLES_KEY = 'bosla_roles';
 export const Roles = (...roles: UserRole[]) => SetMetadata(ROLES_KEY, roles);
 
+export const EXACT_SUPER_ADMIN_KEY = 'bosla_exact_super_admin';
+export const ExactSuperAdmin = () => SetMetadata(EXACT_SUPER_ADMIN_KEY, true);
+
 export const PERMISSIONS_KEY = 'bosla_permissions';
 export const RequirePermissions = (...permissions: PermissionCode[]) =>
   SetMetadata(PERMISSIONS_KEY, permissions);

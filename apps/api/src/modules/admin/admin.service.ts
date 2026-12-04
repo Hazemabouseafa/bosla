@@ -38,6 +38,7 @@ import {
   sanitizeLiveEditorString,
 } from '@bosla/shared';
 import { AuditService } from '../../core/audit.service';
+import type { AuthenticatedContextUser } from '../../core/decorators';
 import { PrismaService } from '../../core/prisma.service';
 import { syncUserRoleAssignmentsAndProvision } from '../../core/rbac-resolver';
 import { tryIssuePathAndDiplomaCertificates } from '../learning/certificate.helper';
@@ -55,7 +56,12 @@ export class AdminService {
     private readonly liveEditor: LiveEditorAndPaymobService,
   ) {}
 
-  async getOverview() {
+  async getOverview(actor?: AuthenticatedContextUser) {
+    const isExactSuperAdmin = Boolean(
+      actor &&
+        (actor.role === 'SUPER_ADMIN' ||
+          (Array.isArray(actor.roles) && actor.roles.includes('SUPER_ADMIN'))),
+    );
     const [
       usersByRole,
       coursesByStatus,
@@ -64,6 +70,7 @@ export class AdminService {
       pendingReviewsCount,
       pendingRecoveryCount,
       newLeadsCount,
+      pendingInstructorAppsCount,
       certificatesCount,
       videoHealth,
       recentAuditLogs,
@@ -89,6 +96,9 @@ export class AdminService {
       this.prisma.courseVersion.count({ where: { status: 'SUBMITTED_FOR_REVIEW' } }),
       this.prisma.supportRecoveryRequest.count({ where: { status: 'PENDING' } }),
       this.prisma.leadSubmission.count({ where: { status: 'NEW' } }),
+      isExactSuperAdmin
+        ? this.prisma.instructorApplication.count({ where: { status: 'PENDING' } })
+        : Promise.resolve(0),
       this.prisma.certificate.count({ where: { revokedAt: null } }),
       this.videoService.getInfrastructureHealthForAdmin(),
       this.prisma.auditLog.findMany({
@@ -121,6 +131,7 @@ export class AdminService {
         pendingEditorialReviews: pendingReviewsCount,
         pendingSupportRecoveries: pendingRecoveryCount,
         newLeads: newLeadsCount,
+        pendingInstructorApplications: pendingInstructorAppsCount,
       },
       certificatesIssued: certificatesCount,
       infrastructure: videoHealth,
@@ -133,20 +144,34 @@ export class AdminService {
   // ============================================================
 
   async listUsers(params: { role?: UserRole; status?: UserStatus; q?: string }) {
+    const andClauses: any[] = [];
+    if (params.role) {
+      andClauses.push({
+        OR: [
+          { role: params.role },
+          {
+            assignedUserRoles: {
+              some: { role: { code: params.role } },
+            },
+          },
+        ],
+      });
+    }
+    if (params.status) {
+      andClauses.push({ status: params.status });
+    }
+    if (params.q) {
+      andClauses.push({
+        OR: [
+          { fullName: { contains: params.q, mode: 'insensitive' } },
+          { email: { contains: params.q, mode: 'insensitive' } },
+          { phoneE164: { contains: params.q } },
+        ],
+      });
+    }
+
     return this.prisma.user.findMany({
-      where: {
-        ...(params.role ? { role: params.role } : {}),
-        ...(params.status ? { status: params.status } : {}),
-        ...(params.q
-          ? {
-              OR: [
-                { fullName: { contains: params.q, mode: 'insensitive' } },
-                { email: { contains: params.q, mode: 'insensitive' } },
-                { phoneE164: { contains: params.q } },
-              ],
-            }
-          : {}),
-      },
+      where: andClauses.length > 0 ? { AND: andClauses } : {},
       select: {
         id: true,
         fullName: true,
@@ -295,6 +320,24 @@ export class AdminService {
         status: true,
         headlineAr: true,
         bioAr: true,
+      },
+    });
+
+    await syncUserRoleAssignmentsAndProvision(this.prisma, {
+      userId: created.id,
+      primaryRole: 'INSTRUCTOR',
+      assignedById: adminId,
+    });
+
+    await this.prisma.instructorProfile.upsert({
+      where: { userId: created.id },
+      update: { approvalStatus: 'APPROVED', reviewedById: adminId, reviewedAt: new Date() },
+      create: {
+        userId: created.id,
+        approvalStatus: 'APPROVED',
+        showOnHomepage: true,
+        reviewedById: adminId,
+        reviewedAt: new Date(),
       },
     });
 

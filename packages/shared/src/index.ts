@@ -17,3 +17,4 @@ export * from './live-editor';
 export * from './live-editor-links';
 export * from './policies';
 export * from './whatsapp-otp';
+export * from './instructor-applications';

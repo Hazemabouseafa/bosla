@@ -37,6 +37,7 @@ export type AdminSectionKey =
   | 'communities'
   | 'users'
   | 'instructor_collab'
+  | 'instructor_applications'
   | 'support'
   | 'memberships'
   | 'finance'
@@ -62,8 +63,9 @@ export interface AdminNavDescriptor {
   breadcrumbGroupEn: string;
   requiredPerms?: string[];
   adminOnly?: boolean;
-  icon: (opts: { queueCount: number; eventsCount: number; usersCount: number }) => React.ReactNode;
-  badge?: (opts: { queueCount: number; eventsCount: number; usersCount: number }) => number | undefined;
+  superAdminOnly?: boolean;
+  icon: (opts: { queueCount: number; eventsCount: number; usersCount: number; instructorAppsCount: number }) => React.ReactNode;
+  badge?: (opts: { queueCount: number; eventsCount: number; usersCount: number; instructorAppsCount: number }) => number | undefined;
 }
 
 export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
@@ -201,6 +203,27 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     breadcrumbGroupEn: 'Users & Support',
     requiredPerms: ['courses.manage', 'training.coordinate'],
     icon: () => <MessageSquare className="h-4 w-4" />,
+  },
+  {
+    section: 'instructor_applications',
+    href: '/admin/instructors/applications',
+    label: 'طلبات المدربين',
+    labelEn: 'Instructor Applications',
+    group: 'المستخدمون والمدربون والدعم',
+    groupEn: 'Users, Instructors & Support',
+    breadcrumbGroup: 'المستخدمون والمدربون والدعم',
+    breadcrumbGroupEn: 'Users & Support',
+    superAdminOnly: true,
+    icon: ({ instructorAppsCount }) => (
+      <span className="relative inline-flex">
+        <UserCheck className="h-4 w-4" />
+        {instructorAppsCount > 0 && (
+          <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-[var(--bosla-accent)]" />
+        )}
+      </span>
+    ),
+    badge: ({ instructorAppsCount }) =>
+      instructorAppsCount > 0 ? instructorAppsCount : undefined,
   },
   {
     section: 'support',
@@ -360,6 +383,12 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
   },
 ];
 
+export function hasExactSuperAdminAuthority(user: SessionUser | null): boolean {
+  if (!user) return false;
+  const roles = new Set([user.role, ...(user.roles || [])]);
+  return roles.has('SUPER_ADMIN');
+}
+
 export function hasFullAdminAuthority(user: SessionUser | null): boolean {
   if (!user) return false;
   const roles = new Set([user.role, ...(user.roles || [])]);
@@ -368,6 +397,10 @@ export function hasFullAdminAuthority(user: SessionUser | null): boolean {
 
 export function canAccessAdminSection(section: AdminSectionKey, user: SessionUser | null): boolean {
   if (!user) return false;
+  const desc = ADMIN_NAV_DESCRIPTORS.find((d) => d.section === section);
+  if (desc?.superAdminOnly) {
+    return hasExactSuperAdminAuthority(user);
+  }
   if (hasFullAdminAuthority(user)) return true;
   if (section === 'overview') {
     const allowedPortalRoles = [
@@ -379,7 +412,6 @@ export function canAccessAdminSection(section: AdminSectionKey, user: SessionUse
     const roles = [user.role, ...(user.roles || [])];
     return roles.some((r) => allowedPortalRoles.includes(r));
   }
-  const desc = ADMIN_NAV_DESCRIPTORS.find((d) => d.section === section);
   if (!desc) return false;
   if (!desc.requiredPerms || desc.requiredPerms.length === 0) return true;
   const permSet = new Set(user.permissions || []);
@@ -393,6 +425,7 @@ export function buildAdminAccordionNavItems(params: {
   queueCount?: number;
   eventsCount?: number;
   usersCount?: number;
+  instructorAppsCount?: number;
   onItemNavigate?: () => void;
 }): DashboardNavItem[] {
   const isEn = params.locale === 'en';
@@ -400,6 +433,7 @@ export function buildAdminAccordionNavItems(params: {
     queueCount: params.queueCount ?? 0,
     eventsCount: params.eventsCount ?? 0,
     usersCount: params.usersCount ?? 0,
+    instructorAppsCount: params.instructorAppsCount ?? 0,
   };
 
   return ADMIN_NAV_DESCRIPTORS.filter((d) => canAccessAdminSection(d.section, params.user)).map(
@@ -443,6 +477,9 @@ export function resolveLegacyAdminRedirectUrl(searchParams: URLSearchParams): st
       break;
     case 'instructor_collab':
       targetPath = '/admin/instructors/tasks';
+      break;
+    case 'instructor_applications':
+      targetPath = '/admin/instructors/applications';
       break;
     case 'editorial':
       targetPath = '/admin/courses';

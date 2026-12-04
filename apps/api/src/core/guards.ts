@@ -14,6 +14,7 @@ import { PrismaService } from './prisma.service';
 import {
   ALLOW_PENDING_ENROLLMENT_KEY,
   AuthenticatedContextUser,
+  EXACT_SUPER_ADMIN_KEY,
   PERMISSIONS_KEY,
   ROLES_KEY,
   SKIP_CSRF_KEY,
@@ -138,6 +139,10 @@ export class RolesGuard implements CanActivate {
   constructor(@Inject(Reflector) private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
+    const requireExactSuperAdmin = this.reflector.getAllAndOverride<boolean>(
+      EXACT_SUPER_ADMIN_KEY,
+      [context.getHandler(), context.getClass()],
+    );
     const requiredRoles = this.reflector.getAllAndOverride<UserRole[]>(ROLES_KEY, [
       context.getHandler(),
       context.getClass(),
@@ -148,6 +153,7 @@ export class RolesGuard implements CanActivate {
     );
 
     if (
+      !requireExactSuperAdmin &&
       (!requiredRoles || requiredRoles.length === 0) &&
       (!requiredPermissions || requiredPermissions.length === 0)
     ) {
@@ -162,6 +168,13 @@ export class RolesGuard implements CanActivate {
 
     const effectiveRoles =
       Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : ([user.role] as any);
+    if (requireExactSuperAdmin) {
+      const hasSuperAdmin =
+        user.role === 'SUPER_ADMIN' || effectiveRoles.includes('SUPER_ADMIN');
+      if (!hasSuperAdmin) {
+        throw new ForbiddenException('هذا الإجراء متاح للمدير الأعلى (SUPER_ADMIN) فقط');
+      }
+    }
     if (requiredRoles && requiredRoles.length > 0 && !roleMatchesRequired(effectiveRoles, requiredRoles)) {
       throw new ForbiddenException('ليس لديك صلاحية تنفيذ هذا الإجراء');
     }

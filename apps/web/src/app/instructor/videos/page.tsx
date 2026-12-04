@@ -86,7 +86,8 @@ export default function InstructorVideosPage() {
       router.replace('/login?next=/instructor/videos');
       return;
     }
-    if (user.role !== 'INSTRUCTOR' && user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
+    const roles = new Set([user.role, ...(user.roles || [])]);
+    if (!roles.has('INSTRUCTOR') && !roles.has('ADMIN') && !roles.has('SUPER_ADMIN')) {
       router.replace('/student');
       return;
     }

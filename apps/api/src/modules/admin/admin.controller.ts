@@ -47,8 +47,8 @@ export class AdminController {
   @Roles('ADMIN', 'ACADEMY_MANAGER')
   @RequirePermissions('courses.manage')
   @ApiOperation({ summary: 'Get admin KPIs, queues, revenue, and VPS media health' })
-  getOverview() {
-    return this.admin.getOverview();
+  getOverview(@CurrentUser() user: AuthenticatedContextUser) {
+    return this.admin.getOverview(user);
   }
 
   // USERS & INSTRUCTORS

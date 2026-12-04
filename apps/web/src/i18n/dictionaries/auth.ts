@@ -57,6 +57,20 @@ export const authDictAr = {
   'auth.otpChangePhoneBtn': 'تعديل رقم الهاتف',
   'auth.otpLoginTab': 'واتساب OTP',
   'auth.otpLoginSendBtn': 'إرسال رمز الدخول عبر واتساب',
+
+  'auth.loginPortalLabel': 'اختر بوابة الدخول',
+  'auth.loginStudentEntry': 'دخول الحساب',
+  'auth.loginInstructorEntry': 'دخول المدربين',
+  'auth.loginInstructorNotice': 'أنت تسجّل الدخول عبر بوابة المدربين: إذا كان حسابك مدرباً معتمداً ستنتقل مباشرة إلى لوحة المدرب، وإلا ستُعرض لك حالة طلبك أو نموذج التقديم كمدرب.',
+  'auth.applyAsInstructorLink': 'قدّم كمدرب',
+  'auth.registerTrackLegend': 'اختر نوع التسجيل المناسب لك',
+  'auth.registerTrackStudentTitle': 'التسجيل كمتدرب',
+  'auth.registerTrackStudentDesc': 'للاشتراك في الكورسات والمسارات والحصول على الشهادات المعتمدة.',
+  'auth.registerTrackInstructorTitle': 'التقديم كمدرب',
+  'auth.registerTrackInstructorDesc': 'أنشئ حسابك أولاً ثم قدّم طلب الانضمام كمدرب للمراجعة من المدير الأعلى.',
+  'auth.registerInstructorNotice': 'بعد إنشاء الحساب وإتمام خطوات التحقق المعتادة ستنتقل تلقائياً لاستكمال نموذج طلب الانضمام كمدرب.',
+  'auth.alreadyHaveAccountApply': 'عندي حساب بالفعل — سجّل الدخول للتقديم كمدرب',
+  'auth.continueToInstructorApp': 'الانتقال لاستكمال طلب الانضمام كمدرب',
 } as const;
 
 export type AuthDictKey = keyof typeof authDictAr;
@@ -120,4 +134,18 @@ export const authDictEn: Record<AuthDictKey, string> = {
   'auth.otpChangePhoneBtn': 'Change phone number',
   'auth.otpLoginTab': 'WhatsApp OTP',
   'auth.otpLoginSendBtn': 'Send WhatsApp Login Code',
+
+  'auth.loginPortalLabel': 'Select sign-in entry',
+  'auth.loginStudentEntry': 'Account Sign In',
+  'auth.loginInstructorEntry': 'Instructor Login',
+  'auth.loginInstructorNotice': 'You are signing in via the Instructor portal: approved instructors open the Instructor Dashboard directly, while applicants view their request status or the instructor application form.',
+  'auth.applyAsInstructorLink': 'Apply as Instructor',
+  'auth.registerTrackLegend': 'Choose how you want to join BOSLA',
+  'auth.registerTrackStudentTitle': 'Register as Student',
+  'auth.registerTrackStudentDesc': 'Access applied courses, learning paths, and verified credentials.',
+  'auth.registerTrackInstructorTitle': 'Apply as Instructor',
+  'auth.registerTrackInstructorDesc': 'Create or verify your account first, then submit your instructor application for Super Admin review.',
+  'auth.registerInstructorNotice': 'After creating your account and finishing the standard verification steps, you will be routed directly to complete your instructor application.',
+  'auth.alreadyHaveAccountApply': 'I already have an account — Sign in to apply as instructor',
+  'auth.continueToInstructorApp': 'Continue to Instructor Application',
 };

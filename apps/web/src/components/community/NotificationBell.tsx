@@ -14,7 +14,7 @@ export function NotificationBell({
 }: {
   darkSurface?: boolean;
 }) {
-  const { user, pushToast } = useAuth();
+  const { user, refreshSession, pushToast } = useAuth();
   const { isEn, formatDateTime, pickValue } = useI18n();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -81,6 +81,9 @@ export function NotificationBell({
       } catch {
         // Proceed with navigation
       }
+    }
+    if (item.type === 'INSTRUCTOR_APPLICATION_APPROVED' || item.actionUrl === '/instructor') {
+      await refreshSession().catch(() => {});
     }
     router.push(item.actionUrl || '/notifications');
   };

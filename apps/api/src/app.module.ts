@@ -20,6 +20,7 @@ import { LmsAdvancedModule } from './modules/lms-advanced/lms-advanced.module';
 import { SupportModule } from './modules/support/support.module';
 import { CareersModule } from './modules/careers/careers.module';
 import { HealthController } from './modules/health/health.controller';
+import { InstructorApplicationsModule } from './modules/instructor-applications/instructor-applications.module';
 import { InstructorModule } from './modules/instructor/instructor.module';
 import { LearningModule } from './modules/learning/learning.module';
 import { MembershipModule } from './modules/membership/membership.module';
@@ -40,6 +41,7 @@ import { VideoModule } from './modules/video/video.module';
     AuthModule,
     CatalogModule,
     InstructorModule,
+    InstructorApplicationsModule,
     EditorialModule,
     AdminModule,
     VideoModule,

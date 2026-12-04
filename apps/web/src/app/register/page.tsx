@@ -2,9 +2,16 @@
 
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { GraduationCap, ShieldCheck } from 'lucide-react';
 import { normalizePhoneToE164 } from '@bosla/shared';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import {
+  clearPendingPostAuthNext,
+  sanitizeRelativeNextPath,
+  savePendingPostAuthNext,
+} from '@/lib/post-auth-redirect';
 import { AuthSplitLayout, AuthSplitSkeleton } from '@/components/auth/AuthSplitLayout';
 import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import {
@@ -30,8 +37,27 @@ interface FieldErrors {
 }
 
 function RegisterContent() {
-  const { refreshSession, pushToast } = useAuth();
+  const searchParams = useSearchParams();
+  const initialTrack =
+    searchParams.get('track') === 'instructor' ||
+    searchParams.get('next') === '/apply-instructor'
+      ? 'instructor'
+      : 'student';
+  const safeNextParam = sanitizeRelativeNextPath(searchParams.get('next'));
+  const { user, requiresPasskeyEnrollment, refreshSession, pushToast } = useAuth();
   const { isEn, t, formatApiError } = useI18n();
+  const [accountTrack, setAccountTrack] = useState<'student' | 'instructor'>(initialTrack);
+
+  const effectiveNextPath =
+    accountTrack === 'instructor' ? '/apply-instructor' : safeNextParam;
+
+  useEffect(() => {
+    if (effectiveNextPath) {
+      savePendingPostAuthNext(effectiveNextPath);
+    } else {
+      clearPendingPostAuthNext();
+    }
+  }, [effectiveNextPath]);
 
   const [otpStep, setOtpStep] = useState<{
     registrationToken: string;
@@ -155,7 +181,11 @@ function RegisterContent() {
       }
       await refreshSession();
       pushToast(t('auth.registerSuccessToast'), 'success');
-      window.location.assign('/security/passkey-setup');
+      window.location.assign(
+        effectiveNextPath
+          ? `/security/passkey-setup?next=${encodeURIComponent(effectiveNextPath)}`
+          : '/security/passkey-setup',
+      );
     } catch (err: any) {
       if (Array.isArray(err?.errors)) {
         const mapped: FieldErrors = {};
@@ -193,7 +223,11 @@ function RegisterContent() {
       });
       await refreshSession();
       pushToast(t('auth.registerSuccessToast'), 'success');
-      window.location.assign('/security/passkey-setup');
+      window.location.assign(
+        effectiveNextPath
+          ? `/security/passkey-setup?next=${encodeURIComponent(effectiveNextPath)}`
+          : '/security/passkey-setup',
+      );
     } catch (err: any) {
       setOtpError(formatApiError(err?.code, err?.message) || t('auth.registerFailed'));
       if (err instanceof ApiError && typeof err.attemptsRemaining === 'number') {
@@ -269,6 +303,99 @@ function RegisterContent() {
       ) : (
         <>
           {error && <AlertBanner tone="danger">{error}</AlertBanner>}
+
+          <fieldset className="space-y-2.5">
+            <legend className="text-xs sm:text-sm font-semibold text-[#D8CEFF] mb-2">
+              {t('auth.registerTrackLegend')}
+            </legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <label
+                htmlFor="track-student"
+                data-testid="register-track-student"
+                className={`relative flex items-start gap-2.5 rounded-xl border p-3 cursor-pointer transition-colors ${
+                  accountTrack === 'student'
+                    ? 'border-[#8C68FF] bg-[#1D154E] text-white'
+                    : 'border-[#EDEDFD]/16 bg-[#142660]/70 text-[#EDEDFD]/85 hover:border-[#D8CEFF]/40'
+                }`}
+              >
+                <input
+                  id="track-student"
+                  type="radio"
+                  name="accountTrack"
+                  value="student"
+                  checked={accountTrack === 'student'}
+                  onChange={() => setAccountTrack('student')}
+                  className="mt-0.5 h-4 w-4 accent-[#5E22DC] shrink-0"
+                />
+                <span className="space-y-0.5">
+                  <span className="flex items-center gap-1.5 text-sm font-bold">
+                    <GraduationCap className="h-4 w-4 text-[#D8CEFF]" aria-hidden="true" />
+                    {t('auth.registerTrackStudentTitle')}
+                  </span>
+                  <span className="block text-[11px] leading-relaxed text-[#C2C9EC]">
+                    {t('auth.registerTrackStudentDesc')}
+                  </span>
+                </span>
+              </label>
+
+              <label
+                htmlFor="track-instructor"
+                data-testid="register-track-instructor"
+                className={`relative flex items-start gap-2.5 rounded-xl border p-3 cursor-pointer transition-colors ${
+                  accountTrack === 'instructor'
+                    ? 'border-[#8C68FF] bg-[#1D154E] text-white'
+                    : 'border-[#EDEDFD]/16 bg-[#142660]/70 text-[#EDEDFD]/85 hover:border-[#D8CEFF]/40'
+                }`}
+              >
+                <input
+                  id="track-instructor"
+                  type="radio"
+                  name="accountTrack"
+                  value="instructor"
+                  checked={accountTrack === 'instructor'}
+                  onChange={() => setAccountTrack('instructor')}
+                  className="mt-0.5 h-4 w-4 accent-[#5E22DC] shrink-0"
+                />
+                <span className="space-y-0.5">
+                  <span className="flex items-center gap-1.5 text-sm font-bold">
+                    <ShieldCheck className="h-4 w-4 text-[#77E2B5]" aria-hidden="true" />
+                    {t('auth.registerTrackInstructorTitle')}
+                  </span>
+                  <span className="block text-[11px] leading-relaxed text-[#C2C9EC]">
+                    {t('auth.registerTrackInstructorDesc')}
+                  </span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+
+          {accountTrack === 'instructor' && (
+            <div
+              data-testid="register-instructor-callout"
+              className="rounded-xl border border-[#8C68FF]/35 bg-[#19164B]/90 p-3.5 text-xs sm:text-sm space-y-2 text-[#EDEDFD]"
+            >
+              <p className="leading-relaxed text-[#D8CEFF]">
+                {t('auth.registerInstructorNotice')}
+              </p>
+              {user && !requiresPasskeyEnrollment ? (
+                <Link
+                  href="/apply-instructor"
+                  data-testid="register-authenticated-continue"
+                  className="inline-flex font-semibold text-[#77E2B5] underline underline-offset-4 hover:text-white"
+                >
+                  {t('auth.continueToInstructorApp')}
+                </Link>
+              ) : (
+                <Link
+                  href="/login?portal=instructor&next=%2Fapply-instructor"
+                  data-testid="register-existing-instructor-login"
+                  className="inline-flex font-semibold text-white underline decoration-[#8C68FF] underline-offset-4 hover:text-[#D8CEFF]"
+                >
+                  {t('auth.alreadyHaveAccountApply')}
+                </Link>
+              )}
+            </div>
+          )}
 
           <form onSubmit={handleRegister} noValidate className="space-y-4">
         <Field
@@ -457,7 +584,11 @@ function RegisterContent() {
             mode="signup"
             clientIdOverride={providers.googleClientId}
             codeFlowEnabled={providers.googleOAuthCodeFlowEnabled}
-            onSuccess={() => window.location.assign('/student')}
+            nextPath={effectiveNextPath}
+            onSuccess={() => {
+              clearPendingPostAuthNext();
+              window.location.assign(effectiveNextPath || '/student');
+            }}
           />
         </>
       )}
@@ -465,7 +596,13 @@ function RegisterContent() {
       <p className="pt-1 text-center text-sm text-[#C2C9EC]">
         {t('auth.hasAccountPrompt')}{' '}
         <Link
-          href="/login"
+          href={
+            accountTrack === 'instructor'
+              ? '/login?portal=instructor&next=%2Fapply-instructor'
+              : effectiveNextPath
+                ? `/login?next=${encodeURIComponent(effectiveNextPath)}`
+                : '/login'
+          }
           className="font-semibold text-white underline decoration-[#5E22DC] underline-offset-4 hover:text-[#D8CEFF] transition-colors duration-150"
         >
           {t('auth.signInLink')}

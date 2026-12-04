@@ -1,11 +1,17 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { startRegistration } from '@simplewebauthn/browser';
 import { CheckCircle2, Copy, Download, Fingerprint, KeyRound, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import {
+  clearPendingPostAuthNext,
+  readPendingPostAuthNext,
+  sanitizeRelativeNextPath,
+} from '@/lib/post-auth-redirect';
 import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { BoslaCompassSvg } from '@/components/svg/BoslaCompassSvg';
@@ -18,10 +24,20 @@ import {
   inputClassName,
 } from '@/components/ui/primitives';
 
-export default function PasskeySetupPage() {
+function PasskeySetupContent() {
+  const searchParams = useSearchParams();
+  const nextQuery = sanitizeRelativeNextPath(searchParams.get('next'));
+  const [postAuthHref, setPostAuthHref] = useState<string>(nextQuery || '/student');
   const { user, isLoading, refreshSession, pushToast } = useAuth();
   useI18nScopes(['auth']);
   const { isEn, formatApiError } = useI18n();
+
+  useEffect(() => {
+    const resolved = nextQuery || readPendingPostAuthNext();
+    if (resolved) {
+      setPostAuthHref(resolved);
+    }
+  }, [nextQuery]);
 
   const [friendlyName, setFriendlyName] = useState(
     isEn ? 'My Primary Device' : 'جهازي الأساسي',
@@ -71,7 +87,8 @@ export default function PasskeySetupPage() {
       if (res.recoveryCodes && res.recoveryCodes.length > 0) {
         setRecoveryCodes(res.recoveryCodes);
       } else {
-        window.location.assign('/student');
+        clearPendingPostAuthNext();
+        window.location.assign(postAuthHref);
       }
     } catch (err: any) {
       setError(
@@ -331,10 +348,19 @@ export default function PasskeySetupPage() {
                   size="lg"
                   className="w-full"
                   disabled={!acknowledgedSaved}
-                  onClick={() => window.location.assign('/student')}
+                  onClick={() => {
+                    clearPendingPostAuthNext();
+                    window.location.assign(postAuthHref);
+                  }}
                 >
                   <CheckCircle2 className="h-5 w-5" />
-                  {isEn ? 'Enter Learning Portal' : 'الدخول إلى لوحة التعلم'}
+                  {postAuthHref === '/apply-instructor'
+                    ? isEn
+                      ? 'Continue to Instructor Application'
+                      : 'استكمال طلب الانضمام كمدرب'
+                    : isEn
+                      ? 'Enter Learning Portal'
+                      : 'الدخول إلى لوحة التعلم'}
                 </Button>
               </div>
             )}
@@ -342,5 +368,21 @@ export default function PasskeySetupPage() {
         </div>
       </section>
     </PublicPageLayout>
+  );
+}
+
+export default function PasskeySetupPage() {
+  return (
+    <Suspense
+      fallback={
+        <PublicPageLayout>
+          <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
+            <SkeletonBlock className="h-64 w-full" />
+          </div>
+        </PublicPageLayout>
+      }
+    >
+      <PasskeySetupContent />
+    </Suspense>
   );
 }

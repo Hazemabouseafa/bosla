@@ -313,6 +313,15 @@ export default function StudentDashboardPage() {
       }}
       headerActions={
         <div className="flex flex-wrap gap-2">
+          {user &&
+            (user.role === 'INSTRUCTOR' || (user.roles || []).includes('INSTRUCTOR')) && (
+              <Link href="/instructor" data-testid="student-open-instructor-portal">
+                <Button variant="gold" size="sm">
+                  <GraduationCap className="h-4 w-4" />
+                  {isEn ? 'Instructor Portal' : 'لوحة المدرب'}
+                </Button>
+              </Link>
+            )}
           <Link href="/community" className="hidden xl:inline-flex">
             <Button variant="outline" size="sm">
               <MessageSquare className="h-4 w-4" />

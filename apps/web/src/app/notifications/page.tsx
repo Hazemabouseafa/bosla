@@ -13,7 +13,7 @@ import { Badge, Button, Card, EmptyState } from '@/components/ui/primitives';
 
 export default function NotificationsPage() {
   const router = useRouter();
-  const { user, isLoading: authLoading, pushToast } = useAuth();
+  const { user, isLoading: authLoading, refreshSession, pushToast } = useAuth();
   useI18nScopes(['learning']);
   const { isEn, t, pick, formatDateTime, formatNumber, formatApiError } = useI18n();
   const [items, setItems] = useState<NotificationItem[]>([]);
@@ -73,6 +73,9 @@ export default function NotificationsPage() {
       } catch {
         // Proceed with navigation
       }
+    }
+    if (item.type === 'INSTRUCTOR_APPLICATION_APPROVED' || item.actionUrl === '/instructor') {
+      await refreshSession().catch(() => {});
     }
     router.push(item.actionUrl || '/student');
   };
@@ -152,33 +155,70 @@ export default function NotificationsPage() {
           />
         ) : (
           <Card className="divide-y divide-[var(--bosla-border-subtle)] overflow-hidden">
-            {items.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => void handleOpen(item)}
-                className={`w-full text-start p-5 transition-colors cursor-pointer hover:bg-[var(--bosla-surface-raised)] ${
-                  !item.isRead
-                    ? 'bg-[var(--bosla-brand-soft)]'
-                    : 'bg-[var(--bosla-surface-card)]'
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-extrabold text-bosla-ink flex items-center gap-2">
-                    {!item.isRead && (
-                      <span className="h-2.5 w-2.5 rounded-full bg-[var(--bosla-accent)]" />
-                    )}
-                    <bdi>{pick(item, 'title').text || item.titleAr}</bdi>
-                  </p>
-                  <span className="text-xs tabular-nums text-bosla-muted">
-                    {formatDateTime(item.createdAt)}
-                  </span>
+            {items.map((item) => {
+              const isApprovedInstructor =
+                item.type === 'INSTRUCTOR_APPLICATION_APPROVED' ||
+                item.actionUrl === '/instructor';
+              const isRejectedInstructor =
+                item.type === 'INSTRUCTOR_APPLICATION_REJECTED';
+              const isReceivedInstructor =
+                item.type === 'INSTRUCTOR_APPLICATION_RECEIVED';
+              return (
+                <div
+                  key={item.id}
+                  data-testid={`notification-item-${item.type}`}
+                  className={`p-5 transition-colors hover:bg-[var(--bosla-surface-raised)] ${
+                    !item.isRead
+                      ? 'bg-[var(--bosla-brand-soft)]'
+                      : 'bg-[var(--bosla-surface-card)]'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => void handleOpen(item)}
+                    className="w-full text-start cursor-pointer"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-extrabold text-bosla-ink flex items-center gap-2">
+                        {!item.isRead && (
+                          <span className="h-2.5 w-2.5 rounded-full bg-[var(--bosla-accent)]" />
+                        )}
+                        <bdi>{pick(item, 'title').text || item.titleAr}</bdi>
+                      </p>
+                      <span className="text-xs tabular-nums text-bosla-muted">
+                        {formatDateTime(item.createdAt)}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs text-bosla-muted">
+                      <bdi>{pick(item, 'body').text || item.bodyAr}</bdi>
+                    </p>
+                  </button>
+                  {(isApprovedInstructor || isRejectedInstructor || isReceivedInstructor) && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant={isApprovedInstructor ? 'primary' : 'outline'}
+                        size="sm"
+                        data-testid={`notification-cta-${item.type}`}
+                        onClick={() => void handleOpen(item)}
+                      >
+                        {isApprovedInstructor
+                          ? isEn
+                            ? 'Open Instructor Portal'
+                            : 'افتح لوحة المدرب'
+                          : isRejectedInstructor
+                            ? isEn
+                              ? 'Review & Resubmit Application'
+                              : 'مراجعة وتعديل الطلب'
+                            : isEn
+                              ? 'Review Instructor Application'
+                              : 'مراجعة طلب المدرب'}
+                      </Button>
+                    </div>
+                  )}
                 </div>
-                <p className="mt-1.5 text-xs text-bosla-muted">
-                  <bdi>{pick(item, 'body').text || item.bodyAr}</bdi>
-                </p>
-              </button>
-            ))}
+              );
+            })}
           </Card>
         )}
 

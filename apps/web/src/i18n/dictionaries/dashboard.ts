@@ -29,6 +29,7 @@ export const dashboardDictAr = {
   'admin.cmsNav': 'محتوى الموقع والأقسام',
   'admin.financeNav': 'المالية والتسويات',
   'admin.careersNav': 'الوظائف والشراكات',
+  'admin.instructorApplicationsNav': 'طلبات المدربين',
 
   'instructor.portalBadge': 'بوابة المدرب',
   'instructor.title': 'استوديو المدرب والمحتوى',
@@ -115,6 +116,7 @@ export const dashboardDictEn: Record<DashboardDictKey, string> = {
   'admin.cmsNav': 'Site Content & CMS',
   'admin.financeNav': 'Finance & Settlements',
   'admin.careersNav': 'Careers & Partnerships',
+  'admin.instructorApplicationsNav': 'Instructor Applications',
 
   'instructor.portalBadge': 'Instructor Studio',
   'instructor.title': 'Instructor Studio & Content',

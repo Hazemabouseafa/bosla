@@ -52,6 +52,7 @@ import { AdminOfflineEventsPanel } from '@/components/admin/AdminOfflineEventsPa
 import { AdminOverviewLedger } from '@/components/admin/AdminOverviewLedger';
 import { AdminSectionVisibilityPanel } from '@/components/admin/AdminSectionVisibilityPanel';
 import { AdminFinanceProgramsPanel } from '@/components/admin/AdminFinanceProgramsPanel';
+import { AdminInstructorApplicationsPanel } from '@/components/admin/AdminInstructorApplicationsPanel';
 import { AdminInstructorCollabPanel } from '@/components/admin/AdminInstructorCollabPanel';
 import { AdminCrmProfessionalPanel } from '@/components/admin/AdminCrmProfessionalPanel';
 import { AdminEnterpriseSuitePanel } from '@/components/admin/AdminEnterpriseSuitePanel';
@@ -130,6 +131,7 @@ export function AdminControlCenterWorkspace({
   const [cmsPages, setCmsPages] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [offlineEvents, setOfflineEvents] = useState<any[]>([]);
+  const [instructorAppsPendingCount, setInstructorAppsPendingCount] = useState<number | null>(null);
 
   // Search & filter state
   const [courseSearch, setCourseSearch] = useState('');
@@ -274,6 +276,11 @@ export function AdminControlCenterWorkspace({
       ]);
 
       setOverview(ov);
+      setInstructorAppsPendingCount(
+        typeof ov?.queues?.pendingInstructorApplications === 'number'
+          ? ov.queues.pendingInstructorApplications
+          : null,
+      );
       setQueue(Array.isArray(q) ? q : []);
       if (Array.isArray(coursesRes) && coursesRes.length > 0) {
         setAllCourses(coursesRes);
@@ -630,6 +637,7 @@ export function AdminControlCenterWorkspace({
     const candidateNavCmds: Array<{ section: AdminSectionKey; item: CommandItem }> = [
       { section: 'overview', item: { id: 'tab-overview', label: isEn ? 'Overview & Health' : 'نظرة عامة والبنية', category: catNav, onSelect: () => { navigateToSection('overview'); } } },
       { section: 'instructor_collab', item: { id: 'tab-instructor-collab', label: isEn ? 'Instructor Tasks & Chat' : 'التواصل المباشر وشات ومهام المدربين', category: catNav, onSelect: () => { navigateToSection('instructor_collab'); } } },
+      { section: 'instructor_applications', item: { id: 'tab-instructor-applications', label: isEn ? 'Instructor Applications' : 'طلبات المدربين', category: catNav, onSelect: () => { navigateToSection('instructor_applications'); } } },
       { section: 'editorial', item: { id: 'tab-editorial', label: isEn ? 'Courses Management & Review' : 'إدارة ومراجعة الكورسات', category: catNav, onSelect: () => { navigateToSection('editorial'); } } },
       { section: 'finance', item: { id: 'tab-finance', label: isEn ? 'Finance, Instructors & Competency' : 'المالية والمدربون وطلبات الكفاءة', category: catNav, onSelect: () => { navigateToSection('finance'); } } },
       { section: 'media', item: { id: 'tab-media', label: isEn ? 'Media Library & Assets' : 'مكتبة الوسائط والأصول (صور وفيديو)', category: catNav, onSelect: () => { navigateToSection('media'); } } },
@@ -683,12 +691,25 @@ export function AdminControlCenterWorkspace({
         queueCount: overview?.queues?.pendingEditorialReviews ?? queue.length,
         eventsCount: offlineEvents.length,
         usersCount: users.length,
+        instructorAppsCount:
+          instructorAppsPendingCount ??
+          overview?.queues?.pendingInstructorApplications ??
+          0,
         onItemNavigate: () => {
           setEditingCourse(null);
           setSelectedUserId(null);
         },
       }),
-    [activeSection, user, locale, overview, queue.length, offlineEvents.length, users.length],
+    [
+      activeSection,
+      user,
+      locale,
+      overview,
+      queue.length,
+      offlineEvents.length,
+      users.length,
+      instructorAppsPendingCount,
+    ],
   );
 
   if (authLoading || loading) {
@@ -2285,6 +2306,14 @@ export function AdminControlCenterWorkspace({
           <AdminInstructorCollabPanel
             allCourses={allCourses}
             pushToast={pushToast}
+          />
+        )}
+
+        {activeSection === 'instructor_applications' && (
+          <AdminInstructorApplicationsPanel
+            onPendingCountChange={(nextPending) => {
+              setInstructorAppsPendingCount(nextPending);
+            }}
           />
         )}
 

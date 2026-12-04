@@ -254,20 +254,37 @@ export function AdminOverviewLedger({
           </Button>
         </div>
 
-        {queueCount > 0 && (
-          <button
-            type="button"
-            onClick={() => onSelectTab('editorial')}
-            className="inline-flex min-h-[36px] items-center gap-2 rounded-lg border border-[#F5B94A]/40 bg-[#F5B94A]/10 px-3 text-xs font-semibold text-[var(--bosla-status-warning)] transition-colors hover:bg-[#F5B94A]/20 cursor-pointer tabular-nums"
-          >
-            <AlertCircle className="h-3.5 w-3.5" />
-            <span>
-              {isEn
-                ? `Review Queue: ${formatNumber(queueCount)} pending approval`
-                : `طابور المراجعة: ${formatNumber(queueCount)} بانتظار الاعتماد`}
-            </span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {queueCount > 0 && (
+            <button
+              type="button"
+              onClick={() => onSelectTab('editorial')}
+              className="inline-flex min-h-[36px] items-center gap-2 rounded-lg border border-[#F5B94A]/40 bg-[#F5B94A]/10 px-3 text-xs font-semibold text-[var(--bosla-status-warning)] transition-colors hover:bg-[#F5B94A]/20 cursor-pointer tabular-nums"
+            >
+              <AlertCircle className="h-3.5 w-3.5" />
+              <span>
+                {isEn
+                  ? `Review Queue: ${formatNumber(queueCount)} pending approval`
+                  : `طابور المراجعة: ${formatNumber(queueCount)} بانتظار الاعتماد`}
+              </span>
+            </button>
+          )}
+          {Number(overview?.queues?.pendingInstructorApplications ?? 0) > 0 && (
+            <button
+              type="button"
+              data-testid="overview-pending-instructor-apps-btn"
+              onClick={() => onSelectTab('instructor_applications')}
+              className="inline-flex min-h-[36px] items-center gap-2 rounded-lg border border-bosla-teal/40 bg-bosla-teal/10 px-3 text-xs font-semibold text-bosla-tealText transition-colors hover:bg-bosla-teal/20 cursor-pointer tabular-nums"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              <span>
+                {isEn
+                  ? `Instructor Applications: ${formatNumber(overview.queues.pendingInstructorApplications)} pending`
+                  : `طلبات المدربين: ${formatNumber(overview.queues.pendingInstructorApplications)} بانتظار المراجعة`}
+              </span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Main Ledger Split: Courses Table + Trends vs Insights Rail */}
