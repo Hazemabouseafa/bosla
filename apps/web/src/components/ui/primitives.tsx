@@ -239,7 +239,9 @@ export function AlertBanner({
   tone = 'info',
   title,
   children,
-}: {
+  className = '',
+  ...rest
+}: React.HTMLAttributes<HTMLDivElement> & {
   tone?: 'info' | 'success' | 'warning' | 'danger';
   title?: string;
   children: React.ReactNode;
@@ -253,7 +255,8 @@ export function AlertBanner({
   return (
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
-      className={`rounded-xl border p-4 text-sm ${styles[tone]}`}
+      className={`rounded-xl border p-4 text-sm ${styles[tone]} ${className}`.trim()}
+      {...rest}
     >
       <div className="flex items-start gap-2.5">
         {tone === 'success' ? (

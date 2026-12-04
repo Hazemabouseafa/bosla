@@ -455,6 +455,8 @@ function buildCleanHomeLiveConfig(
       privacyLabelEn: 'Privacy Policy',
       termsLabelAr: 'الشروط والأحكام',
       termsLabelEn: 'Terms & Conditions',
+      returnRefundLabelAr: 'سياسة الاستبدال والاسترجاع',
+      returnRefundLabelEn: 'Return & Refund Policy',
       supportLabelAr: 'الدعم الفني',
       supportLabelEn: 'Technical Support',
       bottomNoteAr: 'منصة تعليمية متخصصة في الثروة الحيوانية والداجنة والأجريبيزنس',
@@ -710,6 +712,129 @@ export async function seedProductionDatabase(options: {
       isDefault: true,
     },
   });
+
+  // 3b. Clean Canonical Policies (non-destructive import: never overwrites owner edits)
+  const canonicalProdPolicies = [
+    {
+      slug: 'privacy',
+      titleAr: 'سياسة الخصوصية — أكاديمية بوصلة (Bosla Academy)',
+      titleEn: 'Privacy Policy — BOSLA Academy',
+      seoTitleAr: 'سياسة الخصوصية — أكاديمية بوصلة (Bosla Academy)',
+      seoTitleEn: 'Privacy Policy — BOSLA Academy',
+      seoDescriptionAr:
+        'سياسة الخصوصية — أكاديمية بوصلة (Bosla Academy): كيفية جمع البيانات واستخدامها وحمايتها وتعديلها أو حذفها.',
+      seoDescriptionEn:
+        'Privacy Policy — BOSLA Academy: how personal data is collected, used, safeguarded, and updated or deleted.',
+      clausesAr: [
+        'تجمع أكاديمية بوصلة البيانات اللازمة لتقديم خدماتها فقط: الاسم، ورقم الهاتف، والبريد الإلكتروني عند التسجيل في الدورات أو طلب الكتاب أو الخدمات.',
+        'تُستخدم هذه البيانات لتسجيلك في الدورات، ومتابعة تقدمك، وتوصيل الطلبات، والتواصل معك بخصوص طلبك أو دورتك فقط.',
+        'لا نبيع بياناتك أو نشاركها مع أي طرف ثالث، إلا إذا كان ذلك ضروريًا لتقديم الخدمة (مثل شركات الشحن لتوصيل الكتاب) أو إذا طلب القانون ذلك.',
+        'يمكنك طلب تعديل بياناتك أو حذفها بالتواصل معنا عبر واتساب 01001226683 أو عبر موقع bosla.academy.',
+        'الموقع قد يستخدم ملفات تعريف الارتباط (Cookies) لتحسين تجربة الاستخدام وقياس الأداء.',
+      ],
+      clausesEn: [
+        'BOSLA Academy collects only the data necessary to provide its services: name, phone number, and email address when enrolling in courses or ordering the book or services.',
+        'This data is used solely to enroll you in courses, track your progress, deliver orders, and contact you regarding your order or course.',
+        'We do not sell your data or share it with any third party, except when necessary to deliver the service (such as shipping companies to deliver the book) or when required by law.',
+        'You may request to update or delete your data by contacting us via WhatsApp on 01001226683 or through bosla.academy.',
+        'The website may use cookies to improve user experience and measure performance.',
+      ],
+    },
+    {
+      slug: 'terms',
+      titleAr: 'الشروط والأحكام — أكاديمية بوصلة (Bosla Academy)',
+      titleEn: 'Terms & Conditions — BOSLA Academy',
+      seoTitleAr: 'الشروط والأحكام — أكاديمية بوصلة (Bosla Academy)',
+      seoTitleEn: 'Terms & Conditions — BOSLA Academy',
+      seoDescriptionAr:
+        'الشروط والأحكام — أكاديمية بوصلة (Bosla Academy): شروط التسجيل والمحتوى التعليمي والشهادات والدفع.',
+      seoDescriptionEn:
+        'Terms & Conditions — BOSLA Academy: platform usage rules, pricing, course content licensing, certificates, and payments.',
+      clausesAr: [
+        'باستخدامك موقع bosla.academy أو التسجيل في دورات أكاديمية بوصلة، فأنت توافق على هذه الشروط.',
+        'الأسعار المعروضة على الموقع بعملة بلد المشترك، وتُعرض لكل دولة بعملتها.',
+        'المحتوى التعليمي (فيديوهات، ملفات، اختبارات) مخصص للاستخدام الشخصي للمشترك فقط، ولا يجوز نسخه أو إعادة نشره أو بيعه.',
+        'تحتفظ الأكاديمية بحق تحديث محتوى الدورات أو مواعيدها، مع إبلاغ المشتركين بأي تغيير جوهري.',
+        'شهادات إتمام الدورات تُمنح للمشتركين الذين يستوفون متطلبات الدورة كما هو معلن في وصفها.',
+        'الدفع يتم عبر وسائل الدفع المتاحة على الموقع وقت الشراء.',
+        'لأي استفسار أو شكوى: واتساب 01001226683 أو عبر موقع bosla.academy.',
+      ],
+      clausesEn: [
+        'By using bosla.academy or enrolling in BOSLA Academy courses, you agree to these terms.',
+        'Prices displayed on the website are in the subscriber’s country currency, and each country is shown its own currency.',
+        'Educational content (videos, files, quizzes) is intended for the subscriber’s personal use only, and may not be copied, republished, or sold.',
+        'The Academy reserves the right to update course content or schedules, while notifying subscribers of any material change.',
+        'Course completion certificates are granted to subscribers who satisfy the course requirements as announced in its description.',
+        'Payment is made through the payment methods available on the website at the time of purchase.',
+        'For any inquiry or complaint: WhatsApp 01001226683 or via bosla.academy.',
+      ],
+    },
+    {
+      slug: 'return-refund',
+      titleAr: 'سياسة الاستبدال والاسترجاع — أكاديمية بوصلة (Bosla Academy)',
+      titleEn: 'Return & Refund Policy — BOSLA Academy',
+      seoTitleAr: 'سياسة الاستبدال والاسترجاع — أكاديمية بوصلة (Bosla Academy)',
+      seoTitleEn: 'Return & Refund Policy — BOSLA Academy',
+      seoDescriptionAr:
+        'سياسة الاستبدال والاسترجاع — أكاديمية بوصلة (Bosla Academy): ضوابط المحتوى الرقمي والرد خلال 5 أيام عمل.',
+      seoDescriptionEn:
+        'Return & Refund Policy — BOSLA Academy: digital course refund rules, free first module, and 5 business days processing.',
+      clausesAr: [
+        'أكاديمية بوصلة منصة تعليمية إلكترونية تقدم دورات تدريبية في مجال الطب البيطري والإنتاج الحيواني والدواجن والأعلاف وإدارة المزارع والتسويق البيطري.',
+        'الدورة الأولى (الوحدة الأولى) مجانية في العروض المعلنة على الموقع.',
+        'بعد بدء الوصول إلى المحتوى المدفوع للدورة، لا يمكن استرجاع المبلغ، لأن المحتوى رقمي ويُتاح بالكامل للمشترك فور الدفع.',
+        'إذا لم يتمكن المشترك من الوصول إلى الدورة بسبب مشكلة تقنية من جانب الأكاديمية، يتم حل المشكلة أو تحويله إلى دورة بديلة بنفس القيمة، أو استرداد المبلغ خلال 5 أيام عمل من تاريخ الطلب.',
+        'طلبات الاسترجاع تُرسل عبر واتساب على الرقم 01001226683 أو عبر موقع bosla.academy، مع ذكر اسم المشترك ورقم الطلب.',
+      ],
+      clausesEn: [
+        'BOSLA Academy is an online educational platform offering training courses in veterinary medicine, livestock and poultry production, animal feed, farm management, and veterinary marketing.',
+        'The first course (first unit) is free in offers announced on the website.',
+        'After access to paid course content begins, refunds are not available because the content is digital and made available in full to the subscriber immediately upon payment.',
+        'If a subscriber is unable to access the course due to a technical issue on the Academy’s part, the issue will be resolved, the subscriber will be transferred to an alternative course of the same value, or the amount will be refunded within 5 business days from the request date.',
+        'Refund requests are sent via WhatsApp to 01001226683 or via bosla.academy, stating the subscriber’s name and order number.',
+      ],
+    },
+  ];
+  for (const pol of canonicalProdPolicies) {
+    const existingPol = await prisma.cmsPage.findUnique({ where: { slug: pol.slug } });
+    if (!existingPol) {
+      const bodyAr = [pol.clausesAr.join('\n'), '', 'بيانات النشاط:', 'رقم التسجيل الضريبي: 508726530', 'الموقع: Cairo, Egypt'].join('\n');
+      const bodyEn = [pol.clausesEn.join('\n'), '', 'Business Information:', 'Tax Registration Number: 508726530', 'Location: Cairo, Egypt'].join('\n');
+      await prisma.cmsPage.create({
+        data: {
+          slug: pol.slug,
+          titleAr: pol.titleAr,
+          titleEn: pol.titleEn,
+          seoTitleAr: pol.seoTitleAr,
+          seoTitleEn: pol.seoTitleEn,
+          seoDescriptionAr: pol.seoDescriptionAr,
+          seoDescriptionEn: pol.seoDescriptionEn,
+          isPublished: true,
+          updatedById: owner.id,
+          sections: {
+            bodyAr,
+            bodyEn,
+            clausesAr: pol.clausesAr,
+            clausesEn: pol.clausesEn,
+            businessMetaAr: {
+              heading: 'بيانات النشاط:',
+              taxLabel: 'رقم التسجيل الضريبي: 508726530',
+              locationLabel: 'الموقع: Cairo, Egypt',
+            },
+            businessMetaEn: {
+              heading: 'Business Information:',
+              taxLabel: 'Tax Registration Number: 508726530',
+              locationLabel: 'Location: Cairo, Egypt',
+            },
+            policyImportVersion: 'bosla-policies-2026-12',
+            enReviewStatus: 'PENDING_REVIEW',
+            adminEditedAr: false,
+            adminEditedEn: false,
+          } as Prisma.InputJsonValue,
+        },
+      });
+    }
+  }
 
   // 4. Clean Initial AR & EN Live Editor Published Revisions for 'home' (only if none published yet)
   let revisionsCreated = 0;

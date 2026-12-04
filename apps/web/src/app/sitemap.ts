@@ -33,6 +33,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: '/certificates/verify', changeFrequency: 'monthly', priority: 0.6 },
     { path: '/privacy', changeFrequency: 'yearly', priority: 0.4 },
     { path: '/terms', changeFrequency: 'yearly', priority: 0.4 },
+    { path: '/return-refund', changeFrequency: 'yearly', priority: 0.4 },
   ];
 
   const entries: MetadataRoute.Sitemap = staticRoutes.map((route) => ({

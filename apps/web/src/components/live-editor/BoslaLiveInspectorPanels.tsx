@@ -25,6 +25,9 @@ import {
   BOSLA_THEME_PRESETS,
   DEFAULT_MUSE_ASSISTANT_SETTINGS,
   DEFAULT_MUSE_ASSISTANT_URL,
+  formatBoslaPolicyBody,
+  getBoslaPolicySpec,
+  isBoslaPolicySlug,
   LIVE_EDITOR_TEXT_LIMITS,
   LIVE_SECTION_TEMPLATE_REGISTRY,
   resolveEditorialLinkState,
@@ -2501,6 +2504,26 @@ export function BoslaLiveInspectorPanels({
               }))
             }
           />
+          <BilingualTextField
+            labelAr="نص رابط الاستبدال والاسترجاع"
+            labelEn="Return & Refund Link Label"
+            valueAr={f.returnRefundLabelAr}
+            valueEn={f.returnRefundLabelEn}
+            contentLocale={contentLocale}
+            maxLength={LIVE_EDITOR_TEXT_LIMITS.shortLabel}
+            uiIsEn={isEn}
+            onChange={(val, loc) =>
+              updateDraft((prev) => ({
+                ...prev,
+                footer: {
+                  ...prev.footer,
+                  ...(loc === 'en'
+                    ? { returnRefundLabelEn: val }
+                    : { returnRefundLabelAr: val }),
+                },
+              }))
+            }
+          />
         </div>
         <BilingualTextField
           labelAr="ملاحظة التذييل السفلية"
@@ -2531,6 +2554,7 @@ export function BoslaLiveInspectorPanels({
           {renderSidebarLink('footer.allCourses')}
           {renderSidebarLink('footer.terms')}
           {renderSidebarLink('footer.privacy')}
+          {renderSidebarLink('footer.returnRefund')}
           {renderSidebarLink('social.facebook', isEn ? 'Footer Facebook Link' : 'رابط فيسبوك في الفوتر')}
           {renderSidebarLink('social.youtube', isEn ? 'Footer YouTube Link' : 'رابط يوتيوب في الفوتر')}
           {renderSidebarLink('social.linkedin', isEn ? 'Footer LinkedIn Link' : 'رابط لينكدإن في الفوتر')}
@@ -2544,12 +2568,116 @@ export function BoslaLiveInspectorPanels({
   if (activeArea === 'page') {
     const override = draftConfig?.pageOverrides?.[pageKey] ?? {};
     const seo = draftConfig?.seo ?? {};
+    const isPolicyPage = isBoslaPolicySlug(pageKey);
+    const policySpec = isPolicyPage ? getBoslaPolicySpec(pageKey) : null;
+    const pc = draftConfig?.policyContent ?? {};
+    const activePolicyTitle =
+      contentLocale === 'en'
+        ? pc.titleEn ?? policySpec?.titleEn ?? ''
+        : pc.titleAr ?? policySpec?.titleAr ?? '';
+    const activePolicyBody =
+      contentLocale === 'en'
+        ? pc.bodyEn ?? (policySpec ? formatBoslaPolicyBody(policySpec.slug, 'en') : '')
+        : pc.bodyAr ?? (policySpec ? formatBoslaPolicyBody(policySpec.slug, 'ar') : '');
+    const isEnPendingReview = pc.enReviewStatus !== 'PUBLISHED';
+
     return (
       <div className="space-y-3">
         <p className="text-[11px] text-[#C2C9EC]">
           {isEn ? 'Customize current route' : 'تخصيص الصفحة الفرعية الحالية'} (
           <bdi dir="ltr">/{pageKey === 'home' ? '' : pageKey}</bdi>):
         </p>
+
+        {isPolicyPage && policySpec && (
+          <div className="rounded-xl border border-[#D8CEFF]/30 bg-[#142660]/85 p-3 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-extrabold text-white">
+                {isEn ? 'Policy Title & Full Content' : 'عنوان السياسة ونصها الكامل'}
+              </p>
+              <span className="rounded bg-[#5E22DC] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                {contentLocale.toUpperCase()}
+              </span>
+            </div>
+
+            {isEnPendingReview && (
+              <div
+                data-testid="policy-en-review-banner"
+                className="rounded-xl border border-[#F5B94A]/45 bg-[#F5B94A]/14 p-2.5 text-[11px] leading-relaxed text-[#FDE68A]"
+              >
+                {contentLocale === 'en'
+                  ? isEn
+                    ? 'A faithful English translation is ready below for your review before publishing. Any edits to EN remain isolated from Arabic.'
+                    : 'الترجمة الإنجليزية الأمينة مجهزة أدناه للمراجعة قبل النشر. راجع العنوان والنص وعدّلهما بحرية ثم انقر «نشر التعديلات الآن (EN)» مع بقاء العربية مستقلة تمامًا.'
+                  : isEn
+                    ? 'An English draft translation is ready for review — switch to EN when ready to inspect and publish it independently.'
+                    : 'توجد ترجمة إنجليزية أمينة مجهزة في الحقول المستقلة (EN) وبانتظار مراجعتك قبل النشر.'}
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label
+                htmlFor="policy-editor-title-input"
+                className="block text-[11px] font-bold text-[#D8CEFF]"
+              >
+                {isEn
+                  ? `Policy Title (${contentLocale.toUpperCase()})`
+                  : `عنوان السياسة (${contentLocale.toUpperCase()})`}
+              </label>
+              <input
+                id="policy-editor-title-input"
+                data-testid="policy-editor-title-input"
+                dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
+                value={activePolicyTitle}
+                maxLength={200}
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  updateDraft((prev) => ({
+                    ...prev,
+                    policyContent: {
+                      ...(prev.policyContent || {}),
+                      ...(contentLocale === 'en' ? { titleEn: nextVal } : { titleAr: nextVal }),
+                    },
+                  }));
+                }}
+                className="w-full min-h-[38px] rounded-xl border border-white/20 bg-[#080F3A] px-3 py-1.5 text-xs text-white focus:border-[#D8CEFF] focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="policy-editor-body-textarea"
+                className="block text-[11px] font-bold text-[#D8CEFF]"
+              >
+                {isEn
+                  ? `Policy Clauses & Business Details (${contentLocale.toUpperCase()})`
+                  : `بنود السياسة وبيانات النشاط (${contentLocale.toUpperCase()})`}
+              </label>
+              <textarea
+                id="policy-editor-body-textarea"
+                data-testid="policy-editor-body-textarea"
+                dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
+                rows={10}
+                value={activePolicyBody}
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  updateDraft((prev) => ({
+                    ...prev,
+                    policyContent: {
+                      ...(prev.policyContent || {}),
+                      ...(contentLocale === 'en' ? { bodyEn: nextVal } : { bodyAr: nextVal }),
+                    },
+                  }));
+                }}
+                className="w-full rounded-xl border border-white/20 bg-[#080F3A] px-3 py-2 text-xs leading-relaxed text-white focus:border-[#D8CEFF] focus:outline-none"
+              />
+              <p className="text-[10px] text-[#C2C9EC] leading-relaxed">
+                {isEn
+                  ? 'Put each clause on its own line; lines starting with Business Information: / بيانات النشاط: appear in the details section.'
+                  : 'اكتب كل بند في سطر مستقل، وتظهر السطور بعد «بيانات النشاط:» في قسم بيانات النشاط أسفل السياسة.'}
+              </p>
+            </div>
+          </div>
+        )}
         <BilingualTextField
           labelAr="عنوان مقدمة الصفحة"
           labelEn="Page Intro Title"

@@ -32,6 +32,7 @@ import {
   getEditorialLinkSpec,
   getLiveEditorPageLabel,
   getLiveLayoutTranslationReport,
+  isBoslaPolicySlug,
   normalizeLiveEditorPageKey,
   resolveEditorialLinkState,
   restoreEditorialLinkDefault,
@@ -127,6 +128,15 @@ function getEditableRoutes(uiIsEn: boolean) {
     { label: uiIsEn ? 'Partner /partner-apply' : 'الشراكة /partner-apply', href: '/partner-apply?liveEdit=1', key: 'partner-apply' },
     { label: uiIsEn ? 'Contact /contact' : 'التواصل /contact', href: '/contact?liveEdit=1', key: 'contact' },
     { label: uiIsEn ? 'About /about' : 'عن بوصلة /about', href: '/about?liveEdit=1', key: 'about' },
+    { label: uiIsEn ? 'Privacy Policy /privacy' : 'سياسة الخصوصية /privacy', href: '/privacy?liveEdit=1', key: 'privacy' },
+    { label: uiIsEn ? 'Terms & Conditions /terms' : 'الشروط والأحكام /terms', href: '/terms?liveEdit=1', key: 'terms' },
+    {
+      label: uiIsEn
+        ? 'Return & Refund /return-refund'
+        : 'سياسة الاستبدال والاسترجاع /return-refund',
+      href: '/return-refund?liveEdit=1',
+      key: 'return-refund',
+    },
     { label: uiIsEn ? 'Ask Sara /ask-sara' : 'اسأل سارة /ask-sara', href: '/ask-sara?liveEdit=1', key: 'ask-sara' },
     { label: uiIsEn ? 'Careers /careers' : 'التوظيف /careers', href: '/careers?liveEdit=1', key: 'careers' },
     { label: uiIsEn ? 'Community /community' : 'المجتمع /community', href: '/community?liveEdit=1', key: 'community' },
@@ -195,7 +205,7 @@ export function BoslaOnSiteVisualEditor({
   const [viewport, setViewport] = useState<PreviewViewport>('DESKTOP');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeArea, setActiveArea] = useState<InspectorAreaKey>(
-    normalizedPageKey === 'home' ? 'hero' : 'texts',
+    normalizedPageKey === 'home' ? 'hero' : isBoslaPolicySlug(normalizedPageKey) ? 'page' : 'texts',
   );
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(
     normalizedPageKey === 'home' ? 'hero' : null,
@@ -321,7 +331,9 @@ export function BoslaOnSiteVisualEditor({
   useEffect(() => {
     setSelectedKey(normalizedPageKey === 'home' ? 'hero' : normalizedPageKey);
     setSelectedSectionId(normalizedPageKey === 'home' ? 'hero' : null);
-    setActiveArea(normalizedPageKey === 'home' ? 'hero' : 'texts');
+    setActiveArea(
+      normalizedPageKey === 'home' ? 'hero' : isBoslaPolicySlug(normalizedPageKey) ? 'page' : 'texts',
+    );
     setInlineTarget(null);
   }, [normalizedPageKey]);
 
@@ -706,7 +718,7 @@ export function BoslaOnSiteVisualEditor({
         updateDraft((prev) => {
           const next = { ...prev };
           const secObj = { ...(next[secKey] ?? {}) };
-          if (typeof pubVal === 'string' && secKey === 'hero') {
+          if (typeof pubVal === 'string' && (secKey === 'hero' || secKey === 'policyContent')) {
             secObj[propKey] = pubVal;
           } else {
             secObj[propKey] = '';

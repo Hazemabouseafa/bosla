@@ -503,6 +503,23 @@ export function sanitizeLiveEditorString(value: string): string {
     .trim();
 }
 
+export function sanitizeLiveEditorMultilineString(value: string): string {
+  return value
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, '')
+    .replace(/<iframe[\s\S]*?>[\s\S]*?<\/iframe>/gi, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\bon\w+\s*=\s*(['"][^'"]*['"]|[^\s>]+)/gi, '')
+    .replace(/(javascript|data|vbscript)\s*:/gi, '')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]{2,}/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 export function sanitizeLiveEditorHref(href: string): string {
   const trimmed = (href || '').trim();
   if (!trimmed) return '/';
@@ -548,6 +565,15 @@ export function sanitizeLiveEditorConfig<T>(input: T, parentKey = ''): T {
           lowerKey === 'link'
         ) {
           out[k] = v.trim() ? sanitizeLiveEditorHref(v) : '';
+        } else if (
+          lowerKey === 'bodyar' ||
+          lowerKey === 'bodyen' ||
+          lowerKey === 'contentar' ||
+          lowerKey === 'contenten' ||
+          lowerKey === 'body' ||
+          lowerKey === 'content'
+        ) {
+          out[k] = sanitizeLiveEditorMultilineString(v);
         } else {
           out[k] = sanitizeLiveEditorString(v);
         }

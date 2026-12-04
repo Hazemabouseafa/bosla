@@ -1,5 +1,12 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { type BoslaLocale, normalizeBoslaLocale, normalizePhoneToE164, rankSpecializationDomains } from '@bosla/shared';
+import {
+  type BoslaLocale,
+  isBoslaPolicySlug,
+  normalizeBoslaLocale,
+  normalizePhoneToE164,
+  rankSpecializationDomains,
+} from '@bosla/shared';
+import { ensurePoliciesImportedNonDestructive } from '../../core/policy-cms.helper';
 import { PrismaService } from '../../core/prisma.service';
 
 const PARTNERSHIP_INTEREST_LABELS: Record<string, string> = {
@@ -751,6 +758,9 @@ export class CatalogService {
   }
 
   async getCmsPage(slug: string) {
+    if (isBoslaPolicySlug(slug)) {
+      await ensurePoliciesImportedNonDestructive(this.prisma, [slug]);
+    }
     const page = await this.prisma.cmsPage.findFirst({
       where: { slug, isPublished: true },
     });

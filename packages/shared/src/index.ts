@@ -15,4 +15,5 @@ export * from './theme';
 export * from './i18n';
 export * from './live-editor';
 export * from './live-editor-links';
+export * from './policies';
 export * from './whatsapp-otp';

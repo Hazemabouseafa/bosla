@@ -986,26 +986,42 @@ export function HomepageShell({
                     </BoslaEditorialLink>
                   </li>
                 )}
-                <li className="flex flex-wrap items-center gap-4 pt-2 text-xs font-bold text-[var(--bosla-color-ink-muted)]">
-                  <BoslaEditorialLink
-                    href={resolveEditorialHref(liveConfig, 'footer.terms', activeLocale, '/terms')}
-                    liveField="footer.termsLabel"
-                    linkId="footer.terms"
-                    data-testid="footer-terms-link"
-                    className="hover:text-white underline-offset-4 hover:underline"
-                  >
-                    {(isEn ? fCfg.termsLabelEn || fCfg.termsLabelAr : fCfg.termsLabelAr) ||
-                      t('nav.terms')}
-                  </BoslaEditorialLink>
+                <li className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 text-xs font-bold text-[var(--bosla-color-ink-muted)]">
                   <BoslaEditorialLink
                     href={resolveEditorialHref(liveConfig, 'footer.privacy', activeLocale, '/privacy')}
                     liveField="footer.privacyLabel"
                     linkId="footer.privacy"
                     data-testid="footer-privacy-link"
-                    className="hover:text-white underline-offset-4 hover:underline"
+                    className="inline-flex min-h-[36px] items-center hover:text-white underline-offset-4 hover:underline"
                   >
                     {(isEn ? fCfg.privacyLabelEn || fCfg.privacyLabelAr : fCfg.privacyLabelAr) ||
                       t('nav.privacy')}
+                  </BoslaEditorialLink>
+                  <BoslaEditorialLink
+                    href={resolveEditorialHref(liveConfig, 'footer.terms', activeLocale, '/terms')}
+                    liveField="footer.termsLabel"
+                    linkId="footer.terms"
+                    data-testid="footer-terms-link"
+                    className="inline-flex min-h-[36px] items-center hover:text-white underline-offset-4 hover:underline"
+                  >
+                    {(isEn ? fCfg.termsLabelEn || fCfg.termsLabelAr : fCfg.termsLabelAr) ||
+                      t('nav.terms')}
+                  </BoslaEditorialLink>
+                  <BoslaEditorialLink
+                    href={resolveEditorialHref(
+                      liveConfig,
+                      'footer.returnRefund',
+                      activeLocale,
+                      '/return-refund',
+                    )}
+                    liveField="footer.returnRefundLabel"
+                    linkId="footer.returnRefund"
+                    data-testid="footer-return-refund-link"
+                    className="inline-flex min-h-[36px] items-center hover:text-white underline-offset-4 hover:underline"
+                  >
+                    {(isEn
+                      ? fCfg.returnRefundLabelEn || fCfg.returnRefundLabelAr
+                      : fCfg.returnRefundLabelAr) || t('nav.returnRefund')}
                   </BoslaEditorialLink>
                 </li>
               </ul>

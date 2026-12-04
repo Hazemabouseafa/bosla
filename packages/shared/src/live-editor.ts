@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { sanitizeLiveEditorConfig, sanitizeLiveEditorHref, sanitizeLiveEditorString } from './audit-helpers';
+import {
+  sanitizeLiveEditorConfig,
+  sanitizeLiveEditorHref,
+  sanitizeLiveEditorMultilineString,
+  sanitizeLiveEditorString,
+} from './audit-helpers';
 import {
   type BoslaLiveThemeConfig,
   type BoslaTypographyConfig,
@@ -337,6 +342,8 @@ export interface LiveSiteFooterConfig {
   privacyLabelEn: string;
   termsLabelAr: string;
   termsLabelEn: string;
+  returnRefundLabelAr?: string;
+  returnRefundLabelEn?: string;
   supportLabelAr: string;
   supportLabelEn: string;
   bottomNoteAr: string;
@@ -521,6 +528,14 @@ export interface LiveSiteLayoutConfig {
     altAr?: string;
     altEn?: string;
   };
+  /** Editable policy page document content stored independently per locale revision & synced to CmsPage */
+  policyContent?: {
+    titleAr?: string;
+    titleEn?: string;
+    bodyAr?: string;
+    bodyEn?: string;
+    enReviewStatus?: 'PENDING_REVIEW' | 'PUBLISHED';
+  };
   textOverrides?: Record<string, string>;
   sharedTextOverrides?: Record<string, string>;
   /** Editorial link destination overrides keyed by stable linkId (per page & locale revision) */
@@ -571,6 +586,7 @@ export const LIVE_EDITOR_PAGE_LABELS: Readonly<
   contact: { labelAr: 'تواصل معنا', labelEn: 'Contact Us' },
   privacy: { labelAr: 'سياسة الخصوصية', labelEn: 'Privacy Policy' },
   terms: { labelAr: 'الشروط والأحكام', labelEn: 'Terms of Service' },
+  'return-refund': { labelAr: 'سياسة الاستبدال والاسترجاع', labelEn: 'Return & Refund Policy' },
   'certificates-verify': { labelAr: 'التحقق من الشهادات', labelEn: 'Certificate Verification' },
   cart: { labelAr: 'سلة المشتريات', labelEn: 'Shopping Cart' },
   community: { labelAr: 'المجتمع والنقاشات', labelEn: 'Community' },
@@ -1189,6 +1205,16 @@ export function applyTextLimitsToLayout(cfg: LiveSiteLayoutConfig): LiveSiteLayo
         : undefined,
       altAr: trimToLimit(cfg.pageHero.altAr, LIVE_EDITOR_TEXT_LIMITS.title),
       altEn: trimToLimit(cfg.pageHero.altEn, LIVE_EDITOR_TEXT_LIMITS.title),
+    };
+  }
+  if (cfg.policyContent && typeof cfg.policyContent === 'object') {
+    cfg.policyContent = {
+      titleAr: trimToLimit(cfg.policyContent.titleAr, 200),
+      titleEn: trimToLimit(cfg.policyContent.titleEn, 200),
+      bodyAr: sanitizeLiveEditorMultilineString(cfg.policyContent.bodyAr || '').slice(0, 12000),
+      bodyEn: sanitizeLiveEditorMultilineString(cfg.policyContent.bodyEn || '').slice(0, 12000),
+      enReviewStatus:
+        cfg.policyContent.enReviewStatus === 'PUBLISHED' ? 'PUBLISHED' : 'PENDING_REVIEW',
     };
   }
   if (cfg.textOverrides) {

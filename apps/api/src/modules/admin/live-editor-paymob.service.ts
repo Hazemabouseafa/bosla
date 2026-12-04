@@ -4,9 +4,11 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  type OnModuleInit,
   Optional,
 } from '@nestjs/common';
 import {
+  BOSLA_POLICY_IMPORT_VERSION,
   type BilingualMuseAssistantSettings,
   type BoslaLocale,
   DEFAULT_MUSE_ASSISTANT_SETTINGS,
@@ -20,7 +22,10 @@ import {
   applyTextLimitsToLayout,
   buildCanonicalSectionsFromLayout,
   buildLayoutAssistantFromSettings,
+  formatBoslaPolicyBody,
+  getBoslaPolicySpec,
   getLiveLayoutTranslationReport,
+  isBoslaPolicySlug,
   liveEditorCopyLocaleSchema,
   liveEditorDraftSaveSchema,
   liveEditorPublishSchema,
@@ -38,13 +43,14 @@ import {
 } from '@bosla/shared';
 import { AuditService } from '../../core/audit.service';
 import type { AuthenticatedContextUser } from '../../core/decorators';
+import { ensurePoliciesImportedNonDestructive } from '../../core/policy-cms.helper';
 import { PrismaService } from '../../core/prisma.service';
 import { PaymentSettingsService } from '../membership/payment-settings.service';
 
 export type { LiveSectionInstance, LiveSiteLayoutConfig };
 
 @Injectable()
-export class LiveEditorAndPaymobService {
+export class LiveEditorAndPaymobService implements OnModuleInit {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(AuditService) private readonly audit: AuditService,
@@ -53,16 +59,31 @@ export class LiveEditorAndPaymobService {
     private readonly paymentSettings?: PaymentSettingsService,
   ) {}
 
+  async onModuleInit() {
+    await ensurePoliciesImportedNonDestructive(this.prisma).catch(() => undefined);
+  }
+
   private getPaymentSettingsService(): PaymentSettingsService {
     return this.paymentSettings ?? new PaymentSettingsService(this.prisma, this.audit);
   }
 
-  async buildDefaultLayoutFromCurrentCms(locale: BoslaLocale = 'ar'): Promise<LiveSiteLayoutConfig> {
+  async buildDefaultLayoutFromCurrentCms(
+    locale: BoslaLocale = 'ar',
+    pageKey?: string,
+  ): Promise<LiveSiteLayoutConfig> {
+    const normalizedPageKey = pageKey ? normalizeLiveEditorPageKey(pageKey) : undefined;
+    if (normalizedPageKey && isBoslaPolicySlug(normalizedPageKey)) {
+      await ensurePoliciesImportedNonDestructive(this.prisma, [normalizedPageKey]);
+    }
     const visibilityKey = locale === 'en' ? 'section_visibility_en' : 'section_visibility';
-    const [homeCms, contactCms, plans, platformSetting, visibilityRows, museSettingRow] = await Promise.all([
-      this.prisma.cmsPage.findUnique({ where: { slug: 'home' } }).catch(() => null),
-      this.prisma.cmsPage.findUnique({ where: { slug: 'contact' } }).catch(() => null),
-      this.prisma.membershipPlan
+    const [homeCms, contactCms, policyCms, plans, platformSetting, visibilityRows, museSettingRow] =
+      await Promise.all([
+        this.prisma.cmsPage.findUnique({ where: { slug: 'home' } }).catch(() => null),
+        this.prisma.cmsPage.findUnique({ where: { slug: 'contact' } }).catch(() => null),
+        normalizedPageKey && isBoslaPolicySlug(normalizedPageKey)
+          ? this.prisma.cmsPage.findUnique({ where: { slug: normalizedPageKey } }).catch(() => null)
+          : Promise.resolve(null),
+        this.prisma.membershipPlan
         .findMany({
           where: { isActive: true, isVisible: true },
           orderBy: { sortOrder: 'asc' },
@@ -306,6 +327,8 @@ export class LiveEditorAndPaymobService {
         privacyLabelEn: 'Privacy Policy',
         termsLabelAr: 'الشروط والأحكام',
         termsLabelEn: 'Terms & Conditions',
+        returnRefundLabelAr: 'سياسة الاستبدال والاسترجاع',
+        returnRefundLabelEn: 'Return & Refund Policy',
         supportLabelAr: 'الدعم الفني',
         supportLabelEn: 'Technical Support',
         bottomNoteAr: 'منصة تعليمية متخصصة في الثروة الحيوانية والداجنة والأجريبيزنس',
@@ -341,6 +364,35 @@ export class LiveEditorAndPaymobService {
         return origins;
       })(),
       pageOverrides: {},
+      ...(normalizedPageKey && isBoslaPolicySlug(normalizedPageKey)
+        ? (() => {
+            const pSec =
+              policyCms?.sections &&
+              typeof policyCms.sections === 'object' &&
+              !Array.isArray(policyCms.sections)
+                ? (policyCms.sections as Record<string, any>)
+                : {};
+            const spec = getBoslaPolicySpec(normalizedPageKey);
+            return {
+              policyContent: {
+                titleAr: policyCms?.titleAr || spec.titleAr,
+                titleEn: policyCms?.titleEn || spec.titleEn,
+                bodyAr:
+                  typeof pSec.bodyAr === 'string' && pSec.bodyAr.trim()
+                    ? pSec.bodyAr
+                    : formatBoslaPolicyBody(normalizedPageKey, 'ar'),
+                bodyEn:
+                  typeof pSec.bodyEn === 'string' && pSec.bodyEn.trim()
+                    ? pSec.bodyEn
+                    : formatBoslaPolicyBody(normalizedPageKey, 'en'),
+                enReviewStatus:
+                  pSec.enReviewStatus === 'PUBLISHED'
+                    ? ('PUBLISHED' as const)
+                    : ('PENDING_REVIEW' as const),
+              },
+            };
+          })()
+        : {}),
     };
 
     base.sections = buildCanonicalSectionsFromLayout(base, undefined, visibilityVal);
@@ -538,6 +590,16 @@ export class LiveEditorAndPaymobService {
         !Array.isArray(cleaned.pageOverrides)
           ? cleaned.pageOverrides
           : base.pageOverrides,
+      ...(base.policyContent || cleaned.policyContent
+        ? {
+            policyContent: {
+              ...(base.policyContent || {}),
+              ...(cleaned.policyContent && typeof cleaned.policyContent === 'object'
+                ? cleaned.policyContent
+                : {}),
+            },
+          }
+        : {}),
     };
 
     const canonicalSections = buildCanonicalSectionsFromLayout(
@@ -674,6 +736,72 @@ export class LiveEditorAndPaymobService {
     locale: BoslaLocale,
     finalConfig: LiveSiteLayoutConfig,
   ) {
+    if (isBoslaPolicySlug(pageKey) && finalConfig.policyContent) {
+      const existingPolicy = await tx.cmsPage.findUnique({ where: { slug: pageKey } }).catch(() => null);
+      const prevSec =
+        existingPolicy?.sections &&
+        typeof existingPolicy.sections === 'object' &&
+        !Array.isArray(existingPolicy.sections)
+          ? (existingPolicy.sections as Record<string, any>)
+          : {};
+      const spec = getBoslaPolicySpec(pageKey);
+      const pc = finalConfig.policyContent;
+      const nextSections =
+        locale === 'en'
+          ? {
+              ...prevSec,
+              bodyEn: (pc.bodyEn || prevSec.bodyEn || formatBoslaPolicyBody(pageKey, 'en')).trim(),
+              policyImportVersion: prevSec.policyImportVersion || BOSLA_POLICY_IMPORT_VERSION,
+              enReviewStatus: 'PUBLISHED',
+              adminEditedEn: true,
+            }
+          : {
+              ...prevSec,
+              bodyAr: (pc.bodyAr || prevSec.bodyAr || formatBoslaPolicyBody(pageKey, 'ar')).trim(),
+              policyImportVersion: prevSec.policyImportVersion || BOSLA_POLICY_IMPORT_VERSION,
+              adminEditedAr: true,
+            };
+
+      await tx.cmsPage
+        .upsert({
+          where: { slug: pageKey },
+          update: {
+            ...(locale === 'en'
+              ? {
+                  titleEn: (pc.titleEn || existingPolicy?.titleEn || spec.titleEn).trim(),
+                  ...(finalConfig.seo?.titleEn ? { seoTitleEn: finalConfig.seo.titleEn } : {}),
+                  ...(finalConfig.seo?.descriptionEn
+                    ? { seoDescriptionEn: finalConfig.seo.descriptionEn }
+                    : {}),
+                }
+              : {
+                  titleAr: (pc.titleAr || existingPolicy?.titleAr || spec.titleAr).trim(),
+                  ...(finalConfig.seo?.titleAr ? { seoTitleAr: finalConfig.seo.titleAr } : {}),
+                  ...(finalConfig.seo?.descriptionAr
+                    ? { seoDescriptionAr: finalConfig.seo.descriptionAr }
+                    : {}),
+                }),
+            sections: nextSections as any,
+            isPublished: true,
+            updatedById: actorId,
+          },
+          create: {
+            slug: pageKey,
+            titleAr: (pc.titleAr || spec.titleAr).trim(),
+            titleEn: (pc.titleEn || spec.titleEn).trim(),
+            seoTitleAr: finalConfig.seo?.titleAr || spec.seoTitleAr,
+            seoTitleEn: finalConfig.seo?.titleEn || spec.seoTitleEn,
+            seoDescriptionAr: finalConfig.seo?.descriptionAr || spec.seoDescriptionAr,
+            seoDescriptionEn: finalConfig.seo?.descriptionEn || spec.seoDescriptionEn,
+            sections: nextSections as any,
+            isPublished: true,
+            updatedById: actorId,
+          },
+        })
+        .catch(() => {});
+      return;
+    }
+
     if (pageKey !== 'home') return;
     const visibilityKey = locale === 'en' ? 'section_visibility_en' : 'section_visibility';
     const existingRow = await tx.siteSetting.findUnique({ where: { key: visibilityKey } }).catch(() => null);
@@ -811,13 +939,14 @@ export class LiveEditorAndPaymobService {
         where: { pageKey, locale: 'ar', status: 'PUBLISHED' },
         orderBy: { versionNumber: 'desc' },
       });
-      const def = await this.buildDefaultLayoutFromCurrentCms('en');
+      const def = await this.buildDefaultLayoutFromCurrentCms('en', pageKey);
       if (arBaseline?.config && typeof arBaseline.config === 'object') {
         const cloned = structuredClone(arBaseline.config) as Record<string, any>;
-        // Never leak Arabic inline text overrides, shared text overrides, assistant settings, or link customizations into English
+        // Never leak Arabic inline text overrides, shared text overrides, assistant settings, policy content, or link customizations into English
         delete cloned.textOverrides;
         delete cloned.sharedTextOverrides;
         delete cloned.pageOverrides;
+        delete cloned.policyContent;
         delete cloned.assistant;
         delete cloned.links;
         delete cloned.linkOrigins;
@@ -864,7 +993,7 @@ export class LiveEditorAndPaymobService {
         seedConfig = def;
       }
     } else {
-      seedConfig = await this.buildDefaultLayoutFromCurrentCms('ar');
+      seedConfig = await this.buildDefaultLayoutFromCurrentCms('ar', pageKey);
     }
 
     const maxRev = await this.prisma.siteLayoutRevision.findFirst({
@@ -874,7 +1003,7 @@ export class LiveEditorAndPaymobService {
     const nextVersion = (maxRev?.versionNumber ?? 0) + 1;
 
     try {
-      return await this.prisma.siteLayoutRevision.create({
+      const createdPub = await this.prisma.siteLayoutRevision.create({
         data: {
           pageKey,
           locale,
@@ -890,6 +1019,33 @@ export class LiveEditorAndPaymobService {
           publishedAt: new Date(),
         },
       });
+
+      if (
+        isBoslaPolicySlug(pageKey) &&
+        locale === 'en' &&
+        seedConfig.policyContent?.enReviewStatus !== 'PUBLISHED'
+      ) {
+        const existingDraft = await this.prisma.siteLayoutRevision
+          .findFirst({ where: { pageKey, locale: 'en', status: 'DRAFT' } })
+          .catch(() => null);
+        if (!existingDraft) {
+          await this.prisma.siteLayoutRevision
+            .create({
+              data: {
+                pageKey,
+                locale: 'en',
+                versionNumber: nextVersion + 1,
+                status: 'DRAFT',
+                config: seedConfig as any,
+                summaryAr: 'مسودة الترجمة الإنجليزية الجاهزة للمراجعة قبل النشر',
+                editedByName: 'النظام',
+              },
+            })
+            .catch(() => {});
+        }
+      }
+
+      return createdPub;
     } catch {
       const retry = await this.prisma.siteLayoutRevision.findFirst({
         where: { pageKey, locale, status: 'PUBLISHED' },
@@ -1019,7 +1175,7 @@ export class LiveEditorAndPaymobService {
     const pageKey = normalizeLiveEditorPageKey(rawPageKey);
     const locale = normalizeBoslaLocale(rawLocale);
     const otherLocale: BoslaLocale = locale === 'en' ? 'ar' : 'en';
-    const defaultLayout = await this.buildDefaultLayoutFromCurrentCms(locale);
+    const defaultLayout = await this.buildDefaultLayoutFromCurrentCms(locale, pageKey);
 
     const publishedRev = await this.ensureBaselinePublishedRevision(pageKey, locale);
     const [draftRev, otherDraftRev, history] = await Promise.all([
@@ -1230,7 +1386,7 @@ export class LiveEditorAndPaymobService {
     const parsed = liveEditorDraftSaveSchema.parse(rawBody);
     const pageKey = normalizeLiveEditorPageKey(parsed.pageKey);
     const locale = normalizeBoslaLocale(parsed.locale);
-    const defaultLayout = await this.buildDefaultLayoutFromCurrentCms(locale);
+    const defaultLayout = await this.buildDefaultLayoutFromCurrentCms(locale, pageKey);
     const publishedRev = await this.ensureBaselinePublishedRevision(pageKey, locale);
 
     const validatedOverrides = this.validateAndSanitizeOverridesOrThrow(
@@ -1507,7 +1663,7 @@ export class LiveEditorAndPaymobService {
     const parsed = liveEditorPublishSchema.parse(rawBody ?? {});
     const pageKey = normalizeLiveEditorPageKey(parsed.pageKey);
     const locale = normalizeBoslaLocale(parsed.locale);
-    const defaultLayout = await this.buildDefaultLayoutFromCurrentCms(locale);
+    const defaultLayout = await this.buildDefaultLayoutFromCurrentCms(locale, pageKey);
     const publishedRev = await this.ensureBaselinePublishedRevision(pageKey, locale);
     const currentDraft = await this.prisma.siteLayoutRevision.findFirst({
       where: { pageKey, locale, status: 'DRAFT' },
@@ -1545,6 +1701,12 @@ export class LiveEditorAndPaymobService {
       });
     }
     const finalConfig = this.mergeWithDefaultLayout(defaultLayout, rawCfg);
+    if (isBoslaPolicySlug(pageKey) && locale === 'en' && finalConfig.policyContent) {
+      finalConfig.policyContent = {
+        ...finalConfig.policyContent,
+        enReviewStatus: 'PUBLISHED',
+      };
+    }
 
     const published = await this.prisma.$transaction(async (tx) => {
       await tx.siteLayoutRevision.updateMany({
@@ -1694,7 +1856,7 @@ export class LiveEditorAndPaymobService {
 
     const locale = normalizeBoslaLocale((target as any).locale || 'ar');
     const pageKey = normalizeLiveEditorPageKey(target.pageKey);
-    const defaultLayout = await this.buildDefaultLayoutFromCurrentCms(locale);
+    const defaultLayout = await this.buildDefaultLayoutFromCurrentCms(locale, pageKey);
     const latestRev = await this.prisma.siteLayoutRevision.findFirst({
       where: { pageKey, locale },
       orderBy: { versionNumber: 'desc' },
@@ -1774,7 +1936,7 @@ export class LiveEditorAndPaymobService {
     const sourceCfg = (sourceDraft?.config ?? sourcePub.config) as Record<string, any>;
 
     await this.ensureBaselinePublishedRevision(pageKey, targetLocale);
-    const targetDefault = await this.buildDefaultLayoutFromCurrentCms(targetLocale);
+    const targetDefault = await this.buildDefaultLayoutFromCurrentCms(targetLocale, pageKey);
     const clonedCfg = this.mergeWithDefaultLayout(targetDefault, sourceCfg);
 
     const latestTarget = await this.prisma.siteLayoutRevision.findFirst({
@@ -1838,10 +2000,10 @@ export class LiveEditorAndPaymobService {
   async getPublicLiveLayout(rawPageKey = 'home', rawLocale: string = 'ar') {
     const pageKey = normalizeLiveEditorPageKey(rawPageKey);
     const locale = normalizeBoslaLocale(rawLocale);
-    const defaultLayout = await this.buildDefaultLayoutFromCurrentCms(locale);
+    const defaultLayout = await this.buildDefaultLayoutFromCurrentCms(locale, pageKey);
     const publishedRev =
-      pageKey === 'home'
-        ? await this.ensureBaselinePublishedRevision('home', locale)
+      pageKey === 'home' || isBoslaPolicySlug(pageKey)
+        ? await this.ensureBaselinePublishedRevision(pageKey, locale)
         : await this.prisma.siteLayoutRevision.findFirst({
             where: { pageKey, locale, status: 'PUBLISHED' },
             orderBy: { versionNumber: 'desc' },

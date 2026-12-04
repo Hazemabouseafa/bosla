@@ -55,6 +55,12 @@ export const BOSLA_INTERNAL_PAGE_OPTIONS: readonly BoslaRoutePickerOption[] = [
   { value: '/ask-sara', labelAr: 'اسأل سارة (المساعد الذكي)', labelEn: 'Ask Sara (AI Assistant)', kind: 'internal' },
   { value: '/privacy', labelAr: 'سياسة الخصوصية', labelEn: 'Privacy Policy', kind: 'internal' },
   { value: '/terms', labelAr: 'الشروط والأحكام', labelEn: 'Terms & Conditions', kind: 'internal' },
+  {
+    value: '/return-refund',
+    labelAr: 'سياسة الاستبدال والاسترجاع',
+    labelEn: 'Return & Refund Policy',
+    kind: 'internal',
+  },
   { value: '/login', labelAr: 'تسجيل الدخول', labelEn: 'Sign In', kind: 'internal' },
   { value: '/register', labelAr: 'إنشاء حساب جديد', labelEn: 'Create Account', kind: 'internal' },
 ];
@@ -644,6 +650,18 @@ const BUILTIN_SPECS_LIST: EditorialLinkSpec[] = [
     defaultHrefEn: '/privacy',
     locationAr: 'رابط سياسة الخصوصية في الفوتر',
     locationEn: 'Privacy link in Footer',
+  },
+  {
+    linkId: 'footer.returnRefund',
+    area: 'footer',
+    scope: 'shared',
+    fieldType: 'editorial_any',
+    labelAr: 'رابط سياسة الاستبدال والاسترجاع في الفوتر',
+    labelEn: 'Footer Return & Refund Policy Link',
+    defaultHrefAr: '/return-refund',
+    defaultHrefEn: '/return-refund',
+    locationAr: 'رابط سياسة الاستبدال والاسترجاع في الفوتر',
+    locationEn: 'Return & Refund Policy link in Footer',
   },
   {
     linkId: 'footer.support',

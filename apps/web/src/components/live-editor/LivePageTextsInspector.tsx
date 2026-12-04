@@ -562,7 +562,7 @@ export function InlineTextPopover({
             ref={textAreaRef}
             id="onsite-inline-visible-text"
             data-testid="onsite-inline-textarea"
-            rows={textVal.length > 80 ? 3 : 2}
+            rows={textVal.length > 350 ? 9 : textVal.length > 80 ? 3 : 2}
             dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
             value={textVal}
             onChange={(e) => {

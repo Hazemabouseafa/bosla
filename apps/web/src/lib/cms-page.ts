@@ -1,4 +1,7 @@
-import { sanitizeLiveEditorString, type BoslaLocale } from '@bosla/shared';
+import {
+  sanitizeLiveEditorMultilineString,
+  type BoslaLocale,
+} from '@bosla/shared';
 
 export interface CmsPageResponseShape {
   titleAr?: string | null;
@@ -50,8 +53,8 @@ export function extractCmsPageParagraphs(
   }
 
   const sanitizedParagraphs = candidates
-    .flatMap((chunk) => chunk.split(/\n{2,}/))
-    .map((p) => sanitizeLiveEditorString(p).trim())
+    .flatMap((chunk) => chunk.replace(/\r\n/g, '\n').split(/\n{2,}/))
+    .map((p) => sanitizeLiveEditorMultilineString(p).trim())
     .filter(Boolean);
 
   return sanitizedParagraphs.length > 0 ? sanitizedParagraphs : [...fallbackParagraphs];

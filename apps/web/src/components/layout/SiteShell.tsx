@@ -811,6 +811,21 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
     liveMeta?.footer?.verifyLabelEn,
     t('nav.verifyCert'),
   ).text;
+  const privacyLinkText = pickValue(
+    liveMeta?.footer?.privacyLabelAr,
+    liveMeta?.footer?.privacyLabelEn,
+    t('nav.privacy'),
+  ).text;
+  const termsLinkText = pickValue(
+    liveMeta?.footer?.termsLabelAr,
+    liveMeta?.footer?.termsLabelEn,
+    t('nav.terms'),
+  ).text;
+  const returnRefundLinkText = pickValue(
+    liveMeta?.footer?.returnRefundLabelAr,
+    liveMeta?.footer?.returnRefundLabelEn,
+    t('nav.returnRefund'),
+  ).text;
 
   return (
     <footer
@@ -967,8 +982,9 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
               <li><BoslaEditorialLink href={fLink('footer.partnerApply', '/partner-apply')} linkId={!isRolePortal ? 'footer.partnerApply' : undefined} data-testid="footer-partner-apply-link" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.partnerApply">{t('nav.partnerApply')}</span></BoslaEditorialLink></li>
               <li><BoslaEditorialLink href={fLink('footer.contact', '/contact')} linkId={!isRolePortal ? 'footer.contact' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.contact">{t('nav.contact')}</span></BoslaEditorialLink></li>
               <li><BoslaEditorialLink href={fLink('footer.about', '/about')} linkId={!isRolePortal ? 'footer.about' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.about">{t('nav.about')}</span></BoslaEditorialLink></li>
-              <li><BoslaEditorialLink href={fLink('footer.privacy', '/privacy')} linkId={!isRolePortal ? 'footer.privacy' : undefined} data-testid="footer-privacy-link" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.privacy" data-bosla-live-field="footer.privacyLabel">{t('nav.privacy')}</span></BoslaEditorialLink></li>
-              <li><BoslaEditorialLink href={fLink('footer.terms', '/terms')} linkId={!isRolePortal ? 'footer.terms' : undefined} data-testid="footer-terms-link" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.terms" data-bosla-live-field="footer.termsLabel">{t('nav.terms')}</span></BoslaEditorialLink></li>
+              <li><BoslaEditorialLink href={fLink('footer.privacy', '/privacy')} linkId={!isRolePortal ? 'footer.privacy' : undefined} data-testid="footer-privacy-link" className="inline-flex min-h-[36px] items-center py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.privacy" data-bosla-live-field="footer.privacyLabel">{privacyLinkText}</span></BoslaEditorialLink></li>
+              <li><BoslaEditorialLink href={fLink('footer.terms', '/terms')} linkId={!isRolePortal ? 'footer.terms' : undefined} data-testid="footer-terms-link" className="inline-flex min-h-[36px] items-center py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.terms" data-bosla-live-field="footer.termsLabel">{termsLinkText}</span></BoslaEditorialLink></li>
+              <li><BoslaEditorialLink href={fLink('footer.returnRefund', '/return-refund')} linkId={!isRolePortal ? 'footer.returnRefund' : undefined} data-testid="footer-return-refund-link" className="inline-flex min-h-[36px] items-center py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.returnRefund" data-bosla-live-field="footer.returnRefundLabel">{returnRefundLinkText}</span></BoslaEditorialLink></li>
             </ul>
           </div>
         </div>

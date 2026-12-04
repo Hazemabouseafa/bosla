@@ -220,9 +220,11 @@ export const publicDictAr = {
   'contactPage.officialHeading': 'بيانات التواصل والقنوات الرسمية المعتمدة',
 
   'privacyPage.heroBadge': 'السياسات والخصوصية',
-  'privacyPage.heroSubtitle': 'التزامنا الكامل بأمان حسابات الطلاب والمدربين وحوكمة البيانات التعليمية.',
+  'privacyPage.heroSubtitle': 'ضوابط جمع البيانات واستخدامها وحمايتها في أكاديمية بوصلة.',
   'termsPage.heroBadge': 'الاتفاقية القانونية',
-  'termsPage.heroSubtitle': 'الضوابط المنظمة لاستخدام المنصة التعليمية وحقوق الملكية الفكرية للمحتوى البيطري.',
+  'termsPage.heroSubtitle': 'الشروط المنظمة للتسجيل واستخدام المحتوى التعليمي والدفع عبر الموقع.',
+  'returnRefundPage.heroBadge': 'الاستبدال والاسترجاع',
+  'returnRefundPage.heroSubtitle': 'سياسة الاستبدال والاسترجاع للدورة الرقمية وآلية طلبات الاسترداد.',
 
   'partnerApply.badge': 'التعاون المؤسسي والرعاية',
   'partnerApply.subtitle': 'نرحب بشراكات شركات الأدوية البيطرية ومصانع الأعلاف ومزارع الإنتاج الحيواني والداجني لبناء برامج تأهيل متخصصة، رعاية مسارات تطبيقية، أو تنسيق فرص تدريب ميداني للخريجين.',
@@ -456,9 +458,11 @@ export const publicDictEn: Record<PublicDictKey, string> = {
   'contactPage.officialHeading': 'Official Contact Details & Channels',
 
   'privacyPage.heroBadge': 'Policies & Privacy',
-  'privacyPage.heroSubtitle': 'Our full commitment to protecting trainee and instructor account privacy and educational data.',
+  'privacyPage.heroSubtitle': 'How BOSLA Academy collects, uses, protects, and updates personal data.',
   'termsPage.heroBadge': 'Legal Agreement',
-  'termsPage.heroSubtitle': 'Terms governing usage of the learning platform and veterinary curriculum intellectual property.',
+  'termsPage.heroSubtitle': 'Terms governing course registration, educational content use, certificates, and payments.',
+  'returnRefundPage.heroBadge': 'Returns & Refunds',
+  'returnRefundPage.heroSubtitle': 'Digital course return and refund eligibility rules and request procedure.',
 
   'partnerApply.badge': 'Institutional Collaboration',
   'partnerApply.subtitle': 'We partner with veterinary pharmaceuticals, feed mills, livestock farms, and agribusiness leaders on structured training and field internships.',

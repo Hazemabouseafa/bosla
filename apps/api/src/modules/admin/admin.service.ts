@@ -19,11 +19,13 @@ import {
   adminCreateCourseSchema,
   adminUpdateCourseSchema,
   adminUpdateUserRoleSchema,
+  BOSLA_POLICY_IMPORT_VERSION,
   competencyRequestReviewSchema,
   diplomaSchema,
   gradeDiplomaSubmissionSchema,
   instructorPayoutSchema,
   isAdminRole,
+  isBoslaPolicySlug,
   hasAnyRole,
   cmsTestimonialUpsertSchema,
   instructorHomepageOrderSchema,
@@ -32,6 +34,7 @@ import {
   normalizePhoneToE164,
   programInstructorAssignmentsSchema,
   sanitizeLiveEditorConfig,
+  sanitizeLiveEditorMultilineString,
   sanitizeLiveEditorString,
 } from '@bosla/shared';
 import { AuditService } from '../../core/audit.service';
@@ -39,6 +42,7 @@ import { PrismaService } from '../../core/prisma.service';
 import { syncUserRoleAssignmentsAndProvision } from '../../core/rbac-resolver';
 import { tryIssuePathAndDiplomaCertificates } from '../learning/certificate.helper';
 import { VideoService } from '../video/video.service';
+import { ensurePoliciesImportedNonDestructive } from '../../core/policy-cms.helper';
 import { LiveEditorAndPaymobService } from './live-editor-paymob.service';
 
 @Injectable()
@@ -1548,11 +1552,12 @@ export class AdminService {
   // CMS, SETTINGS, LEADS & AUDIT LOGS
   // ============================================================
 
-  listCmsPages() {
+  async listCmsPages() {
+    await ensurePoliciesImportedNonDestructive(this.prisma);
     return this.prisma.cmsPage.findMany({ orderBy: { slug: 'asc' } });
   }
 
-  upsertCmsPage(
+  async upsertCmsPage(
     adminId: string,
     slug: string,
     input: {
@@ -1582,9 +1587,35 @@ export class AdminService {
     const safeSeoDescriptionEn = input.seoDescriptionEn
       ? sanitizeLiveEditorString(input.seoDescriptionEn).trim() || null
       : null;
-    const safeSections = sanitizeLiveEditorConfig(input.sections ?? {});
+    const sanitizedIncomingSections = sanitizeLiveEditorConfig(input.sections ?? {});
 
-    return this.prisma.cmsPage.upsert({
+    let mergedSections: any = sanitizedIncomingSections;
+    if (isBoslaPolicySlug(slug)) {
+      const existingRow = await this.prisma.cmsPage.findUnique({ where: { slug } }).catch(() => null);
+      const prevSec =
+        existingRow?.sections &&
+        typeof existingRow.sections === 'object' &&
+        !Array.isArray(existingRow.sections)
+          ? (existingRow.sections as Record<string, unknown>)
+          : {};
+      const nextSec =
+        sanitizedIncomingSections &&
+        typeof sanitizedIncomingSections === 'object' &&
+        !Array.isArray(sanitizedIncomingSections)
+          ? (sanitizedIncomingSections as Record<string, unknown>)
+          : {};
+      mergedSections = {
+        ...prevSec,
+        ...nextSec,
+        policyImportVersion: prevSec.policyImportVersion || BOSLA_POLICY_IMPORT_VERSION,
+        adminEditedAr: true,
+        ...(typeof nextSec.bodyEn === 'string' && nextSec.bodyEn !== prevSec.bodyEn
+          ? { adminEditedEn: true }
+          : {}),
+      };
+    }
+
+    const savedPage = await this.prisma.cmsPage.upsert({
       where: { slug },
       update: {
         titleAr: safeTitleAr,
@@ -1595,7 +1626,7 @@ export class AdminService {
         ...(input.seoDescriptionEn !== undefined
           ? { seoDescriptionEn: safeSeoDescriptionEn }
           : {}),
-        sections: safeSections as any,
+        sections: mergedSections,
         isPublished: input.isPublished ?? true,
         updatedById: adminId,
       },
@@ -1607,11 +1638,54 @@ export class AdminService {
         seoTitleEn: safeSeoTitleEn,
         seoDescriptionAr: safeSeoDescriptionAr,
         seoDescriptionEn: safeSeoDescriptionEn,
-        sections: safeSections as any,
+        sections: mergedSections,
         isPublished: input.isPublished ?? true,
         updatedById: adminId,
       },
     });
+
+    if (isBoslaPolicySlug(slug)) {
+      const savedSec =
+        savedPage.sections && typeof savedPage.sections === 'object' && !Array.isArray(savedPage.sections)
+          ? (savedPage.sections as Record<string, any>)
+          : {};
+      const syncPolicyRevisions = async (loc: 'ar' | 'en') => {
+        const pubRev = await this.prisma.siteLayoutRevision.findFirst({
+          where: { pageKey: slug, locale: loc, status: 'PUBLISHED' },
+          orderBy: { versionNumber: 'desc' },
+        });
+        if (!pubRev || !pubRev.config || typeof pubRev.config !== 'object') return;
+        const cfg = structuredClone(pubRev.config) as Record<string, any>;
+        cfg.policyContent = {
+          ...(cfg.policyContent || {}),
+          ...(loc === 'ar'
+            ? {
+                titleAr: savedPage.titleAr,
+                bodyAr:
+                  typeof savedSec.bodyAr === 'string'
+                    ? sanitizeLiveEditorMultilineString(savedSec.bodyAr)
+                    : cfg.policyContent?.bodyAr || '',
+              }
+            : {
+                titleEn: savedPage.titleEn || cfg.policyContent?.titleEn || '',
+                bodyEn:
+                  typeof savedSec.bodyEn === 'string'
+                    ? sanitizeLiveEditorMultilineString(savedSec.bodyEn)
+                    : cfg.policyContent?.bodyEn || '',
+              }),
+        };
+        await this.prisma.siteLayoutRevision.update({
+          where: { id: pubRev.id },
+          data: { config: cfg as any },
+        });
+      };
+      await syncPolicyRevisions('ar');
+      if (input.titleEn !== undefined || typeof mergedSections?.bodyEn === 'string') {
+        await syncPolicyRevisions('en');
+      }
+    }
+
+    return savedPage;
   }
 
   getCmsCollections() {

@@ -986,37 +986,100 @@ async function main() {
         addressEn: 'Cairo, Egypt',
       },
     },
+  ];
+  const canonicalPolicies = [
     {
       slug: 'privacy',
-      titleAr: 'سياسة الخصوصية',
-      titleEn: 'Privacy Policy',
-      seoTitleAr: 'سياسة الخصوصية | أكاديمية بوصلة',
-      seoTitleEn: 'Privacy Policy | BOSLA Academy',
-      seoDescriptionAr: 'كيف تحمي أكاديمية بوصلة بيانات الطلاب وحساباتهم ومفاتيح المرور.',
-      seoDescriptionEn: 'How BOSLA Academy safeguards student data, credentials, and passkeys.',
-      sections: {
-        bodyAr:
-          'تلتزم أكاديمية بوصلة بحماية خصوصية بياناتك الشخصية والتعليمية. نستخدم أعلى معايير التشفير والحماية لبيانات الحساب ولا نشارك بياناتك مع أطراف خارجية غير مصرح لها.',
-        bodyEn:
-          'BOSLA Academy is committed to protecting the privacy of your personal and learning data using strict encryption and security safeguards, and never shares account records with unauthorized third parties. (Draft translation pending formal legal counsel review.)',
-      },
+      titleAr: 'سياسة الخصوصية — أكاديمية بوصلة (Bosla Academy)',
+      titleEn: 'Privacy Policy — BOSLA Academy',
+      seoTitleAr: 'سياسة الخصوصية — أكاديمية بوصلة (Bosla Academy)',
+      seoTitleEn: 'Privacy Policy — BOSLA Academy',
+      seoDescriptionAr:
+        'سياسة الخصوصية — أكاديمية بوصلة (Bosla Academy): كيفية جمع البيانات واستخدامها وحمايتها وتعديلها أو حذفها.',
+      seoDescriptionEn:
+        'Privacy Policy — BOSLA Academy: how personal data is collected, used, safeguarded, and updated or deleted.',
+      legacyBodiesAr: [
+        'تلتزم أكاديمية بوصلة بحماية خصوصية بياناتك الشخصية والتعليمية. نستخدم أعلى معايير التشفير والحماية لبيانات الحساب ولا نشارك بياناتك مع أطراف خارجية غير مصرح لها.',
+        'تلتزم أكاديمية بوصلة بحماية خصوصية بيانات المتدربين والمدربين وفق أعلى معايير الأمان. يتم حفظ كلمات المرور وبيانات الدخول بأحدث أساليب التشفير والحماية دون تخزين أي مفاتيح خاصة على الخادم.',
+      ],
+      clausesAr: [
+        'تجمع أكاديمية بوصلة البيانات اللازمة لتقديم خدماتها فقط: الاسم، ورقم الهاتف، والبريد الإلكتروني عند التسجيل في الدورات أو طلب الكتاب أو الخدمات.',
+        'تُستخدم هذه البيانات لتسجيلك في الدورات، ومتابعة تقدمك، وتوصيل الطلبات، والتواصل معك بخصوص طلبك أو دورتك فقط.',
+        'لا نبيع بياناتك أو نشاركها مع أي طرف ثالث، إلا إذا كان ذلك ضروريًا لتقديم الخدمة (مثل شركات الشحن لتوصيل الكتاب) أو إذا طلب القانون ذلك.',
+        'يمكنك طلب تعديل بياناتك أو حذفها بالتواصل معنا عبر واتساب 01001226683 أو عبر موقع bosla.academy.',
+        'الموقع قد يستخدم ملفات تعريف الارتباط (Cookies) لتحسين تجربة الاستخدام وقياس الأداء.',
+      ],
+      clausesEn: [
+        'BOSLA Academy collects only the data necessary to provide its services: name, phone number, and email address when enrolling in courses or ordering the book or services.',
+        'This data is used solely to enroll you in courses, track your progress, deliver orders, and contact you regarding your order or course.',
+        'We do not sell your data or share it with any third party, except when necessary to deliver the service (such as shipping companies to deliver the book) or when required by law.',
+        'You may request to update or delete your data by contacting us via WhatsApp on 01001226683 or through bosla.academy.',
+        'The website may use cookies to improve user experience and measure performance.',
+      ],
     },
     {
       slug: 'terms',
-      titleAr: 'الشروط والأحكام',
-      titleEn: 'Terms & Conditions',
-      seoTitleAr: 'الشروط والأحكام | أكاديمية بوصلة',
-      seoTitleEn: 'Terms & Conditions | BOSLA Academy',
-      seoDescriptionAr: 'شروط استخدام منصة أكاديمية بوصلة والعضويات التعليمية.',
-      seoDescriptionEn: 'Terms governing BOSLA Academy memberships, access, and learning materials.',
-      sections: {
-        bodyAr:
-          'العضوية شخصية وتمنحك حق الوصول إلى المحتوى التعليمي المشمول طوال فترة الاشتراك الساري. يُحظر إعادة توزيع أو مشاركة الفيديوهات أو المواد التدريبية خارج المنصة.',
-        bodyEn:
-          'Your membership is strictly personal and grants access to included courses during your active subscription term. Redistributing or sharing videos or course materials outside the platform is prohibited. (Draft translation pending formal legal counsel review.)',
-      },
+      titleAr: 'الشروط والأحكام — أكاديمية بوصلة (Bosla Academy)',
+      titleEn: 'Terms & Conditions — BOSLA Academy',
+      seoTitleAr: 'الشروط والأحكام — أكاديمية بوصلة (Bosla Academy)',
+      seoTitleEn: 'Terms & Conditions — BOSLA Academy',
+      seoDescriptionAr:
+        'الشروط والأحكام — أكاديمية بوصلة (Bosla Academy): شروط التسجيل والمحتوى التعليمي والشهادات والدفع.',
+      seoDescriptionEn:
+        'Terms & Conditions — BOSLA Academy: platform usage rules, pricing, course content licensing, certificates, and payments.',
+      legacyBodiesAr: [
+        'العضوية شخصية وتمنحك حق الوصول إلى المحتوى التعليمي المشمول طوال فترة الاشتراك الساري. يُحظر إعادة توزيع أو مشاركة الفيديوهات أو المواد التدريبية خارج المنصة.',
+        'الحساب الشخصي في أكاديمية بوصلة مخصص للاستخدام الفردي من قبل صاحب العضوية ولا يجوز مشاركة بيانات الدخول أو إعادة نشر الدروس المرئية أو المرفقات خارج المنصة.',
+      ],
+      clausesAr: [
+        'باستخدامك موقع bosla.academy أو التسجيل في دورات أكاديمية بوصلة، فأنت توافق على هذه الشروط.',
+        'الأسعار المعروضة على الموقع بعملة بلد المشترك، وتُعرض لكل دولة بعملتها.',
+        'المحتوى التعليمي (فيديوهات، ملفات، اختبارات) مخصص للاستخدام الشخصي للمشترك فقط، ولا يجوز نسخه أو إعادة نشره أو بيعه.',
+        'تحتفظ الأكاديمية بحق تحديث محتوى الدورات أو مواعيدها، مع إبلاغ المشتركين بأي تغيير جوهري.',
+        'شهادات إتمام الدورات تُمنح للمشتركين الذين يستوفون متطلبات الدورة كما هو معلن في وصفها.',
+        'الدفع يتم عبر وسائل الدفع المتاحة على الموقع وقت الشراء.',
+        'لأي استفسار أو شكوى: واتساب 01001226683 أو عبر موقع bosla.academy.',
+      ],
+      clausesEn: [
+        'By using bosla.academy or enrolling in BOSLA Academy courses, you agree to these terms.',
+        'Prices displayed on the website are in the subscriber’s country currency, and each country is shown its own currency.',
+        'Educational content (videos, files, quizzes) is intended for the subscriber’s personal use only, and may not be copied, republished, or sold.',
+        'The Academy reserves the right to update course content or schedules, while notifying subscribers of any material change.',
+        'Course completion certificates are granted to subscribers who satisfy the course requirements as announced in its description.',
+        'Payment is made through the payment methods available on the website at the time of purchase.',
+        'For any inquiry or complaint: WhatsApp 01001226683 or via bosla.academy.',
+      ],
+    },
+    {
+      slug: 'return-refund',
+      titleAr: 'سياسة الاستبدال والاسترجاع — أكاديمية بوصلة (Bosla Academy)',
+      titleEn: 'Return & Refund Policy — BOSLA Academy',
+      seoTitleAr: 'سياسة الاستبدال والاسترجاع — أكاديمية بوصلة (Bosla Academy)',
+      seoTitleEn: 'Return & Refund Policy — BOSLA Academy',
+      seoDescriptionAr:
+        'سياسة الاستبدال والاسترجاع — أكاديمية بوصلة (Bosla Academy): ضوابط المحتوى الرقمي والرد خلال 5 أيام عمل.',
+      seoDescriptionEn:
+        'Return & Refund Policy — BOSLA Academy: digital course refund rules, free first module, and 5 business days processing.',
+      legacyBodiesAr: [],
+      clausesAr: [
+        'أكاديمية بوصلة منصة تعليمية إلكترونية تقدم دورات تدريبية في مجال الطب البيطري والإنتاج الحيواني والدواجن والأعلاف وإدارة المزارع والتسويق البيطري.',
+        'الدورة الأولى (الوحدة الأولى) مجانية في العروض المعلنة على الموقع.',
+        'بعد بدء الوصول إلى المحتوى المدفوع للدورة، لا يمكن استرجاع المبلغ، لأن المحتوى رقمي ويُتاح بالكامل للمشترك فور الدفع.',
+        'إذا لم يتمكن المشترك من الوصول إلى الدورة بسبب مشكلة تقنية من جانب الأكاديمية، يتم حل المشكلة أو تحويله إلى دورة بديلة بنفس القيمة، أو استرداد المبلغ خلال 5 أيام عمل من تاريخ الطلب.',
+        'طلبات الاسترجاع تُرسل عبر واتساب على الرقم 01001226683 أو عبر موقع bosla.academy، مع ذكر اسم المشترك ورقم الطلب.',
+      ],
+      clausesEn: [
+        'BOSLA Academy is an online educational platform offering training courses in veterinary medicine, livestock and poultry production, animal feed, farm management, and veterinary marketing.',
+        'The first course (first unit) is free in offers announced on the website.',
+        'After access to paid course content begins, refunds are not available because the content is digital and made available in full to the subscriber immediately upon payment.',
+        'If a subscriber is unable to access the course due to a technical issue on the Academy’s part, the issue will be resolved, the subscriber will be transferred to an alternative course of the same value, or the amount will be refunded within 5 business days from the request date.',
+        'Refund requests are sent via WhatsApp to 01001226683 or via bosla.academy, stating the subscriber’s name and order number.',
+      ],
     },
   ];
+
+  const metaAr = ['بيانات النشاط:', 'رقم التسجيل الضريبي: 508726530', 'الموقع: Cairo, Egypt'];
+  const metaEn = ['Business Information:', 'Tax Registration Number: 508726530', 'Location: Cairo, Egypt'];
 
   for (const page of staticPages) {
     await prisma.cmsPage.upsert({
@@ -1024,6 +1087,76 @@ async function main() {
       update: {},
       create: { ...page, isPublished: true, updatedById: admin.id },
     });
+  }
+
+  for (const pol of canonicalPolicies) {
+    const bodyAr = [pol.clausesAr.join('\n'), '', ...metaAr].join('\n');
+    const bodyEn = [pol.clausesEn.join('\n'), '', ...metaEn].join('\n');
+    const existing = await prisma.cmsPage.findUnique({ where: { slug: pol.slug } });
+    const prevSec =
+      existing?.sections && typeof existing.sections === 'object' && !Array.isArray(existing.sections)
+        ? (existing.sections as Record<string, unknown>)
+        : {};
+    const prevBodyAr = typeof prevSec.bodyAr === 'string' ? prevSec.bodyAr.trim() : '';
+    const canUpgradeLegacy =
+      Boolean(existing) &&
+      prevSec.adminEditedAr !== true &&
+      prevSec.policyImportVersion !== 'bosla-policies-2026-12' &&
+      (!prevBodyAr || pol.legacyBodiesAr.includes(prevBodyAr));
+
+    const sectionsPayload = {
+      ...prevSec,
+      bodyAr,
+      bodyEn: prevSec.adminEditedEn === true && typeof prevSec.bodyEn === 'string' ? prevSec.bodyEn : bodyEn,
+      clausesAr: pol.clausesAr,
+      clausesEn: pol.clausesEn,
+      businessMetaAr: {
+        heading: metaAr[0],
+        taxLabel: metaAr[1],
+        locationLabel: metaAr[2],
+      },
+      businessMetaEn: {
+        heading: metaEn[0],
+        taxLabel: metaEn[1],
+        locationLabel: metaEn[2],
+      },
+      policyImportVersion: 'bosla-policies-2026-12',
+      enReviewStatus: prevSec.adminEditedEn === true ? (prevSec.enReviewStatus || 'PUBLISHED') : 'PENDING_REVIEW',
+      adminEditedAr: false,
+      adminEditedEn: prevSec.adminEditedEn === true,
+    };
+
+    if (!existing) {
+      await prisma.cmsPage.create({
+        data: {
+          slug: pol.slug,
+          titleAr: pol.titleAr,
+          titleEn: pol.titleEn,
+          seoTitleAr: pol.seoTitleAr,
+          seoTitleEn: pol.seoTitleEn,
+          seoDescriptionAr: pol.seoDescriptionAr,
+          seoDescriptionEn: pol.seoDescriptionEn,
+          sections: sectionsPayload as any,
+          isPublished: true,
+          updatedById: admin.id,
+        },
+      });
+    } else if (canUpgradeLegacy) {
+      await prisma.cmsPage.update({
+        where: { slug: pol.slug },
+        data: {
+          titleAr: pol.titleAr,
+          ...(prevSec.adminEditedEn === true ? {} : { titleEn: pol.titleEn }),
+          seoTitleAr: pol.seoTitleAr,
+          ...(prevSec.adminEditedEn === true ? {} : { seoTitleEn: pol.seoTitleEn }),
+          seoDescriptionAr: pol.seoDescriptionAr,
+          ...(prevSec.adminEditedEn === true ? {} : { seoDescriptionEn: pol.seoDescriptionEn }),
+          sections: sectionsPayload as any,
+          isPublished: true,
+          updatedById: admin.id,
+        },
+      });
+    }
   }
 
   if ((await prisma.cmsTestimonial.count()) === 0) {

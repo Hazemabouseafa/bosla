@@ -23,6 +23,7 @@ export default function robots(): MetadataRoute.Robots {
           '/certificates/verify',
           '/privacy',
           '/terms',
+          '/return-refund',
         ],
         disallow: [
           '/admin',
