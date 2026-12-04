@@ -23,6 +23,10 @@ import { useI18n } from '@/i18n/I18nProvider';
 import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 import { BoslaSiteEditTrigger } from '@/components/live-editor/BoslaSiteEditTrigger';
+import {
+  BoslaEditorialLink,
+  resolveEditorialHref,
+} from '@/components/live-editor/BoslaEditorialLink';
 import { useHomeLenis } from './BoslaLenisProvider';
 
 export function HomepageShell({
@@ -56,7 +60,8 @@ export function HomepageShell({
   const fCfg = liveConfig?.footer ?? {};
   const HOME_ANCHORS = [
     {
-      href: '#courses-showcase',
+      linkId: 'header.navCourses',
+      href: resolveEditorialHref(liveConfig, 'header.navCourses', activeLocale, '#courses-showcase'),
       field: 'header.navCoursesLabel',
       label:
         (isEn
@@ -64,7 +69,8 @@ export function HomepageShell({
           : hCfg.navCoursesLabelAr) || t('nav.courses'),
     },
     {
-      href: '#pricing',
+      linkId: 'header.navPricing',
+      href: resolveEditorialHref(liveConfig, 'header.navPricing', activeLocale, '#pricing'),
       field: 'header.navPricingLabel',
       label:
         (isEn
@@ -72,7 +78,8 @@ export function HomepageShell({
           : hCfg.navPricingLabelAr) || t('nav.pricing'),
     },
     {
-      href: '#trainers',
+      linkId: 'header.navTrainers',
+      href: resolveEditorialHref(liveConfig, 'header.navTrainers', activeLocale, '#trainers'),
       field: 'header.navTrainersLabel',
       label:
         (isEn
@@ -80,7 +87,8 @@ export function HomepageShell({
           : hCfg.navTrainersLabelAr) || t('trainers.badge'),
     },
     {
-      href: '#partners',
+      linkId: 'header.navPartners',
+      href: resolveEditorialHref(liveConfig, 'header.navPartners', activeLocale, '#partners'),
       field: 'header.navPartnersLabel',
       label:
         (isEn
@@ -88,7 +96,8 @@ export function HomepageShell({
           : hCfg.navPartnersLabelAr) || (isEn ? 'Partners' : 'شركاؤنا'),
     },
     {
-      href: '#contact',
+      linkId: 'header.navContact',
+      href: resolveEditorialHref(liveConfig, 'header.navContact', activeLocale, '#contact'),
       field: 'header.navContactLabel',
       label:
         (isEn
@@ -97,6 +106,33 @@ export function HomepageShell({
     },
   ];
   const DRAWER_ANCHORS = HOME_ANCHORS;
+  const FOOTER_ANCHORS = [
+    {
+      linkId: 'footer.coursesAnchor',
+      href: resolveEditorialHref(liveConfig, 'footer.coursesAnchor', activeLocale, '#courses-showcase'),
+      label: HOME_ANCHORS[0].label,
+    },
+    {
+      linkId: 'footer.pricingAnchor',
+      href: resolveEditorialHref(liveConfig, 'footer.pricingAnchor', activeLocale, '#pricing'),
+      label: HOME_ANCHORS[1].label,
+    },
+    {
+      linkId: 'footer.trainersAnchor',
+      href: resolveEditorialHref(liveConfig, 'footer.trainersAnchor', activeLocale, '#trainers'),
+      label: HOME_ANCHORS[2].label,
+    },
+    {
+      linkId: 'footer.partnersAnchor',
+      href: resolveEditorialHref(liveConfig, 'footer.partnersAnchor', activeLocale, '#partners'),
+      label: HOME_ANCHORS[3].label,
+    },
+    {
+      linkId: 'footer.contactAnchor',
+      href: resolveEditorialHref(liveConfig, 'footer.contactAnchor', activeLocale, '#contact'),
+      label: HOME_ANCHORS[4].label,
+    },
+  ];
   const lenisControl = useHomeLenis();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -192,10 +228,36 @@ export function HomepageShell({
   const headerCtaLabel = isEn
     ? hCfg.ctaLabelEn || hCfg.primaryCtaLabelEn || hCfg.ctaLabelAr || hCfg.primaryCtaLabelAr || t('nav.register')
     : hCfg.ctaLabelAr || hCfg.primaryCtaLabelAr || t('nav.register');
-  const headerCtaHref =
-    hCfg.ctaHref ||
-    hCfg.primaryCtaHref ||
-    '/register';
+  const headerCtaHref = resolveEditorialHref(
+    liveConfig,
+    'header.primaryCta',
+    activeLocale,
+    hCfg.ctaHref || hCfg.primaryCtaHref || '/register',
+  );
+  const headerLoginHref = resolveEditorialHref(
+    liveConfig,
+    'header.login',
+    activeLocale,
+    hCfg.loginHref || '/login',
+  );
+  const headerAllCoursesHref = resolveEditorialHref(
+    liveConfig,
+    'header.navAllCourses',
+    activeLocale,
+    '/courses',
+  );
+  const headerCareersHref = resolveEditorialHref(
+    liveConfig,
+    'header.navCareers',
+    activeLocale,
+    hCfg.navCareersHref || '/careers',
+  );
+  const brandLogoHref = resolveEditorialHref(
+    liveConfig,
+    'header.brandLogo',
+    activeLocale,
+    '/',
+  );
   const careersVisible = liveConfig?.careers?.visible !== false && (careersCount ?? 0) >= 0;
   const careersLabel = isEn
     ? hCfg.navCareersLabelEn || liveConfig?.careers?.navLabelEn || hCfg.navCareersLabelAr || liveConfig?.careers?.navLabelAr || t('nav.careers')
@@ -204,6 +266,75 @@ export function HomepageShell({
   const whatsappRaw = liveConfig?.contact?.whatsapp || '';
   const whatsappClean = whatsappRaw.replace(/[^0-9]/g, '');
   const supportEmail = (liveConfig?.contact?.email || '').trim();
+  const footerWhatsappHref = resolveEditorialHref(
+    liveConfig,
+    'footer.whatsapp',
+    activeLocale,
+    whatsappClean ? `https://wa.me/${whatsappClean}` : '',
+  );
+  const footerEmailHref = resolveEditorialHref(
+    liveConfig,
+    'footer.email',
+    activeLocale,
+    supportEmail ? `mailto:${supportEmail}` : '',
+  );
+  const configuredSocials = [
+    {
+      key: 'facebook',
+      linkId: 'social.facebook',
+      label: isEn ? 'Facebook' : 'فيسبوك',
+      href: resolveEditorialHref(
+        liveConfig,
+        'social.facebook',
+        activeLocale,
+        liveConfig?.social?.facebookUrl || '',
+      ),
+    },
+    {
+      key: 'youtube',
+      linkId: 'social.youtube',
+      label: isEn ? 'YouTube' : 'يوتيوب',
+      href: resolveEditorialHref(
+        liveConfig,
+        'social.youtube',
+        activeLocale,
+        liveConfig?.social?.youtubeUrl || '',
+      ),
+    },
+    {
+      key: 'linkedin',
+      linkId: 'social.linkedin',
+      label: isEn ? 'LinkedIn' : 'لينكدإن',
+      href: resolveEditorialHref(
+        liveConfig,
+        'social.linkedin',
+        activeLocale,
+        liveConfig?.social?.linkedinUrl || '',
+      ),
+    },
+    {
+      key: 'instagram',
+      linkId: 'social.instagram',
+      label: isEn ? 'Instagram' : 'إنستجرام',
+      href: resolveEditorialHref(
+        liveConfig,
+        'social.instagram',
+        activeLocale,
+        liveConfig?.social?.instagramUrl || '',
+      ),
+    },
+    {
+      key: 'x',
+      linkId: 'social.x',
+      label: 'X',
+      href: resolveEditorialHref(
+        liveConfig,
+        'social.x',
+        activeLocale,
+        liveConfig?.social?.xUrl || '',
+      ),
+    },
+  ].filter((item) => Boolean(item.href && /^https?:\/\//i.test(item.href)));
 
   return (
     <div
@@ -238,7 +369,11 @@ export function HomepageShell({
         )}
 
         <div className="mx-auto flex h-[68px] w-full max-w-[1360px] items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 lg:px-8">
-          <Link href="/" className="group inline-flex min-w-0 items-center gap-2 sm:gap-2.5 shrink">
+          <BoslaEditorialLink
+            href={brandLogoHref}
+            linkId="header.brandLogo"
+            className="group inline-flex min-w-0 items-center gap-2 sm:gap-2.5 shrink"
+          >
             <span className="inline-flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-1.5 shadow-sm transition-transform group-hover:scale-[1.03]">
               <img
                 src="/images/brand/bosla-logo.webp"
@@ -262,7 +397,7 @@ export function HomepageShell({
                 {t('home.brand.shortSub')}
               </small>
             </div>
-          </Link>
+          </BoslaEditorialLink>
 
           {/* Desktop Center Navigation Rail */}
           <nav
@@ -270,24 +405,26 @@ export function HomepageShell({
             className="hidden lg:flex items-center gap-0.5 rounded-full border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)]/92 px-1.5 py-1 min-w-0 shadow-sm"
           >
             {HOME_ANCHORS.map((item) => (
-              <a
-                key={item.href}
+              <BoslaEditorialLink
+                key={item.linkId}
                 href={item.href}
-                data-bosla-live-field={item.field}
-                onClick={(e) => handleAnchorNav(e, item.href)}
+                liveField={item.field}
+                linkId={item.linkId}
+                onAnchorClick={(e, h) => handleAnchorNav(e, h)}
                 className="rounded-full px-2 xl:px-3 py-1.5 text-[0.76rem] xl:text-[0.84rem] font-bold text-[var(--bosla-color-ink)] transition-colors hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white whitespace-nowrap"
               >
                 {item.label}
-              </a>
+              </BoslaEditorialLink>
             ))}
             <span className="mx-0.5 h-4 w-px bg-[var(--bosla-home-border)] shrink-0" aria-hidden="true" />
-            <Link
-              href="/courses"
-              data-bosla-i18n-key="home.nav.allCourses"
+            <BoslaEditorialLink
+              href={headerAllCoursesHref}
+              i18nKey="home.nav.allCourses"
+              linkId="header.navAllCourses"
               className="rounded-full px-2 xl:px-3 py-1.5 text-[0.76rem] xl:text-[0.84rem] font-extrabold text-[var(--bosla-color-purple-ink)] transition-colors hover:bg-[var(--bosla-color-purple-soft)] whitespace-nowrap"
             >
               {t('home.nav.allCourses')}
-            </Link>
+            </BoslaEditorialLink>
             {assistant.enabled &&
               (assistant.displayMode === 'EMBED' ? (
                 <Link
@@ -314,13 +451,14 @@ export function HomepageShell({
                 </a>
               ))}
             {careersVisible && (
-              <Link
-                href="/careers"
-                data-bosla-live-field="header.navCareersLabel"
+              <BoslaEditorialLink
+                href={headerCareersHref}
+                liveField="header.navCareersLabel"
+                linkId="header.navCareers"
                 className="hidden xl:inline-block rounded-full px-2.5 py-1.5 text-[0.8rem] font-bold text-[var(--bosla-color-ink-muted)] transition-colors hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white whitespace-nowrap"
               >
                 {careersLabel}
-              </Link>
+              </BoslaEditorialLink>
             )}
           </nav>
 
@@ -360,20 +498,22 @@ export function HomepageShell({
 
             {!user && (
               <>
-                <Link
-                  href="/login"
-                  data-bosla-live-field="header.loginLabel"
+                <BoslaEditorialLink
+                  href={headerLoginHref}
+                  liveField="header.loginLabel"
+                  linkId="header.login"
                   className="hidden sm:inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-surface)] px-3.5 md:px-4 text-xs md:text-[0.875rem] font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-color-purple-ink)] hover:bg-[var(--bosla-color-surface-elevated)] whitespace-nowrap"
                 >
                   {headerLoginLabel}
-                </Link>
-                <Link
+                </BoslaEditorialLink>
+                <BoslaEditorialLink
                   href={headerCtaHref}
-                  data-bosla-live-field="header.primaryCtaLabel"
+                  liveField="header.primaryCtaLabel"
+                  linkId="header.primaryCta"
                   className="inline-flex min-h-[42px] sm:min-h-[44px] items-center justify-center rounded-xl bg-[var(--bosla-color-purple-royal)] px-3 sm:px-3.5 md:px-4 text-xs md:text-[0.875rem] font-extrabold text-[var(--bosla-color-white)] transition-colors hover:bg-[var(--bosla-color-purple-support)] shadow-sm whitespace-nowrap"
                 >
                   {headerCtaLabel}
-                </Link>
+                </BoslaEditorialLink>
               </>
             )}
 
@@ -477,24 +617,30 @@ export function HomepageShell({
                 className="flex flex-col divide-y divide-[var(--bosla-home-divider)] border-y border-[var(--bosla-home-divider)]"
               >
                 {DRAWER_ANCHORS.map((item) => (
-                  <a
-                    key={item.href}
+                  <BoslaEditorialLink
+                    key={`mob:${item.linkId}`}
                     href={item.href}
-                    onClick={(e) => handleAnchorNav(e, item.href, true)}
+                    liveField={item.field}
+                    linkId={item.linkId}
+                    onAnchorClick={(e, h) => handleAnchorNav(e, h, true)}
+                    onClick={() => {
+                      if (!item.href.startsWith('#')) setMobileOpen(false);
+                    }}
                     className="flex min-h-[48px] items-center justify-between px-2 text-sm font-bold text-[var(--bosla-color-ink)] hover:bg-[var(--bosla-color-surface)] hover:text-white"
                   >
                     <span>{item.label}</span>
                     <ArrowIcon className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" strokeWidth={1.8} aria-hidden="true" />
-                  </a>
+                  </BoslaEditorialLink>
                 ))}
-                <Link
-                  href="/courses"
+                <BoslaEditorialLink
+                  href={headerAllCoursesHref}
+                  linkId="header.navAllCourses"
                   onClick={() => setMobileOpen(false)}
                   className="flex min-h-[48px] items-center justify-between px-2 text-sm font-extrabold text-[var(--bosla-color-purple-ink)] hover:bg-[var(--bosla-color-surface)]"
                 >
                   <span>{t('home.nav.fullCatalog')}</span>
                   <ArrowIcon className="h-4 w-4" aria-hidden="true" />
-                </Link>
+                </BoslaEditorialLink>
                 {assistant.enabled &&
                   (assistant.displayMode === 'EMBED' ? (
                     <Link
@@ -528,22 +674,24 @@ export function HomepageShell({
                       <ExternalLink className="h-4 w-4 text-[#C084FC]" aria-hidden="true" />
                     </a>
                   ))}
-                <Link
-                  href="/partner-apply"
+                <BoslaEditorialLink
+                  href={resolveEditorialHref(liveConfig, 'footer.partnerApply', activeLocale, '/partner-apply')}
+                  linkId="footer.partnerApply"
                   onClick={() => setMobileOpen(false)}
                   className="flex min-h-[48px] items-center justify-between px-2 text-sm font-bold text-[var(--bosla-color-ink)] hover:bg-[var(--bosla-color-surface)] hover:text-white"
                 >
                   <span>{t('nav.partnerApply')}</span>
                   <ArrowIcon className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
-                </Link>
-                <Link
-                  href="/careers"
+                </BoslaEditorialLink>
+                <BoslaEditorialLink
+                  href={headerCareersHref}
+                  linkId="header.navCareers"
                   onClick={() => setMobileOpen(false)}
                   className="flex min-h-[48px] items-center justify-between px-2 text-sm font-bold text-[var(--bosla-color-ink-muted)] hover:bg-[var(--bosla-color-surface)] hover:text-white"
                 >
                   <span>{careersLabel}</span>
                   <ArrowIcon className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
-                </Link>
+                </BoslaEditorialLink>
               </nav>
 
               <button
@@ -574,20 +722,22 @@ export function HomepageShell({
             <div className="space-y-2.5 border-t border-[var(--bosla-home-divider)] pt-4">
               {!user ? (
                 <>
-                  <Link
+                  <BoslaEditorialLink
                     href={headerCtaHref}
+                    linkId="header.primaryCta"
                     onClick={() => setMobileOpen(false)}
                     className="flex min-h-[46px] w-full items-center justify-center rounded-xl bg-[var(--bosla-color-purple-royal)] px-4 text-sm font-extrabold text-[var(--bosla-color-white)]"
                   >
                     {headerCtaLabel}
-                  </Link>
-                  <Link
-                    href="/login"
+                  </BoslaEditorialLink>
+                  <BoslaEditorialLink
+                    href={headerLoginHref}
+                    linkId="header.login"
                     onClick={() => setMobileOpen(false)}
                     className="flex min-h-[46px] w-full items-center justify-center rounded-xl border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-surface)] px-4 text-sm font-bold text-[var(--bosla-color-ink)]"
                   >
                     {headerLoginLabel}
-                  </Link>
+                  </BoslaEditorialLink>
                 </>
               ) : requiresPasskeyEnrollment ? (
                 <Link
@@ -664,6 +814,21 @@ export function HomepageShell({
                   ? fCfg.taglineEn || fCfg.taglineAr
                   : fCfg.taglineAr) || t('footer.intro')}
               </p>
+              {configuredSocials.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-extrabold">
+                  {configuredSocials.map((s) => (
+                    <BoslaEditorialLink
+                      key={s.linkId}
+                      href={s.href}
+                      linkId={s.linkId}
+                      data-testid={`footer-social-${s.key}`}
+                      className="inline-flex min-h-[36px] items-center rounded-lg border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-3.5 text-[var(--bosla-color-ink)] hover:border-[var(--bosla-home-border-strong)] hover:text-white transition-colors"
+                    >
+                      {s.label}
+                    </BoslaEditorialLink>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="md:col-span-3 space-y-3">
@@ -675,46 +840,62 @@ export function HomepageShell({
                   t('footer.programsHeading')}
               </p>
               <ul className="space-y-1.5 text-sm">
-                {DRAWER_ANCHORS.map((item) => (
-                  <li key={item.href}>
-                    <a
+                {FOOTER_ANCHORS.map((item) => (
+                  <li key={item.linkId}>
+                    <BoslaEditorialLink
                       href={item.href}
-                      onClick={(e) => handleAnchorNav(e, item.href)}
+                      linkId={item.linkId}
+                      onAnchorClick={(e, h) => handleAnchorNav(e, h)}
                       className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] transition-colors hover:text-[var(--bosla-color-purple-ink)]"
                     >
                       {item.label}
-                    </a>
+                    </BoslaEditorialLink>
                   </li>
                 ))}
                 <li>
-                  <Link
-                    href="/partner-apply"
+                  <BoslaEditorialLink
+                    href={resolveEditorialHref(
+                      liveConfig,
+                      'footer.partnerApply',
+                      activeLocale,
+                      '/partner-apply',
+                    )}
+                    linkId="footer.partnerApply"
+                    data-testid="footer-partner-apply-link"
                     className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-ink)]"
                   >
                     {(isEn
                       ? liveConfig?.partners?.ctaLabelEn || liveConfig?.partners?.ctaLabelAr
                       : liveConfig?.partners?.ctaLabelAr) || t('nav.partnerApply')}
-                  </Link>
+                  </BoslaEditorialLink>
                 </li>
                 <li>
-                  <Link
-                    href="/courses"
-                    data-bosla-i18n-key="home.footer.allAccredited"
+                  <BoslaEditorialLink
+                    href={resolveEditorialHref(liveConfig, 'footer.allCourses', activeLocale, '/courses')}
+                    i18nKey="home.footer.allAccredited"
+                    linkId="footer.allCourses"
                     className="inline-block py-1 font-extrabold text-[var(--bosla-color-purple-ink)] hover:underline"
                   >
                     {t('home.footer.allAccredited')}
-                  </Link>
+                  </BoslaEditorialLink>
                 </li>
                 <li>
-                  <Link
-                    href={fCfg.careersHref || '/careers'}
-                    data-bosla-live-field="footer.careersLabel"
+                  <BoslaEditorialLink
+                    href={resolveEditorialHref(
+                      liveConfig,
+                      'footer.careers',
+                      activeLocale,
+                      fCfg.careersHref || '/careers',
+                    )}
+                    liveField="footer.careersLabel"
+                    linkId="footer.careers"
+                    data-testid="footer-careers-link"
                     className="inline-block py-1 font-bold text-[var(--bosla-color-ink-muted)] hover:text-white"
                   >
                     {(isEn
                       ? fCfg.careersLabelEn || fCfg.careersLabelAr
                       : fCfg.careersLabelAr) || t('nav.careers')}
-                  </Link>
+                  </BoslaEditorialLink>
                 </li>
               </ul>
             </div>
@@ -731,20 +912,22 @@ export function HomepageShell({
                 {!user ? (
                   <>
                     <li>
-                      <Link
-                        href="/login"
+                      <BoslaEditorialLink
+                        href={resolveEditorialHref(liveConfig, 'footer.login', activeLocale, '/login')}
+                        linkId="footer.login"
                         className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-ink)]"
                       >
                         {headerLoginLabel}
-                      </Link>
+                      </BoslaEditorialLink>
                     </li>
                     <li>
-                      <Link
-                        href="/register"
+                      <BoslaEditorialLink
+                        href={resolveEditorialHref(liveConfig, 'footer.register', activeLocale, '/register')}
+                        linkId="footer.register"
                         className="inline-block py-1 font-extrabold text-[var(--bosla-color-purple-ink)] hover:underline"
                       >
                         {t('nav.register')}
-                      </Link>
+                      </BoslaEditorialLink>
                     </li>
                   </>
                 ) : (
@@ -758,59 +941,72 @@ export function HomepageShell({
                   </li>
                 )}
                 <li>
-                  <Link
-                    href={fCfg.verifyHref || '/certificates/verify'}
-                    data-bosla-live-field="footer.verifyLabel"
+                  <BoslaEditorialLink
+                    href={resolveEditorialHref(
+                      liveConfig,
+                      'footer.verify',
+                      activeLocale,
+                      fCfg.verifyHref || '/certificates/verify',
+                    )}
+                    liveField="footer.verifyLabel"
+                    linkId="footer.verify"
+                    data-testid="footer-verify-link"
                     className="inline-block py-1 font-bold text-[var(--bosla-color-ink-muted)] hover:text-white"
                   >
                     {(isEn
                       ? fCfg.verifyLabelEn || fCfg.verifyLabelAr
                       : fCfg.verifyLabelAr) || t('nav.verifyCert')}
-                  </Link>
+                  </BoslaEditorialLink>
                 </li>
-                {whatsappClean && (
+                {(whatsappClean || footerWhatsappHref) && footerWhatsappHref && (
                   <li>
-                    <a
-                      href={`https://wa.me/${whatsappClean}`}
-                      target="_blank"
-                      rel="noreferrer"
+                    <BoslaEditorialLink
+                      href={footerWhatsappHref}
+                      linkId="footer.whatsapp"
                       className="inline-flex items-center gap-1.5 py-1 font-extrabold text-[var(--bosla-color-success-bg)] hover:underline"
                     >
                       <span data-bosla-i18n-key="home.footer.whatsappLabel">{t('home.footer.whatsappLabel')}</span>
-                      <span dir="ltr" className="tabular-nums">
-                        +{whatsappClean}
-                      </span>
-                    </a>
+                      {whatsappClean && (
+                        <span dir="ltr" className="tabular-nums">
+                          +{whatsappClean}
+                        </span>
+                      )}
+                    </BoslaEditorialLink>
                   </li>
                 )}
-                {supportEmail && (
+                {(supportEmail || footerEmailHref) && footerEmailHref && (
                   <li>
-                    <a
-                      href={`mailto:${supportEmail}`}
+                    <BoslaEditorialLink
+                      href={footerEmailHref}
+                      linkId="footer.email"
                       className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-ink)]"
                       dir="ltr"
                     >
-                      {supportEmail}
-                    </a>
+                      {supportEmail || footerEmailHref.replace(/^mailto:/i, '')}
+                    </BoslaEditorialLink>
                   </li>
                 )}
                 <li className="flex flex-wrap items-center gap-4 pt-2 text-xs font-bold text-[var(--bosla-color-ink-muted)]">
-                  <Link
-                    href="/terms"
-                    data-bosla-live-field="footer.termsLabel"
+                  <BoslaEditorialLink
+                    href={resolveEditorialHref(liveConfig, 'footer.terms', activeLocale, '/terms')}
+                    liveField="footer.termsLabel"
+                    linkId="footer.terms"
+                    data-testid="footer-terms-link"
                     className="hover:text-white underline-offset-4 hover:underline"
                   >
                     {(isEn ? fCfg.termsLabelEn || fCfg.termsLabelAr : fCfg.termsLabelAr) ||
                       t('nav.terms')}
-                  </Link>
-                  <Link
-                    href="/privacy"
-                    data-bosla-live-field="footer.privacyLabel"
+                  </BoslaEditorialLink>
+                  <BoslaEditorialLink
+                    href={resolveEditorialHref(liveConfig, 'footer.privacy', activeLocale, '/privacy')}
+                    liveField="footer.privacyLabel"
+                    linkId="footer.privacy"
+                    data-testid="footer-privacy-link"
                     className="hover:text-white underline-offset-4 hover:underline"
                   >
                     {(isEn ? fCfg.privacyLabelEn || fCfg.privacyLabelAr : fCfg.privacyLabelAr) ||
                       t('nav.privacy')}
-                  </Link>
+                  </BoslaEditorialLink>
                 </li>
               </ul>
             </div>

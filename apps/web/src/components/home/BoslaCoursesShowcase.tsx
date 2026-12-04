@@ -18,6 +18,7 @@ import {
 import { apiFetch, difficultyLabelAr } from '@/lib/api';
 import { useI18n } from '@/i18n/I18nProvider';
 import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
+import { BoslaEditorialLink, resolveEditorialHref } from '@/components/live-editor/BoslaEditorialLink';
 import type { LearningPathCardData } from '@/components/catalog/LearningPathCard';
 import type { HomepagePartner } from './BoslaPartnersSection';
 import type { HeroCollectionTarget } from './BoslaHeroEditorial';
@@ -177,7 +178,7 @@ export function BoslaCoursesShowcase({
   onCollectionTabChange?: (tab: HeroCollectionTarget) => void;
 }) {
   const { locale: uiLocale, formatEgp, formatNumber, formatDuration, t } = useI18n();
-  const { editorContentLocale } = useBoslaLiveTheme();
+  const { liveConfig, editorContentLocale } = useBoslaLiveTheme();
   const activeLocale = editorContentLocale ?? uiLocale;
   const isEn = activeLocale === 'en';
   const ArrowIcon = isEn ? ArrowRight : ArrowLeft;
@@ -521,9 +522,10 @@ export function BoslaCoursesShowcase({
                 </span>
               </button>
             )}
-            <Link
-              href="/courses"
-              data-bosla-live-field="courses.ctaLabel"
+            <BoslaEditorialLink
+              href={resolveEditorialHref(liveConfig, 'courses.cta', activeLocale, '/courses')}
+              liveField="courses.ctaLabel"
+              linkId="courses.cta"
               onClick={(e) => e.stopPropagation()}
               className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--bosla-color-purple-royal)] px-5 text-sm font-extrabold text-[var(--bosla-color-white)] transition-colors hover:bg-[var(--bosla-color-purple-support)] shadow-sm"
             >
@@ -534,26 +536,33 @@ export function BoslaCoursesShowcase({
                 </span>
               )}
               <ArrowIcon className="h-4 w-4" aria-hidden="true" />
-            </Link>
+            </BoslaEditorialLink>
             {learningPaths.length > 0 && (
-              <Link
-                href="/learning-paths"
-                data-bosla-live-field="courses.pathsTab"
+              <BoslaEditorialLink
+                href={resolveEditorialHref(
+                  liveConfig,
+                  'courses.pathsTab',
+                  activeLocale,
+                  '/learning-paths',
+                )}
+                liveField="courses.pathsTab"
+                linkId="courses.pathsTab"
                 onClick={(e) => e.stopPropagation()}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-4 text-xs sm:text-sm font-bold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)]"
               >
                 {pathsTabAr?.trim() || t('nav.learningPaths')} ({formatNumber(learningPaths.length)})
-              </Link>
+              </BoslaEditorialLink>
             )}
             {diplomas.length > 0 && (
-              <Link
-                href="/diplomas"
-                data-bosla-live-field="courses.diplomasTab"
+              <BoslaEditorialLink
+                href={resolveEditorialHref(liveConfig, 'courses.diplomasTab', activeLocale, '/diplomas')}
+                liveField="courses.diplomasTab"
+                linkId="courses.diplomasTab"
                 onClick={(e) => e.stopPropagation()}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-4 text-xs sm:text-sm font-bold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)]"
               >
                 {diplomasTabAr?.trim() || t('nav.diplomas')} ({formatNumber(diplomas.length)})
-              </Link>
+              </BoslaEditorialLink>
             )}
           </div>
         </div>

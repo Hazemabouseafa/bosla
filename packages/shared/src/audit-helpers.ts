@@ -527,26 +527,32 @@ export function sanitizeLiveEditorHref(href: string): string {
   return `/${sanitizeLiveEditorString(trimmed).replace(/^\/+/, '')}`;
 }
 
-export function sanitizeLiveEditorConfig<T>(input: T): T {
+export function sanitizeLiveEditorConfig<T>(input: T, parentKey = ''): T {
   if (input === null || input === undefined) return input;
   if (typeof input === 'string') {
     return sanitizeLiveEditorString(input) as unknown as T;
   }
   if (Array.isArray(input)) {
-    return input.map((item) => sanitizeLiveEditorConfig(item)) as unknown as T;
+    return input.map((item) => sanitizeLiveEditorConfig(item, parentKey)) as unknown as T;
   }
   if (typeof input === 'object') {
     const out: Record<string, unknown> = {};
+    const isLinkMapParent = parentKey === 'links' || parentKey === 'linkOrigins';
     for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
       if (typeof v === 'string') {
         const lowerKey = k.toLowerCase();
-        if (lowerKey.endsWith('href') || lowerKey.endsWith('url') || lowerKey === 'link') {
+        if (
+          isLinkMapParent ||
+          lowerKey.endsWith('href') ||
+          lowerKey.endsWith('url') ||
+          lowerKey === 'link'
+        ) {
           out[k] = v.trim() ? sanitizeLiveEditorHref(v) : '';
         } else {
           out[k] = sanitizeLiveEditorString(v);
         }
       } else {
-        out[k] = sanitizeLiveEditorConfig(v);
+        out[k] = sanitizeLiveEditorConfig(v, k);
       }
     }
     return out as T;

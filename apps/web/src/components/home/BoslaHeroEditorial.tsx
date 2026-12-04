@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useI18n } from '@/i18n/I18nProvider';
 import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
+import { BoslaEditorialLink } from '@/components/live-editor/BoslaEditorialLink';
 
 export type HeroCollectionTarget = 'ALL' | 'COURSES' | 'PATHS' | 'DIPLOMAS';
 
@@ -32,6 +32,7 @@ export interface BoslaHeroEditorialProps {
   primaryCtaHref: string;
   secondaryCtaLabelAr: string;
   secondaryCtaHref: string;
+  isSecondaryOperational?: boolean;
   scrollHintAr?: string | null;
   motionPaused: boolean;
   storyItems?: HomeStoryCardItem[];
@@ -123,6 +124,7 @@ export function BoslaHeroEditorial({
   primaryCtaHref,
   secondaryCtaLabelAr,
   secondaryCtaHref,
+  isSecondaryOperational = false,
   scrollHintAr,
   motionPaused,
   heroVideoDesktopUrl,
@@ -163,7 +165,6 @@ export function BoslaHeroEditorial({
   const activeVideoSrc = isMobileViewport ? resolvedVideoMobile : resolvedVideoDesktop;
   const shouldReduceMotion = motionPaused || osReducedMotion;
 
-  const isSecondaryAnchor = secondaryCtaHref.startsWith('#');
   const resolvedPrimaryLabel =
     primaryCtaLabelAr?.trim() || (isEn ? 'Explore Courses' : 'استكشف الكورسات');
   const primaryHrefTrimmed = (primaryCtaHref || '#courses-showcase').trim();
@@ -209,6 +210,7 @@ export function BoslaHeroEditorial({
           id="hero-primary-cta"
           type="button"
           data-bosla-live-field="hero.primaryCtaLabel"
+          data-bosla-link-id="hero.primaryCta"
           tabIndex={inactive ? -1 : undefined}
           onClick={(e) => {
             e.stopPropagation();
@@ -221,33 +223,19 @@ export function BoslaHeroEditorial({
         </button>
       );
     }
-    if (primaryHrefTrimmed.startsWith('#')) {
-      return (
-        <a
-          id="hero-primary-cta"
-          href={primaryHrefTrimmed}
-          data-bosla-live-field="hero.primaryCtaLabel"
-          tabIndex={inactive ? -1 : undefined}
-          onClick={(e) => e.stopPropagation()}
-          className={cls}
-        >
-          <span>{resolvedPrimaryLabel}</span>
-          <IconComp className="h-4 w-4" aria-hidden="true" />
-        </a>
-      );
-    }
     return (
-      <Link
+      <BoslaEditorialLink
         id="hero-primary-cta"
         href={primaryHrefTrimmed}
-        data-bosla-live-field="hero.primaryCtaLabel"
+        liveField="hero.primaryCtaLabel"
+        linkId="hero.primaryCta"
         tabIndex={inactive ? -1 : undefined}
         onClick={(e) => e.stopPropagation()}
         className={cls}
       >
         <span>{resolvedPrimaryLabel}</span>
         <IconComp className="h-4 w-4" aria-hidden="true" />
-      </Link>
+      </BoslaEditorialLink>
     );
   };
 
@@ -255,29 +243,17 @@ export function BoslaHeroEditorial({
     const cls = `inline-flex ${
       compact ? 'min-h-[44px] sm:min-h-[46px] px-4 sm:px-5 text-xs sm:text-sm' : 'min-h-[46px] px-5 text-sm'
     } items-center justify-center rounded-xl border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-surface)] font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-color-purple-ink)] hover:bg-[var(--bosla-color-surface-elevated)] shadow-sm`;
-    if (isSecondaryAnchor) {
-      return (
-        <a
-          href={secondaryCtaHref}
-          data-bosla-live-field="hero.secondaryCtaLabel"
-          tabIndex={inactive ? -1 : undefined}
-          onClick={(e) => e.stopPropagation()}
-          className={cls}
-        >
-          {secondaryCtaLabelAr}
-        </a>
-      );
-    }
     return (
-      <Link
+      <BoslaEditorialLink
         href={secondaryCtaHref}
-        data-bosla-live-field="hero.secondaryCtaLabel"
+        liveField="hero.secondaryCtaLabel"
+        linkId={isSecondaryOperational ? undefined : 'hero.secondaryCta'}
         tabIndex={inactive ? -1 : undefined}
         onClick={(e) => e.stopPropagation()}
         className={cls}
       >
         {secondaryCtaLabelAr}
-      </Link>
+      </BoslaEditorialLink>
     );
   };
 

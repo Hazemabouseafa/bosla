@@ -16,6 +16,7 @@ import {
   type LiveSiteAssistantConfig,
   type LiveSiteLayoutConfig,
   REMOVED_LEGACY_SECTION_IDS,
+  SHARED_EDITORIAL_LINK_IDS,
   applyTextLimitsToLayout,
   buildCanonicalSectionsFromLayout,
   buildLayoutAssistantFromSettings,
@@ -30,7 +31,9 @@ import {
   resolveBoslaThemeConfig,
   resolveBoslaTypographyConfig,
   sanitizeLiveEditorConfig,
+  seedCustomSectionLinkOrigins,
   validateI18nOverrideMap,
+  validateLayoutEditorialLinks,
   validateMuseAssistantUrl,
 } from '@bosla/shared';
 import { AuditService } from '../../core/audit.service';
@@ -310,6 +313,33 @@ export class LiveEditorAndPaymobService {
       },
       typography: resolveBoslaTypographyConfig(undefined),
       theme: resolveBoslaThemeConfig(undefined),
+      links: {},
+      linkOrigins: (() => {
+        const origins: Record<string, string> = {};
+        const addIfPresent = (id: string, val: unknown) => {
+          const s = typeof val === 'string' ? val.trim() : '';
+          if (s) origins[id] = s;
+        };
+        addIfPresent('social.facebook', socialVal.facebook);
+        addIfPresent('social.youtube', socialVal.youtube);
+        addIfPresent('social.linkedin', socialVal.linkedin);
+        addIfPresent('social.instagram', socialVal.instagram);
+        addIfPresent('social.x', socialVal.x);
+        const waDigits = String(platformVal.whatsappNumber || contactSec?.whatsapp || '').replace(
+          /[^0-9]/g,
+          '',
+        );
+        if (waDigits) {
+          origins['contact.whatsapp'] = `https://wa.me/${waDigits}`;
+          origins['footer.whatsapp'] = `https://wa.me/${waDigits}`;
+        }
+        const emailStr = String(platformVal.supportEmail || contactSec?.email || '').trim();
+        if (emailStr) {
+          origins['contact.email'] = `mailto:${emailStr}`;
+          origins['footer.email'] = `mailto:${emailStr}`;
+        }
+        return origins;
+      })(),
       pageOverrides: {},
     };
 
@@ -487,6 +517,21 @@ export class LiveEditorAndPaymobService {
         !Array.isArray(cleaned.sharedTextOverrides)
           ? (cleaned.sharedTextOverrides as Record<string, string>)
           : base.sharedTextOverrides || {},
+      links:
+        cleaned.links && typeof cleaned.links === 'object' && !Array.isArray(cleaned.links)
+          ? (cleaned.links as Record<string, string>)
+          : base.links || {},
+      linkOrigins: {
+        ...(base.linkOrigins || {}),
+        ...(cleaned.linkOrigins &&
+        typeof cleaned.linkOrigins === 'object' &&
+        !Array.isArray(cleaned.linkOrigins)
+          ? (cleaned.linkOrigins as Record<string, string>)
+          : {}),
+      },
+      legacyMissingOriginIds: Array.isArray(cleaned.legacyMissingOriginIds)
+        ? cleaned.legacyMissingOriginIds
+        : base.legacyMissingOriginIds,
       pageOverrides:
         cleaned.pageOverrides &&
         typeof cleaned.pageOverrides === 'object' &&
@@ -769,14 +814,52 @@ export class LiveEditorAndPaymobService {
       const def = await this.buildDefaultLayoutFromCurrentCms('en');
       if (arBaseline?.config && typeof arBaseline.config === 'object') {
         const cloned = structuredClone(arBaseline.config) as Record<string, any>;
-        // Never leak Arabic inline text overrides, shared text overrides, or assistant locale settings into English
+        // Never leak Arabic inline text overrides, shared text overrides, assistant settings, or link customizations into English
         delete cloned.textOverrides;
         delete cloned.sharedTextOverrides;
         delete cloned.pageOverrides;
         delete cloned.assistant;
+        delete cloned.links;
+        delete cloned.linkOrigins;
+        delete cloned.legacyMissingOriginIds;
+        if (cloned.header && typeof cloned.header === 'object') {
+          cloned.header = {
+            ...cloned.header,
+            primaryCtaHref: def.header.primaryCtaHref,
+          };
+          delete cloned.header.loginHref;
+          delete cloned.header.navCoursesHref;
+          delete cloned.header.navPricingHref;
+          delete cloned.header.navTrainersHref;
+          delete cloned.header.navPartnersHref;
+          delete cloned.header.navContactHref;
+          delete cloned.header.navCareersHref;
+        }
+        if (cloned.hero && typeof cloned.hero === 'object') {
+          cloned.hero = {
+            ...cloned.hero,
+            primaryCtaHref: def.hero.primaryCtaHref,
+            secondaryCtaHref: def.hero.secondaryCtaHref,
+          };
+        }
+        if (cloned.partners && typeof cloned.partners === 'object' && !Array.isArray(cloned.partners)) {
+          cloned.partners = {
+            ...cloned.partners,
+            ctaHref: def.partners.ctaHref,
+          };
+        }
+        if (cloned.footer && typeof cloned.footer === 'object') {
+          cloned.footer = {
+            ...cloned.footer,
+            verifyHref: def.footer.verifyHref,
+            careersHref: def.footer.careersHref,
+          };
+        }
+        cloned.social = { ...def.social };
         seedConfig = this.mergeWithDefaultLayout(def, cloned);
         seedConfig.textOverrides = {};
         seedConfig.sharedTextOverrides = {};
+        seedConfig.links = {};
       } else {
         seedConfig = def;
       }
@@ -814,6 +897,65 @@ export class LiveEditorAndPaymobService {
       });
       if (retry) return retry;
       throw new NotFoundException('تعذر تهيئة إصدار الصفحة الافتراضي');
+    }
+  }
+
+  private readonly sharedLinkIdSet = new Set<string>(SHARED_EDITORIAL_LINK_IDS);
+
+  private pickSharedLinksMap(links?: Record<string, unknown>): Record<string, string> {
+    const out: Record<string, string> = {};
+    if (!links || typeof links !== 'object') return out;
+    for (const [k, v] of Object.entries(links)) {
+      if (this.sharedLinkIdSet.has(k) && typeof v === 'string') {
+        out[k] = v;
+      }
+    }
+    return out;
+  }
+
+  private mergeSharedChromeIntoConfig(
+    target: LiveSiteLayoutConfig,
+    sharedCfg: Record<string, any> | undefined,
+  ): void {
+    if (!sharedCfg) return;
+    if (sharedCfg.sharedTextOverrides && typeof sharedCfg.sharedTextOverrides === 'object') {
+      target.sharedTextOverrides = sharedCfg.sharedTextOverrides;
+    }
+    if (sharedCfg.header && typeof sharedCfg.header === 'object') {
+      target.header = { ...target.header, ...sharedCfg.header };
+    }
+    if (sharedCfg.footer && typeof sharedCfg.footer === 'object') {
+      target.footer = { ...target.footer, ...sharedCfg.footer };
+    }
+    if (sharedCfg.social && typeof sharedCfg.social === 'object') {
+      target.social = { ...target.social, ...sharedCfg.social };
+    }
+    if (sharedCfg.typography) {
+      target.typography = resolveBoslaTypographyConfig(sharedCfg.typography);
+    }
+    if (sharedCfg.theme) {
+      target.theme = resolveBoslaThemeConfig(sharedCfg.theme);
+    }
+    const nextLinks: Record<string, string> = { ...(target.links || {}) };
+    for (const sid of SHARED_EDITORIAL_LINK_IDS) {
+      delete nextLinks[sid];
+    }
+    Object.assign(nextLinks, this.pickSharedLinksMap(sharedCfg.links));
+    target.links = nextLinks;
+
+    if (sharedCfg.linkOrigins && typeof sharedCfg.linkOrigins === 'object') {
+      const nextOrigins: Record<string, string> = { ...(target.linkOrigins || {}) };
+      Object.assign(nextOrigins, this.pickSharedLinksMap(sharedCfg.linkOrigins));
+      target.linkOrigins = nextOrigins;
+    }
+    if (Array.isArray(sharedCfg.legacyMissingOriginIds)) {
+      const mergedMissing = new Set<string>(target.legacyMissingOriginIds || []);
+      for (const id of sharedCfg.legacyMissingOriginIds) {
+        if (typeof id === 'string' && this.sharedLinkIdSet.has(id)) {
+          mergedMissing.add(id);
+        }
+      }
+      target.legacyMissingOriginIds = Array.from(mergedMissing);
     }
   }
 
@@ -855,6 +997,10 @@ export class LiveEditorAndPaymobService {
             social: rawShared.social || homeCfg.social,
             sharedTextOverrides:
               rawShared.sharedTextOverrides || homeCfg.sharedTextOverrides || {},
+            links: rawShared.links || this.pickSharedLinksMap(homeCfg.links),
+            linkOrigins: rawShared.linkOrigins || this.pickSharedLinksMap(homeCfg.linkOrigins),
+            legacyMissingOriginIds:
+              rawShared.legacyMissingOriginIds || homeCfg.legacyMissingOriginIds,
           },
           publishedRev,
           draftRev,
@@ -957,26 +1103,33 @@ export class LiveEditorAndPaymobService {
       publishedRev.config as any,
     );
     publishedConfigRaw.sharedTextOverrides = sharedPubOverrides;
-    if (pageKey !== 'home' && sharedState.publishedRev?.config) {
+    if (sharedState.publishedRev?.config) {
       const sc = sharedState.publishedRev.config as Record<string, any>;
-      if (sc.header) publishedConfigRaw.header = { ...publishedConfigRaw.header, ...sc.header };
       if (sc.assistant) publishedConfigRaw.assistant = { ...publishedConfigRaw.assistant, ...sc.assistant };
-      if (sc.footer) publishedConfigRaw.footer = { ...publishedConfigRaw.footer, ...sc.footer };
-      if (sc.typography) publishedConfigRaw.typography = resolveBoslaTypographyConfig(sc.typography);
-      if (sc.theme) publishedConfigRaw.theme = resolveBoslaThemeConfig(sc.theme);
+      if (pageKey !== 'home') {
+        this.mergeSharedChromeIntoConfig(publishedConfigRaw, sc);
+      }
     }
 
     const activeDraftConfigRaw = draftRev
       ? this.mergeWithDefaultLayout(defaultLayout, draftRev.config as any)
-      : { ...publishedConfigRaw };
+      : structuredClone(publishedConfigRaw);
     activeDraftConfigRaw.sharedTextOverrides = sharedDraftOverrides;
-    if (pageKey !== 'home' && sharedState.config) {
+    if (sharedState.config) {
       const sc = sharedState.config as Record<string, any>;
-      if (sc.header) activeDraftConfigRaw.header = { ...activeDraftConfigRaw.header, ...sc.header };
       if (sc.assistant) activeDraftConfigRaw.assistant = { ...activeDraftConfigRaw.assistant, ...sc.assistant };
-      if (sc.footer) activeDraftConfigRaw.footer = { ...activeDraftConfigRaw.footer, ...sc.footer };
-      if (sc.typography) activeDraftConfigRaw.typography = resolveBoslaTypographyConfig(sc.typography);
-      if (sc.theme) activeDraftConfigRaw.theme = resolveBoslaThemeConfig(sc.theme);
+      if (pageKey !== 'home' || sharedState.draftRev) {
+        this.mergeSharedChromeIntoConfig(activeDraftConfigRaw, sc);
+      }
+    }
+
+    const dynamicLinkDefaults: Record<string, string> = {
+      ...(defaultLayout.linkOrigins || {}),
+    };
+    for (const pt of partners) {
+      if (pt?.websiteUrl && String(pt.websiteUrl).trim()) {
+        dynamicLinkDefaults[`partners.item.${pt.id}.website`] = String(pt.websiteUrl).trim();
+      }
     }
 
     const pubVisPatch = this.mapLayoutVisibilityPatch(publishedConfigRaw);
@@ -1046,6 +1199,7 @@ export class LiveEditorAndPaymobService {
       })),
       partners,
       faqs,
+      dynamicLinkDefaults,
       translationReport: getLiveLayoutTranslationReport(activeDraftConfigRaw),
     };
   }
@@ -1123,19 +1277,82 @@ export class LiveEditorAndPaymobService {
       }
     }
 
-    const sanitizedConfig = this.mergeWithDefaultLayout(defaultLayout, {
+    const linkValidation = validateLayoutEditorialLinks(parsed.config, locale);
+    if (!linkValidation.valid) {
+      throw new BadRequestException({
+        code: 'INVALID_EDITORIAL_LINK',
+        message: linkValidation.errors[0]?.errorAr || 'رابط تحريري غير صالح',
+        errors: linkValidation.errors,
+      });
+    }
+
+    const prevKnownSections = new Set<string>();
+    for (const s of (publishedRev.config as any)?.sections || []) {
+      if (s?.id) prevKnownSections.add(String(s.id));
+    }
+    for (const s of (currentDraft?.config as any)?.sections || []) {
+      if (s?.id) prevKnownSections.add(String(s.id));
+    }
+
+    let sanitizedConfig = this.mergeWithDefaultLayout(defaultLayout, {
       ...parsed.config,
       textOverrides: validatedOverrides.textOverrides,
       sharedTextOverrides: validatedOverrides.sharedTextOverrides,
     });
+
+    // Record first saved origins ONLY for newly created custom sections/items
+    sanitizedConfig = seedCustomSectionLinkOrigins(sanitizedConfig, prevKnownSections);
+
+    // Protect existing recorded origins against overwriting across subsequent edits
+    const immutableOrigins: Record<string, string> = {
+      ...(defaultLayout.linkOrigins || {}),
+      ...(((publishedRev.config as any)?.linkOrigins as Record<string, string>) || {}),
+      ...(((currentDraft?.config as any)?.linkOrigins as Record<string, string>) || {}),
+    };
+    const missingOriginUnion = new Set<string>(
+      sanitizedConfig.legacyMissingOriginIds || [],
+    );
+    for (const id of ((publishedRev.config as any)?.legacyMissingOriginIds as string[]) || []) {
+      missingOriginUnion.add(id);
+    }
+    for (const id of ((currentDraft?.config as any)?.legacyMissingOriginIds as string[]) || []) {
+      missingOriginUnion.add(id);
+    }
+    sanitizedConfig.legacyMissingOriginIds = Array.from(missingOriginUnion);
+    sanitizedConfig.linkOrigins = {
+      ...(sanitizedConfig.linkOrigins || {}),
+      ...immutableOrigins,
+    };
+    for (const missingId of sanitizedConfig.legacyMissingOriginIds) {
+      delete sanitizedConfig.linkOrigins[missingId];
+    }
+
     const nextVersionNumber = (latestRev?.versionNumber ?? 1) + 1;
+
+    const sharedState = await this.getSharedConfigForLocale(locale, true);
+    const hasSharedLinksPayload =
+      Object.keys(this.pickSharedLinksMap(sanitizedConfig.links)).length > 0 ||
+      Boolean((parsed.config as any)?.header || (parsed.config as any)?.footer || (parsed.config as any)?.social);
 
     const shouldSyncShared =
       parsed.sharedTextOverrides !== undefined ||
       parsed.syncSharedChrome === true ||
       Boolean(rawIncomingAssistant) ||
+      hasSharedLinksPayload ||
       pageKey === 'home' ||
       pageKey === 'ask-sara';
+
+    // Also keep shared immutable origins from __shared__ protected
+    if (shouldSyncShared && sharedState.config?.linkOrigins) {
+      const sharedOrigins = this.pickSharedLinksMap(sharedState.config.linkOrigins);
+      sanitizedConfig.linkOrigins = {
+        ...sanitizedConfig.linkOrigins,
+        ...sharedOrigins,
+      };
+      for (const missingId of sanitizedConfig.legacyMissingOriginIds) {
+        delete sanitizedConfig.linkOrigins[missingId];
+      }
+    }
 
     const draft = await this.prisma.$transaction(async (tx) => {
       const txDraft = currentDraft
@@ -1219,6 +1436,14 @@ export class LiveEditorAndPaymobService {
           theme: sanitizedConfig.theme,
           social: sanitizedConfig.social,
           sharedTextOverrides: validatedOverrides.sharedTextOverrides,
+          links: this.pickSharedLinksMap(sanitizedConfig.links),
+          linkOrigins: {
+            ...(this.pickSharedLinksMap(sharedBaseCfg.linkOrigins) || {}),
+            ...this.pickSharedLinksMap(sanitizedConfig.linkOrigins),
+          },
+          legacyMissingOriginIds: (sanitizedConfig.legacyMissingOriginIds || []).filter((id) =>
+            this.sharedLinkIdSet.has(id),
+          ),
         };
         const nextSharedVer = (sharedLatest?.versionNumber ?? 1) + 1;
         let updatedShared = false;
@@ -1311,6 +1536,14 @@ export class LiveEditorAndPaymobService {
     const nextPubVersion = (latestRev?.versionNumber ?? 1) + 1;
     const rawCfg = (sourceRev.config as any) || {};
     this.validateAndSanitizeOverridesOrThrow(rawCfg.textOverrides, rawCfg.sharedTextOverrides);
+    const linkCheck = validateLayoutEditorialLinks(rawCfg, locale);
+    if (!linkCheck.valid) {
+      throw new BadRequestException({
+        code: 'INVALID_EDITORIAL_LINK',
+        message: linkCheck.errors[0]?.errorAr || 'رابط تحريري غير صالح للنشر',
+        errors: linkCheck.errors,
+      });
+    }
     const finalConfig = this.mergeWithDefaultLayout(defaultLayout, rawCfg);
 
     const published = await this.prisma.$transaction(async (tx) => {
@@ -1373,6 +1606,25 @@ export class LiveEditorAndPaymobService {
               publishedAt: new Date(),
             },
           });
+
+          // If published from a subpage, propagate shared chrome/links cleanly to published home revision
+          if (pageKey !== 'home') {
+            const homePub = await tx.siteLayoutRevision.findFirst({
+              where: { pageKey: 'home', locale, status: 'PUBLISHED' },
+              orderBy: { versionNumber: 'desc' },
+            });
+            if (homePub?.config && typeof homePub.config === 'object') {
+              const homeMerged = this.mergeWithDefaultLayout(
+                defaultLayout,
+                homePub.config as any,
+              );
+              this.mergeSharedChromeIntoConfig(homeMerged, sharedDraft.config as any);
+              await tx.siteLayoutRevision.update({
+                where: { id: homePub.id },
+                data: { config: homeMerged as any },
+              });
+            }
+          }
         }
       }
 
@@ -1618,11 +1870,13 @@ export class LiveEditorAndPaymobService {
         }).assistant;
       }
       if (pageKey !== 'home') {
-        if (sharedCfg.header) layout.header = { ...layout.header, ...sharedCfg.header };
-        if (sharedCfg.footer) layout.footer = { ...layout.footer, ...sharedCfg.footer };
-        if (sharedCfg.typography) layout.typography = resolveBoslaTypographyConfig(sharedCfg.typography);
-        if (sharedCfg.theme) layout.theme = resolveBoslaThemeConfig(sharedCfg.theme);
-        if (sharedCfg.social) layout.social = { ...layout.social, ...sharedCfg.social };
+        this.mergeSharedChromeIntoConfig(layout, sharedCfg);
+      } else if (
+        sharedPublished?.publishedAt &&
+        publishedRev?.publishedAt &&
+        sharedPublished.publishedAt > publishedRev.publishedAt
+      ) {
+        this.mergeSharedChromeIntoConfig(layout, sharedCfg);
       }
     } else if (pageKey !== 'home') {
       const homePub = await this.prisma.siteLayoutRevision
@@ -1633,17 +1887,12 @@ export class LiveEditorAndPaymobService {
         .catch(() => null);
       const hc = (homePub?.config as Record<string, any> | undefined) ?? undefined;
       if (hc) {
-        if (hc.header) layout.header = { ...layout.header, ...hc.header };
+        this.mergeSharedChromeIntoConfig(layout, hc);
         if (hc.assistant) {
           layout.assistant = this.mergeWithDefaultLayout(defaultLayout, {
             assistant: hc.assistant,
           }).assistant;
         }
-        if (hc.footer) layout.footer = { ...layout.footer, ...hc.footer };
-        if (hc.typography) layout.typography = resolveBoslaTypographyConfig(hc.typography);
-        if (hc.theme) layout.theme = resolveBoslaThemeConfig(hc.theme);
-        if (hc.social) layout.social = { ...layout.social, ...hc.social };
-        if (hc.sharedTextOverrides) layout.sharedTextOverrides = hc.sharedTextOverrides;
       }
     }
 

@@ -17,6 +17,7 @@ import {
   Users,
 } from 'lucide-react';
 import {
+  applyEditorialLinkDestination,
   BOSLA_ALLOWED_ACCENTS,
   BOSLA_FONT_CATALOG,
   BOSLA_FONT_OPTIONS,
@@ -26,6 +27,8 @@ import {
   DEFAULT_MUSE_ASSISTANT_URL,
   LIVE_EDITOR_TEXT_LIMITS,
   LIVE_SECTION_TEMPLATE_REGISTRY,
+  resolveEditorialLinkState,
+  restoreEditorialLinkDefault,
   type BoslaFontKey,
   type BoslaHeadingScale,
   type BoslaLocale,
@@ -42,6 +45,7 @@ import {
   ModularSectionsManager,
 } from './LiveEditorBilingualControls';
 import { LivePageTextsInspector } from './LivePageTextsInspector';
+import { LinkDestinationEditor } from './LinkDestinationEditor';
 
 export type InspectorAreaKey =
   | 'texts'
@@ -236,6 +240,51 @@ export function BoslaLiveInspectorPanels({
   const availablePlans: any[] = stateData?.availablePlans ?? [];
   const historyList: any[] = stateData?.history ?? [];
 
+  const renderSidebarLink = (linkId: string, headingOverride?: string) => {
+    const linkState = resolveEditorialLinkState(
+      draftConfig,
+      linkId,
+      contentLocale,
+      stateData?.dynamicLinkDefaults,
+    );
+    return (
+      <LinkDestinationEditor
+        key={linkId}
+        linkId={linkId}
+        draftConfig={draftConfig}
+        contentLocale={contentLocale}
+        uiIsEn={isEn}
+        dynamicLinkDefaults={stateData?.dynamicLinkDefaults}
+        value={linkState.currentHref}
+        inputTestId={`inspector-link-input-${linkId}`}
+        headingOverride={headingOverride}
+        onChangeValue={(nextHref) =>
+          updateDraft((prev) =>
+            applyEditorialLinkDestination(
+              prev,
+              linkId,
+              nextHref,
+              contentLocale,
+              stateData?.dynamicLinkDefaults,
+            ),
+          )
+        }
+        onRestoreDefault={() =>
+          updateDraft(
+            (prev) =>
+              restoreEditorialLinkDefault(
+                prev,
+                linkId,
+                contentLocale,
+                stateData?.dynamicLinkDefaults,
+              ).layout,
+          )
+        }
+        compact
+      />
+    );
+  };
+
   if (activeArea === 'texts') {
     return (
       <LivePageTextsInspector
@@ -343,22 +392,7 @@ export function BoslaLiveInspectorPanels({
               }))
             }
           />
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#C2C9EC]">
-              {isEn ? 'Primary CTA URL' : 'رابط الزر الأساسي'}
-            </label>
-            <input
-              dir="ltr"
-              className={fieldCls}
-              value={hero.primaryCtaHref ?? ''}
-              onChange={(e) =>
-                updateDraft((prev) => ({
-                  ...prev,
-                  hero: { ...prev.hero, primaryCtaHref: e.target.value },
-                }))
-              }
-            />
-          </div>
+          {renderSidebarLink('hero.primaryCta', isEn ? 'Primary CTA Destination' : 'وجهة الزر الأساسي')}
           <BilingualTextField
             labelAr="نص الزر الثانوي"
             labelEn="Secondary CTA Label"
@@ -377,22 +411,7 @@ export function BoslaLiveInspectorPanels({
               }))
             }
           />
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#C2C9EC]">
-              {isEn ? 'Secondary CTA URL' : 'رابط الزر الثانوي'}
-            </label>
-            <input
-              dir="ltr"
-              className={fieldCls}
-              value={hero.secondaryCtaHref ?? ''}
-              onChange={(e) =>
-                updateDraft((prev) => ({
-                  ...prev,
-                  hero: { ...prev.hero, secondaryCtaHref: e.target.value },
-                }))
-              }
-            />
-          </div>
+          {renderSidebarLink('hero.secondaryCta', isEn ? 'Secondary CTA Destination' : 'وجهة الزر الثانوي')}
         </div>
 
         <BilingualTextField
@@ -837,6 +856,7 @@ export function BoslaLiveInspectorPanels({
     return (
       <CustomSectionInspector
         draftConfig={draftConfig}
+        dynamicLinkDefaults={stateData?.dynamicLinkDefaults}
         sectionId={selectedSectionId}
         contentLocale={contentLocale}
         updateDraft={updateDraft}
@@ -897,22 +917,7 @@ export function BoslaLiveInspectorPanels({
               }))
             }
           />
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#C2C9EC]">
-              {isEn ? 'CTA URL' : 'رابط الزر'}
-            </label>
-            <input
-              dir="ltr"
-              className={fieldCls}
-              value={h.ctaHref ?? h.primaryCtaHref ?? '/register'}
-              onChange={(e) =>
-                updateDraft((prev) => ({
-                  ...prev,
-                  header: { ...prev.header, ctaHref: e.target.value, primaryCtaHref: e.target.value },
-                }))
-              }
-            />
-          </div>
+          {renderSidebarLink('header.primaryCta', isEn ? 'Primary Header CTA URL' : 'وجهة الزر الرئيسي')}
         </div>
 
         <BilingualTextField
@@ -933,6 +938,7 @@ export function BoslaLiveInspectorPanels({
             }))
           }
         />
+        {renderSidebarLink('header.login', isEn ? 'Header Login Destination' : 'وجهة زر تسجيل الدخول')}
 
         <div className="border-t border-white/12 pt-2.5 space-y-2">
           <p className="text-[11px] font-extrabold text-[#D8CEFF]">
@@ -969,6 +975,16 @@ export function BoslaLiveInspectorPanels({
                 }
               />
             ))}
+          </div>
+          <div className="space-y-2 pt-1">
+            {renderSidebarLink('header.navCourses', isEn ? 'Courses Nav Destination' : 'وجهة رابط الكورسات')}
+            {renderSidebarLink('header.navPricing', isEn ? 'Pricing Nav Destination' : 'وجهة رابط الباقات')}
+            {renderSidebarLink('header.navTrainers', isEn ? 'Instructors Nav Destination' : 'وجهة رابط المدربين')}
+            {renderSidebarLink('header.navPartners', isEn ? 'Partners Nav Destination' : 'وجهة رابط الشركاء')}
+            {renderSidebarLink('header.navContact', isEn ? 'Contact Nav Destination' : 'وجهة رابط التواصل')}
+            {renderSidebarLink('header.navAllCourses', isEn ? 'All Courses Destination' : 'وجهة رابط كل الكورسات')}
+            {renderSidebarLink('header.navCareers', isEn ? 'Careers Nav Destination' : 'وجهة رابط الوظائف')}
+            {renderSidebarLink('header.brandLogo', isEn ? 'Brand Logo Destination' : 'وجهة رابط شعار الهيدر')}
           </div>
         </div>
 
@@ -1274,6 +1290,12 @@ export function BoslaLiveInspectorPanels({
             }))
           }
         />
+
+        <div className="space-y-2 border-t border-white/12 pt-2.5">
+          {renderSidebarLink('courses.cta')}
+          {renderSidebarLink('courses.pathsTab')}
+          {renderSidebarLink('courses.diplomasTab')}
+        </div>
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
@@ -1759,7 +1781,7 @@ export function BoslaLiveInspectorPanels({
               }))
             }
           />
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="space-y-2">
             <BilingualTextField
               labelAr="نص زر الشراكة"
               labelEn="Partner CTA Label"
@@ -1778,48 +1800,36 @@ export function BoslaLiveInspectorPanels({
                 }))
               }
             />
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-[#C2C9EC]">
-                {isEn ? 'Button Target URL' : 'وجهة الزر'}
-              </label>
-              <input
-                dir="ltr"
-                className={fieldCls}
-                value={partnersCfg.ctaHref ?? '/partner-apply'}
-                onChange={(e) =>
-                  updateDraft((prev) => ({
-                    ...prev,
-                    partners: {
-                      ...(!Array.isArray(prev.partners) ? prev.partners : {}),
-                      ctaHref: e.target.value,
-                    },
-                  }))
-                }
-              />
-            </div>
+            {renderSidebarLink('partners.cta', isEn ? 'Partner CTA Destination' : 'وجهة زر انضم كشريك نجاح')}
           </div>
         </div>
 
         <div className="border-t border-white/12 pt-3 space-y-2.5">
           <p className="text-xs font-extrabold text-[#D8CEFF]">الشركاء المعتمدون ({cmsPartners.length})</p>
-          <div className="space-y-1.5 max-h-44 overflow-y-auto">
+          <div className="space-y-2 max-h-72 overflow-y-auto pe-1">
             {cmsPartners.map((pt) => (
               <div
                 key={pt.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-[#142660] p-2 text-xs"
+                className="rounded-xl border border-white/12 bg-[#142660] p-2.5 text-xs space-y-2"
               >
-                <span className="font-bold text-white truncate">{pt.nameAr}</span>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await apiFetch(`/admin/cms/partners/${pt.id}`, { method: 'DELETE' });
-                    await onReloadAdminSources();
-                    pushToast('تم حذف الشريك', 'success');
-                  }}
-                  className="text-[#FF9CAA] p-1 hover:bg-white/10 rounded cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-white truncate">{pt.nameAr}</span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await apiFetch(`/admin/cms/partners/${pt.id}`, { method: 'DELETE' });
+                      await onReloadAdminSources();
+                      pushToast('تم حذف الشريك', 'success');
+                    }}
+                    className="text-[#FF9CAA] p-1 hover:bg-white/10 rounded cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                {renderSidebarLink(
+                  `partners.item.${pt.id}.website`,
+                  isEn ? `${pt.nameEn || pt.nameAr} Website` : `رابط موقع: ${pt.nameAr}`,
+                )}
               </div>
             ))}
           </div>
@@ -2120,7 +2130,6 @@ export function BoslaLiveInspectorPanels({
 
   if (activeArea === 'contact') {
     const ct = draftConfig?.contact ?? {};
-    const sc = draftConfig?.social ?? {};
     return (
       <div className="space-y-3">
         <BilingualTextField
@@ -2313,28 +2322,27 @@ export function BoslaLiveInspectorPanels({
             }))
           }
         />
-        <div className="border-t border-white/12 pt-2.5 space-y-2">
+        <div className="border-t border-white/12 pt-2.5 space-y-2.5">
           <p className="text-[11px] font-extrabold text-[#D8CEFF]">
-            {isEn ? 'Social Media Links' : 'حسابات التواصل الاجتماعي'}
+            {isEn ? 'Social Media Links (Shared)' : 'روابط التواصل الاجتماعي (مشتركة بكل الصفحات)'}
           </p>
-          {[
-            ['facebookUrl', 'Facebook'],
-            ['youtubeUrl', 'YouTube'],
-            ['linkedinUrl', 'LinkedIn'],
-            ['instagramUrl', 'Instagram'],
-            ['xUrl', 'X / Twitter'],
-          ].map(([key, label]) => (
-            <input
-              key={key}
-              dir="ltr"
-              className={fieldCls}
-              placeholder={`${label} URL`}
-              value={sc[key] ?? ''}
-              onChange={(e) =>
-                updateDraft((prev) => ({ ...prev, social: { ...prev.social, [key]: e.target.value } }))
-              }
-            />
-          ))}
+          {renderSidebarLink('social.facebook', isEn ? 'Facebook URL' : 'رابط فيسبوك')}
+          {renderSidebarLink('social.youtube', isEn ? 'YouTube URL' : 'رابط يوتيوب')}
+          {renderSidebarLink('social.linkedin', isEn ? 'LinkedIn URL' : 'رابط لينكدإن')}
+          {renderSidebarLink('social.instagram', isEn ? 'Instagram URL' : 'رابط إنستجرام')}
+          {renderSidebarLink('social.x', isEn ? 'X / Twitter URL' : 'رابط X')}
+        </div>
+        <div className="border-t border-white/12 pt-2.5 space-y-2.5">
+          <p className="text-[11px] font-extrabold text-[#D8CEFF]">
+            {isEn ? 'Contact Channel Card Links' : 'روابط بطاقات وقنوات قسم التواصل'}
+          </p>
+          {renderSidebarLink('contact.partnerCard')}
+          {renderSidebarLink('contact.supportCard')}
+          {renderSidebarLink('contact.verifyCard')}
+          {renderSidebarLink('contact.careersCard')}
+          {renderSidebarLink('contact.portalCourses')}
+          {renderSidebarLink('contact.portalLogin')}
+          {renderSidebarLink('contact.portalPrimaryCta')}
         </div>
       </div>
     );
@@ -2512,6 +2520,23 @@ export function BoslaLiveInspectorPanels({
             }))
           }
         />
+
+        <div className="border-t border-white/12 pt-2.5 space-y-2.5">
+          <p className="text-[11px] font-extrabold text-[#D8CEFF]">
+            {isEn ? 'Editorial Footer & Social Destinations (Shared)' : 'وجهات روابط الفوتر والسوشيال ميديا (مشتركة)'}
+          </p>
+          {renderSidebarLink('footer.verify')}
+          {renderSidebarLink('footer.careers')}
+          {renderSidebarLink('footer.partnerApply')}
+          {renderSidebarLink('footer.allCourses')}
+          {renderSidebarLink('footer.terms')}
+          {renderSidebarLink('footer.privacy')}
+          {renderSidebarLink('social.facebook', isEn ? 'Footer Facebook Link' : 'رابط فيسبوك في الفوتر')}
+          {renderSidebarLink('social.youtube', isEn ? 'Footer YouTube Link' : 'رابط يوتيوب في الفوتر')}
+          {renderSidebarLink('social.linkedin', isEn ? 'Footer LinkedIn Link' : 'رابط لينكدإن في الفوتر')}
+          {renderSidebarLink('social.instagram', isEn ? 'Footer Instagram Link' : 'رابط إنستجرام في الفوتر')}
+          {renderSidebarLink('social.x', isEn ? 'Footer X Link' : 'رابط X في الفوتر')}
+        </div>
       </div>
     );
   }

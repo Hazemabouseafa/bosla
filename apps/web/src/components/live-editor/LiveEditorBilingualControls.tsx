@@ -18,16 +18,21 @@ import {
   Upload,
 } from 'lucide-react';
 import {
+  applyEditorialLinkDestination,
   buildCanonicalSectionsFromLayout,
   createNewSectionInstance,
   isSingletonSectionType,
   LIVE_CUSTOM_SECTION_TYPES,
   LIVE_EDITOR_TEXT_LIMITS,
   LIVE_SECTION_TEMPLATE_REGISTRY,
+  resolveEditorialLinkState,
+  restoreEditorialLinkDefault,
+  seedCustomSectionLinkOrigins,
   type BoslaLocale,
   type LiveSectionInstance,
   type LiveSectionType,
 } from '@bosla/shared';
+import { LinkDestinationEditor } from './LinkDestinationEditor';
 
 export interface EditorControlTheme {
   fieldCls: string;
@@ -292,7 +297,18 @@ export function ModularSectionsManager({
       const deleted = Array.isArray(prev?.deletedSectionIds)
         ? prev.deletedSectionIds.filter((id: string) => id !== newInst.id)
         : [];
-      return { deletedSectionIds: deleted };
+      const existingIds = new Set<string>(canonicalSections.map((s) => s.id));
+      const seeded = seedCustomSectionLinkOrigins(
+        {
+          ...(prev || {}),
+          sections: next,
+        },
+        existingIds,
+      );
+      return {
+        deletedSectionIds: deleted,
+        linkOrigins: seeded.linkOrigins,
+      };
     });
     setAddDrawerOpen(false);
     onSelectSection?.(newInst.id, newInst.type);
@@ -589,6 +605,7 @@ export function ModularSectionsManager({
 
 export function CustomSectionInspector({
   draftConfig,
+  dynamicLinkDefaults,
   sectionId,
   contentLocale,
   updateDraft,
@@ -599,6 +616,7 @@ export function CustomSectionInspector({
   theme = FLOATING_EDITOR_THEME,
 }: {
   draftConfig: any;
+  dynamicLinkDefaults?: Record<string, string>;
   sectionId: string | null;
   contentLocale: BoslaLocale;
   updateDraft: (updater: (prev: any) => any) => void;
@@ -876,6 +894,50 @@ export function CustomSectionInspector({
               <option value="start">{uiIsEn ? 'Start Side' : 'بداية الصف'}</option>
             </select>
           </div>
+          {(() => {
+            const imgLinkId = `sections.${activeSection.id}.imageLink`;
+            const st = resolveEditorialLinkState(
+              draftConfig,
+              imgLinkId,
+              contentLocale,
+              dynamicLinkDefaults,
+            );
+            return (
+              <LinkDestinationEditor
+                linkId={imgLinkId}
+                draftConfig={draftConfig}
+                contentLocale={contentLocale}
+                uiIsEn={uiIsEn}
+                dynamicLinkDefaults={dynamicLinkDefaults}
+                value={st.currentHref}
+                inputTestId={`inspector-link-input-${imgLinkId}`}
+                headingOverride={uiIsEn ? 'Image Click Destination (Optional)' : 'وجهة الضغط على الصورة (اختياري)'}
+                onChangeValue={(nextHref) =>
+                  updateDraft((prev) =>
+                    applyEditorialLinkDestination(
+                      prev,
+                      imgLinkId,
+                      nextHref,
+                      contentLocale,
+                      dynamicLinkDefaults,
+                    ),
+                  )
+                }
+                onRestoreDefault={() =>
+                  updateDraft(
+                    (prev) =>
+                      restoreEditorialLinkDefault(
+                        prev,
+                        imgLinkId,
+                        contentLocale,
+                        dynamicLinkDefaults,
+                      ).layout,
+                  )
+                }
+                compact
+              />
+            );
+          })()}
         </div>
       )}
 
@@ -1021,6 +1083,50 @@ export function CustomSectionInspector({
                     updateSectionData({ items: next });
                   }}
                 />
+                {(() => {
+                  const itemLinkId = `sections.${activeSection.id}.items.${idx}.link`;
+                  const st = resolveEditorialLinkState(
+                    draftConfig,
+                    itemLinkId,
+                    contentLocale,
+                    dynamicLinkDefaults,
+                  );
+                  return (
+                    <LinkDestinationEditor
+                      linkId={itemLinkId}
+                      draftConfig={draftConfig}
+                      contentLocale={contentLocale}
+                      uiIsEn={uiIsEn}
+                      dynamicLinkDefaults={dynamicLinkDefaults}
+                      value={st.currentHref}
+                      inputTestId={`inspector-link-input-${itemLinkId}`}
+                      headingOverride={uiIsEn ? `Photo #${idx + 1} Link` : `رابط الصورة #${idx + 1}`}
+                      onChangeValue={(nextHref) =>
+                        updateDraft((prev) =>
+                          applyEditorialLinkDestination(
+                            prev,
+                            itemLinkId,
+                            nextHref,
+                            contentLocale,
+                            dynamicLinkDefaults,
+                          ),
+                        )
+                      }
+                      onRestoreDefault={() =>
+                        updateDraft(
+                          (prev) =>
+                            restoreEditorialLinkDefault(
+                              prev,
+                              itemLinkId,
+                              contentLocale,
+                              dynamicLinkDefaults,
+                            ).layout,
+                        )
+                      }
+                      compact
+                    />
+                  );
+                })()}
               </div>
             ))}
           </div>
@@ -1076,17 +1182,41 @@ export function CustomSectionInspector({
               updateSectionData(loc === 'en' ? { primaryLabelEn: val } : { primaryLabelAr: val })
             }
           />
-          <div className="space-y-1">
-            <label className={theme.labelCls}>
-              {uiIsEn ? 'Primary CTA URL' : 'رابط الزر الأساسي'}
-            </label>
-            <input
-              dir="ltr"
-              className={theme.fieldCls}
-              value={d.primaryHref ?? '/register'}
-              onChange={(e) => updateSectionData({ primaryHref: e.target.value })}
-            />
-          </div>
+          {(() => {
+            const pId = `sections.${activeSection.id}.primaryCta`;
+            const st = resolveEditorialLinkState(draftConfig, pId, contentLocale, dynamicLinkDefaults);
+            return (
+              <LinkDestinationEditor
+                linkId={pId}
+                draftConfig={draftConfig}
+                contentLocale={contentLocale}
+                uiIsEn={uiIsEn}
+                dynamicLinkDefaults={dynamicLinkDefaults}
+                value={st.currentHref}
+                inputTestId={`inspector-link-input-${pId}`}
+                headingOverride={uiIsEn ? 'Primary CTA Destination' : 'وجهة الزر الأساسي'}
+                onChangeValue={(nextHref) =>
+                  updateDraft((prev) =>
+                    applyEditorialLinkDestination(
+                      prev,
+                      pId,
+                      nextHref,
+                      contentLocale,
+                      dynamicLinkDefaults,
+                    ),
+                  )
+                }
+                onRestoreDefault={() =>
+                  updateDraft(
+                    (prev) =>
+                      restoreEditorialLinkDefault(prev, pId, contentLocale, dynamicLinkDefaults)
+                        .layout,
+                  )
+                }
+                compact
+              />
+            );
+          })()}
           <BilingualTextField
             labelAr="نص الزر الثانوي"
             labelEn="Secondary CTA Label"
@@ -1102,17 +1232,41 @@ export function CustomSectionInspector({
               )
             }
           />
-          <div className="space-y-1">
-            <label className={theme.labelCls}>
-              {uiIsEn ? 'Secondary CTA URL' : 'رابط الزر الثانوي'}
-            </label>
-            <input
-              dir="ltr"
-              className={theme.fieldCls}
-              value={d.secondaryHref ?? '/pricing'}
-              onChange={(e) => updateSectionData({ secondaryHref: e.target.value })}
-            />
-          </div>
+          {(() => {
+            const sId = `sections.${activeSection.id}.secondaryCta`;
+            const st = resolveEditorialLinkState(draftConfig, sId, contentLocale, dynamicLinkDefaults);
+            return (
+              <LinkDestinationEditor
+                linkId={sId}
+                draftConfig={draftConfig}
+                contentLocale={contentLocale}
+                uiIsEn={uiIsEn}
+                dynamicLinkDefaults={dynamicLinkDefaults}
+                value={st.currentHref}
+                inputTestId={`inspector-link-input-${sId}`}
+                headingOverride={uiIsEn ? 'Secondary CTA Destination' : 'وجهة الزر الثانوي'}
+                onChangeValue={(nextHref) =>
+                  updateDraft((prev) =>
+                    applyEditorialLinkDestination(
+                      prev,
+                      sId,
+                      nextHref,
+                      contentLocale,
+                      dynamicLinkDefaults,
+                    ),
+                  )
+                }
+                onRestoreDefault={() =>
+                  updateDraft(
+                    (prev) =>
+                      restoreEditorialLinkDefault(prev, sId, contentLocale, dynamicLinkDefaults)
+                        .layout,
+                  )
+                }
+                compact
+              />
+            );
+          })()}
         </div>
       ) : (
         <div className="space-y-2 border-t border-white/12 pt-2.5">
@@ -1129,17 +1283,46 @@ export function CustomSectionInspector({
               updateSectionData(loc === 'en' ? { ctaLabelEn: val } : { ctaLabelAr: val })
             }
           />
-          <div className="space-y-1">
-            <label className={theme.labelCls}>
-              {uiIsEn ? 'Button Target URL' : 'وجهة الزر'}
-            </label>
-            <input
-              dir="ltr"
-              className={theme.fieldCls}
-              value={d.ctaHref ?? '/courses'}
-              onChange={(e) => updateSectionData({ ctaHref: e.target.value })}
-            />
-          </div>
+          {(() => {
+            const ctaId = `sections.${activeSection.id}.cta`;
+            const st = resolveEditorialLinkState(
+              draftConfig,
+              ctaId,
+              contentLocale,
+              dynamicLinkDefaults,
+            );
+            return (
+              <LinkDestinationEditor
+                linkId={ctaId}
+                draftConfig={draftConfig}
+                contentLocale={contentLocale}
+                uiIsEn={uiIsEn}
+                dynamicLinkDefaults={dynamicLinkDefaults}
+                value={st.currentHref}
+                inputTestId={`inspector-link-input-${ctaId}`}
+                headingOverride={uiIsEn ? 'Button Destination' : 'وجهة الزر'}
+                onChangeValue={(nextHref) =>
+                  updateDraft((prev) =>
+                    applyEditorialLinkDestination(
+                      prev,
+                      ctaId,
+                      nextHref,
+                      contentLocale,
+                      dynamicLinkDefaults,
+                    ),
+                  )
+                }
+                onRestoreDefault={() =>
+                  updateDraft(
+                    (prev) =>
+                      restoreEditorialLinkDefault(prev, ctaId, contentLocale, dynamicLinkDefaults)
+                        .layout,
+                  )
+                }
+                compact
+              />
+            );
+          })()}
         </div>
       )}
     </div>

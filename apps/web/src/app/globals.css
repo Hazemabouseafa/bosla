@@ -1653,11 +1653,13 @@ html[data-bosla-dash-theme='light'] .bosla-dash-root :is(
    LIVE EDITOR IN-PLACE HOVER & EDITABLE ELEMENT CUES
    ========================================================================= */
 html[data-bosla-editing='edit'] [data-bosla-live-field],
+html[data-bosla-editing='edit'] [data-bosla-link-id],
 html[data-bosla-editing='edit'] [data-bosla-i18n-key] {
   cursor: pointer;
   transition: outline-color 120ms ease, background-color 120ms ease;
 }
 html[data-bosla-editing='edit'] [data-bosla-live-field]:hover,
+html[data-bosla-editing='edit'] [data-bosla-link-id]:hover,
 html[data-bosla-editing='edit'] [data-bosla-i18n-key]:hover {
   outline: 1.5px dashed rgba(216, 206, 255, 0.85);
   outline-offset: 3px;
@@ -1752,6 +1754,16 @@ html[data-bosla-editor-open='1'] .bosla-public-scope {
 }
 html[data-bosla-editor-open='1'] [data-testid='onsite-live-editor-sidebar'] {
   top: var(--bosla-editor-bar-h, 88px) !important;
+}
+@media (min-width: 1024px) {
+  html[data-bosla-editing='edit'][data-bosla-editor-sidebar='open'] .bosla-home-scope,
+  html[data-bosla-editing='edit'][data-bosla-editor-sidebar='open'] .bosla-public-scope {
+    padding-inline-start: min(92vw, 372px);
+  }
+  html[data-bosla-editing='edit'][data-bosla-editor-sidebar='open'] .bosla-home-scope > header,
+  html[data-bosla-editing='edit'][data-bosla-editor-sidebar='open'] .bosla-public-scope > header {
+    inset-inline-start: min(92vw, 372px);
+  }
 }
 
 .bosla-career-form :is(input, select, textarea):user-invalid {

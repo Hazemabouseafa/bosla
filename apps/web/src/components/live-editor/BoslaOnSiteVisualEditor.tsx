@@ -25,12 +25,18 @@ import {
   X,
 } from 'lucide-react';
 import {
+  applyEditorialLinkDestination,
   buildCanonicalSectionsFromLayout,
   extractI18nPlaceholders,
+  getChangedSharedLinksReport,
+  getEditorialLinkSpec,
   getLiveEditorPageLabel,
   getLiveLayoutTranslationReport,
   normalizeLiveEditorPageKey,
+  resolveEditorialLinkState,
+  restoreEditorialLinkDefault,
   sanitizeI18nOverrideText,
+  validateLayoutEditorialLinks,
   type BoslaLocale,
   type I18nOverrideScope,
 } from '@bosla/shared';
@@ -205,6 +211,7 @@ export function BoslaOnSiteVisualEditor({
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [localeSwitchConfirm, setLocaleSwitchConfirm] = useState<BoslaLocale | null>(null);
   const [copyConfirmOpen, setCopyConfirmOpen] = useState(false);
+  const [sharedPublishConfirmOpen, setSharedPublishConfirmOpen] = useState(false);
   const [copyingLocale, setCopyingLocale] = useState(false);
   const [inlineTarget, setInlineTarget] = useState<ActiveInlineEditTarget | null>(null);
 
@@ -350,6 +357,11 @@ export function BoslaOnSiteVisualEditor({
     }
     if (typeof document !== 'undefined') {
       document.documentElement.dataset.boslaEditing = isEditing ? 'edit' : 'preview';
+      if (isEditing && sidebarOpen) {
+        document.documentElement.dataset.boslaEditorSidebar = 'open';
+      } else {
+        delete document.documentElement.dataset.boslaEditorSidebar;
+      }
     }
     window.requestAnimationFrame(() => {
       homeLenis?.refresh();
@@ -357,9 +369,10 @@ export function BoslaOnSiteVisualEditor({
     return () => {
       if (typeof document !== 'undefined') {
         delete document.documentElement.dataset.boslaEditing;
+        delete document.documentElement.dataset.boslaEditorSidebar;
       }
     };
-  }, [homeLenis, mode, onEditModeActiveChange, setShowHiddenInEditor, showHiddenInEditor]);
+  }, [homeLenis, mode, onEditModeActiveChange, setShowHiddenInEditor, showHiddenInEditor, sidebarOpen]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -492,6 +505,20 @@ export function BoslaOnSiteVisualEditor({
       setSaveStatus('SAVING');
       setSaveErrorMessage(null);
       try {
+        const sharedDiffCount = getChangedSharedLinksReport(
+          configToSave,
+          stateData?.publishedConfig,
+          contentLocale,
+          stateData?.dynamicLinkDefaults,
+        ).length;
+        const sharedSectionsDirty =
+          JSON.stringify(configToSave?.header ?? {}) !==
+            JSON.stringify(stateData?.publishedConfig?.header ?? {}) ||
+          JSON.stringify(configToSave?.footer ?? {}) !==
+            JSON.stringify(stateData?.publishedConfig?.footer ?? {}) ||
+          JSON.stringify(configToSave?.social ?? {}) !==
+            JSON.stringify(stateData?.publishedConfig?.social ?? {});
+
         const res = await apiFetch<any>('/admin/live-editor/draft', {
           method: 'PUT',
           body: JSON.stringify({
@@ -505,7 +532,10 @@ export function BoslaOnSiteVisualEditor({
             syncSharedChrome:
               normalizedPageKey === 'home' ||
               normalizedPageKey === 'ask-sara' ||
-              Boolean(configToSave?.assistant),
+              Boolean(configToSave?.assistant) ||
+              sharedDiffCount > 0 ||
+              sharedSectionsDirty ||
+              Object.keys(configToSave?.sharedTextOverrides ?? {}).length > 0,
           }),
         });
         const nextVer =
@@ -655,6 +685,18 @@ export function BoslaOnSiteVisualEditor({
         handleClearI18nOverride(target.i18nKey, 'both');
         return;
       }
+      if (target.kind === 'link-only' && target.linkId) {
+        updateDraft((prev) => {
+          const res = restoreEditorialLinkDefault(
+            prev,
+            target.linkId!,
+            contentLocale,
+            stateData?.dynamicLinkDefaults,
+          );
+          return res.layout;
+        });
+        return;
+      }
       if (target.kind === 'live-field' && target.fieldPath) {
         const parts = target.fieldPath.split('.');
         if (parts.length !== 2) return;
@@ -674,7 +716,37 @@ export function BoslaOnSiteVisualEditor({
         });
       }
     },
-    [contentLocale, handleClearI18nOverride, stateData?.publishedConfig, updateDraft],
+    [contentLocale, handleClearI18nOverride, stateData?.dynamicLinkDefaults, stateData?.publishedConfig, updateDraft],
+  );
+
+  const handleApplyEditorialLink = useCallback(
+    (linkId: string, nextHref: string) => {
+      updateDraft((prev) =>
+        applyEditorialLinkDestination(
+          prev,
+          linkId,
+          nextHref,
+          contentLocale,
+          stateData?.dynamicLinkDefaults,
+        ),
+      );
+    },
+    [contentLocale, stateData?.dynamicLinkDefaults, updateDraft],
+  );
+
+  const handleRestoreEditorialLink = useCallback(
+    (linkId: string) => {
+      updateDraft((prev) => {
+        const res = restoreEditorialLinkDefault(
+          prev,
+          linkId,
+          contentLocale,
+          stateData?.dynamicLinkDefaults,
+        );
+        return res.layout;
+      });
+    },
+    [contentLocale, stateData?.dynamicLinkDefaults, updateDraft],
   );
 
   const handleUndo = useCallback(() => {
@@ -730,28 +802,49 @@ export function BoslaOnSiteVisualEditor({
       }
       const dynEl = target.closest('[data-bosla-dynamic-source]') as HTMLElement | null;
       const liveEl = target.closest('[data-bosla-live-field]') as HTMLElement | null;
+      const linkEl = target.closest('[data-bosla-link-id]') as HTMLElement | null;
       const i18nEl = target.closest('[data-bosla-i18n-key]') as HTMLElement | null;
       const secEl = target.closest('[data-bosla-section]') as HTMLElement | null;
 
-      const boxEl = dynEl || liveEl || i18nEl || secEl;
+      const clickedImageInsideLink = Boolean(
+        target.tagName === 'IMG' && linkEl && linkEl.contains(target),
+      );
+      const boxEl =
+        dynEl ||
+        (clickedImageInsideLink ? linkEl : null) ||
+        liveEl ||
+        linkEl ||
+        i18nEl ||
+        secEl;
       if (!boxEl) {
         setHoveredBox(null);
         return;
       }
       const rect = boxEl.getBoundingClientRect();
+      const linkSpec = linkEl?.dataset.boslaLinkId
+        ? getEditorialLinkSpec(linkEl.dataset.boslaLinkId)
+        : null;
       const label = dynEl
         ? uiIsEn
           ? `DB Dynamic: ${dynEl.dataset.boslaDynamicLabel || dynEl.dataset.boslaDynamicSource}`
           : `مصدر قاعدة البيانات: ${dynEl.dataset.boslaDynamicLabel || dynEl.dataset.boslaDynamicSource}`
-        : liveEl
+        : clickedImageInsideLink && linkEl
           ? uiIsEn
-            ? `Edit Field: ${liveEl.dataset.boslaLiveField}`
-            : `تعديل النص: ${liveEl.dataset.boslaLiveField}`
-          : i18nEl
+            ? `Edit Image Link: ${linkSpec?.labelEn || linkEl.dataset.boslaLinkId}`
+            : `تعديل رابط الصورة: ${linkSpec?.labelAr || linkEl.dataset.boslaLinkId}`
+          : liveEl
             ? uiIsEn
-              ? `Edit Copy: ${i18nEl.dataset.boslaI18nKey}`
-              : `تعديل النص: ${i18nEl.dataset.boslaI18nKey}`
-            : secEl?.dataset.boslaSectionLabel || secEl?.dataset.boslaSection || (uiIsEn ? 'Section' : 'قسم');
+              ? `Edit Field${linkEl ? ' & Link' : ''}: ${liveEl.dataset.boslaLiveField}`
+              : `تعديل ${linkEl ? 'النص والرابط' : 'النص'}: ${liveEl.dataset.boslaLiveField}`
+            : linkEl
+              ? uiIsEn
+                ? `Edit Link: ${linkSpec?.labelEn || linkEl.dataset.boslaLinkId}`
+                : `تعديل وجهة الرابط: ${linkSpec?.labelAr || linkEl.dataset.boslaLinkId}`
+              : i18nEl
+                ? uiIsEn
+                  ? `Edit Copy: ${i18nEl.dataset.boslaI18nKey}`
+                  : `تعديل النص: ${i18nEl.dataset.boslaI18nKey}`
+                : secEl?.dataset.boslaSectionLabel || secEl?.dataset.boslaSection || (uiIsEn ? 'Section' : 'قسم');
 
       setHoveredBox({
         rect: {
@@ -772,9 +865,19 @@ export function BoslaOnSiteVisualEditor({
       }
       const dynEl = target.closest('[data-bosla-dynamic-source]') as HTMLElement | null;
       const liveEl = target.closest('[data-bosla-live-field]') as HTMLElement | null;
+      const linkEl = target.closest('[data-bosla-link-id]') as HTMLElement | null;
       const i18nEl = target.closest('[data-bosla-i18n-key]') as HTMLElement | null;
       const secEl = target.closest('[data-bosla-section]') as HTMLElement | null;
       const clickable = target.closest('a[href], button');
+
+      const attachSectionSelection = () => {
+        if (secEl) {
+          const secKey = secEl.dataset.boslaSection || 'hero';
+          setSelectedKey(secKey);
+          resolveSectionSelection(secKey);
+          onSelectSectionExternal?.(secKey);
+        }
+      };
 
       if (dynEl) {
         e.preventDefault();
@@ -790,6 +893,30 @@ export function BoslaOnSiteVisualEditor({
         return;
       }
 
+      // Image directly inside an editable image/logo link opens link properties cleanly
+      if (target.tagName === 'IMG' && linkEl && linkEl.contains(target)) {
+        e.preventDefault();
+        e.stopPropagation();
+        const linkId = linkEl.dataset.boslaLinkId || '';
+        const spec = getEditorialLinkSpec(linkId);
+        const r = linkEl.getBoundingClientRect();
+        attachSectionSelection();
+        setInlineTarget({
+          kind: 'link-only',
+          linkId,
+          isImageLink: true,
+          label: (uiIsEn ? spec?.labelEn : spec?.labelAr) || linkId,
+          rect: { top: r.top, left: r.left, width: r.width, height: r.height },
+        });
+        return;
+      }
+
+      const attachedLinkForLive =
+        liveEl?.dataset.boslaLinkId ||
+        (liveEl && linkEl && (linkEl.contains(liveEl) || liveEl.contains(linkEl))
+          ? linkEl.dataset.boslaLinkId
+          : undefined);
+
       if (liveEl) {
         e.preventDefault();
         e.stopPropagation();
@@ -799,15 +926,11 @@ export function BoslaOnSiteVisualEditor({
         const pubPair = stateData?.publishedConfig
           ? resolveLiveFieldPair(stateData.publishedConfig, fieldPath, contentLocale)
           : null;
-        if (secEl) {
-          const secKey = secEl.dataset.boslaSection || 'hero';
-          setSelectedKey(secKey);
-          resolveSectionSelection(secKey);
-          onSelectSectionExternal?.(secKey);
-        }
+        attachSectionSelection();
         setInlineTarget({
           kind: 'live-field',
           fieldPath,
+          linkId: attachedLinkForLive,
           label: fieldPath,
           baselineText: pubPair?.value ?? pair?.value ?? '',
           hrefPath: pair?.hrefPath,
@@ -816,6 +939,12 @@ export function BoslaOnSiteVisualEditor({
         return;
       }
 
+      const attachedLinkForI18n =
+        i18nEl?.dataset.boslaLinkId ||
+        (i18nEl && linkEl && (linkEl.contains(i18nEl) || i18nEl.contains(linkEl))
+          ? linkEl.dataset.boslaLinkId
+          : undefined);
+
       if (i18nEl) {
         e.preventDefault();
         e.stopPropagation();
@@ -823,18 +952,35 @@ export function BoslaOnSiteVisualEditor({
         const r = i18nEl.getBoundingClientRect();
         const baseline = getDictionaryBaseline(key, contentLocale);
         const isShared = Boolean(draftRef.current?.sharedTextOverrides?.[key]);
-        if (secEl) {
-          const secKey = secEl.dataset.boslaSection || 'hero';
-          setSelectedKey(secKey);
-          resolveSectionSelection(secKey);
-        }
+        attachSectionSelection();
         setInlineTarget({
           kind: 'i18n-key',
           i18nKey: key,
+          linkId: attachedLinkForI18n,
           label: key,
           baselineText: baseline,
           placeholders: extractI18nPlaceholders(baseline),
           initialScope: isShared ? 'shared' : 'page',
+          rect: { top: r.top, left: r.left, width: r.width, height: r.height },
+        });
+        return;
+      }
+
+      if (linkEl) {
+        e.preventDefault();
+        e.stopPropagation();
+        const linkId = linkEl.dataset.boslaLinkId || '';
+        const spec = getEditorialLinkSpec(linkId);
+        const r = linkEl.getBoundingClientRect();
+        const rawText = (linkEl.innerText || linkEl.getAttribute('aria-label') || '').trim();
+        const hasChildImg = Boolean(linkEl.querySelector('img'));
+        attachSectionSelection();
+        setInlineTarget({
+          kind: 'link-only',
+          linkId,
+          isImageLink: hasChildImg && !rawText,
+          readOnlyLabel: rawText || undefined,
+          label: (uiIsEn ? spec?.labelEn : spec?.labelAr) || rawText || linkId,
           rect: { top: r.top, left: r.left, width: r.width, height: r.height },
         });
         return;
@@ -897,6 +1043,35 @@ export function BoslaOnSiteVisualEditor({
     stateData?.publishedConfig,
     uiIsEn,
   ]);
+
+  const pendingSharedLinkWarnings = useMemo(
+    () =>
+      getChangedSharedLinksReport(
+        draftConfig,
+        stateData?.publishedConfig,
+        contentLocale,
+        stateData?.dynamicLinkDefaults,
+      ),
+    [contentLocale, draftConfig, stateData?.dynamicLinkDefaults, stateData?.publishedConfig],
+  );
+
+  const requestPublishAll = () => {
+    if (publishing || !draftRef.current) return;
+    const check = validateLayoutEditorialLinks(draftRef.current, contentLocale);
+    if (!check.valid) {
+      const errTxt = uiIsEn
+        ? check.errors[0]?.errorEn || 'Please fix invalid link URLs before publishing.'
+        : check.errors[0]?.errorAr || 'يرجى تصحيح الروابط غير الصالحة قبل النشر.';
+      setSaveErrorMessage(errTxt);
+      pushToast(errTxt, 'error');
+      return;
+    }
+    if (pendingSharedLinkWarnings.length > 0) {
+      setSharedPublishConfirmOpen(true);
+      return;
+    }
+    void handlePublishAll();
+  };
 
   const handlePublishAll = async () => {
     if (publishing || !draftRef.current) return;
@@ -1049,11 +1224,19 @@ export function BoslaOnSiteVisualEditor({
 
   const inlinePopoverState = useMemo(() => {
     if (!inlineTarget) return null;
+    const resolvedLinkHref = inlineTarget.linkId
+      ? resolveEditorialLinkState(
+          draftConfig,
+          inlineTarget.linkId,
+          contentLocale,
+          stateData?.dynamicLinkDefaults,
+        ).currentHref
+      : undefined;
     if (inlineTarget.kind === 'live-field' && inlineTarget.fieldPath) {
       const pair = resolveLiveFieldPair(draftConfig, inlineTarget.fieldPath, contentLocale);
       return {
         initialValue: pair?.value ?? inlineTarget.baselineText ?? '',
-        initialHrefValue: pair?.hrefValue,
+        initialHrefValue: resolvedLinkHref ?? pair?.hrefValue,
       };
     }
     if (inlineTarget.kind === 'i18n-key' && inlineTarget.i18nKey) {
@@ -1063,10 +1246,16 @@ export function BoslaOnSiteVisualEditor({
         draftConfig?.sharedTextOverrides?.[key] ??
         inlineTarget.baselineText ??
         getDictionaryBaseline(key, contentLocale);
-      return { initialValue: val, initialHrefValue: undefined };
+      return { initialValue: val, initialHrefValue: resolvedLinkHref };
     }
-    return { initialValue: '', initialHrefValue: undefined };
-  }, [contentLocale, draftConfig, getDictionaryBaseline, inlineTarget]);
+    if (inlineTarget.kind === 'link-only' && inlineTarget.linkId) {
+      return {
+        initialValue: inlineTarget.readOnlyLabel ?? '',
+        initialHrefValue: resolvedLinkHref ?? '',
+      };
+    }
+    return { initialValue: '', initialHrefValue: resolvedLinkHref };
+  }, [contentLocale, draftConfig, getDictionaryBaseline, inlineTarget, stateData?.dynamicLinkDefaults]);
 
   const statusPill = useMemo(() => {
     if (saveStatus === 'SAVING') {
@@ -1133,21 +1322,25 @@ export function BoslaOnSiteVisualEditor({
         </div>
       )}
 
-      {/* Inline Click-to-Edit Text Popover (Edit Mode only) */}
+      {/* Inline Click-to-Edit Text & Link Popover (Edit Mode only) */}
       {mode === 'EDIT' && inlineTarget && inlinePopoverState && (
         <InlineTextPopover
-          key={`${inlineTarget.kind}:${inlineTarget.fieldPath ?? inlineTarget.i18nKey ?? 'dyn'}:${contentLocale}`}
+          key={`${inlineTarget.kind}:${inlineTarget.fieldPath ?? inlineTarget.i18nKey ?? inlineTarget.linkId ?? 'dyn'}:${inlineTarget.linkId ?? ''}:${contentLocale}`}
           target={inlineTarget}
           pageKey={normalizedPageKey}
           contentLocale={contentLocale}
+          draftConfig={draftConfig}
+          dynamicLinkDefaults={stateData?.dynamicLinkDefaults}
           initialValue={inlinePopoverState.initialValue}
           initialHrefValue={inlinePopoverState.initialHrefValue}
           onApplyLiveField={handleApplyLiveField}
           onApplyI18nOverride={handleSetI18nOverride}
+          onApplyEditorialLink={handleApplyEditorialLink}
           onRestoreDefault={(target) => handleRestoreInlineDefault(target)}
+          onRestoreEditorialLink={handleRestoreEditorialLink}
           onSaveDraft={() => {
             if (draftRef.current) {
-              void persistDraftNow(draftRef.current, 'حفظ تعديل نص مباشر');
+              void persistDraftNow(draftRef.current, 'حفظ تعديل مباشر');
             }
           }}
           onClose={() => setInlineTarget(null)}
@@ -1404,7 +1597,7 @@ export function BoslaOnSiteVisualEditor({
             type="button"
             data-testid="onsite-publish-btn"
             disabled={loading || publishing}
-            onClick={() => void handlePublishAll()}
+            onClick={requestPublishAll}
             className="inline-flex items-center gap-1 rounded-lg bg-[#5E22DC] px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-[#3002A5] disabled:opacity-45 cursor-pointer shadow-sm"
           >
             {publishing ? (
@@ -1510,6 +1703,27 @@ export function BoslaOnSiteVisualEditor({
                 className="mb-3 rounded-xl border border-[#FF9CAA]/40 bg-[#FF9CAA]/12 p-3 text-xs text-[#FF9CAA]"
               >
                 <p className="font-bold">{saveErrorMessage}</p>
+              </div>
+            )}
+
+            {pendingSharedLinkWarnings.length > 0 && (
+              <div
+                data-testid="onsite-shared-link-banner"
+                className="mb-3 rounded-xl border border-[#F5B94A]/45 bg-[#F5B94A]/14 p-3 text-[11px] text-[#FDE68A] space-y-1.5"
+              >
+                <p className="font-extrabold flex items-center gap-1.5 text-[#F5B94A]">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {uiIsEn
+                      ? `Pending shared link updates (${contentLocale.toUpperCase()}) before publish:`
+                      : `تنبيه نطاق التغييرات المشتركة قبل النشر (${contentLocale.toUpperCase()}):`}
+                  </span>
+                </p>
+                <ul className="list-disc ps-4 space-y-0.5 text-[10px]">
+                  {pendingSharedLinkWarnings.map((w) => (
+                    <li key={w.linkId}>{uiIsEn ? w.warningEn : w.warningAr}</li>
+                  ))}
+                </ul>
               </div>
             )}
 
@@ -1673,6 +1887,69 @@ export function BoslaOnSiteVisualEditor({
                   : uiIsEn
                     ? 'Confirm Copy to Draft'
                     : 'تأكيد النسخ للمسودة'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Shared Link Multi-Page Blast-Radius Pre-Publish Confirmation Modal */}
+      {sharedPublishConfirmOpen && (
+        <div
+          data-bosla-editor-chrome="true"
+          data-testid="onsite-shared-publish-confirm-modal"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#04081E]/75 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[#F5B94A]/40 bg-[#0C1444] p-5 text-[#EDEDFD] shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="h-5 w-5 text-[#F5B94A] shrink-0 mt-0.5" />
+              <div className="space-y-2">
+                <h3 className="text-sm font-extrabold text-white">
+                  {uiIsEn
+                    ? `Publish Shared Link Changes (${contentLocale.toUpperCase()})?`
+                    : `تأكيد نشر روابط مشتركة في النسخة (${contentLocale.toUpperCase()})`}
+                </h3>
+                <p className="text-xs leading-relaxed text-[#C2C9EC]">
+                  {uiIsEn
+                    ? 'The following shared links appear across multiple pages in this language after publishing:'
+                    : 'الروابط التالية مشتركة بين عدة صفحات — نوضح لك نطاق تأثيرها قبل النشر:'}
+                </p>
+                <ul className="space-y-1.5 rounded-xl border border-white/15 bg-[#080F3A] p-2.5 text-[11px]">
+                  {pendingSharedLinkWarnings.map((w) => (
+                    <li key={w.linkId} className="space-y-0.5">
+                      <p className="font-bold text-[#FDE68A]">
+                        {uiIsEn ? w.warningEn : w.warningAr}
+                      </p>
+                      <p dir="ltr" className="text-[10px] font-mono text-[#9CA7D6] truncate">
+                        {w.fromHref || '(none)'} → {w.toHref || '(none)'}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                data-testid="onsite-shared-publish-cancel-btn"
+                onClick={() => setSharedPublishConfirmOpen(false)}
+                className="rounded-xl border border-white/20 px-3.5 py-2 text-xs font-bold text-[#C2C9EC] hover:text-white cursor-pointer"
+              >
+                {uiIsEn ? 'Review First' : 'مراجعة قبل النشر'}
+              </button>
+              <button
+                type="button"
+                data-testid="onsite-shared-publish-confirm-btn"
+                disabled={publishing}
+                onClick={() => {
+                  setSharedPublishConfirmOpen(false);
+                  void handlePublishAll();
+                }}
+                className="rounded-xl bg-[#5E22DC] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#3002A5] disabled:opacity-50 cursor-pointer"
+              >
+                {uiIsEn
+                  ? `Publish to All ${contentLocale.toUpperCase()} Pages`
+                  : `تأكيد النشر لكل الصفحات (${contentLocale.toUpperCase()})`}
               </button>
             </div>
           </div>

@@ -28,6 +28,12 @@ import { NotificationBell } from '@/components/community/NotificationBell';
 import { ScrollMotionSystem } from '@/components/motion/ScrollMotionSystem';
 import { normalizeLiveEditorPageKey } from '@bosla/shared';
 import { BoslaSiteEditTrigger } from '@/components/live-editor/BoslaSiteEditTrigger';
+import {
+  BoslaEditorialLink,
+  normalizeFooterHref,
+  resolveEditorialHref,
+  resolveSiteHeaderEditorialHref,
+} from '@/components/live-editor/BoslaEditorialLink';
 import { Button, NativeModal, inputClassName } from '@/components/ui/primitives';
 import { DashboardThemeToggle } from './DashboardAccordionNav';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -37,32 +43,140 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
   const router = useRouter();
   const { user, requiresPasskeyEnrollment, logout } = useAuth();
   const { locale, t } = useI18n();
+  const { liveConfig, editorContentLocale } = useBoslaLiveTheme();
+  const activeLocale = editorContentLocale ?? locale;
+  const hCfg = (!isRolePortal ? liveConfig?.header : undefined) ?? {};
   const assistant = useMuseAssistant();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
   const isUnlocked = Boolean(user && !requiresPasskeyEnrollment);
-  const navLinks = isUnlocked
+  const brandLogoHref = !isRolePortal
+    ? resolveEditorialHref(liveConfig, 'header.brandLogo', activeLocale, '/')
+    : '/';
+  const headerLoginLabel =
+    (!isRolePortal
+      ? activeLocale === 'en'
+        ? hCfg.loginLabelEn || hCfg.loginLabelAr
+        : hCfg.loginLabelAr
+      : '') || t('nav.login');
+  const headerCtaLabel =
+    (!isRolePortal
+      ? activeLocale === 'en'
+        ? hCfg.primaryCtaLabelEn || hCfg.primaryCtaLabelAr
+        : hCfg.primaryCtaLabelAr
+      : '') || t('nav.startJourney');
+  const headerLoginHref = !isRolePortal
+    ? resolveEditorialHref(liveConfig, 'header.login', activeLocale, '/login')
+    : '/login';
+  const headerPrimaryCtaHref = !isRolePortal
+    ? resolveEditorialHref(liveConfig, 'header.primaryCta', activeLocale, '/register')
+    : '/register';
+
+  const navLinks: Array<{ href: string; label: string; key: string; linkId?: string }> = isUnlocked
     ? [
         { href: '/', label: t('nav.home'), key: 'nav.home' },
         { href: '/student', label: t('dashRoute.STUDENT'), key: 'dashRoute.STUDENT' },
-        { href: '/courses', label: t('nav.courses'), key: 'nav.courses' },
+        {
+          href: !isRolePortal
+            ? resolveEditorialHref(liveConfig, 'header.navAllCourses', activeLocale, '/courses')
+            : '/courses',
+          label: t('nav.courses'),
+          key: 'nav.courses',
+          linkId: !isRolePortal ? 'header.navAllCourses' : undefined,
+        },
         { href: '/learning-paths', label: t('nav.learningPaths'), key: 'nav.learningPaths' },
         { href: '/diplomas', label: t('nav.diplomas'), key: 'nav.diplomas' },
         { href: '/events', label: t('nav.events'), key: 'nav.events' },
         { href: '/community', label: t('nav.community'), key: 'nav.community' },
         { href: '/instructors', label: t('nav.instructors'), key: 'nav.instructors' },
-        { href: '/careers', label: t('nav.careers'), key: 'nav.careers' },
+        {
+          href: !isRolePortal
+            ? resolveEditorialHref(liveConfig, 'header.navCareers', activeLocale, '/careers')
+            : '/careers',
+          label: t('nav.careers'),
+          key: 'nav.careers',
+          linkId: !isRolePortal ? 'header.navCareers' : undefined,
+        },
       ]
     : [
-        { href: '/courses', label: t('nav.courses'), key: 'nav.courses' },
-        { href: '/#courses-showcase', label: t('nav.programsAnchor'), key: 'nav.programsAnchor' },
-        { href: '/#trainers', label: t('nav.instructors'), key: 'nav.instructors' },
-        { href: '/#partners', label: t('nav.partnersAnchor'), key: 'nav.partnersAnchor' },
-        { href: '/pricing', label: t('nav.pricing'), key: 'nav.pricing' },
-        { href: '/careers', label: t('nav.careers'), key: 'nav.careers' },
-        { href: '/about', label: t('nav.about'), key: 'nav.about' },
+        {
+          href: !isRolePortal
+            ? resolveEditorialHref(liveConfig, 'header.navAllCourses', activeLocale, '/courses')
+            : '/courses',
+          label: t('nav.courses'),
+          key: 'nav.courses',
+          linkId: !isRolePortal ? 'header.navAllCourses' : undefined,
+        },
+        {
+          href: !isRolePortal
+            ? resolveSiteHeaderEditorialHref(
+                liveConfig,
+                'header.navCourses',
+                activeLocale,
+                '/#courses-showcase',
+              )
+            : '/#courses-showcase',
+          label: t('nav.programsAnchor'),
+          key: 'nav.programsAnchor',
+          linkId: !isRolePortal ? 'header.navCourses' : undefined,
+        },
+        {
+          href: !isRolePortal
+            ? resolveSiteHeaderEditorialHref(
+                liveConfig,
+                'header.navTrainers',
+                activeLocale,
+                '/#trainers',
+              )
+            : '/#trainers',
+          label: t('nav.instructors'),
+          key: 'nav.instructors',
+          linkId: !isRolePortal ? 'header.navTrainers' : undefined,
+        },
+        {
+          href: !isRolePortal
+            ? resolveSiteHeaderEditorialHref(
+                liveConfig,
+                'header.navPartners',
+                activeLocale,
+                '/#partners',
+              )
+            : '/#partners',
+          label: t('nav.partnersAnchor'),
+          key: 'nav.partnersAnchor',
+          linkId: !isRolePortal ? 'header.navPartners' : undefined,
+        },
+        {
+          href: !isRolePortal
+            ? resolveSiteHeaderEditorialHref(
+                liveConfig,
+                'header.navPricing',
+                activeLocale,
+                '/pricing',
+              )
+            : '/pricing',
+          label: t('nav.pricing'),
+          key: 'nav.pricing',
+          linkId: !isRolePortal ? 'header.navPricing' : undefined,
+        },
+        {
+          href: !isRolePortal
+            ? resolveEditorialHref(liveConfig, 'header.navCareers', activeLocale, '/careers')
+            : '/careers',
+          label: t('nav.careers'),
+          key: 'nav.careers',
+          linkId: !isRolePortal ? 'header.navCareers' : undefined,
+        },
+        {
+          href: !isRolePortal
+            ? resolveEditorialHref(liveConfig, 'header.navAbout', activeLocale, '/about')
+            : '/about',
+          label: t('nav.about'),
+          key: 'nav.about',
+          linkId: !isRolePortal ? 'header.navAbout' : undefined,
+        },
       ];
 
   useEffect(() => {
@@ -109,7 +223,11 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
         </a>
 
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5 shrink-0">
+          <BoslaEditorialLink
+            href={brandLogoHref}
+            linkId={!isRolePortal ? 'header.brandLogo' : undefined}
+            className="flex items-center gap-2.5 shrink-0"
+          >
             <img
               src="/images/brand/bosla-logo.webp"
               alt={t('brand.logoAlt')}
@@ -136,7 +254,7 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                 {t('brand.enSubtitle')}
               </span>
             </span>
-          </Link>
+          </BoslaEditorialLink>
 
           <nav
             aria-label={t('a11y.mainNav')}
@@ -146,11 +264,15 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
               const active =
                 item.href === '/'
                   ? pathname === '/'
-                  : !item.href.startsWith('/#') && pathname.startsWith(item.href);
+                  : !item.href.startsWith('/#') &&
+                    !item.href.startsWith('#') &&
+                    !item.href.startsWith('http') &&
+                    pathname.startsWith(item.href);
               return (
-                <Link
-                  key={item.href}
+                <BoslaEditorialLink
+                  key={`${item.key}:${item.href}`}
                   href={item.href}
+                  linkId={item.linkId}
                   aria-current={active ? 'page' : undefined}
                   className={`relative whitespace-nowrap py-2 text-xs 2xl:text-sm font-medium transition-colors duration-150 ${
                     active
@@ -175,7 +297,7 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                       }`}
                     />
                   )}
-                </Link>
+                </BoslaEditorialLink>
               );
             })}
             {!isRolePortal &&
@@ -260,18 +382,24 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
 
             {!user && (
               <>
-                <Link
-                  href="/login"
+                <BoslaEditorialLink
+                  href={headerLoginHref}
+                  linkId={!isRolePortal ? 'header.login' : undefined}
+                  liveField={!isRolePortal ? 'header.loginLabel' : undefined}
                   className="inline-flex min-h-[40px] items-center gap-1.5 px-3 text-sm font-medium text-[#A9B1E0] transition-colors hover:text-[#EEF0FF] whitespace-nowrap"
                 >
                   <Lock className="h-3.5 w-3.5 text-[#8CA2FF]" />
-                  <span data-bosla-i18n-key="nav.login">{t('nav.login')}</span>
-                </Link>
-                <Link href="/register">
+                  <span data-bosla-i18n-key="nav.login">{headerLoginLabel}</span>
+                </BoslaEditorialLink>
+                <BoslaEditorialLink
+                  href={headerPrimaryCtaHref}
+                  linkId={!isRolePortal ? 'header.primaryCta' : undefined}
+                  liveField={!isRolePortal ? 'header.primaryCtaLabel' : undefined}
+                >
                   <Button variant="primary" size="sm" className="whitespace-nowrap">
-                    <span data-bosla-i18n-key="nav.startJourney">{t('nav.startJourney')}</span>
+                    <span data-bosla-i18n-key="nav.startJourney">{headerCtaLabel}</span>
                   </Button>
-                </Link>
+                </BoslaEditorialLink>
               </>
             )}
 
@@ -378,11 +506,15 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                 const active =
                   item.href === '/'
                     ? pathname === '/'
-                    : !item.href.startsWith('/#') && pathname.startsWith(item.href);
+                    : !item.href.startsWith('/#') &&
+                      !item.href.startsWith('#') &&
+                      !item.href.startsWith('http') &&
+                      pathname.startsWith(item.href);
                 return (
-                  <Link
-                    key={item.href}
+                  <BoslaEditorialLink
+                    key={`mob:${item.key}:${item.href}`}
                     href={item.href}
+                    linkId={item.linkId}
                     aria-current={active ? 'page' : undefined}
                     onClick={() => setMobileOpen(false)}
                     className={`min-h-[44px] flex items-center rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
@@ -396,11 +528,11 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                     }`}
                   >
                     {item.key ? (
-                    <span data-bosla-i18n-key={item.key}>{item.label}</span>
-                  ) : (
-                    item.label
-                  )}
-                  </Link>
+                      <span data-bosla-i18n-key={item.key}>{item.label}</span>
+                    ) : (
+                      item.label
+                    )}
+                  </BoslaEditorialLink>
                 );
               })}
               {!isRolePortal &&
@@ -467,16 +599,24 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
               )}
               {!user ? (
                 <>
-                  <Link href="/login" onClick={() => setMobileOpen(false)}>
+                  <BoslaEditorialLink
+                    href={headerLoginHref}
+                    linkId={!isRolePortal ? 'header.login' : undefined}
+                    onClick={() => setMobileOpen(false)}
+                  >
                     <Button variant="outline" className="w-full">
-                      {t('nav.login')}
+                      {headerLoginLabel}
                     </Button>
-                  </Link>
-                  <Link href="/register" onClick={() => setMobileOpen(false)}>
+                  </BoslaEditorialLink>
+                  <BoslaEditorialLink
+                    href={headerPrimaryCtaHref}
+                    linkId={!isRolePortal ? 'header.primaryCta' : undefined}
+                    onClick={() => setMobileOpen(false)}
+                  >
                     <Button variant="primary" className="w-full">
-                      {t('nav.startJourney')}
+                      {headerCtaLabel}
                     </Button>
-                  </Link>
+                  </BoslaEditorialLink>
                 </>
               ) : (
                 <>
@@ -550,7 +690,8 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
 export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean }) {
   const { user, requiresPasskeyEnrollment } = useAuth();
   const { locale, t, pickValue } = useI18n();
-  const { liveConfig, liveLayoutMeta } = useBoslaLiveTheme();
+  const { liveConfig, editorContentLocale, liveLayoutMeta } = useBoslaLiveTheme();
+  const activeLocale = editorContentLocale ?? locale;
   const isUnlocked = Boolean(user && !requiresPasskeyEnrollment);
   const [showFooterCta, setShowFooterCta] = useState(true);
   const [fallbackLiveMeta, setFallbackLiveMeta] = useState<any | null>(null);
@@ -589,14 +730,72 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
   const liveMeta = liveConfig ?? fallbackLiveMeta;
 
   const configuredSocials = [
-    { label: locale === 'en' ? 'Facebook' : 'فيسبوك', href: liveMeta?.social?.facebookUrl },
-    { label: locale === 'en' ? 'YouTube' : 'يوتيوب', href: liveMeta?.social?.youtubeUrl },
-    { label: locale === 'en' ? 'LinkedIn' : 'لينكدإن', href: liveMeta?.social?.linkedinUrl },
-    { label: locale === 'en' ? 'Instagram' : 'إنستجرام', href: liveMeta?.social?.instagramUrl },
-    { label: 'X', href: liveMeta?.social?.xUrl },
+    {
+      key: 'facebook',
+      linkId: 'social.facebook',
+      label: activeLocale === 'en' ? 'Facebook' : 'فيسبوك',
+      href: resolveEditorialHref(
+        liveMeta,
+        'social.facebook',
+        activeLocale,
+        liveMeta?.social?.facebookUrl || '',
+      ),
+    },
+    {
+      key: 'youtube',
+      linkId: 'social.youtube',
+      label: activeLocale === 'en' ? 'YouTube' : 'يوتيوب',
+      href: resolveEditorialHref(
+        liveMeta,
+        'social.youtube',
+        activeLocale,
+        liveMeta?.social?.youtubeUrl || '',
+      ),
+    },
+    {
+      key: 'linkedin',
+      linkId: 'social.linkedin',
+      label: activeLocale === 'en' ? 'LinkedIn' : 'لينكدإن',
+      href: resolveEditorialHref(
+        liveMeta,
+        'social.linkedin',
+        activeLocale,
+        liveMeta?.social?.linkedinUrl || '',
+      ),
+    },
+    {
+      key: 'instagram',
+      linkId: 'social.instagram',
+      label: activeLocale === 'en' ? 'Instagram' : 'إنستجرام',
+      href: resolveEditorialHref(
+        liveMeta,
+        'social.instagram',
+        activeLocale,
+        liveMeta?.social?.instagramUrl || '',
+      ),
+    },
+    {
+      key: 'x',
+      linkId: 'social.x',
+      label: 'X',
+      href: resolveEditorialHref(
+        liveMeta,
+        'social.x',
+        activeLocale,
+        liveMeta?.social?.xUrl || '',
+      ),
+    },
   ].filter((item) => Boolean(item.href && /^https?:\/\//i.test(item.href)));
 
   const configuredWhatsapp = (liveMeta?.contact?.whatsapp || '').replace(/[^\d]/g, '');
+  const footerWhatsappHref = resolveEditorialHref(
+    liveMeta,
+    'footer.whatsapp',
+    activeLocale,
+    configuredWhatsapp ? `https://wa.me/${configuredWhatsapp}` : '',
+  );
+  const fLink = (id: string, fallback: string) =>
+    normalizeFooterHref(resolveEditorialHref(liveMeta, id, activeLocale, fallback), fallback, true);
   const footerTagline = pickValue(
     liveMeta?.footer?.taglineAr,
     liveMeta?.footer?.taglineEn,
@@ -667,16 +866,22 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
                 </>
               ) : (
                 <>
-                  <Link href="/register">
+                  <BoslaEditorialLink
+                    href={fLink('footer.register', '/register')}
+                    linkId={!isRolePortal ? 'footer.register' : undefined}
+                  >
                     <Button variant="primary" size="md">
                       {t('nav.startJourney')}
                     </Button>
-                  </Link>
-                  <Link href="/login">
+                  </BoslaEditorialLink>
+                  <BoslaEditorialLink
+                    href={fLink('footer.login', '/login')}
+                    linkId={!isRolePortal ? 'footer.login' : undefined}
+                  >
                     <Button variant="outline" size="md">
                       {t('nav.login')}
                     </Button>
-                  </Link>
+                  </BoslaEditorialLink>
                 </>
               )}
             </div>
@@ -706,28 +911,27 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
               </div>
             </div>
             <p data-bosla-i18n-key="footer.intro" className="max-w-md text-sm leading-[1.7]">{footerTagline}</p>
-            {(configuredSocials.length > 0 || configuredWhatsapp) && (
+            {(configuredSocials.length > 0 || footerWhatsappHref) && (
               <div className="flex flex-wrap items-center gap-2.5 pt-1 text-xs font-medium">
                 {configuredSocials.map((s) => (
-                  <a
-                    key={s.label}
+                  <BoslaEditorialLink
+                    key={s.linkId}
                     href={s.href}
-                    target="_blank"
-                    rel="noreferrer"
+                    linkId={!isRolePortal ? s.linkId : undefined}
+                    data-testid={`footer-social-${s.key}`}
                     className="inline-flex min-h-[38px] items-center rounded-lg border border-bosla-line bg-bosla-surface px-3.5 text-bosla-ink hover:border-bosla-borderActive transition-colors"
                   >
                     {s.label}
-                  </a>
+                  </BoslaEditorialLink>
                 ))}
-                {configuredWhatsapp && (
-                  <a
-                    href={`https://wa.me/${configuredWhatsapp}`}
-                    target="_blank"
-                    rel="noreferrer"
+                {footerWhatsappHref && (
+                  <BoslaEditorialLink
+                    href={footerWhatsappHref}
+                    linkId={!isRolePortal ? 'footer.whatsapp' : undefined}
                     className="inline-flex min-h-[38px] items-center rounded-lg border border-bosla-success/40 bg-bosla-surface px-3.5 text-bosla-success hover:border-bosla-success transition-colors"
                   >
                     WhatsApp
-                  </a>
+                  </BoslaEditorialLink>
                 )}
               </div>
             )}
@@ -739,14 +943,14 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
               {t('footer.programsHeading')}
             </p>
             <ul className="space-y-1.5 text-sm">
-              <li><Link href="/courses" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.courses')}</Link></li>
-              <li><Link href="/learning-paths" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.learningPaths')}</Link></li>
-              <li><Link href="/diplomas" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.diplomas')}</Link></li>
-              <li><Link href="/events" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.events')}</Link></li>
-              <li><Link href="/pricing" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.pricing')}</Link></li>
-              <li><Link href="/instructors" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.instructors">{t('nav.instructors')}</span></Link></li>
-              <li><Link href="/careers" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.careers">{careersLinkText}</span></Link></li>
-              <li><Link href="/certificates/verify" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.verifyCert">{verifyLinkText}</span></Link></li>
+              <li><BoslaEditorialLink href={fLink('footer.allCourses', '/courses')} linkId={!isRolePortal ? 'footer.allCourses' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.courses')}</BoslaEditorialLink></li>
+              <li><BoslaEditorialLink href={fLink('footer.learningPaths', '/learning-paths')} linkId={!isRolePortal ? 'footer.learningPaths' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.learningPaths')}</BoslaEditorialLink></li>
+              <li><BoslaEditorialLink href={fLink('footer.diplomas', '/diplomas')} linkId={!isRolePortal ? 'footer.diplomas' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.diplomas')}</BoslaEditorialLink></li>
+              <li><BoslaEditorialLink href={fLink('footer.events', '/events')} linkId={!isRolePortal ? 'footer.events' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.events')}</BoslaEditorialLink></li>
+              <li><BoslaEditorialLink href={fLink('footer.pricing', '/pricing')} linkId={!isRolePortal ? 'footer.pricing' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.pricing')}</BoslaEditorialLink></li>
+              <li><BoslaEditorialLink href={fLink('footer.instructors', '/instructors')} linkId={!isRolePortal ? 'footer.instructors' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.instructors">{t('nav.instructors')}</span></BoslaEditorialLink></li>
+              <li><BoslaEditorialLink href={fLink('footer.careers', '/careers')} linkId={!isRolePortal ? 'footer.careers' : undefined} data-testid="footer-careers-link" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.careers" data-bosla-live-field="footer.careersLabel">{careersLinkText}</span></BoslaEditorialLink></li>
+              <li><BoslaEditorialLink href={fLink('footer.verify', '/certificates/verify')} linkId={!isRolePortal ? 'footer.verify' : undefined} data-testid="footer-verify-link" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.verifyCert" data-bosla-live-field="footer.verifyLabel">{verifyLinkText}</span></BoslaEditorialLink></li>
             </ul>
           </div>
 
@@ -758,13 +962,13 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
             <ul className="space-y-1.5 text-sm">
               <li><Link href="/student" prefetch={false} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="dashRoute.STUDENT">{t('dashRoute.STUDENT')}</span></Link></li>
               <li><Link href="/org" prefetch={false} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.orgsB2b">{t('nav.orgsB2b')}</span></Link></li>
-              <li><Link href="/support" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="dashRoute.SUPPORT">{t('dashRoute.SUPPORT')}</span></Link></li>
+              <li><BoslaEditorialLink href={fLink('footer.support', '/support')} linkId={!isRolePortal ? 'footer.support' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="dashRoute.SUPPORT">{t('dashRoute.SUPPORT')}</span></BoslaEditorialLink></li>
               <li><Link href="/recovery" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('auth.recoveryTitle')}</Link></li>
-              <li><Link href="/partner-apply" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.partnerApply">{t('nav.partnerApply')}</span></Link></li>
-              <li><Link href="/contact" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.contact">{t('nav.contact')}</span></Link></li>
-              <li><Link href="/about" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.about">{t('nav.about')}</span></Link></li>
-              <li><Link href="/privacy" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.privacy">{t('nav.privacy')}</span></Link></li>
-              <li><Link href="/terms" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.terms">{t('nav.terms')}</span></Link></li>
+              <li><BoslaEditorialLink href={fLink('footer.partnerApply', '/partner-apply')} linkId={!isRolePortal ? 'footer.partnerApply' : undefined} data-testid="footer-partner-apply-link" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.partnerApply">{t('nav.partnerApply')}</span></BoslaEditorialLink></li>
+              <li><BoslaEditorialLink href={fLink('footer.contact', '/contact')} linkId={!isRolePortal ? 'footer.contact' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.contact">{t('nav.contact')}</span></BoslaEditorialLink></li>
+              <li><BoslaEditorialLink href={fLink('footer.about', '/about')} linkId={!isRolePortal ? 'footer.about' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.about">{t('nav.about')}</span></BoslaEditorialLink></li>
+              <li><BoslaEditorialLink href={fLink('footer.privacy', '/privacy')} linkId={!isRolePortal ? 'footer.privacy' : undefined} data-testid="footer-privacy-link" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.privacy" data-bosla-live-field="footer.privacyLabel">{t('nav.privacy')}</span></BoslaEditorialLink></li>
+              <li><BoslaEditorialLink href={fLink('footer.terms', '/terms')} linkId={!isRolePortal ? 'footer.terms' : undefined} data-testid="footer-terms-link" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.terms" data-bosla-live-field="footer.termsLabel">{t('nav.terms')}</span></BoslaEditorialLink></li>
             </ul>
           </div>
         </div>

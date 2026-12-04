@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
   Database,
   ExternalLink,
   Globe,
+  Image as ImageIcon,
   Layers,
   Lock,
   RotateCcw,
@@ -16,22 +17,32 @@ import {
   X,
 } from 'lucide-react';
 import {
+  getEditorialLinkSpec,
   getLiveEditorPageLabel,
+  resolveEditorialLinkState,
   sanitizeI18nOverrideText,
+  validateEditorialLinkDestination,
   validateI18nOverridePlaceholders,
   type BoslaLocale,
   type I18nOverrideScope,
 } from '@bosla/shared';
 import { useI18n, type LivePageTextDescriptor } from '@/i18n/I18nProvider';
+import { LinkDestinationEditor } from './LinkDestinationEditor';
 
 export interface ActiveInlineEditTarget {
-  kind: 'live-field' | 'i18n-key' | 'dynamic-readonly';
+  kind: 'live-field' | 'i18n-key' | 'link-only' | 'dynamic-readonly';
   /** Rect of clicked element on viewport */
   rect: { top: number; left: number; width: number; height: number };
   /** For kind === 'live-field', dot-path e.g. 'hero.title', 'header.primaryCtaLabel', 'footer.copyright' */
   fieldPath?: string;
   /** For kind === 'i18n-key', dictionary key e.g. 'pricing.subscribeCta' */
   i18nKey?: string;
+  /** Stable editorial link ID when element is or wraps an editable editorial link */
+  linkId?: string;
+  /** True when clicking a linked image element without visible text override */
+  isImageLink?: boolean;
+  /** Read-only visible label when editing a link-only element (e.g. partner link / footer item) */
+  readOnlyLabel?: string;
   /** Human-readable label shown inside popover header */
   label: string;
   /** Baseline fallback for restore-default */
@@ -329,22 +340,30 @@ export function InlineTextPopover({
   target,
   pageKey,
   contentLocale,
+  draftConfig,
+  dynamicLinkDefaults,
   initialValue,
   initialHrefValue,
   onApplyLiveField,
   onApplyI18nOverride,
+  onApplyEditorialLink,
   onRestoreDefault,
+  onRestoreEditorialLink,
   onSaveDraft,
   onClose,
 }: {
   target: ActiveInlineEditTarget;
   pageKey: string;
   contentLocale: BoslaLocale;
+  draftConfig: any;
+  dynamicLinkDefaults?: Record<string, string>;
   initialValue: string;
   initialHrefValue?: string;
   onApplyLiveField: (fieldPath: string, value: string, hrefPath?: string, hrefVal?: string) => void;
   onApplyI18nOverride: (key: string, value: string, scope: I18nOverrideScope) => void;
+  onApplyEditorialLink: (linkId: string, nextHref: string) => void;
   onRestoreDefault: (target: ActiveInlineEditTarget, scope: I18nOverrideScope) => void;
+  onRestoreEditorialLink: (linkId: string) => void;
   onSaveDraft: () => void;
   onClose: () => void;
 }) {
@@ -354,23 +373,30 @@ export function InlineTextPopover({
   const [hrefVal, setHrefVal] = useState(initialHrefValue ?? '');
   const [scope, setScope] = useState<I18nOverrideScope>(target.initialScope ?? 'page');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [hrefError, setHrefError] = useState<string | null>(null);
+  const hrefInputRef = useRef<HTMLInputElement | null>(null);
+  const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const hasEditableText = target.kind === 'live-field' || target.kind === 'i18n-key';
+  const hasLinkEditor = Boolean(target.linkId);
 
   const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const left = Math.max(16, Math.min(viewportW - 376, target.rect.left));
+  const popoverW = hasLinkEditor ? 400 : 360;
+  const left = Math.max(12, Math.min(viewportW - popoverW - 12, target.rect.left));
   const estimatedHeight =
     target.kind === 'dynamic-readonly'
       ? 230
-      : target.kind === 'i18n-key'
-        ? 380
-        : target.hrefPath
-          ? 340
+      : hasLinkEditor
+        ? Math.min(580, viewportH - 120)
+        : target.kind === 'i18n-key'
+          ? 380
           : 280;
   const preferredTop =
     target.rect.top + target.rect.height + estimatedHeight + 16 < viewportH
       ? target.rect.top + target.rect.height + 8
       : target.rect.top - estimatedHeight - 8;
-  const top = Math.max(96, Math.min(Math.max(96, viewportH - estimatedHeight - 16), preferredTop));
+  const top = Math.max(72, Math.min(Math.max(72, viewportH - estimatedHeight - 12), preferredTop));
 
   if (target.kind === 'dynamic-readonly') {
     return (
@@ -378,7 +404,7 @@ export function InlineTextPopover({
         data-testid="onsite-inline-popover"
         data-bosla-editor-chrome="true"
         style={{ top: `${top}px`, left: `${left}px` }}
-        className="fixed z-[98] max-h-[calc(100vh-112px)] overflow-y-auto w-[min(92vw,340px)] rounded-2xl border border-[#F5B94A]/45 bg-[#080F3A] p-3.5 text-xs text-[#EDEDFD] shadow-2xl space-y-2.5"
+        className="fixed z-[98] max-h-[calc(100vh-88px)] overflow-y-auto w-[min(92vw,340px)] rounded-2xl border border-[#F5B94A]/45 bg-[#080F3A] p-3.5 text-xs text-[#EDEDFD] shadow-2xl space-y-2.5"
       >
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 font-extrabold text-[#F5B94A]">
@@ -411,35 +437,82 @@ export function InlineTextPopover({
   }
 
   const handleCommit = (andSave = false) => {
-    const cleaned = sanitizeI18nOverrideText(textVal);
-    if (!cleaned) {
-      setErrorMsg(uiIsEn ? 'Text cannot be empty (use Restore Default instead).' : 'لا يمكن ترك النص فارغاً — استخدم استعادة الافتراضي عند الرغبة.');
-      return;
-    }
-    if (target.kind === 'i18n-key' && target.i18nKey) {
-      const check = validateI18nOverridePlaceholders(cleaned, target.baselineText ?? '');
-      if (!check.valid) {
+    let cleanedText = '';
+    if (hasEditableText) {
+      cleanedText = sanitizeI18nOverrideText(textVal);
+      if (!cleanedText) {
         setErrorMsg(
           uiIsEn
-            ? `Missing or invalid template variable(s): ${[...check.missing, ...check.extra]
-                .map((v) => `{${v}}`)
-                .join(', ')}`
-            : `يجب الحفاظ على متغيرات القالب ({...}): ${[...check.missing, ...check.extra]
-                .map((v) => `{${v}}`)
-                .join('، ')}`,
+            ? 'Text cannot be empty (use Restore Default instead).'
+            : 'لا يمكن ترك النص فارغاً — استخدم استعادة الافتراضي عند الرغبة.',
         );
+        textAreaRef.current?.focus();
         return;
       }
-      onApplyI18nOverride(target.i18nKey, cleaned, scope);
+      if (target.kind === 'i18n-key' && target.i18nKey) {
+        const check = validateI18nOverridePlaceholders(cleanedText, target.baselineText ?? '');
+        if (!check.valid) {
+          setErrorMsg(
+            uiIsEn
+              ? `Missing or invalid template variable(s): ${[...check.missing, ...check.extra]
+                  .map((v) => `{${v}}`)
+                  .join(', ')}`
+              : `يجب الحفاظ على متغيرات القالب ({...}): ${[...check.missing, ...check.extra]
+                  .map((v) => `{${v}}`)
+                  .join('، ')}`,
+          );
+          textAreaRef.current?.focus();
+          return;
+        }
+      }
+    }
+
+    let normalizedLinkHref = hrefVal.trim();
+    if (target.linkId) {
+      const linkState = resolveEditorialLinkState(
+        draftConfig,
+        target.linkId,
+        contentLocale,
+        dynamicLinkDefaults,
+      );
+      const spec = getEditorialLinkSpec(target.linkId);
+      const linkCheck = validateEditorialLinkDestination(
+        hrefVal,
+        spec?.fieldType ?? linkState.fieldType,
+        { allowEmpty: linkState.allowEmpty },
+      );
+      if (!linkCheck.valid) {
+        setHrefError(
+          uiIsEn
+            ? linkCheck.errorEn || 'Invalid destination URL'
+            : linkCheck.errorAr || 'وجهة الرابط غير صالحة',
+        );
+        hrefInputRef.current?.focus();
+        return;
+      }
+      normalizedLinkHref = linkCheck.normalizedHref ?? '';
+    }
+
+    if (target.kind === 'i18n-key' && target.i18nKey) {
+      if (cleanedText !== sanitizeI18nOverrideText(initialValue)) {
+        onApplyI18nOverride(target.i18nKey, cleanedText, scope);
+      }
     } else if (target.kind === 'live-field' && target.fieldPath) {
       onApplyLiveField(
         target.fieldPath,
-        cleaned,
+        cleanedText,
         target.hrefPath,
-        target.hrefPath ? hrefVal : undefined,
+        !target.linkId && target.hrefPath ? hrefVal : undefined,
       );
     }
+
+    if (target.linkId) {
+      onApplyEditorialLink(target.linkId, normalizedLinkHref);
+      setHrefVal(normalizedLinkHref);
+    }
+
     setErrorMsg(null);
+    setHrefError(null);
     if (andSave) {
       onSaveDraft();
       onClose();
@@ -451,7 +524,9 @@ export function InlineTextPopover({
       data-testid="onsite-inline-popover"
       data-bosla-editor-chrome="true"
       style={{ top: `${top}px`, left: `${left}px` }}
-      className="fixed z-[98] max-h-[calc(100vh-112px)] overflow-y-auto w-[min(94vw,360px)] rounded-2xl border border-[#D8CEFF]/45 bg-[#080F3A]/98 p-3.5 text-xs text-[#EDEDFD] shadow-2xl backdrop-blur-xl space-y-2.5"
+      className={`fixed z-[98] max-h-[calc(100vh-84px)] overflow-y-auto ${
+        hasLinkEditor ? 'w-[min(95vw,400px)]' : 'w-[min(94vw,360px)]'
+      } rounded-2xl border border-[#D8CEFF]/45 bg-[#080F3A]/98 p-3.5 text-xs text-[#EDEDFD] shadow-2xl backdrop-blur-xl space-y-2.5`}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
@@ -470,43 +545,103 @@ export function InlineTextPopover({
         </button>
       </div>
 
-      {target.placeholders && target.placeholders.length > 0 && (
-        <p dir="ltr" className="text-[10px] font-bold text-[#F5B94A]">
-          Keep variables: {target.placeholders.map((v) => `{${v}}`).join(' ')}
-        </p>
-      )}
-
-      <textarea
-        data-testid="onsite-inline-textarea"
-        rows={textVal.length > 80 ? 3 : 2}
-        dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
-        value={textVal}
-        onChange={(e) => {
-          setTextVal(e.target.value);
-          setErrorMsg(null);
-        }}
-        className="w-full rounded-xl border border-white/20 bg-[#0C1444] px-3 py-2 text-xs text-white focus:border-[#D8CEFF] focus:outline-none"
-      />
-
-      {target.hrefPath && (
+      {hasEditableText ? (
         <div className="space-y-1">
-          <label className="text-[10px] font-bold text-[#9CA7D6]">
-            {uiIsEn ? 'Link URL' : 'رابط الزر'}
+          <label
+            htmlFor="onsite-inline-visible-text"
+            className="block text-[10px] font-extrabold text-[#D8CEFF]"
+          >
+            {uiIsEn ? 'Visible Text' : 'النص الظاهر'}
           </label>
-          <input
-            dir="ltr"
-            data-testid="onsite-inline-href-input"
-            value={hrefVal}
-            onChange={(e) => setHrefVal(e.target.value)}
-            className="w-full rounded-lg border border-white/15 bg-[#0C1444] px-2.5 py-1.5 text-[11px] text-white"
+          {target.placeholders && target.placeholders.length > 0 && (
+            <p dir="ltr" className="text-[10px] font-bold text-[#F5B94A]">
+              Keep variables: {target.placeholders.map((v) => `{${v}}`).join(' ')}
+            </p>
+          )}
+          <textarea
+            ref={textAreaRef}
+            id="onsite-inline-visible-text"
+            data-testid="onsite-inline-textarea"
+            rows={textVal.length > 80 ? 3 : 2}
+            dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
+            value={textVal}
+            onChange={(e) => {
+              setTextVal(e.target.value);
+              setErrorMsg(null);
+            }}
+            className="w-full rounded-xl border border-white/20 bg-[#0C1444] px-3 py-2 text-xs text-white focus:border-[#D8CEFF] focus:outline-none"
           />
         </div>
+      ) : target.isImageLink ? (
+        <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-[#142660]/70 p-2 text-[11px] text-[#C2C9EC]">
+          <ImageIcon className="h-4 w-4 text-[#D8CEFF] shrink-0" aria-hidden="true" />
+          <span>
+            {uiIsEn
+              ? 'Linked Image Element — update or restore the image destination below without altering its artwork.'
+              : 'صورة مرتبطة برابط — عدّل وجهة الرابط أدناه مع الحفاظ على الصورة والتصميم.'}
+          </span>
+        </div>
+      ) : (
+        target.readOnlyLabel && (
+          <div className="space-y-1">
+            <span className="block text-[10px] font-extrabold text-[#D8CEFF]">
+              {uiIsEn ? 'Visible Text' : 'النص الظاهر'}
+            </span>
+            <p
+              data-testid="onsite-inline-readonly-label"
+              className="rounded-xl border border-white/15 bg-[#0C1444]/80 px-3 py-2 text-xs font-bold text-[#EDEDFD]"
+            >
+              {target.readOnlyLabel}
+            </p>
+          </div>
+        )
+      )}
+
+      {target.linkId ? (
+        <LinkDestinationEditor
+          linkId={target.linkId}
+          draftConfig={draftConfig}
+          contentLocale={contentLocale}
+          uiIsEn={uiIsEn}
+          dynamicLinkDefaults={dynamicLinkDefaults}
+          value={hrefVal}
+          onChangeValue={(next) => {
+            setHrefVal(next);
+            setHrefError(null);
+          }}
+          onRestoreDefault={(restoredHref) => {
+            setHrefVal(restoredHref);
+            setHrefError(null);
+            onRestoreEditorialLink(target.linkId!);
+          }}
+          externalError={hrefError}
+          onErrorChange={setHrefError}
+          inputRef={hrefInputRef}
+          inputTestId="onsite-inline-href-input"
+          compact
+        />
+      ) : (
+        target.hrefPath && (
+          <div className="space-y-1">
+            <label htmlFor="onsite-legacy-href" className="text-[10px] font-bold text-[#9CA7D6]">
+              {uiIsEn ? 'Link Destination' : 'وجهة الرابط'}
+            </label>
+            <input
+              id="onsite-legacy-href"
+              dir="ltr"
+              data-testid="onsite-inline-href-input"
+              value={hrefVal}
+              onChange={(e) => setHrefVal(e.target.value)}
+              className="w-full rounded-lg border border-white/15 bg-[#0C1444] px-2.5 py-1.5 text-[11px] text-white"
+            />
+          </div>
+        )
       )}
 
       {target.kind === 'i18n-key' && (
         <div className="space-y-1 rounded-xl border border-white/12 bg-[#142660] p-2">
           <span className="block text-[10px] font-bold text-[#C2C9EC]">
-            {uiIsEn ? 'Edit Scope (same language):' : 'نطاق التعديل (لنفس اللغة فقط):'}
+            {uiIsEn ? 'Text Edit Scope (same language):' : 'نطاق تعديل النص (لنفس اللغة فقط):'}
           </span>
           <div className="grid grid-cols-2 gap-1.5">
             <button
@@ -547,22 +682,24 @@ export function InlineTextPopover({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
-        <button
-          type="button"
-          data-testid="onsite-inline-restore-btn"
-          onClick={() => {
-            onRestoreDefault(target, scope);
-            if (target.baselineText !== undefined) {
-              setTextVal(target.baselineText);
-            }
-          }}
-          className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-[10px] font-bold text-[#C2C9EC] hover:text-white cursor-pointer"
-        >
-          <RotateCcw className="h-3 w-3" />
-          {uiIsEn ? 'Restore Default' : 'استعادة الافتراضي'}
-        </button>
+        {hasEditableText && (
+          <button
+            type="button"
+            data-testid="onsite-inline-restore-btn"
+            onClick={() => {
+              onRestoreDefault(target, scope);
+              if (target.baselineText !== undefined) {
+                setTextVal(target.baselineText);
+              }
+            }}
+            className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-[10px] font-bold text-[#C2C9EC] hover:text-white cursor-pointer"
+          >
+            <RotateCcw className="h-3 w-3" />
+            {uiIsEn ? 'Restore Default Text' : 'استعادة النص الافتراضي'}
+          </button>
+        )}
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 ms-auto">
           <button
             type="button"
             data-testid="onsite-inline-apply-btn"

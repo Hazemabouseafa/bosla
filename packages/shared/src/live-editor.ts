@@ -290,6 +290,13 @@ export interface LiveSiteHeaderConfig {
   primaryCtaLabelAr: string;
   primaryCtaLabelEn: string;
   primaryCtaHref: string;
+  loginHref?: string;
+  navCoursesHref?: string;
+  navPricingHref?: string;
+  navTrainersHref?: string;
+  navPartnersHref?: string;
+  navContactHref?: string;
+  navCareersHref?: string;
   loginLabelAr: string;
   loginLabelEn: string;
   navCoursesLabelAr: string;
@@ -516,6 +523,12 @@ export interface LiveSiteLayoutConfig {
   };
   textOverrides?: Record<string, string>;
   sharedTextOverrides?: Record<string, string>;
+  /** Editorial link destination overrides keyed by stable linkId (per page & locale revision) */
+  links?: Record<string, string>;
+  /** Documented canonical origins keyed by stable linkId (never overwritten on subsequent edits) */
+  linkOrigins?: Record<string, string>;
+  /** Legacy customized linkIds lacking a documented origin (displays explicit undocumented notice) */
+  legacyMissingOriginIds?: string[];
   pageOverrides: Record<
     string,
     {
@@ -1195,6 +1208,35 @@ export function applyTextLimitsToLayout(cfg: LiveSiteLayoutConfig): LiveSiteLayo
       }
     }
     cfg.sharedTextOverrides = cleanShared;
+  }
+  if (cfg.links) {
+    const cleanLinks: Record<string, string> = {};
+    for (const [k, v] of Object.entries(cfg.links)) {
+      if (typeof k === 'string' && typeof v === 'string' && k.trim()) {
+        const cleanVal = v.trim() ? sanitizeLiveEditorHref(v) : '';
+        cleanLinks[k.trim().slice(0, 120)] = cleanVal.slice(0, 1000);
+      }
+    }
+    cfg.links = cleanLinks;
+  }
+  if (cfg.linkOrigins) {
+    const cleanOrigins: Record<string, string> = {};
+    for (const [k, v] of Object.entries(cfg.linkOrigins)) {
+      if (typeof k === 'string' && typeof v === 'string' && k.trim()) {
+        const cleanVal = v.trim() ? sanitizeLiveEditorHref(v) : '';
+        cleanOrigins[k.trim().slice(0, 120)] = cleanVal.slice(0, 1000);
+      }
+    }
+    cfg.linkOrigins = cleanOrigins;
+  }
+  if (Array.isArray(cfg.legacyMissingOriginIds)) {
+    cfg.legacyMissingOriginIds = Array.from(
+      new Set(
+        cfg.legacyMissingOriginIds
+          .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+          .map((x) => x.trim().slice(0, 120)),
+      ),
+    );
   }
   return cfg;
 }

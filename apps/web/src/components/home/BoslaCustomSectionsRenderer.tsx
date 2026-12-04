@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, EyeOff, Film, Sparkles } from 'lucide-react';
 import type { BoslaLocale, LiveSectionInstance } from '@bosla/shared';
 import { useI18n } from '@/i18n/I18nProvider';
 import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
+import { BoslaEditorialLink, resolveEditorialHref } from '@/components/live-editor/BoslaEditorialLink';
 import type { HomepageShowcaseCourse } from './BoslaCoursesShowcase';
 import type { LearningPathCardData } from '../catalog/LearningPathCard';
 
@@ -82,7 +83,7 @@ export function BoslaCustomSectionBlock({
   isHiddenPreview?: boolean;
 }) {
   const { locale: uiLocale, formatEgp } = useI18n();
-  const { editorContentLocale } = useBoslaLiveTheme();
+  const { liveConfig, editorContentLocale } = useBoslaLiveTheme();
   const activeLocale: BoslaLocale = editorContentLocale ?? uiLocale;
   const isEn = activeLocale === 'en';
   const ArrowIcon = isEn ? ArrowRight : ArrowLeft;
@@ -93,7 +94,13 @@ export function BoslaCustomSectionBlock({
   const subtitle = pickField(d, 'subtitle', activeLocale);
   const body = pickField(d, 'body', activeLocale);
   const ctaLabel = pickField(d, 'ctaLabel', activeLocale);
-  const ctaHref = normalizeSafeHref(d.ctaHref, '/courses');
+  const ctaLinkId = `sections.${section.id}.cta`;
+  const ctaHref = resolveEditorialHref(
+    liveConfig,
+    ctaLinkId,
+    activeLocale,
+    normalizeSafeHref(d.ctaHref, '/courses'),
+  );
 
   const wrapProps = {
     id: section.id,
@@ -106,27 +113,29 @@ export function BoslaCustomSectionBlock({
     },
   };
 
-  const renderCtaLink = (label: string, href: string, variant: 'primary' | 'secondary' = 'primary') => {
+  const renderCtaLink = (
+    label: string,
+    href: string,
+    variant: 'primary' | 'secondary' = 'primary',
+    linkId = ctaLinkId,
+    liveField?: string,
+  ) => {
     if (!label.trim()) return null;
-    const isExternal = /^https?:\/\//i.test(href);
     const cls =
       variant === 'primary'
         ? 'inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[var(--bosla-color-purple-royal)] px-5 py-2.5 text-sm font-extrabold text-white shadow-[0_12px_28px_-12px_rgba(94,34,220,0.7)] hover:bg-[var(--bosla-color-purple-deep)] transition-colors'
         : 'inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-navy-deep)] px-5 py-2.5 text-sm font-bold text-[var(--bosla-color-ink)] hover:border-[var(--bosla-color-purple-ink)] transition-colors';
 
-    if (isExternal) {
-      return (
-        <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
-          <span>{label}</span>
-          <ArrowIcon className="h-4 w-4" aria-hidden="true" />
-        </a>
-      );
-    }
     return (
-      <Link href={href} className={cls}>
+      <BoslaEditorialLink
+        href={href}
+        linkId={linkId}
+        liveField={liveField}
+        className={cls}
+      >
         <span>{label}</span>
         <ArrowIcon className="h-4 w-4" aria-hidden="true" />
-      </Link>
+      </BoslaEditorialLink>
     );
   };
 
@@ -174,6 +183,21 @@ export function BoslaCustomSectionBlock({
       );
       const altText = pickField(d, 'alt', activeLocale, title || 'BOSLA Academy');
       const imgFirst = d.imageSide === 'start';
+      const imageLinkId = `sections.${section.id}.imageLink`;
+      const imageLinkHref = resolveEditorialHref(
+        liveConfig,
+        imageLinkId,
+        activeLocale,
+        typeof d.linkHref === 'string' ? d.linkHref.trim() : '',
+      );
+      const imgNode = (
+        <img
+          src={imgUrl}
+          alt={altText}
+          loading="lazy"
+          className="aspect-[16/10] w-full object-cover"
+        />
+      );
       return (
         <div className="bosla-stage bosla-section-y">
           <div className="grid items-center gap-8 lg:grid-cols-12 rounded-3xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] p-6 sm:p-9">
@@ -205,14 +229,22 @@ export function BoslaCustomSectionBlock({
             <div
               className={`lg:col-span-6 ${imgFirst ? 'lg:order-1' : 'lg:order-2'}`}
             >
-              <div className="overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[#080F3A]">
-                <img
-                  src={imgUrl}
-                  alt={altText}
-                  loading="lazy"
-                  className="aspect-[16/10] w-full object-cover"
-                />
-              </div>
+              {imageLinkHref ? (
+                <BoslaEditorialLink
+                  href={imageLinkHref}
+                  linkId={imageLinkId}
+                  className="block overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[#080F3A] transition-opacity hover:opacity-95"
+                >
+                  {imgNode}
+                </BoslaEditorialLink>
+              ) : (
+                <div
+                  data-bosla-link-id={imageLinkId}
+                  className="overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[#080F3A]"
+                >
+                  {imgNode}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -220,7 +252,7 @@ export function BoslaCustomSectionBlock({
     }
 
     if (section.type === 'gallery') {
-      const items: Array<{ imageUrl?: string; captionAr?: string; captionEn?: string }> =
+      const items: Array<{ imageUrl?: string; captionAr?: string; captionEn?: string; linkHref?: string }> =
         Array.isArray(d.items) ? d.items : [];
       return (
         <div className="bosla-stage bosla-section-y space-y-6">
@@ -249,11 +281,15 @@ export function BoslaCustomSectionBlock({
               const caption = isEn
                 ? item.captionEn || item.captionAr || ''
                 : item.captionAr || '';
-              return (
-                <figure
-                  key={idx}
-                  className="overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)]"
-                >
+              const itemLinkId = `sections.${section.id}.items.${idx}.link`;
+              const itemHref = resolveEditorialHref(
+                liveConfig,
+                itemLinkId,
+                activeLocale,
+                typeof item.linkHref === 'string' ? item.linkHref.trim() : '',
+              );
+              const cardContent = (
+                <>
                   <img
                     src={src}
                     alt={caption || title || 'Gallery photo'}
@@ -264,6 +300,21 @@ export function BoslaCustomSectionBlock({
                     <figcaption className="px-4 py-3 text-xs font-bold text-[var(--bosla-color-ink)]">
                       {caption}
                     </figcaption>
+                  )}
+                </>
+              );
+              return (
+                <figure
+                  key={idx}
+                  data-bosla-link-id={!itemHref ? itemLinkId : undefined}
+                  className="overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)]"
+                >
+                  {itemHref ? (
+                    <BoslaEditorialLink href={itemHref} linkId={itemLinkId} className="block">
+                      {cardContent}
+                    </BoslaEditorialLink>
+                  ) : (
+                    cardContent
                   )}
                 </figure>
               );
@@ -325,9 +376,21 @@ export function BoslaCustomSectionBlock({
 
     if (section.type === 'cta') {
       const pLabel = pickField(d, 'primaryLabel', activeLocale, isEn ? 'Get Started' : 'إنشاء حساب');
-      const pHref = normalizeSafeHref(d.primaryHref, '/register');
+      const pLinkId = `sections.${section.id}.primaryCta`;
+      const pHref = resolveEditorialHref(
+        liveConfig,
+        pLinkId,
+        activeLocale,
+        normalizeSafeHref(d.primaryHref, '/register'),
+      );
       const sLabel = pickField(d, 'secondaryLabel', activeLocale);
-      const sHref = normalizeSafeHref(d.secondaryHref, '/pricing');
+      const sLinkId = `sections.${section.id}.secondaryCta`;
+      const sHref = resolveEditorialHref(
+        liveConfig,
+        sLinkId,
+        activeLocale,
+        normalizeSafeHref(d.secondaryHref, '/pricing'),
+      );
       return (
         <div className="bosla-stage bosla-section-y">
           <div className="rounded-3xl border border-[var(--bosla-color-purple-ink)]/30 bg-gradient-to-br from-[#142660] via-[#0C1444] to-[#23076E] p-8 sm:p-12 text-center space-y-4 shadow-[0_24px_60px_-25px_rgba(94,34,220,0.55)]">
@@ -347,8 +410,8 @@ export function BoslaCustomSectionBlock({
               </p>
             )}
             <div className="flex flex-wrap justify-center gap-3 pt-2">
-              {renderCtaLink(pLabel, pHref, 'primary')}
-              {sLabel && renderCtaLink(sLabel, sHref, 'secondary')}
+              {renderCtaLink(pLabel, pHref, 'primary', pLinkId)}
+              {sLabel && renderCtaLink(sLabel, sHref, 'secondary', sLinkId)}
             </div>
           </div>
         </div>
