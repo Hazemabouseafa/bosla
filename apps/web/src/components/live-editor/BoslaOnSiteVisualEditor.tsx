@@ -123,6 +123,7 @@ function getQuickTabs(uiIsEn: boolean): Array<{ id: InspectorAreaKey; label: str
 function getEditableRoutes(uiIsEn: boolean) {
   return [
     { label: uiIsEn ? 'Home /' : 'الرئيسية /', href: '/?liveEdit=1', key: 'home' },
+    { label: uiIsEn ? 'Teach with BOSLA /teaching' : 'درّب مع بوصلة /teaching', href: '/teaching?liveEdit=1', key: 'teaching' },
     { label: uiIsEn ? 'Courses /courses' : 'الكورسات /courses', href: '/courses?liveEdit=1', key: 'courses' },
     { label: uiIsEn ? 'Pricing /pricing' : 'الباقات /pricing', href: '/pricing?liveEdit=1', key: 'pricing' },
     { label: uiIsEn ? 'Partner /partner-apply' : 'الشراكة /partner-apply', href: '/partner-apply?liveEdit=1', key: 'partner-apply' },
@@ -813,6 +814,7 @@ export function BoslaOnSiteVisualEditor({
         return;
       }
       const dynEl = target.closest('[data-bosla-dynamic-source]') as HTMLElement | null;
+      const pageHeroImgEl = target.closest('[data-bosla-page-hero-image]') as HTMLElement | null;
       const liveEl = target.closest('[data-bosla-live-field]') as HTMLElement | null;
       const linkEl = target.closest('[data-bosla-link-id]') as HTMLElement | null;
       const i18nEl = target.closest('[data-bosla-i18n-key]') as HTMLElement | null;
@@ -823,6 +825,7 @@ export function BoslaOnSiteVisualEditor({
       );
       const boxEl =
         dynEl ||
+        pageHeroImgEl ||
         (clickedImageInsideLink ? linkEl : null) ||
         liveEl ||
         linkEl ||
@@ -840,6 +843,10 @@ export function BoslaOnSiteVisualEditor({
         ? uiIsEn
           ? `DB Dynamic: ${dynEl.dataset.boslaDynamicLabel || dynEl.dataset.boslaDynamicSource}`
           : `مصدر قاعدة البيانات: ${dynEl.dataset.boslaDynamicLabel || dynEl.dataset.boslaDynamicSource}`
+        : pageHeroImgEl
+          ? uiIsEn
+            ? 'Edit Hero Photo & Focal Crop'
+            : 'تعديل صورة الهيرو ونقطة القص'
         : clickedImageInsideLink && linkEl
           ? uiIsEn
             ? `Edit Image Link: ${linkSpec?.labelEn || linkEl.dataset.boslaLinkId}`
@@ -876,6 +883,7 @@ export function BoslaOnSiteVisualEditor({
         return;
       }
       const dynEl = target.closest('[data-bosla-dynamic-source]') as HTMLElement | null;
+      const pageHeroImgEl = target.closest('[data-bosla-page-hero-image]') as HTMLElement | null;
       const liveEl = target.closest('[data-bosla-live-field]') as HTMLElement | null;
       const linkEl = target.closest('[data-bosla-link-id]') as HTMLElement | null;
       const i18nEl = target.closest('[data-bosla-i18n-key]') as HTMLElement | null;
@@ -902,6 +910,15 @@ export function BoslaOnSiteVisualEditor({
           dynamicSourceLabel: dynEl.dataset.boslaDynamicLabel || dynEl.dataset.boslaDynamicSource,
           dynamicAdminHref: dynEl.dataset.boslaAdminHref,
         });
+        return;
+      }
+
+      if (pageHeroImgEl) {
+        e.preventDefault();
+        e.stopPropagation();
+        attachSectionSelection();
+        setActiveArea('page');
+        setSidebarOpen(true);
         return;
       }
 

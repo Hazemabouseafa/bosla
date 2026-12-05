@@ -2567,7 +2567,9 @@ export function BoslaLiveInspectorPanels({
 
   if (activeArea === 'page') {
     const override = draftConfig?.pageOverrides?.[pageKey] ?? {};
+    const pageHeroCfg = draftConfig?.pageHero ?? {};
     const seo = draftConfig?.seo ?? {};
+    const isTeachingPage = pageKey === 'teaching';
     const isPolicyPage = isBoslaPolicySlug(pageKey);
     const policySpec = isPolicyPage ? getBoslaPolicySpec(pageKey) : null;
     const pc = draftConfig?.policyContent ?? {};
@@ -2580,6 +2582,7 @@ export function BoslaLiveInspectorPanels({
         ? pc.bodyEn ?? (policySpec ? formatBoslaPolicyBody(policySpec.slug, 'en') : '')
         : pc.bodyAr ?? (policySpec ? formatBoslaPolicyBody(policySpec.slug, 'ar') : '');
     const isEnPendingReview = pc.enReviewStatus !== 'PUBLISHED';
+    const defaultHeroImageForPage = isTeachingPage ? '/images/teaching/teach-hero-field.webp' : '';
 
     return (
       <div className="space-y-3">
@@ -2587,6 +2590,160 @@ export function BoslaLiveInspectorPanels({
           {isEn ? 'Customize current route' : 'تخصيص الصفحة الفرعية الحالية'} (
           <bdi dir="ltr">/{pageKey === 'home' ? '' : pageKey}</bdi>):
         </p>
+
+        {(isTeachingPage || Boolean(pageHeroCfg.imageUrl)) && (
+          <div
+            data-testid="page-hero-inspector-card"
+            className="rounded-xl border border-[#D8CEFF]/30 bg-[#142660]/85 p-3 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-extrabold text-white flex items-center gap-1.5">
+                <ImageIcon className="h-3.5 w-3.5 text-[#D8CEFF]" />
+                {isEn ? 'Page Hero Photo & Crop' : 'صورة الهيرو ونقطة القص'}
+              </p>
+              <span className="rounded bg-[#5E22DC] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                {contentLocale.toUpperCase()}
+              </span>
+            </div>
+
+            {isTeachingPage && (
+              <p className="text-[10px] leading-relaxed text-[#C2C9EC]">
+                {isEn
+                  ? 'Edits apply independently for the active language (AR/EN). Apply CTA actions automatically keep using live server account state.'
+                  : 'التعديلات هنا وفي «نصوص الصفحة» مستقلة لكل لغة (AR/EN)، وتظل أفعال أزرار التقديم مرتبطة تلقائيًا بحالة الحساب.'}
+              </p>
+            )}
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-[11px] font-bold text-[#C2C9EC]">
+                  {isEn ? 'Hero Image URL' : 'رابط صورة الهيرو'}
+                </label>
+                <div className="flex items-center gap-1.5">
+                  {defaultHeroImageForPage && (
+                    <button
+                      type="button"
+                      data-testid="page-hero-reset-image-btn"
+                      onClick={() =>
+                        updateDraft((prev) => ({
+                          ...prev,
+                          pageHero: {
+                            ...(prev.pageHero || {}),
+                            imageUrl: defaultHeroImageForPage,
+                            focalX: 50,
+                            focalY: 20,
+                          },
+                        }))
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-[#080F3A] px-2 py-1 text-[10px] font-bold text-[#D8CEFF] hover:text-white cursor-pointer"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>{isEn ? 'Reset' : 'افتراضي'}</span>
+                    </button>
+                  )}
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#5E22DC] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#3002A5]">
+                    {uploadingKey === 'pageHeroImg' ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Upload className="h-3 w-3" />
+                    )}
+                    <span>{isEn ? 'Upload' : 'رفع صورة'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) =>
+                        void handleImageUpload(e.target.files?.[0] || null, 'pageHeroImg', (url) =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            pageHero: { ...(prev.pageHero || {}), imageUrl: url },
+                          })),
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+              </div>
+              <input
+                dir="ltr"
+                data-testid="page-hero-image-url-input"
+                className={fieldCls}
+                value={pageHeroCfg.imageUrl ?? defaultHeroImageForPage}
+                onChange={(e) =>
+                  updateDraft((prev) => ({
+                    ...prev,
+                    pageHero: { ...(prev.pageHero || {}), imageUrl: e.target.value },
+                  }))
+                }
+              />
+            </div>
+
+            <BilingualTextField
+              labelAr="النص البديل للصورة (Alt)"
+              labelEn="Hero Image Alt Text"
+              valueAr={pageHeroCfg.altAr}
+              valueEn={pageHeroCfg.altEn}
+              contentLocale={contentLocale}
+              dataTestId="page-hero-alt-input"
+              maxLength={LIVE_EDITOR_TEXT_LIMITS.title}
+              uiIsEn={isEn}
+              onChange={(val, loc) =>
+                updateDraft((prev) => ({
+                  ...prev,
+                  pageHero: {
+                    ...(prev.pageHero || {}),
+                    ...(loc === 'en' ? { altEn: val } : { altAr: val }),
+                  },
+                }))
+              }
+            />
+
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-[#C2C9EC]">
+                  {isEn
+                    ? `Horizontal Focal (${pageHeroCfg.focalX ?? 50}%)`
+                    : `نقطة التركيز الأفقية (${pageHeroCfg.focalX ?? 50}%)`}
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  data-testid="page-hero-focal-x"
+                  value={pageHeroCfg.focalX ?? 50}
+                  onChange={(e) =>
+                    updateDraft((prev) => ({
+                      ...prev,
+                      pageHero: { ...(prev.pageHero || {}), focalX: Number(e.target.value) },
+                    }))
+                  }
+                  className="w-full accent-[#5E22DC]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-[#C2C9EC]">
+                  {isEn
+                    ? `Vertical Focal (${pageHeroCfg.focalY ?? 20}%)`
+                    : `نقطة التركيز الرأسية (${pageHeroCfg.focalY ?? 20}%)`}
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  data-testid="page-hero-focal-y"
+                  value={pageHeroCfg.focalY ?? 20}
+                  onChange={(e) =>
+                    updateDraft((prev) => ({
+                      ...prev,
+                      pageHero: { ...(prev.pageHero || {}), focalY: Number(e.target.value) },
+                    }))
+                  }
+                  className="w-full accent-[#5E22DC]"
+                />
+              </div>
+            </div>
+          </div>
+        )}
 
         {isPolicyPage && policySpec && (
           <div className="rounded-xl border border-[#D8CEFF]/30 bg-[#142660]/85 p-3 space-y-3">

@@ -117,6 +117,24 @@ export default async function InstructorsPage() {
           ))}
         </div>
         )}
+
+        <Card className="mt-10 p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-[#22307A] bg-[#0B1440]">
+          <div className="space-y-1">
+            <h2 className="text-lg font-bold text-[#EEF0FF]">
+              {isEn ? 'Share your field expertise with BOSLA trainees' : 'هل لديك خبرة ميدانية متخصصة؟'}
+            </h2>
+            <p className="text-sm text-[#A9B1E0]">
+              {isEn
+                ? 'Explore our 3-step Teach with BOSLA journey and submit your instructor application.'
+                : 'تعرّف على رحلة الانضمام لهيئة التدريب وتابع خطوات تقديم طلبك معنا.'}
+            </p>
+          </div>
+          <Link href="/teaching" className="shrink-0">
+            <Button variant="primary" size="md">
+              {isEn ? 'Teach with BOSLA' : 'درّب مع بوصلة'}
+            </Button>
+          </Link>
+        </Card>
       </section>
     </PublicPageLayout>
   );

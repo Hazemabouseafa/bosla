@@ -35,6 +35,7 @@ export const BOSLA_INTERNAL_PAGE_OPTIONS: readonly BoslaRoutePickerOption[] = [
   { value: '/pricing', labelAr: 'الباقات والأسعار', labelEn: 'Membership & Pricing', kind: 'internal' },
   { value: '/events', labelAr: 'الفعاليات الحضورية', labelEn: 'Offline Events', kind: 'internal' },
   { value: '/instructors', labelAr: 'المدربون والخبراء', labelEn: 'Instructors', kind: 'internal' },
+  { value: '/teaching', labelAr: 'درّب مع بوصلة', labelEn: 'Teach with BOSLA', kind: 'internal' },
   { value: '/partners', labelAr: 'شركاء النجاح', labelEn: 'Success Partners', kind: 'internal' },
   {
     value: '/partner-apply',
@@ -278,6 +279,18 @@ const BUILTIN_SPECS_LIST: EditorialLinkSpec[] = [
     defaultHrefEn: '/about',
     locationAr: 'رابط عن الأكاديمية في الهيدر',
     locationEn: 'Header about link',
+  },
+  {
+    linkId: 'header.navTeaching',
+    area: 'header',
+    scope: 'shared',
+    fieldType: 'editorial_any',
+    labelAr: 'رابط درّب مع بوصلة في الهيدر',
+    labelEn: 'Header Teach with BOSLA Link',
+    defaultHrefAr: '/teaching',
+    defaultHrefEn: '/teaching',
+    locationAr: 'رابط درّب مع بوصلة في الهيدر',
+    locationEn: 'Header Teach with BOSLA link',
   },
 
   // Hero (page)
@@ -759,6 +772,18 @@ const BUILTIN_SPECS_LIST: EditorialLinkSpec[] = [
     defaultHrefEn: '/instructors',
     locationAr: 'رابط المدربين في الفوتر',
     locationEn: 'Instructors link in Footer',
+  },
+  {
+    linkId: 'footer.teaching',
+    area: 'footer',
+    scope: 'shared',
+    fieldType: 'editorial_any',
+    labelAr: 'رابط درّب مع بوصلة في الفوتر',
+    labelEn: 'Footer Teach with BOSLA Link',
+    defaultHrefAr: '/teaching',
+    defaultHrefEn: '/teaching',
+    locationAr: 'رابط درّب مع بوصلة في الفوتر',
+    locationEn: 'Teach with BOSLA link in Footer',
   },
   {
     linkId: 'footer.whatsapp',

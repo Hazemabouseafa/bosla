@@ -1774,6 +1774,40 @@ html[data-bosla-editor-open='1'] [data-testid='onsite-live-editor-sidebar'] {
   border-color: rgba(119, 226, 181, 0.55);
 }
 
+/* Teach with BOSLA: shape underline for WCAG 1.4.1 / Forced Colors Mode, and accordion chevron */
+.bosla-teach-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  border-block-end: 3px solid #8c68ff;
+  pointer-events: none;
+}
+
+.bosla-teach-details > summary {
+  list-style: none;
+}
+
+.bosla-teach-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.bosla-teach-details .bosla-teach-chevron {
+  transform: rotate(-90deg);
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 180ms ease;
+  }
+}
+
+[dir='rtl'] .bosla-teach-details .bosla-teach-chevron {
+  transform: rotate(90deg);
+}
+
+.bosla-teach-details[open] .bosla-teach-chevron,
+[dir='rtl'] .bosla-teach-details[open] .bosla-teach-chevron {
+  transform: rotate(0deg);
+}
+
 @media print {
   .bosla-no-print,
   header,

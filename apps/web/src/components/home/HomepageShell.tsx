@@ -411,7 +411,7 @@ export function HomepageShell({
                 liveField={item.field}
                 linkId={item.linkId}
                 onAnchorClick={(e, h) => handleAnchorNav(e, h)}
-                className="rounded-full px-2 xl:px-3 py-1.5 text-[0.76rem] xl:text-[0.84rem] font-bold text-[var(--bosla-color-ink)] transition-colors hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white whitespace-nowrap"
+                className="rounded-full px-2 py-1.5 text-[0.75rem] xl:text-[0.8rem] font-bold text-[var(--bosla-color-ink)] transition-colors hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white whitespace-nowrap"
               >
                 {item.label}
               </BoslaEditorialLink>
@@ -421,9 +421,18 @@ export function HomepageShell({
               href={headerAllCoursesHref}
               i18nKey="home.nav.allCourses"
               linkId="header.navAllCourses"
-              className="rounded-full px-2 xl:px-3 py-1.5 text-[0.76rem] xl:text-[0.84rem] font-extrabold text-[var(--bosla-color-purple-ink)] transition-colors hover:bg-[var(--bosla-color-purple-soft)] whitespace-nowrap"
+              className="rounded-full px-2 py-1.5 text-[0.75rem] xl:text-[0.8rem] font-extrabold text-[var(--bosla-color-purple-ink)] transition-colors hover:bg-[var(--bosla-color-purple-soft)] whitespace-nowrap"
             >
               {t('home.nav.allCourses')}
+            </BoslaEditorialLink>
+            <BoslaEditorialLink
+              href={resolveEditorialHref(liveConfig, 'header.navTeaching', activeLocale, '/teaching')}
+              i18nKey="nav.teachWithBosla"
+              linkId="header.navTeaching"
+              data-testid="nav-teach-desktop"
+              className="rounded-full px-2 py-1.5 text-[0.75rem] xl:text-[0.8rem] font-bold text-[var(--bosla-color-ink)] transition-colors hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white whitespace-nowrap"
+            >
+              {t('nav.teachWithBosla')}
             </BoslaEditorialLink>
             {assistant.enabled &&
               (assistant.displayMode === 'EMBED' ? (
@@ -640,6 +649,17 @@ export function HomepageShell({
                 >
                   <span>{t('home.nav.fullCatalog')}</span>
                   <ArrowIcon className="h-4 w-4" aria-hidden="true" />
+                </BoslaEditorialLink>
+                <BoslaEditorialLink
+                  href={resolveEditorialHref(liveConfig, 'header.navTeaching', activeLocale, '/teaching')}
+                  i18nKey="nav.teachWithBosla"
+                  linkId="header.navTeaching"
+                  data-testid="nav-teach-mobile"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex min-h-[48px] items-center justify-between px-2 text-sm font-bold text-[var(--bosla-color-ink)] hover:bg-[var(--bosla-color-surface)] hover:text-white"
+                >
+                  <span>{t('nav.teachWithBosla')}</span>
+                  <ArrowIcon className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
                 </BoslaEditorialLink>
                 {assistant.enabled &&
                   (assistant.displayMode === 'EMBED' ? (
@@ -877,6 +897,17 @@ export function HomepageShell({
                     className="inline-block py-1 font-extrabold text-[var(--bosla-color-purple-ink)] hover:underline"
                   >
                     {t('home.footer.allAccredited')}
+                  </BoslaEditorialLink>
+                </li>
+                <li>
+                  <BoslaEditorialLink
+                    href={resolveEditorialHref(liveConfig, 'footer.teaching', activeLocale, '/teaching')}
+                    i18nKey="nav.teachWithBosla"
+                    linkId="footer.teaching"
+                    data-testid="footer-teaching-link"
+                    className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-ink)]"
+                  >
+                    {t('nav.teachWithBosla')}
                   </BoslaEditorialLink>
                 </li>
                 <li>

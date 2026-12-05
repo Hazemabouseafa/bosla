@@ -93,6 +93,14 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
         { href: '/instructors', label: t('nav.instructors'), key: 'nav.instructors' },
         {
           href: !isRolePortal
+            ? resolveEditorialHref(liveConfig, 'header.navTeaching', activeLocale, '/teaching')
+            : '/teaching',
+          label: t('nav.teachWithBosla'),
+          key: 'nav.teachWithBosla',
+          linkId: !isRolePortal ? 'header.navTeaching' : undefined,
+        },
+        {
+          href: !isRolePortal
             ? resolveEditorialHref(liveConfig, 'header.navCareers', activeLocale, '/careers')
             : '/careers',
           label: t('nav.careers'),
@@ -134,6 +142,14 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
           label: t('nav.instructors'),
           key: 'nav.instructors',
           linkId: !isRolePortal ? 'header.navTrainers' : undefined,
+        },
+        {
+          href: !isRolePortal
+            ? resolveEditorialHref(liveConfig, 'header.navTeaching', activeLocale, '/teaching')
+            : '/teaching',
+          label: t('nav.teachWithBosla'),
+          key: 'nav.teachWithBosla',
+          linkId: !isRolePortal ? 'header.navTeaching' : undefined,
         },
         {
           href: !isRolePortal
@@ -258,7 +274,7 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
 
           <nav
             aria-label={t('a11y.mainNav')}
-            className="hidden xl:flex items-center gap-3 2xl:gap-4"
+            className="hidden xl:flex items-center gap-2.5 2xl:gap-4"
           >
             {navLinks.map((item) => {
               const active =
@@ -273,6 +289,7 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                   key={`${item.key}:${item.href}`}
                   href={item.href}
                   linkId={item.linkId}
+                  data-testid={item.key === 'nav.teachWithBosla' ? 'nav-teach-desktop' : undefined}
                   aria-current={active ? 'page' : undefined}
                   className={`relative whitespace-nowrap py-2 text-xs 2xl:text-sm font-medium transition-colors duration-150 ${
                     active
@@ -515,6 +532,7 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
                     key={`mob:${item.key}:${item.href}`}
                     href={item.href}
                     linkId={item.linkId}
+                    data-testid={item.key === 'nav.teachWithBosla' ? 'nav-teach-mobile' : undefined}
                     aria-current={active ? 'page' : undefined}
                     onClick={() => setMobileOpen(false)}
                     className={`min-h-[44px] flex items-center rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
@@ -981,6 +999,7 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
               <li><BoslaEditorialLink href={fLink('footer.events', '/events')} linkId={!isRolePortal ? 'footer.events' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.events')}</BoslaEditorialLink></li>
               <li><BoslaEditorialLink href={fLink('footer.pricing', '/pricing')} linkId={!isRolePortal ? 'footer.pricing' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('nav.pricing')}</BoslaEditorialLink></li>
               <li><BoslaEditorialLink href={fLink('footer.instructors', '/instructors')} linkId={!isRolePortal ? 'footer.instructors' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.instructors">{t('nav.instructors')}</span></BoslaEditorialLink></li>
+              <li><BoslaEditorialLink href={fLink('footer.teaching', '/teaching')} linkId={!isRolePortal ? 'footer.teaching' : undefined} data-testid="footer-teaching-link" className="inline-block py-1 text-bosla-tealText font-medium hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.teachWithBosla">{t('nav.teachWithBosla')}</span></BoslaEditorialLink></li>
               <li><BoslaEditorialLink href={fLink('footer.applyInstructor', '/apply-instructor')} linkId={!isRolePortal ? 'footer.applyInstructor' : undefined} data-testid="footer-apply-instructor-link" className="inline-block py-1 text-bosla-tealText font-medium hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.applyInstructor">{t('nav.applyInstructor')}</span></BoslaEditorialLink></li>
               <li><BoslaEditorialLink href={fLink('footer.careers', '/careers')} linkId={!isRolePortal ? 'footer.careers' : undefined} data-testid="footer-careers-link" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.careers" data-bosla-live-field="footer.careersLabel">{careersLinkText}</span></BoslaEditorialLink></li>
               <li><BoslaEditorialLink href={fLink('footer.verify', '/certificates/verify')} linkId={!isRolePortal ? 'footer.verify' : undefined} data-testid="footer-verify-link" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.verifyCert" data-bosla-live-field="footer.verifyLabel">{verifyLinkText}</span></BoslaEditorialLink></li>

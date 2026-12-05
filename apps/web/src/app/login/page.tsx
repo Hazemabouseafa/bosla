@@ -11,6 +11,7 @@ import { syncGuestCommerceOnAuth } from '@/lib/guest-commerce';
 import { getDefaultDashboardForUser } from '@/lib/labels';
 import {
   clearPendingPostAuthNext,
+  readPendingPostAuthNext,
   sanitizeRelativeNextPath,
   savePendingPostAuthNext,
 } from '@/lib/post-auth-redirect';
@@ -99,9 +100,10 @@ function LoginContent() {
       return;
     }
 
+    const resolvedNext = nextPath || readPendingPostAuthNext();
     clearPendingPostAuthNext();
-    if (nextPath) {
-      window.location.assign(nextPath);
+    if (resolvedNext) {
+      window.location.assign(resolvedNext);
       return;
     }
     if (entryPortal === 'instructor') {

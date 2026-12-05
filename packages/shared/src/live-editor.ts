@@ -527,6 +527,8 @@ export interface LiveSiteLayoutConfig {
     imageUrl?: string;
     altAr?: string;
     altEn?: string;
+    focalX?: number;
+    focalY?: number;
   };
   /** Editable policy page document content stored independently per locale revision & synced to CmsPage */
   policyContent?: {
@@ -576,6 +578,7 @@ export const LIVE_EDITOR_PAGE_LABELS: Readonly<
   events: { labelAr: 'الفعاليات الحضورية', labelEn: 'Offline Events' },
   'event-detail': { labelAr: 'تفاصيل الفعالية', labelEn: 'Event Detail' },
   instructors: { labelAr: 'المدربون والخبراء', labelEn: 'Instructors' },
+  teaching: { labelAr: 'درّب مع بوصلة (/teaching)', labelEn: 'Teach with BOSLA (/teaching)' },
   'instructor-profile': { labelAr: 'ملف المدرب', labelEn: 'Instructor Profile' },
   partners: { labelAr: 'شركاء النجاح', labelEn: 'Success Partners' },
   'partner-apply': { labelAr: 'طلب شراكة', labelEn: 'Partner Application' },
@@ -1205,6 +1208,14 @@ export function applyTextLimitsToLayout(cfg: LiveSiteLayoutConfig): LiveSiteLayo
         : undefined,
       altAr: trimToLimit(cfg.pageHero.altAr, LIVE_EDITOR_TEXT_LIMITS.title),
       altEn: trimToLimit(cfg.pageHero.altEn, LIVE_EDITOR_TEXT_LIMITS.title),
+      focalX:
+        typeof cfg.pageHero.focalX === 'number' && Number.isFinite(cfg.pageHero.focalX)
+          ? Math.max(0, Math.min(100, Math.round(cfg.pageHero.focalX)))
+          : undefined,
+      focalY:
+        typeof cfg.pageHero.focalY === 'number' && Number.isFinite(cfg.pageHero.focalY)
+          ? Math.max(0, Math.min(100, Math.round(cfg.pageHero.focalY)))
+          : undefined,
     };
   }
   if (cfg.policyContent && typeof cfg.policyContent === 'object') {

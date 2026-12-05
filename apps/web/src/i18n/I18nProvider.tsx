@@ -313,6 +313,12 @@ export function I18nProvider({
   const isEn = effectiveLocale === 'en';
   const isRtl = dir === 'rtl';
 
+  useEffect(() => {
+    if (previewContentLocale && previewContentLocale !== locale) {
+      void preloadLocaleBundle();
+    }
+  }, [locale, preloadLocaleBundle, previewContentLocale]);
+
   const getDictionaryBaseline = useCallback(
     (key: string, targetLoc: BoslaLocale): string => {
       return (
