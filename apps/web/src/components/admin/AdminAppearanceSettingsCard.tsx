@@ -18,7 +18,9 @@ import {
   BOSLA_THEME_PRESETS,
   type BoslaFontKey,
   type BoslaHeadingScale,
+  type BoslaLocale,
   type BoslaThemePresetId,
+  type BoslaUploadedFontSpec,
   DEFAULT_BOSLA_TYPOGRAPHY,
   resolveBoslaThemeConfig,
   resolveBoslaTypographyConfig,
@@ -27,7 +29,8 @@ import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n } from '@/i18n/I18nProvider';
 import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
-import { getFontFamilyStackCss } from '@/lib/bosla-fonts';
+import { buildCustomFontFaceCss, getFontFamilyStackCss } from '@/lib/bosla-fonts';
+import { BoslaCustomFontManager } from '@/components/live-editor/BoslaCustomFontManager';
 import {
   Badge,
   Button,
@@ -40,7 +43,9 @@ import {
 export function AdminAppearanceSettingsCard() {
   const { pushToast } = useAuth();
   const { locale, isEn, formatNumber, formatApiError } = useI18n();
-  const { setPreviewAppearance, resetPreviewAppearance } = useBoslaLiveTheme();
+  const { setPreviewAppearance, resetPreviewAppearance, reloadPublicLiveLayout } =
+    useBoslaLiveTheme();
+  const [targetLocale, setTargetLocale] = useState<BoslaLocale>(locale === 'en' ? 'en' : 'ar');
 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<'draft' | 'publish' | 'reset' | null>(null);
@@ -54,6 +59,8 @@ export function AdminAppearanceSettingsCard() {
   const [bodyFont, setBodyFont] = useState<BoslaFontKey>(
     DEFAULT_BOSLA_TYPOGRAPHY.bodyFont,
   );
+  const [customHeadingFont, setCustomHeadingFont] = useState<BoslaUploadedFontSpec | null>(null);
+  const [customBodyFont, setCustomBodyFont] = useState<BoslaUploadedFontSpec | null>(null);
   const [headingScale, setHeadingScale] = useState<BoslaHeadingScale>(
     DEFAULT_BOSLA_TYPOGRAPHY.headingScale,
   );
@@ -65,7 +72,9 @@ export function AdminAppearanceSettingsCard() {
   const loadState = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiFetch<any>(`/admin/live-editor/state?pageKey=home&locale=${locale}`);
+      const res = await apiFetch<any>(
+        `/admin/live-editor/state?pageKey=home&locale=${targetLocale}`,
+      );
       const cfg = res?.draftConfig ?? res?.publishedConfig ?? {};
       setRawDraftConfig(cfg);
       setBaseVersion(res?.currentDraftVersion ?? res?.publishedVersion ?? 1);
@@ -75,12 +84,14 @@ export function AdminAppearanceSettingsCard() {
       const theme = resolveBoslaThemeConfig(cfg?.theme);
       setHeadingFont(typo.headingFont);
       setBodyFont(typo.bodyFont);
+      setCustomHeadingFont(typo.customHeadingFont ?? null);
+      setCustomBodyFont(typo.customBodyFont ?? null);
       setHeadingScale(typo.headingScale);
       setPresetId(theme.presetId);
 
       const partnersObj = !Array.isArray(cfg?.partners) ? cfg?.partners : null;
       setPartnerCtaLabel(
-        locale === 'en'
+        targetLocale === 'en'
           ? partnersObj?.ctaLabelEn || partnersObj?.ctaLabelAr || 'Join as Partner'
           : partnersObj?.ctaLabelAr || 'انضم كشريك نجاح',
       );
@@ -90,7 +101,7 @@ export function AdminAppearanceSettingsCard() {
     } finally {
       setLoading(false);
     }
-  }, [locale]);
+  }, [targetLocale]);
 
   useEffect(() => {
     void loadState();
@@ -103,6 +114,8 @@ export function AdminAppearanceSettingsCard() {
   const buildNextConfig = (overrides?: {
     h?: BoslaFontKey;
     b?: BoslaFontKey;
+    ch?: BoslaUploadedFontSpec | null;
+    cb?: BoslaUploadedFontSpec | null;
     s?: BoslaHeadingScale;
     p?: BoslaThemePresetId;
     label?: string;
@@ -110,6 +123,8 @@ export function AdminAppearanceSettingsCard() {
   }) => {
     const h = overrides?.h ?? headingFont;
     const b = overrides?.b ?? bodyFont;
+    const ch = overrides && 'ch' in overrides ? overrides.ch : customHeadingFont;
+    const cb = overrides && 'cb' in overrides ? overrides.cb : customBodyFont;
     const s = overrides?.s ?? headingScale;
     const p = overrides?.p ?? presetId;
     const preset = BOSLA_THEME_PRESETS[p];
@@ -122,6 +137,8 @@ export function AdminAppearanceSettingsCard() {
         headingFont: h,
         bodyFont: b,
         headingScale: s,
+        customHeadingFont: ch ?? null,
+        customBodyFont: cb ?? null,
       },
       theme: {
         presetId: p,
@@ -135,7 +152,7 @@ export function AdminAppearanceSettingsCard() {
       partners: {
         ...partnersObj,
         visible: partnersObj.visible ?? true,
-        ...(locale === 'en'
+        ...(targetLocale === 'en'
           ? {
               ctaLabelEn: (overrides?.label ?? partnerCtaLabel).trim() || 'Join as Partner',
             }
@@ -159,8 +176,9 @@ export function AdminAppearanceSettingsCard() {
         method: 'PUT',
         body: JSON.stringify({
           pageKey: 'home',
-          locale,
+          locale: targetLocale,
           baseVersion,
+          syncSharedChrome: true,
           summaryAr: 'تحديث خطوط الهوية ومظهر الموقع وزر الشراكة (مسودة)',
           config: nextCfg,
         }),
@@ -193,8 +211,9 @@ export function AdminAppearanceSettingsCard() {
         method: 'PUT',
         body: JSON.stringify({
           pageKey: 'home',
-          locale,
+          locale: targetLocale,
           baseVersion,
+          syncSharedChrome: true,
           summaryAr: 'تحديث المظهر والخطوط وزر الشراكة',
           config: nextCfg,
         }),
@@ -205,8 +224,9 @@ export function AdminAppearanceSettingsCard() {
         method: 'POST',
         body: JSON.stringify({
           pageKey: 'home',
-          locale,
+          locale: targetLocale,
           baseVersion: currentVer,
+          publishShared: true,
           summaryAr: 'اعتماد ونشر خطوط الموقع وهوية BOSLA الكحلية',
         }),
       });
@@ -217,6 +237,7 @@ export function AdminAppearanceSettingsCard() {
       setBaseVersion(pubRes?.nextDraftVersion ?? currentVer + 1);
       setHasDraftChanges(false);
       resetPreviewAppearance();
+      await reloadPublicLiveLayout('home', targetLocale);
       pushToast(
         isEn
           ? 'Typography & brand settings published to visitors'
@@ -236,25 +257,31 @@ export function AdminAppearanceSettingsCard() {
   const handleResetDefaults = async () => {
     setHeadingFont('IBM_PLEX_SANS_ARABIC');
     setBodyFont('IBM_PLEX_SANS_ARABIC');
+    setCustomHeadingFont(null);
+    setCustomBodyFont(null);
     setHeadingScale('standard');
     setPresetId('bosla-navy-royal');
-    setPartnerCtaLabel('انضم كشريك نجاح');
+    setPartnerCtaLabel(targetLocale === 'en' ? 'Join as Partner' : 'انضم كشريك نجاح');
     setPartnerCtaHref('/partner-apply');
     setBusy('reset');
     try {
       const resetCfg = buildNextConfig({
         h: 'IBM_PLEX_SANS_ARABIC',
         b: 'IBM_PLEX_SANS_ARABIC',
+        ch: null,
+        cb: null,
         s: 'standard',
         p: 'bosla-navy-royal',
-        label: 'انضم كشريك نجاح',
+        label: targetLocale === 'en' ? 'Join as Partner' : 'انضم كشريك نجاح',
         href: '/partner-apply',
       });
       const draftRes = await apiFetch<any>('/admin/live-editor/draft', {
         method: 'PUT',
         body: JSON.stringify({
           pageKey: 'home',
+          locale: targetLocale,
           baseVersion,
+          syncSharedChrome: true,
           summaryAr: 'استعادة الخطوط والهوية الافتراضية (IBM Plex Sans Arabic)',
           config: resetCfg,
         }),
@@ -264,7 +291,9 @@ export function AdminAppearanceSettingsCard() {
         method: 'POST',
         body: JSON.stringify({
           pageKey: 'home',
+          locale: targetLocale,
           baseVersion: ver,
+          publishShared: true,
           summaryAr: 'استعادة المظهر الافتراضي للموقع',
         }),
       });
@@ -275,6 +304,7 @@ export function AdminAppearanceSettingsCard() {
       setBaseVersion(pubRes?.nextDraftVersion ?? ver + 1);
       setHasDraftChanges(false);
       resetPreviewAppearance();
+      await reloadPublicLiveLayout('home', targetLocale);
       pushToast(
         isEn
           ? 'Restored default typography (IBM Plex Sans Arabic) & brand palette'
@@ -333,6 +363,38 @@ export function AdminAppearanceSettingsCard() {
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Controls Column */}
         <div className="lg:col-span-7 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] px-3 py-2">
+            <span className="text-xs font-extrabold text-bosla-ink">
+              {isEn ? 'Interface Language Target:' : 'لغة الواجهة المستهدفة:'}
+            </span>
+            <div className="inline-flex rounded-lg border border-bosla-line bg-[var(--bosla-bg-surface)] p-0.5 text-xs font-bold">
+              <button
+                type="button"
+                data-testid="appearance-locale-ar-btn"
+                onClick={() => setTargetLocale('ar')}
+                className={`rounded-md px-3 py-1 transition ${
+                  targetLocale === 'ar'
+                    ? 'bg-[#5E22DC] text-white'
+                    : 'text-bosla-muted hover:text-bosla-ink'
+                }`}
+              >
+                العربية (AR)
+              </button>
+              <button
+                type="button"
+                data-testid="appearance-locale-en-btn"
+                onClick={() => setTargetLocale('en')}
+                className={`rounded-md px-3 py-1 transition ${
+                  targetLocale === 'en'
+                    ? 'bg-[#5E22DC] text-white'
+                    : 'text-bosla-muted hover:text-bosla-ink'
+                }`}
+              >
+                English (EN)
+              </button>
+            </div>
+          </div>
+
           <div className="grid gap-3.5 sm:grid-cols-2">
             <Field
               id="app-heading-font"
@@ -412,6 +474,16 @@ export function AdminAppearanceSettingsCard() {
               </select>
             </Field>
           </div>
+
+          <BoslaCustomFontManager
+            locale={locale}
+            customHeadingFont={customHeadingFont}
+            customBodyFont={customBodyFont}
+            onSelectCustomFonts={(next) => {
+              if ('customHeadingFont' in next) setCustomHeadingFont(next.customHeadingFont ?? null);
+              if ('customBodyFont' in next) setCustomBodyFont(next.customBodyFont ?? null);
+            }}
+          />
 
           {/* Partner CTA quick configuration */}
           <div className="rounded-2xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-4 space-y-3">
@@ -496,36 +568,53 @@ export function AdminAppearanceSettingsCard() {
               className="bosla-preserve-dark rounded-xl p-4 space-y-2.5 border border-white/12"
               style={{ backgroundColor: activeThemeSpec.surfaceNavy }}
             >
+              {(customHeadingFont || customBodyFont) && (
+                <style
+                  dangerouslySetInnerHTML={{
+                    __html: buildCustomFontFaceCss({
+                      headingFont,
+                      bodyFont,
+                      headingScale,
+                      customHeadingFont,
+                      customBodyFont,
+                    }),
+                  }}
+                />
+              )}
               <p className="text-[11px] font-bold text-[#D8CEFF]">
                 {isEn ? 'Headings: ' : 'العناوين: '}
-                {activeHeadingSpec.familyName} • {isEn ? 'Body: ' : 'النصوص: '}
-                {activeBodySpec.familyName}
+                {customHeadingFont?.displayName || activeHeadingSpec.familyName} •{' '}
+                {isEn ? 'Body: ' : 'النصوص: '}
+                {customBodyFont?.displayName || activeBodySpec.familyName}
               </p>
               <h3
                 className="text-lg sm:text-xl font-black text-white leading-snug"
-                style={{ fontFamily: getFontFamilyStackCss(headingFont) }}
+                style={{ fontFamily: getFontFamilyStackCss(headingFont, customHeadingFont) }}
               >
                 {activeHeadingSpec.sampleAr}
               </h3>
               <p
                 dir="ltr"
                 className="text-xs font-semibold text-[#D8CEFF]"
-                style={{ fontFamily: getFontFamilyStackCss(headingFont) }}
+                style={{ fontFamily: getFontFamilyStackCss(headingFont, customHeadingFont) }}
               >
                 {activeHeadingSpec.sampleEn}
               </p>
               <p
                 className="text-xs leading-relaxed text-[#C2C9EC] pt-1"
-                style={{ fontFamily: getFontFamilyStackCss(bodyFont) }}
+                style={{ fontFamily: getFontFamilyStackCss(bodyFont, customBodyFont) }}
               >
-                {activeBodySpec.descriptionAr} {isEn ? 'Metrics: 100% — 24 Applied Courses.' : 'أرقام قياس الأداء: 100% — 24 كورس تطبيقي.'}
+                {activeBodySpec.descriptionAr}{' '}
+                {isEn
+                  ? 'Metrics: 100% — 24 Applied Courses.'
+                  : 'أرقام قياس الأداء: 100% — 24 كورس تطبيقي.'}
               </p>
               <div className="pt-2">
                 <span
                   className="inline-flex items-center rounded-lg px-3.5 py-1.5 text-xs font-extrabold text-white"
                   style={{
                     backgroundColor: activeThemeSpec.royalPurple,
-                    fontFamily: getFontFamilyStackCss(bodyFont),
+                    fontFamily: getFontFamilyStackCss(bodyFont, customBodyFont),
                   }}
                 >
                   {partnerCtaLabel.trim() || 'انضم كشريك نجاح'}

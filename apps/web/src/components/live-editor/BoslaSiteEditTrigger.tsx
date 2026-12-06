@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { usePathname } from 'next/navigation';
 import { Pencil } from 'lucide-react';
 import { isAdminRole, normalizeLiveEditorPageKey, type BoslaLocale } from '@bosla/shared';
 import { useAuth } from '@/lib/auth-context';
@@ -29,12 +30,22 @@ export function BoslaSiteEditTrigger({
   onSelectSectionExternal?: (sectionKey: string) => void;
   externalSelectedSection?: string | null;
 }) {
+  const pathname = usePathname() || '/';
   const normalizedPageKey = normalizeLiveEditorPageKey(pageKey);
+  const isExcludedAdminRoute =
+    normalizedPageKey === 'admin' ||
+    pathname === '/admin' ||
+    pathname.startsWith('/admin/');
   const { user, isLoading, requiresPasskeyEnrollment } = useAuth();
   const isAuthorizedAdmin = Boolean(
-    !isLoading && user && isAdminRole(user.role, user.roles) && !requiresPasskeyEnrollment,
+    !isLoading &&
+      user &&
+      !isExcludedAdminRoute &&
+      (isAdminRole(user.role, user.roles) ||
+        (user.permissions || []).includes('settings.manage')) &&
+      !requiresPasskeyEnrollment,
   );
-  const { tUi, isEn } = useI18nScopes(isAuthorizedAdmin ? ['dashboard'] : []);
+  const { isEn } = useI18nScopes(isAuthorizedAdmin ? ['dashboard'] : []);
   const [editorOpen, setEditorOpen] = useState(false);
   const [isEditingMode, setIsEditingMode] = useState(true);
   const [persistedLocale, setPersistedLocale] = useState<BoslaLocale | null>(null);
@@ -95,7 +106,7 @@ export function BoslaSiteEditTrigger({
           className="fixed bottom-5 end-5 z-[70] inline-flex min-h-[46px] items-center gap-2 rounded-full border border-[#D8CEFF]/45 bg-[#5E22DC] px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-[0_14px_34px_-10px_rgba(94,34,220,0.75)] transition-all hover:bg-[#3002A5] hover:scale-[1.02] cursor-pointer"
         >
           <Pencil className="h-4 w-4" aria-hidden="true" />
-          <span>{tUi('editor.triggerLabel', undefined, isEn ? 'Edit Site' : 'تعديل الموقع')}</span>
+          <span>{isEn ? 'Edit Page' : 'تعديل الصفحة'}</span>
         </button>
       )}
 

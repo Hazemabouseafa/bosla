@@ -31,6 +31,7 @@ import {
   getChangedSharedLinksReport,
   getEditorialLinkSpec,
   getLiveEditorPageLabel,
+  getLiveEditorTemplatePageKey,
   getLiveLayoutTranslationReport,
   isBoslaPolicySlug,
   normalizeLiveEditorPageKey,
@@ -150,7 +151,6 @@ function getEditableRoutes(uiIsEn: boolean) {
     { label: uiIsEn ? 'Seller Portal /seller' : 'بوابة البائع /seller', href: '/seller?liveEdit=1', key: 'seller' },
     { label: uiIsEn ? 'Org Portal /org' : 'بوابة المؤسسة /org', href: '/org?liveEdit=1', key: 'org' },
     { label: uiIsEn ? 'Support Portal /support' : 'بوابة الدعم /support', href: '/support?liveEdit=1', key: 'support' },
-    { label: uiIsEn ? 'Admin Portal /admin' : 'لوحة الإدارة /admin', href: '/admin?liveEdit=1', key: 'admin' },
   ];
 }
 
@@ -182,15 +182,30 @@ export function BoslaOnSiteVisualEditor({
   useI18nScopes(['dashboard']);
   const homeLenis = useHomeLenis();
   const normalizedPageKey = useMemo(() => normalizeLiveEditorPageKey(pageKey), [pageKey]);
+  const templateKey = useMemo(
+    () => getLiveEditorTemplatePageKey(normalizedPageKey),
+    [normalizedPageKey],
+  );
+  const isAuthPageKey =
+    normalizedPageKey === 'login' ||
+    normalizedPageKey === 'register' ||
+    normalizedPageKey === 'recovery';
   const {
     showHiddenInEditor,
+    editorGuestPreview,
     setPreviewAppearance,
     setPreviewLiveConfig,
     setShowHiddenInEditor,
     setEditorContentLocale,
+    setEditorGuestPreview,
     resetPreviewAppearance,
     reloadPublicLiveLayout,
   } = useBoslaLiveTheme();
+
+  useEffect(() => {
+    setEditorGuestPreview(isAuthPageKey);
+    return () => setEditorGuestPreview(false);
+  }, [isAuthPageKey, setEditorGuestPreview]);
 
   const [mode, setMode] = useState<EditorMode>('EDIT');
   const [contentLocale, setContentLocale] = useState<BoslaLocale>(() => {
@@ -252,6 +267,7 @@ export function BoslaOnSiteVisualEditor({
   const lastSavedJsonRef = useRef<string>('');
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const fetchSeqRef = useRef<number>(0);
+  const loadedKeyLocaleRef = useRef<string | null>(null);
 
   const loadAdminSources = useCallback(async () => {
     try {
@@ -298,6 +314,7 @@ export function BoslaOnSiteVisualEditor({
       setStateData(res);
       setDraftConfig(structuredClone(cfg));
       draftRef.current = structuredClone(cfg);
+      loadedKeyLocaleRef.current = `${normalizedPageKey}:${contentLocale}`;
       lastSavedJsonRef.current = JSON.stringify(cfg);
       baseVersionRef.current = ver;
       setSaveStatus(res?.hasUnpublishedChanges ? 'SAVED' : 'IDLE');
@@ -530,7 +547,16 @@ export function BoslaOnSiteVisualEditor({
           JSON.stringify(configToSave?.footer ?? {}) !==
             JSON.stringify(stateData?.publishedConfig?.footer ?? {}) ||
           JSON.stringify(configToSave?.social ?? {}) !==
-            JSON.stringify(stateData?.publishedConfig?.social ?? {});
+            JSON.stringify(stateData?.publishedConfig?.social ?? {}) ||
+          JSON.stringify(configToSave?.typography ?? {}) !==
+            JSON.stringify(stateData?.publishedConfig?.typography ?? {}) ||
+          JSON.stringify(configToSave?.theme ?? {}) !==
+            JSON.stringify(stateData?.publishedConfig?.theme ?? {});
+        const templateDirty =
+          Boolean(templateKey && templateKey !== normalizedPageKey) &&
+          (JSON.stringify(configToSave?.templateTextOverrides ?? {}) !==
+            JSON.stringify(stateData?.publishedConfig?.templateTextOverrides ?? {}) ||
+            Object.keys(configToSave?.templateTextOverrides ?? {}).length > 0);
 
         const res = await apiFetch<any>('/admin/live-editor/draft', {
           method: 'PUT',
@@ -541,6 +567,7 @@ export function BoslaOnSiteVisualEditor({
             summaryAr: summary,
             config: configToSave,
             textOverrides: configToSave?.textOverrides ?? {},
+            templateTextOverrides: configToSave?.templateTextOverrides ?? {},
             sharedTextOverrides: configToSave?.sharedTextOverrides ?? {},
             syncSharedChrome:
               normalizedPageKey === 'home' ||
@@ -549,6 +576,7 @@ export function BoslaOnSiteVisualEditor({
               sharedDiffCount > 0 ||
               sharedSectionsDirty ||
               Object.keys(configToSave?.sharedTextOverrides ?? {}).length > 0,
+            syncTemplateScope: templateDirty,
           }),
         });
         const nextVer =
@@ -597,6 +625,9 @@ export function BoslaOnSiteVisualEditor({
 
   const applyNewDraftConfig = useCallback(
     (nextCfg: any, recordUndo = true) => {
+      if (loadedKeyLocaleRef.current !== `${normalizedPageKey}:${contentLocale}`) {
+        return;
+      }
       if (recordUndo && draftRef.current) {
         setUndoStack((u) => [...u.slice(-24), structuredClone(draftRef.current)]);
         setRedoStack([]);
@@ -613,7 +644,7 @@ export function BoslaOnSiteVisualEditor({
         homeLenis?.refresh();
       });
     },
-    [homeLenis, scheduleAutoSave, setPreviewAppearance, setPreviewLiveConfig],
+    [contentLocale, homeLenis, normalizedPageKey, scheduleAutoSave, setPreviewAppearance, setPreviewLiveConfig],
   );
 
   const updateDraft = useCallback(
@@ -631,9 +662,14 @@ export function BoslaOnSiteVisualEditor({
       if (!clean) return;
       updateDraft((prev) => {
         const nextPageOverrides = { ...(prev?.textOverrides ?? {}) };
+        const nextTemplateOverrides = { ...(prev?.templateTextOverrides ?? {}) };
         const nextSharedOverrides = { ...(prev?.sharedTextOverrides ?? {}) };
         if (scope === 'shared') {
           nextSharedOverrides[key] = clean;
+          delete nextPageOverrides[key];
+          delete nextTemplateOverrides[key];
+        } else if (scope === 'template') {
+          nextTemplateOverrides[key] = clean;
           delete nextPageOverrides[key];
         } else {
           nextPageOverrides[key] = clean;
@@ -641,6 +677,7 @@ export function BoslaOnSiteVisualEditor({
         return {
           ...prev,
           textOverrides: nextPageOverrides,
+          templateTextOverrides: nextTemplateOverrides,
           sharedTextOverrides: nextSharedOverrides,
         };
       });
@@ -652,9 +689,13 @@ export function BoslaOnSiteVisualEditor({
     (key: string, scope: I18nOverrideScope | 'both') => {
       updateDraft((prev) => {
         const nextPageOverrides = { ...(prev?.textOverrides ?? {}) };
+        const nextTemplateOverrides = { ...(prev?.templateTextOverrides ?? {}) };
         const nextSharedOverrides = { ...(prev?.sharedTextOverrides ?? {}) };
         if (scope === 'page' || scope === 'both') {
           delete nextPageOverrides[key];
+        }
+        if (scope === 'template' || scope === 'both') {
+          delete nextTemplateOverrides[key];
         }
         if (scope === 'shared' || scope === 'both') {
           delete nextSharedOverrides[key];
@@ -662,6 +703,7 @@ export function BoslaOnSiteVisualEditor({
         return {
           ...prev,
           textOverrides: nextPageOverrides,
+          templateTextOverrides: nextTemplateOverrides,
           sharedTextOverrides: nextSharedOverrides,
         };
       });
@@ -734,15 +776,29 @@ export function BoslaOnSiteVisualEditor({
 
   const handleApplyEditorialLink = useCallback(
     (linkId: string, nextHref: string) => {
-      updateDraft((prev) =>
-        applyEditorialLinkDestination(
+      updateDraft((prev) => {
+        const updated = applyEditorialLinkDestination(
           prev,
           linkId,
           nextHref,
           contentLocale,
           stateData?.dynamicLinkDefaults,
-        ),
-      );
+        );
+        if (Array.isArray(updated?.header?.navItems)) {
+          updated.header = {
+            ...updated.header,
+            navItems: updated.header.navItems.map((it: any) =>
+              it.linkId === linkId
+                ? {
+                    ...it,
+                    ...(contentLocale === 'en' ? { hrefEn: nextHref } : { hrefAr: nextHref }),
+                  }
+                : it,
+            ),
+          };
+        }
+        return updated;
+      });
     },
     [contentLocale, stateData?.dynamicLinkDefaults, updateDraft],
   );
@@ -980,7 +1036,16 @@ export function BoslaOnSiteVisualEditor({
         const key = i18nEl.dataset.boslaI18nKey || '';
         const r = i18nEl.getBoundingClientRect();
         const baseline = getDictionaryBaseline(key, contentLocale);
+        const isPage = Boolean(draftRef.current?.textOverrides?.[key]);
+        const isTemplate = Boolean(draftRef.current?.templateTextOverrides?.[key]);
         const isShared = Boolean(draftRef.current?.sharedTextOverrides?.[key]);
+        const initialScope: I18nOverrideScope = isPage
+          ? 'page'
+          : isTemplate
+            ? 'template'
+            : isShared
+              ? 'shared'
+              : 'page';
         attachSectionSelection();
         setInlineTarget({
           kind: 'i18n-key',
@@ -989,7 +1054,7 @@ export function BoslaOnSiteVisualEditor({
           label: key,
           baselineText: baseline,
           placeholders: extractI18nPlaceholders(baseline),
-          initialScope: isShared ? 'shared' : 'page',
+          initialScope,
           rect: { top: r.top, left: r.left, width: r.width, height: r.height },
         });
         return;
@@ -1125,6 +1190,7 @@ export function BoslaOnSiteVisualEditor({
           baseVersion: verToPublish,
           summaryAr: `نشر تعديلات المحرر البصري (${contentLocale.toUpperCase()})`,
           publishShared: true,
+          publishTemplate: true,
         }),
       });
       await fetch('/api/revalidate', { method: 'POST', credentials: 'include' }).catch(() => {});
@@ -1225,14 +1291,24 @@ export function BoslaOnSiteVisualEditor({
     }
   };
 
+  const switchContentLocaleImmediate = useCallback((targetLocale: BoslaLocale) => {
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    loadedKeyLocaleRef.current = null;
+    setLoading(true);
+    setInlineTarget(null);
+    setContentLocale(targetLocale);
+  }, []);
+
   const handleRequestSwitchContentLocale = (targetLocale: BoslaLocale) => {
-    if (targetLocale === contentLocale) return;
+    if (targetLocale === contentLocale || loading || publishing) return;
     if (hasUnsavedLocal) {
       setLocaleSwitchConfirm(targetLocale);
       return;
     }
-    setInlineTarget(null);
-    setContentLocale(targetLocale);
+    switchContentLocaleImmediate(targetLocale);
   };
 
   const requestClose = () => {
@@ -1272,6 +1348,7 @@ export function BoslaOnSiteVisualEditor({
       const key = inlineTarget.i18nKey;
       const val =
         draftConfig?.textOverrides?.[key] ??
+        draftConfig?.templateTextOverrides?.[key] ??
         draftConfig?.sharedTextOverrides?.[key] ??
         inlineTarget.baselineText ??
         getDictionaryBaseline(key, contentLocale);
@@ -1357,6 +1434,7 @@ export function BoslaOnSiteVisualEditor({
           key={`${inlineTarget.kind}:${inlineTarget.fieldPath ?? inlineTarget.i18nKey ?? inlineTarget.linkId ?? 'dyn'}:${inlineTarget.linkId ?? ''}:${contentLocale}`}
           target={inlineTarget}
           pageKey={normalizedPageKey}
+          templateKey={templateKey}
           contentLocale={contentLocale}
           draftConfig={draftConfig}
           dynamicLinkDefaults={stateData?.dynamicLinkDefaults}
@@ -1497,8 +1575,9 @@ export function BoslaOnSiteVisualEditor({
             <button
               type="button"
               data-testid="onsite-content-locale-ar"
+              disabled={loading || publishing}
               onClick={() => handleRequestSwitchContentLocale('ar')}
-              className={`rounded-md px-2 py-1 text-[11px] font-extrabold cursor-pointer ${
+              className={`rounded-md px-2 py-1 text-[11px] font-extrabold cursor-pointer disabled:opacity-50 ${
                 contentLocale === 'ar' ? 'bg-[#5E22DC] text-white' : 'text-[#C2C9EC] hover:text-white'
               }`}
             >
@@ -1507,8 +1586,9 @@ export function BoslaOnSiteVisualEditor({
             <button
               type="button"
               data-testid="onsite-content-locale-en"
+              disabled={loading || publishing}
               onClick={() => handleRequestSwitchContentLocale('en')}
-              className={`rounded-md px-2 py-1 text-[11px] font-extrabold cursor-pointer ${
+              className={`rounded-md px-2 py-1 text-[11px] font-extrabold cursor-pointer disabled:opacity-50 ${
                 contentLocale === 'en' ? 'bg-[#5E22DC] text-white' : 'text-[#C2C9EC] hover:text-white'
               }`}
             >
@@ -1534,6 +1614,25 @@ export function BoslaOnSiteVisualEditor({
                 ? `Copy ${contentLocale === 'en' ? 'AR' : 'EN'} -> ${contentLocale.toUpperCase()}`
                 : `نسخ من ${contentLocale === 'en' ? 'AR' : 'EN'}`}
             </span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="onsite-guest-preview-toggle"
+            title={
+              uiIsEn
+                ? 'Toggle visitor / guest navbar preview while preserving admin permissions'
+                : 'معاينة الصفحة كزائر مع الحفاظ على جلسة وصلاحية المدير'
+            }
+            onClick={() => setEditorGuestPreview(!editorGuestPreview)}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer ${
+              editorGuestPreview
+                ? 'border-[#77E2B5]/60 bg-[#77E2B5]/20 text-[#77E2B5]'
+                : 'border-white/15 bg-[#0C1444] text-[#C2C9EC] hover:text-white'
+            }`}
+          >
+            <Eye className="h-3.5 w-3.5" />
+            <span>{uiIsEn ? 'Guest Preview' : 'معاينة كزائر'}</span>
           </button>
 
           {mode === 'EDIT' && normalizedPageKey === 'home' && (
@@ -1756,6 +1855,59 @@ export function BoslaOnSiteVisualEditor({
               </div>
             )}
 
+            {(() => {
+              const pub = stateData?.publishedConfig;
+              const sharedChromeChanged =
+                draftConfig &&
+                pub &&
+                (JSON.stringify(draftConfig.header ?? {}) !== JSON.stringify(pub.header ?? {}) ||
+                  JSON.stringify(draftConfig.typography ?? {}) !==
+                    JSON.stringify(pub.typography ?? {}) ||
+                  JSON.stringify(draftConfig.theme ?? {}) !== JSON.stringify(pub.theme ?? {}) ||
+                  Object.keys(draftConfig.sharedTextOverrides ?? {}).length > 0);
+              const tmplChanged =
+                Boolean(templateKey && templateKey !== normalizedPageKey) &&
+                Object.keys(draftConfig?.templateTextOverrides ?? {}).length > 0;
+              const pageChanged = Object.keys(draftConfig?.textOverrides ?? {}).length > 0;
+              if (!sharedChromeChanged && !tmplChanged && !pageChanged) return null;
+              return (
+                <div
+                  data-testid="onsite-change-impact-summary"
+                  className="mb-3 rounded-xl border border-[#8CA2FF]/35 bg-[#142660]/90 p-2.5 text-[10px] text-[#EDEDFD] space-y-1"
+                >
+                  <p className="font-extrabold text-[#D8CEFF]">
+                    {uiIsEn
+                      ? `Change Impact Scope (${contentLocale.toUpperCase()}):`
+                      : `نطاق تأثير التعديلات قبل النشر (${contentLocale.toUpperCase()}):`}
+                  </p>
+                  {sharedChromeChanged && (
+                    <p>
+                      •{' '}
+                      {uiIsEn
+                        ? 'Header / Fonts / Shared: affects all public, auth & catalog pages.'
+                        : 'الهيدر / الخطوط / المشترك: سيُطبّق على كل صفحات الموقع العام وصفحات الدخول.'}
+                    </p>
+                  )}
+                  {tmplChanged && templateKey && (
+                    <p>
+                      •{' '}
+                      {uiIsEn
+                        ? `Template (${templateKey}): affects all shared items.`
+                        : `قالب مشترك (${templateKey}): يؤثر على كل الكورسات أو الدروس المشتركة.`}
+                    </p>
+                  )}
+                  {pageChanged && (
+                    <p>
+                      •{' '}
+                      {uiIsEn
+                        ? `Page only (${normalizedPageKey}): affects this route alone.`
+                        : `هذه الصفحة فقط (${normalizedPageKey}): يؤثر على هذا المسار فقط.`}
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
+
             {loading || !draftConfig ? (
               <div className="py-12 text-center space-y-2">
                 <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#D8CEFF]" />
@@ -1764,9 +1916,11 @@ export function BoslaOnSiteVisualEditor({
                 </p>
               </div>
             ) : (
+              <fieldset disabled={loading || publishing} className="min-w-0 w-full border-0 p-0 m-0">
               <BoslaLiveInspectorPanels
                 activeArea={activeArea}
                 pageKey={normalizedPageKey}
+                templateKey={templateKey}
                 contentLocale={contentLocale}
                 selectedSectionId={selectedSectionId}
                 showHiddenInEditor={showHiddenInEditor}
@@ -1800,6 +1954,7 @@ export function BoslaOnSiteVisualEditor({
                 copyingLocale={copyingLocale}
                 pushToast={pushToast}
               />
+              </fieldset>
             )}
           </div>
         </aside>
@@ -1843,8 +1998,7 @@ export function BoslaOnSiteVisualEditor({
                 onClick={() => {
                   const target = localeSwitchConfirm;
                   setLocaleSwitchConfirm(null);
-                  setInlineTarget(null);
-                  setContentLocale(target);
+                  switchContentLocaleImmediate(target);
                 }}
                 className="rounded-xl border border-[#FF9CAA]/35 bg-[#FF9CAA]/15 px-3.5 py-2 text-xs font-bold text-[#FF9CAA] cursor-pointer"
               >
@@ -1858,8 +2012,7 @@ export function BoslaOnSiteVisualEditor({
                   const saved = await persistDraftNow(draftRef.current, 'حفظ المسودة قبل تبديل لغة التحرير');
                   if (!saved) return;
                   setLocaleSwitchConfirm(null);
-                  setInlineTarget(null);
-                  setContentLocale(target);
+                  switchContentLocaleImmediate(target);
                 }}
                 className="rounded-xl bg-[#5E22DC] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#3002A5] cursor-pointer"
               >

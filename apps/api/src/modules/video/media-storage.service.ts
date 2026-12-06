@@ -29,6 +29,7 @@ export class MediaStorageService {
   readonly captionsDir: string;
   readonly attachmentsDir: string;
   readonly thumbnailsDir: string;
+  readonly fontsDir: string;
   readonly privateCvsDir: string;
 
   constructor() {
@@ -53,6 +54,9 @@ export class MediaStorageService {
     this.thumbnailsDir = path.resolve(
       process.env.MEDIA_THUMBNAILS_DIR || path.join(this.mediaRoot, 'thumbnails'),
     );
+    this.fontsDir = path.resolve(
+      process.env.MEDIA_FONTS_DIR || path.join(this.mediaRoot, 'fonts'),
+    );
     this.privateCvsDir = path.resolve(
       process.env.MEDIA_PRIVATE_CVS_DIR || path.join(this.mediaRoot, 'private-cvs'),
     );
@@ -66,6 +70,7 @@ export class MediaStorageService {
       fs.mkdir(this.captionsDir, { recursive: true }),
       fs.mkdir(this.attachmentsDir, { recursive: true }),
       fs.mkdir(this.thumbnailsDir, { recursive: true }),
+      fs.mkdir(this.fontsDir, { recursive: true }),
       fs.mkdir(this.privateCvsDir, { recursive: true }),
     ]);
   }

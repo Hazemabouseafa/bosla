@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildDefaultHeaderNavigation,
   careerOperationalStateSchema,
   careerOpportunityUpsertSchema,
   careerPublishLocaleSchema,
@@ -13,8 +14,10 @@ import {
   extractI18nPlaceholders,
   formatVideoTimestamp,
   getLiveEditorPageLabel,
+  getLiveEditorTemplatePageKey,
   jobApplicationPublicSchema,
   LIVE_SECTION_TEMPLATE_REGISTRY,
+  migrateOrNormalizeHeaderNavigation,
   museAssistantSettingsUpdateSchema,
   normalizeBoslaDashTheme,
   normalizeLiveEditorPageKey,
@@ -650,5 +653,52 @@ describe('Muse AI Assistant (Ask Sara) Validation & Security', () => {
     expect(parsed.ar.enabled).toBe(true);
     expect(parsed.en.enabled).toBe(false);
     expect(parsed.en.displayMode).toBe('EMBED');
+  });
+
+  it('migrates legacy header links once while preserving custom links and all-hidden state thereafter', () => {
+    const first = migrateOrNormalizeHeaderNavigation(
+      {
+        navCoursesLabelAr: 'برامجنا التدريبية',
+        navCoursesLabelEn: 'Our Programs',
+        navCareersLabelAr: 'انضم للفريق',
+      },
+      {
+        links: {
+          'header.navAllCourses': '/courses?track=poultry',
+          'header.navPricing': 'https://bosla.academy/vip',
+          'header.navCareers': '/careers/open',
+        },
+        careersVisible: true,
+      },
+    );
+    expect(first.navInitialized).toBe(true);
+    expect(first.navGroups.map((g) => g.id)).toEqual(['group_learning', 'group_about']);
+    const courses = first.navItems.find((i) => i.id === 'nav_courses');
+    expect(courses?.labelAr).toBe('برامجنا التدريبية');
+    expect(courses?.hrefAr).toBe('/courses?track=poultry');
+    const customPricing = first.navItems.find((i) => i.id === 'nav_pricing');
+    expect(customPricing?.hrefAr).toBe('https://bosla.academy/vip');
+    const teaching = first.navItems.find((i) => i.id === 'nav_teaching');
+    expect(teaching?.groupId).toBeNull();
+
+    // Respect all-hidden selection without resurrecting defaults
+    const allHidden = migrateOrNormalizeHeaderNavigation({
+      navInitialized: true,
+      navGroups: first.navGroups,
+      navItems: first.navItems.map((item) => ({ ...item, visible: false })),
+    });
+    expect(allHidden.navItems.every((i) => i.visible === false)).toBe(true);
+
+    // Explicit reset rebuilds defaults
+    const defaults = buildDefaultHeaderNavigation();
+    expect(defaults.navItems.every((i) => i.visible === true)).toBe(true);
+  });
+
+  it('distinguishes individual course/learn page keys from shared templates', () => {
+    expect(normalizeLiveEditorPageKey('/courses/broiler-101')).toBe('course:broiler-101');
+    expect(normalizeLiveEditorPageKey('/learn/broiler-101')).toBe('learn:broiler-101');
+    expect(getLiveEditorTemplatePageKey('course:broiler-101')).toBe('course-detail');
+    expect(getLiveEditorTemplatePageKey('learn:broiler-101')).toBe('learn-player');
+    expect(getLiveEditorTemplatePageKey('login')).toBeNull();
   });
 });

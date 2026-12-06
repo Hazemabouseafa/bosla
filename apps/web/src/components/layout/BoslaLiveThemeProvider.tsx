@@ -32,6 +32,7 @@ interface BoslaLiveThemeContextValue {
   liveLayoutMeta: any;
   showHiddenInEditor: boolean;
   editorContentLocale: BoslaLocale | null;
+  editorGuestPreview: boolean;
   setPreviewAppearance: (
     nextTypography?: Partial<BoslaTypographyConfig> | null,
     nextTheme?: Partial<BoslaLiveThemeConfig> | null,
@@ -39,6 +40,7 @@ interface BoslaLiveThemeContextValue {
   setPreviewLiveConfig: (nextConfig: any | null) => void;
   setShowHiddenInEditor: (show: boolean) => void;
   setEditorContentLocale: (locale: BoslaLocale | null) => void;
+  setEditorGuestPreview: (guest: boolean) => void;
   resetPreviewAppearance: () => void;
   reloadPublicLiveLayout: (overridePageKey?: string, overrideLocale?: BoslaLocale) => Promise<void>;
 }
@@ -51,10 +53,12 @@ const BoslaLiveThemeContext = createContext<BoslaLiveThemeContextValue>({
   liveLayoutMeta: null,
   showHiddenInEditor: false,
   editorContentLocale: null,
+  editorGuestPreview: false,
   setPreviewAppearance: () => {},
   setPreviewLiveConfig: () => {},
   setShowHiddenInEditor: () => {},
   setEditorContentLocale: () => {},
+  setEditorGuestPreview: () => {},
   resetPreviewAppearance: () => {},
   reloadPublicLiveLayout: async () => {},
 });
@@ -100,6 +104,7 @@ export function BoslaLiveThemeProvider({
   const [previewLiveConfig, setPreviewLiveConfig] = useState<any | null>(null);
   const [showHiddenInEditor, setShowHiddenInEditor] = useState(false);
   const [editorContentLocale, setEditorContentLocaleState] = useState<BoslaLocale | null>(null);
+  const [editorGuestPreview, setEditorGuestPreview] = useState(false);
 
   const effectiveLocale = editorContentLocale ?? uiLocale;
 
@@ -177,6 +182,7 @@ export function BoslaLiveThemeProvider({
     }
     const mergedDraftOverrides: Record<string, string> = {
       ...(previewLiveConfig.sharedTextOverrides || {}),
+      ...(previewLiveConfig.templateTextOverrides || {}),
       ...(previewLiveConfig.textOverrides || {}),
     };
     setLiveDraftOverrides(editorContentLocale, mergedDraftOverrides);
@@ -210,6 +216,7 @@ export function BoslaLiveThemeProvider({
     setPreviewTheme(null);
     setPreviewLiveConfig(null);
     setShowHiddenInEditor(false);
+    setEditorGuestPreview(false);
     setEditorContentLocaleState(null);
     setPreviewContentLocale(null);
     setLiveDraftOverrides('ar', null);
@@ -246,10 +253,12 @@ export function BoslaLiveThemeProvider({
       liveLayoutMeta,
       showHiddenInEditor,
       editorContentLocale,
+      editorGuestPreview,
       setPreviewAppearance,
       setPreviewLiveConfig,
       setShowHiddenInEditor,
       setEditorContentLocale,
+      setEditorGuestPreview,
       resetPreviewAppearance,
       reloadPublicLiveLayout,
     }),
@@ -258,6 +267,7 @@ export function BoslaLiveThemeProvider({
       activeTheme,
       activeTypography,
       editorContentLocale,
+      editorGuestPreview,
       liveLayoutMeta,
       publishedDataCounts,
       reloadPublicLiveLayout,

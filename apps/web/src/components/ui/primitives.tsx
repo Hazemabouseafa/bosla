@@ -144,6 +144,7 @@ export function SkeletonDashboardGrid() {
 export function Field({
   id,
   label,
+  labelI18nKey,
   hint,
   error,
   required,
@@ -151,6 +152,7 @@ export function Field({
 }: {
   id?: string;
   label: string;
+  labelI18nKey?: string;
   hint?: string;
   error?: string;
   required?: boolean;
@@ -160,7 +162,11 @@ export function Field({
   const fieldId = id || autoId;
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={fieldId} className="text-sm font-semibold text-bosla-ink">
+      <label
+        htmlFor={fieldId}
+        data-bosla-i18n-key={labelI18nKey}
+        className="text-sm font-semibold text-bosla-ink"
+      >
         {label}
         {required && <span className="text-bosla-danger ms-1" aria-hidden="true">*</span>}
       </label>

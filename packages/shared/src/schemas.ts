@@ -706,7 +706,9 @@ export const liveEditorDraftSaveSchema = z.object({
   config: z.record(z.string(), z.unknown()),
   textOverrides: z.record(z.string(), z.string().max(4000)).optional(),
   sharedTextOverrides: z.record(z.string(), z.string().max(4000)).optional(),
+  templateTextOverrides: z.record(z.string(), z.string().max(4000)).optional(),
   syncSharedChrome: z.boolean().optional(),
+  syncTemplateScope: z.boolean().optional(),
 });
 
 export const liveEditorPublishSchema = z.object({
@@ -715,6 +717,7 @@ export const liveEditorPublishSchema = z.object({
   baseVersion: z.number().int().min(0).optional().nullable(),
   summaryAr: z.string().trim().max(260).optional().nullable(),
   publishShared: z.boolean().optional().default(true),
+  publishTemplate: z.boolean().optional().default(true),
 });
 
 export const liveEditorCopyLocaleSchema = z

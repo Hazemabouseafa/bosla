@@ -94,12 +94,14 @@ export function LivePageTextsInspector({
   pageKey,
   contentLocale,
   draftConfig,
+  templateKey = null,
   onSetOverride,
   onClearOverride,
 }: {
   pageKey: string;
   contentLocale: BoslaLocale;
   draftConfig: any;
+  templateKey?: string | null;
   onSetOverride: (key: string, value: string, scope: I18nOverrideScope) => void;
   onClearOverride: (key: string, scope: I18nOverrideScope | 'both') => void;
 }) {
@@ -110,6 +112,7 @@ export function LivePageTextsInspector({
   const [validationErrorByKey, setValidationErrorByKey] = useState<Record<string, string>>({});
 
   const pageOverrides: Record<string, string> = draftConfig?.textOverrides ?? {};
+  const templateOverrides: Record<string, string> = draftConfig?.templateTextOverrides ?? {};
   const sharedOverrides: Record<string, string> = draftConfig?.sharedTextOverrides ?? {};
 
   const descriptors: LivePageTextDescriptor[] = useMemo(
@@ -121,9 +124,10 @@ export function LivePageTextsInspector({
     const q = search.trim().toLowerCase();
     return descriptors.filter((item) => {
       const hasShared = Boolean(sharedOverrides[item.key]);
+      const hasTemplate = Boolean(templateOverrides[item.key]);
       const hasPage = Boolean(pageOverrides[item.key]);
-      if (filterMode === 'page' && !item.usedOnPage && !hasPage && !hasShared) return false;
-      if (filterMode === 'overridden' && !hasPage && !hasShared) return false;
+      if (filterMode === 'page' && !item.usedOnPage && !hasPage && !hasTemplate && !hasShared) return false;
+      if (filterMode === 'overridden' && !hasPage && !hasTemplate && !hasShared) return false;
       if (!q) return true;
       return (
         item.key.toLowerCase().includes(q) ||
@@ -131,7 +135,7 @@ export function LivePageTextsInspector({
         item.baselineText.toLowerCase().includes(q)
       );
     });
-  }, [descriptors, filterMode, pageOverrides, search, sharedOverrides]);
+  }, [descriptors, filterMode, pageOverrides, search, sharedOverrides, templateOverrides]);
 
   const handleChangeText = (
     item: LivePageTextDescriptor,
@@ -235,13 +239,20 @@ export function LivePageTextsInspector({
         ) : (
           filtered.slice(0, 80).map((item) => {
             const isShared = Boolean(sharedOverrides[item.key]);
+            const isTemplate = Boolean(templateOverrides[item.key]);
             const isPage = Boolean(pageOverrides[item.key]);
-            const currentScope: I18nOverrideScope = isShared ? 'shared' : 'page';
-            const editedVal = isShared
-              ? sharedOverrides[item.key]
-              : isPage
-                ? pageOverrides[item.key]
-                : item.activeText;
+            const currentScope: I18nOverrideScope = isShared
+              ? 'shared'
+              : isTemplate
+                ? 'template'
+                : 'page';
+            const editedVal = isPage
+              ? pageOverrides[item.key]
+              : isTemplate
+                ? templateOverrides[item.key]
+                : isShared
+                  ? sharedOverrides[item.key]
+                  : item.activeText;
             const err = validationErrorByKey[item.key];
 
             return (
@@ -261,13 +272,19 @@ export function LivePageTextsInspector({
                         {uiIsEn ? 'Shared' : 'مشترك'}
                       </span>
                     )}
+                    {isTemplate && templateKey && (
+                      <span className="inline-flex items-center gap-0.5 rounded bg-[#F5B94A]/20 px-1.5 py-0.5 text-[9px] font-bold text-[#FDE68A]">
+                        <Layers className="h-2.5 w-2.5" />
+                        {uiIsEn ? 'Template' : 'القالب'}
+                      </span>
+                    )}
                     {isPage && (
                       <span className="inline-flex items-center gap-0.5 rounded bg-[#77E2B5]/20 px-1.5 py-0.5 text-[9px] font-bold text-[#77E2B5]">
                         <Layers className="h-2.5 w-2.5" />
                         {uiIsEn ? 'Page' : 'الصفحة'}
                       </span>
                     )}
-                    {(isShared || isPage) && (
+                    {(isShared || isTemplate || isPage) && (
                       <button
                         type="button"
                         data-testid={`onsite-text-restore-${item.key}`}
@@ -292,7 +309,7 @@ export function LivePageTextsInspector({
                   rows={editedVal.length > 70 ? 2 : 1}
                   dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
                   defaultValue={editedVal}
-                  key={`${contentLocale}:${item.key}:${isPage || isShared ? editedVal : 'base'}`}
+                  key={`${contentLocale}:${item.key}:${isPage || isTemplate || isShared ? editedVal : 'base'}`}
                   onBlur={(e) => handleChangeText(item, e.target.value, currentScope)}
                   className="w-full rounded-lg border border-white/15 bg-[#080F3A] px-2.5 py-1.5 text-xs text-white focus:border-[#D8CEFF] focus:outline-none"
                 />
@@ -339,6 +356,7 @@ export function LivePageTextsInspector({
 export function InlineTextPopover({
   target,
   pageKey,
+  templateKey = null,
   contentLocale,
   draftConfig,
   dynamicLinkDefaults,
@@ -354,6 +372,7 @@ export function InlineTextPopover({
 }: {
   target: ActiveInlineEditTarget;
   pageKey: string;
+  templateKey?: string | null;
   contentLocale: BoslaLocale;
   draftConfig: any;
   dynamicLinkDefaults?: Record<string, string>;
@@ -643,7 +662,7 @@ export function InlineTextPopover({
           <span className="block text-[10px] font-bold text-[#C2C9EC]">
             {uiIsEn ? 'Text Edit Scope (same language):' : 'نطاق تعديل النص (لنفس اللغة فقط):'}
           </span>
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className={`grid gap-1.5 ${templateKey && templateKey !== pageKey ? 'grid-cols-3' : 'grid-cols-2'}`}>
             <button
               type="button"
               data-testid="onsite-inline-scope-page"
@@ -654,6 +673,24 @@ export function InlineTextPopover({
             >
               {uiIsEn ? `This page (${pageKey})` : `هذه الصفحة (${pageKey})`}
             </button>
+            {templateKey && templateKey !== pageKey && (
+              <button
+                type="button"
+                data-testid="onsite-inline-scope-template"
+                onClick={() => setScope('template')}
+                className={`rounded-lg px-2 py-1 text-[10px] font-bold cursor-pointer ${
+                  scope === 'template' ? 'bg-[#5E22DC] text-white' : 'bg-[#080F3A] text-[#C2C9EC]'
+                }`}
+              >
+                {templateKey === 'course-detail'
+                  ? uiIsEn
+                    ? 'Course Template'
+                    : 'قالب كل الكورسات'
+                  : uiIsEn
+                    ? 'Player Template'
+                    : 'قالب المشغّل'}
+              </button>
+            )}
             <button
               type="button"
               data-testid="onsite-inline-scope-shared"
@@ -665,6 +702,13 @@ export function InlineTextPopover({
               {uiIsEn ? 'Shared sitewide' : 'مشترك بكل الموقع'}
             </button>
           </div>
+          {scope === 'template' && (
+            <p className="text-[9px] text-[#F5B94A]">
+              {uiIsEn
+                ? `Affects every page rendered by "${templateKey}" template (overridable per item).`
+                : `يُطبّق على كل الكورسات/الدروس المشتركة في قالب (${templateKey}) ما لم تُخصَّص منفردة.`}
+            </p>
+          )}
           {scope === 'shared' && (
             <p className="text-[9px] text-[#F5B94A]">
               {uiIsEn

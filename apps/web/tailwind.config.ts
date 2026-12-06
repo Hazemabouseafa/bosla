@@ -11,6 +11,7 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: [
+          'var(--bosla-pub-font-body)',
           'var(--font-plus-jakarta)',
           'var(--font-ibm-arabic)',
           'IBM Plex Sans Arabic',

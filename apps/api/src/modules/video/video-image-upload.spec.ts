@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { MediaStorageService } from './media-storage.service';
-import { VideoService, detectVideoContainer } from './video.service';
+import { VideoService, detectFontBinary, detectVideoContainer } from './video.service';
 
 describe('VideoService cover image upload & resolution', () => {
   const tempRoot = path.join(os.tmpdir(), `bosla-img-test-${Date.now()}`);
@@ -90,5 +90,36 @@ describe('VideoService cover image upload & resolution', () => {
     expect(detectVideoContainer(Buffer.from('<html><script>alert(1)</script></html>'))).toBeNull();
     expect(detectVideoContainer(Buffer.from('MZ\x90\x00\x03\x00\x00\x00\x04\x00\x00\x00'))).toBeNull();
     expect(detectVideoContainer(Buffer.from('short'))).toBeNull();
+  });
+
+  it('stores valid WOFF2 font binaries safely and rejects disguised non-font payloads', async () => {
+    const { service } = createService();
+    const woff2Header = Buffer.alloc(64);
+    woff2Header.write('wOF2', 0, 'ascii');
+
+    const uploaded = await service.uploadCustomFont({
+      userId: 'admin-1',
+      userRole: 'ADMIN',
+      originalFilename: 'My Brand Font.woff2',
+      buffer: woff2Header,
+    });
+    expect(uploaded.format).toBe('woff2');
+    expect(uploaded.filename).toMatch(/^font-[a-f0-9-]+\.woff2$/i);
+    expect(uploaded.url).toBe(`/api/v1/media/fonts/${uploaded.filename}`);
+    expect(uploaded.familyName).toMatch(/^BoslaCustom_[a-zA-Z0-9]+$/);
+
+    const resolved = service.resolvePublicFont(uploaded.filename);
+    expect(resolved.contentType).toBe('font/woff2');
+
+    expect(detectFontBinary(Buffer.from('<script>alert(1)</script>                '))).toBeNull();
+    expect(() => service.resolvePublicFont('../secret.woff2')).toThrow(NotFoundException);
+    await expect(
+      service.uploadCustomFont({
+        userId: 'admin-1',
+        userRole: 'ADMIN',
+        originalFilename: 'bad.woff2',
+        buffer: Buffer.from('MZ\x90\x00not-a-font-file-padding-padding-padding'),
+      }),
+    ).rejects.toThrow(BadRequestException);
   });
 });

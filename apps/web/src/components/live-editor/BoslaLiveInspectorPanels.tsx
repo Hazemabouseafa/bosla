@@ -49,6 +49,8 @@ import {
 } from './LiveEditorBilingualControls';
 import { LivePageTextsInspector } from './LivePageTextsInspector';
 import { LinkDestinationEditor } from './LinkDestinationEditor';
+import { BoslaCustomFontManager } from './BoslaCustomFontManager';
+import { LiveHeaderNavManager } from './LiveHeaderNavManager';
 
 export type InspectorAreaKey =
   | 'texts'
@@ -128,6 +130,7 @@ export function BoslaLiveInspectorPanels({
   rollingBackId,
   onSetI18nOverride,
   onClearI18nOverride,
+  templateKey = null,
   onRequestCopyFromOtherLocale,
   copyingLocale,
   pushToast,
@@ -152,6 +155,7 @@ export function BoslaLiveInspectorPanels({
   rollingBackId: string | null;
   onSetI18nOverride?: (key: string, value: string, scope: I18nOverrideScope) => void;
   onClearI18nOverride?: (key: string, scope: I18nOverrideScope | 'both') => void;
+  templateKey?: string | null;
   onRequestCopyFromOtherLocale?: () => void;
   copyingLocale?: boolean;
   pushToast: (msg: string, tone?: 'success' | 'error' | 'info') => void;
@@ -294,6 +298,7 @@ export function BoslaLiveInspectorPanels({
         pageKey={pageKey}
         contentLocale={contentLocale}
         draftConfig={draftConfig}
+        templateKey={templateKey}
         onSetOverride={(key, val, scope) => onSetI18nOverride?.(key, val, scope)}
         onClearOverride={(key, scope) => onClearI18nOverride?.(key, scope)}
       />
@@ -638,6 +643,8 @@ export function BoslaLiveInspectorPanels({
                     headingFont: 'IBM_PLEX_SANS_ARABIC',
                     bodyFont: 'IBM_PLEX_SANS_ARABIC',
                     headingScale: 'standard',
+                    customHeadingFont: null,
+                    customBodyFont: null,
                   },
                   theme: BOSLA_THEME_PRESETS['bosla-navy-royal'],
                 }))
@@ -715,7 +722,10 @@ export function BoslaLiveInspectorPanels({
           <div
             className="rounded-lg border border-white/15 bg-[#080F3A] p-2.5 space-y-1"
             style={{
-              fontFamily: getFontFamilyStackCss(typo.headingFont || 'IBM_PLEX_SANS_ARABIC'),
+              fontFamily: getFontFamilyStackCss(
+                typo.headingFont || 'IBM_PLEX_SANS_ARABIC',
+                typo.customHeadingFont,
+              ),
             }}
           >
             <p className="text-xs font-black text-white">
@@ -725,13 +735,32 @@ export function BoslaLiveInspectorPanels({
               dir="ltr"
               className="text-[10px] text-[#C2C9EC]"
               style={{
-                fontFamily: getFontFamilyStackCss(typo.bodyFont || 'IBM_PLEX_SANS_ARABIC'),
+                fontFamily: getFontFamilyStackCss(
+                  typo.bodyFont || 'IBM_PLEX_SANS_ARABIC',
+                  typo.customBodyFont,
+                ),
               }}
             >
               {BOSLA_FONT_CATALOG[(typo.bodyFont || 'IBM_PLEX_SANS_ARABIC') as BoslaFontKey]?.sampleEn}
             </p>
           </div>
         </div>
+
+        <BoslaCustomFontManager
+          locale={isEn ? 'en' : 'ar'}
+          darkSurface
+          customHeadingFont={typo.customHeadingFont ?? null}
+          customBodyFont={typo.customBodyFont ?? null}
+          onSelectCustomFonts={(next) =>
+            updateDraft((prev) => ({
+              ...prev,
+              typography: {
+                ...(prev.typography ?? typo),
+                ...next,
+              },
+            }))
+          }
+        />
 
         <div className="rounded-xl border border-white/15 bg-[#142660] p-3 space-y-3">
           <span className="text-xs font-extrabold text-[#D8CEFF] flex items-center gap-1.5">
@@ -943,52 +972,15 @@ export function BoslaLiveInspectorPanels({
         />
         {renderSidebarLink('header.login', isEn ? 'Header Login Destination' : 'وجهة زر تسجيل الدخول')}
 
+        <LiveHeaderNavManager
+          draftConfig={draftConfig}
+          contentLocale={contentLocale}
+          uiIsEn={isEn}
+          updateDraft={updateDraft}
+        />
+
         <div className="border-t border-white/12 pt-2.5 space-y-2">
-          <p className="text-[11px] font-extrabold text-[#D8CEFF]">
-            {isEn ? 'Header Navigation Links' : 'روابط القائمة العلوية (الهيدر)'}
-          </p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {(
-              [
-                ['navCoursesLabel', 'رابط الكورسات', 'Courses Link'],
-                ['navPricingLabel', 'رابط الباقات', 'Pricing Link'],
-                ['navTrainersLabel', 'رابط المدربين', 'Instructors Link'],
-                ['navPartnersLabel', 'رابط الشركاء', 'Partners Link'],
-                ['navContactLabel', 'رابط التواصل', 'Contact Link'],
-                ['navCareersLabel', 'رابط التوظيف', 'Careers Link'],
-              ] as const
-            ).map(([prop, labelAr, labelEn]) => (
-              <BilingualTextField
-                key={prop}
-                labelAr={labelAr}
-                labelEn={labelEn}
-                valueAr={h[`${prop}Ar`]}
-                valueEn={h[`${prop}En`]}
-                contentLocale={contentLocale}
-                maxLength={LIVE_EDITOR_TEXT_LIMITS.shortLabel}
-                uiIsEn={isEn}
-                onChange={(val, loc) =>
-                  updateDraft((prev) => ({
-                    ...prev,
-                    header: {
-                      ...prev.header,
-                      ...(loc === 'en' ? { [`${prop}En`]: val } : { [`${prop}Ar`]: val }),
-                    },
-                  }))
-                }
-              />
-            ))}
-          </div>
-          <div className="space-y-2 pt-1">
-            {renderSidebarLink('header.navCourses', isEn ? 'Courses Nav Destination' : 'وجهة رابط الكورسات')}
-            {renderSidebarLink('header.navPricing', isEn ? 'Pricing Nav Destination' : 'وجهة رابط الباقات')}
-            {renderSidebarLink('header.navTrainers', isEn ? 'Instructors Nav Destination' : 'وجهة رابط المدربين')}
-            {renderSidebarLink('header.navPartners', isEn ? 'Partners Nav Destination' : 'وجهة رابط الشركاء')}
-            {renderSidebarLink('header.navContact', isEn ? 'Contact Nav Destination' : 'وجهة رابط التواصل')}
-            {renderSidebarLink('header.navAllCourses', isEn ? 'All Courses Destination' : 'وجهة رابط كل الكورسات')}
-            {renderSidebarLink('header.navCareers', isEn ? 'Careers Nav Destination' : 'وجهة رابط الوظائف')}
-            {renderSidebarLink('header.brandLogo', isEn ? 'Brand Logo Destination' : 'وجهة رابط شعار الهيدر')}
-          </div>
+          {renderSidebarLink('header.brandLogo', isEn ? 'Brand Logo Destination' : 'وجهة رابط شعار الهيدر')}
         </div>
 
         <label className="flex items-center justify-between rounded-xl border border-white/15 bg-[#142660] px-3 py-2 text-xs font-bold text-white cursor-pointer">

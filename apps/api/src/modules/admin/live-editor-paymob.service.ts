@@ -32,6 +32,7 @@ import {
   museAssistantSettingsUpdateSchema,
   normalizeBilingualMuseAssistantSettings,
   normalizeBoslaLocale,
+  getLiveEditorTemplatePageKey,
   normalizeLiveEditorPageKey,
   resolveBoslaThemeConfig,
   resolveBoslaTypographyConfig,
@@ -490,7 +491,20 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
       sectionOrder: rawOrder.length > 0 ? rawOrder : base.sectionOrder,
       deletedSectionIds,
       sections: [],
-      header: { ...base.header, ...(cleaned.header || {}) },
+      header: (() => {
+        const rawH =
+          cleaned.header && typeof cleaned.header === 'object' ? cleaned.header : {};
+        if (rawH.navInitialized === true) {
+          return { ...base.header, ...rawH, navInitialized: true };
+        }
+        return {
+          ...base.header,
+          ...rawH,
+          navInitialized: false,
+          navGroups: undefined,
+          navItems: undefined,
+        };
+      })(),
       assistant: (() => {
         const baseA = base.assistant ?? buildLayoutAssistantFromSettings(DEFAULT_MUSE_ASSISTANT_SETTINGS, 'ar');
         const rawA =
@@ -569,6 +583,12 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
         !Array.isArray(cleaned.sharedTextOverrides)
           ? (cleaned.sharedTextOverrides as Record<string, string>)
           : base.sharedTextOverrides || {},
+      templateTextOverrides:
+        cleaned.templateTextOverrides &&
+        typeof cleaned.templateTextOverrides === 'object' &&
+        !Array.isArray(cleaned.templateTextOverrides)
+          ? (cleaned.templateTextOverrides as Record<string, string>)
+          : base.templateTextOverrides || {},
       links:
         cleaned.links && typeof cleaned.links === 'object' && !Array.isArray(cleaned.links)
           ? (cleaned.links as Record<string, string>)
@@ -1078,7 +1098,17 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
       target.sharedTextOverrides = sharedCfg.sharedTextOverrides;
     }
     if (sharedCfg.header && typeof sharedCfg.header === 'object') {
-      target.header = { ...target.header, ...sharedCfg.header };
+      if (sharedCfg.header.navInitialized === true) {
+        target.header = { ...target.header, ...sharedCfg.header, navInitialized: true };
+      } else {
+        target.header = {
+          ...target.header,
+          ...sharedCfg.header,
+          navInitialized: false,
+          navGroups: undefined,
+          navItems: undefined,
+        };
+      }
     }
     if (sharedCfg.footer && typeof sharedCfg.footer === 'object') {
       target.footer = { ...target.footer, ...sharedCfg.footer };
@@ -1254,11 +1284,41 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
       ((sharedState.draftRev?.config as any)?.sharedTextOverrides as Record<string, string>) ||
       sharedPubOverrides;
 
+    const templateKey = getLiveEditorTemplatePageKey(pageKey);
+    let templatePubOverrides: Record<string, string> = {};
+    let templateDraftOverrides: Record<string, string> = {};
+    if (templateKey && templateKey !== pageKey) {
+      const [tmplPubRev, tmplDraftRev] = await Promise.all([
+        this.prisma.siteLayoutRevision.findFirst({
+          where: { pageKey: templateKey, locale, status: 'PUBLISHED' },
+          orderBy: { versionNumber: 'desc' },
+        }),
+        this.prisma.siteLayoutRevision.findFirst({
+          where: { pageKey: templateKey, locale, status: 'DRAFT' },
+          orderBy: { versionNumber: 'desc' },
+        }),
+      ]);
+      templatePubOverrides =
+        ((tmplPubRev?.config as any)?.templateTextOverrides as Record<string, string>) ||
+        ((tmplPubRev?.config as any)?.textOverrides as Record<string, string>) ||
+        {};
+      templateDraftOverrides =
+        ((tmplDraftRev?.config as any)?.templateTextOverrides as Record<string, string>) ||
+        ((tmplDraftRev?.config as any)?.textOverrides as Record<string, string>) ||
+        templatePubOverrides;
+    }
+
     const publishedConfigRaw = this.mergeWithDefaultLayout(
       defaultLayout,
       publishedRev.config as any,
     );
     publishedConfigRaw.sharedTextOverrides = sharedPubOverrides;
+    if (templateKey) {
+      publishedConfigRaw.templateTextOverrides =
+        templateKey === pageKey
+          ? publishedConfigRaw.templateTextOverrides || {}
+          : templatePubOverrides;
+    }
     if (sharedState.publishedRev?.config) {
       const sc = sharedState.publishedRev.config as Record<string, any>;
       if (sc.assistant) publishedConfigRaw.assistant = { ...publishedConfigRaw.assistant, ...sc.assistant };
@@ -1266,11 +1326,18 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
         this.mergeSharedChromeIntoConfig(publishedConfigRaw, sc);
       }
     }
+    const publishedConfigClean = applyTextLimitsToLayout(publishedConfigRaw);
 
     const activeDraftConfigRaw = draftRev
       ? this.mergeWithDefaultLayout(defaultLayout, draftRev.config as any)
-      : structuredClone(publishedConfigRaw);
+      : structuredClone(publishedConfigClean);
     activeDraftConfigRaw.sharedTextOverrides = sharedDraftOverrides;
+    if (templateKey) {
+      activeDraftConfigRaw.templateTextOverrides =
+        templateKey === pageKey
+          ? activeDraftConfigRaw.templateTextOverrides || {}
+          : templateDraftOverrides;
+    }
     if (sharedState.config) {
       const sc = sharedState.config as Record<string, any>;
       if (sc.assistant) activeDraftConfigRaw.assistant = { ...activeDraftConfigRaw.assistant, ...sc.assistant };
@@ -1278,6 +1345,9 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
         this.mergeSharedChromeIntoConfig(activeDraftConfigRaw, sc);
       }
     }
+    const activeDraftConfigClean = applyTextLimitsToLayout(activeDraftConfigRaw);
+    Object.assign(publishedConfigRaw, publishedConfigClean);
+    Object.assign(activeDraftConfigRaw, activeDraftConfigClean);
 
     const dynamicLinkDefaults: Record<string, string> = {
       ...(defaultLayout.linkOrigins || {}),
@@ -1363,10 +1433,12 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
   private validateAndSanitizeOverridesOrThrow(
     rawPageOverrides?: Record<string, string>,
     rawSharedOverrides?: Record<string, string>,
+    rawTemplateOverrides?: Record<string, string>,
   ) {
     const pageCheck = validateI18nOverrideMap(rawPageOverrides);
     const sharedCheck = validateI18nOverrideMap(rawSharedOverrides);
-    const errors = [...pageCheck.errors, ...sharedCheck.errors];
+    const templateCheck = validateI18nOverrideMap(rawTemplateOverrides);
+    const errors = [...pageCheck.errors, ...sharedCheck.errors, ...templateCheck.errors];
     if (errors.length > 0) {
       throw new BadRequestException({
         code: 'I18N_PLACEHOLDER_MISMATCH',
@@ -1379,6 +1451,7 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
     return {
       textOverrides: pageCheck.sanitized,
       sharedTextOverrides: sharedCheck.sanitized,
+      templateTextOverrides: templateCheck.sanitized,
     };
   }
 
@@ -1393,6 +1466,8 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
       parsed.textOverrides ?? ((parsed.config as any)?.textOverrides as Record<string, string> | undefined),
       parsed.sharedTextOverrides ??
         ((parsed.config as any)?.sharedTextOverrides as Record<string, string> | undefined),
+      parsed.templateTextOverrides ??
+        ((parsed.config as any)?.templateTextOverrides as Record<string, string> | undefined),
     );
 
     const latestRev = await this.prisma.siteLayoutRevision.findFirst({
@@ -1454,6 +1529,7 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
       ...parsed.config,
       textOverrides: validatedOverrides.textOverrides,
       sharedTextOverrides: validatedOverrides.sharedTextOverrides,
+      templateTextOverrides: validatedOverrides.templateTextOverrides,
     });
 
     // Record first saved origins ONLY for newly created custom sections/items
@@ -1488,7 +1564,13 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
     const sharedState = await this.getSharedConfigForLocale(locale, true);
     const hasSharedLinksPayload =
       Object.keys(this.pickSharedLinksMap(sanitizedConfig.links)).length > 0 ||
-      Boolean((parsed.config as any)?.header || (parsed.config as any)?.footer || (parsed.config as any)?.social);
+      Boolean(
+        (parsed.config as any)?.header ||
+          (parsed.config as any)?.footer ||
+          (parsed.config as any)?.social ||
+          (parsed.config as any)?.typography ||
+          (parsed.config as any)?.theme,
+      );
 
     const shouldSyncShared =
       parsed.sharedTextOverrides !== undefined ||
@@ -1632,6 +1714,56 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
         }
       }
 
+      const templateKey = getLiveEditorTemplatePageKey(pageKey);
+      if (
+        templateKey &&
+        pageKey !== templateKey &&
+        (parsed.syncTemplateScope === true || parsed.templateTextOverrides !== undefined)
+      ) {
+        const tmplLatest = await tx.siteLayoutRevision.findFirst({
+          where: { pageKey: templateKey, locale },
+          orderBy: { versionNumber: 'desc' },
+        });
+        const tmplDraft = await tx.siteLayoutRevision.findFirst({
+          where: { pageKey: templateKey, locale, status: 'DRAFT' },
+          orderBy: { versionNumber: 'desc' },
+        });
+        const tmplBaseCfg = (tmplDraft?.config ?? tmplLatest?.config ?? {}) as Record<string, any>;
+        const nextTmplCfg = {
+          ...tmplBaseCfg,
+          templateTextOverrides: validatedOverrides.templateTextOverrides,
+        };
+        const nextTmplVer = (tmplLatest?.versionNumber ?? 1) + 1;
+        let updatedTmpl = false;
+        if (tmplDraft) {
+          const res = await tx.siteLayoutRevision.updateMany({
+            where: { id: tmplDraft.id, status: 'DRAFT' },
+            data: {
+              versionNumber: nextTmplVer,
+              config: nextTmplCfg as any,
+              summaryAr: `مسودة القالب المشترك (${templateKey})`,
+              editedById: actor.id,
+              editedByName: actor.fullName,
+            },
+          });
+          updatedTmpl = res.count > 0;
+        }
+        if (!updatedTmpl) {
+          await tx.siteLayoutRevision.create({
+            data: {
+              pageKey: templateKey,
+              locale,
+              versionNumber: nextTmplVer,
+              status: 'DRAFT',
+              config: nextTmplCfg as any,
+              summaryAr: `مسودة القالب المشترك (${templateKey})`,
+              editedById: actor.id,
+              editedByName: actor.fullName,
+            },
+          });
+        }
+      }
+
       return savedDraft;
     });
 
@@ -1691,7 +1823,11 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
     });
     const nextPubVersion = (latestRev?.versionNumber ?? 1) + 1;
     const rawCfg = (sourceRev.config as any) || {};
-    this.validateAndSanitizeOverridesOrThrow(rawCfg.textOverrides, rawCfg.sharedTextOverrides);
+    this.validateAndSanitizeOverridesOrThrow(
+      rawCfg.textOverrides,
+      rawCfg.sharedTextOverrides,
+      rawCfg.templateTextOverrides,
+    );
     const linkCheck = validateLayoutEditorialLinks(rawCfg, locale);
     if (!linkCheck.valid) {
       throw new BadRequestException({
@@ -1787,6 +1923,42 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
               });
             }
           }
+        }
+      }
+
+      const templateKey = getLiveEditorTemplatePageKey(pageKey);
+      if (parsed.publishTemplate !== false && templateKey && pageKey !== templateKey) {
+        const tmplDraft = await tx.siteLayoutRevision.findFirst({
+          where: { pageKey: templateKey, locale, status: 'DRAFT' },
+          orderBy: { versionNumber: 'desc' },
+        });
+        if (tmplDraft) {
+          const tmplLatest = await tx.siteLayoutRevision.findFirst({
+            where: { pageKey: templateKey, locale },
+            orderBy: { versionNumber: 'desc' },
+          });
+          await tx.siteLayoutRevision.updateMany({
+            where: { pageKey: templateKey, locale, status: 'PUBLISHED' },
+            data: { status: 'ARCHIVED' },
+          });
+          await tx.siteLayoutRevision.deleteMany({
+            where: { pageKey: templateKey, locale, status: 'DRAFT' },
+          });
+          await tx.siteLayoutRevision.create({
+            data: {
+              pageKey: templateKey,
+              locale,
+              versionNumber: (tmplLatest?.versionNumber ?? 1) + 1,
+              status: 'PUBLISHED',
+              config: tmplDraft.config as any,
+              summaryAr: `نشر تعديلات القالب (${templateKey})`,
+              editedById: tmplDraft.editedById || actor.id,
+              editedByName: tmplDraft.editedByName || actor.fullName,
+              publishedById: actor.id,
+              publishedByName: actor.fullName,
+              publishedAt: new Date(),
+            },
+          });
         }
       }
 
@@ -2021,6 +2193,23 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
       (publishedRev?.config as any) || {},
     );
 
+    const templateKey = getLiveEditorTemplatePageKey(pageKey);
+    if (templateKey && templateKey !== pageKey) {
+      const templatePub = await this.prisma.siteLayoutRevision
+        .findFirst({
+          where: { pageKey: templateKey, locale, status: 'PUBLISHED' },
+          orderBy: { versionNumber: 'desc' },
+        })
+        .catch(() => null);
+      const tCfg = (templatePub?.config as Record<string, any> | undefined) ?? undefined;
+      if (tCfg) {
+        layout.templateTextOverrides =
+          (tCfg.templateTextOverrides as Record<string, string>) ||
+          (tCfg.textOverrides as Record<string, string>) ||
+          {};
+      }
+    }
+
     const sharedCfg = (sharedPublished?.config as Record<string, any> | undefined) ?? undefined;
     if (sharedCfg) {
       if (sharedCfg.sharedTextOverrides && typeof sharedCfg.sharedTextOverrides === 'object') {
@@ -2058,8 +2247,11 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
       }
     }
 
+    applyTextLimitsToLayout(layout);
+
     const i18nOverrides: Record<string, string> = {
       ...(layout.sharedTextOverrides || {}),
+      ...(layout.templateTextOverrides || {}),
       ...(layout.textOverrides || {}),
     };
 

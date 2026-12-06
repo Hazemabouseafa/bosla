@@ -469,6 +469,81 @@ export function I18nProvider({
     [locale],
   );
 
+  const formatNumber = useCallback(
+    (v: number | string | null | undefined) => {
+      const num = Number(v ?? 0);
+      return formatLocaleNumber(Number.isFinite(num) ? num : 0, effectiveLocale);
+    },
+    [effectiveLocale],
+  );
+
+  const formatEgp = useCallback(
+    (v: number | string | null | undefined, freeLabel?: boolean) => {
+      const cents = Number(v ?? 0);
+      if (freeLabel && (!Number.isFinite(cents) || cents <= 0)) {
+        return effectiveLocale === 'en' ? commonDictEn['common.free'] : commonDictAr['common.free'];
+      }
+      return formatLocaleEgp(Number.isFinite(cents) ? cents : 0, effectiveLocale);
+    },
+    [effectiveLocale],
+  );
+
+  const formatDate = useCallback(
+    (v: string | Date | null | undefined, opts?: Intl.DateTimeFormatOptions) => {
+      if (!v) return '—';
+      if (opts) {
+        const d = v instanceof Date ? v : new Date(v);
+        if (Number.isNaN(d.getTime())) return '—';
+        return new Intl.DateTimeFormat(effectiveLocale === 'en' ? 'en-US' : 'ar-EG', {
+          numberingSystem: 'latn',
+          timeZone: 'Africa/Cairo',
+          ...opts,
+        }).format(d);
+      }
+      return formatLocaleDate(v, effectiveLocale);
+    },
+    [effectiveLocale],
+  );
+
+  const formatDateTime = useCallback(
+    (v: string | Date | null | undefined) => formatLocaleDateTime(v, effectiveLocale),
+    [effectiveLocale],
+  );
+
+  const formatTime = useCallback(
+    (v: string | Date | null | undefined) => formatLocaleTimeOnly(v, effectiveLocale),
+    [effectiveLocale],
+  );
+
+  const formatDuration = useCallback(
+    (m: number | null | undefined) => {
+      const mins = Math.max(0, Math.round(Number(m ?? 0)));
+      if (mins >= 60) {
+        const hrs = Math.floor(mins / 60);
+        const rem = mins % 60;
+        if (effectiveLocale === 'en') {
+          return rem > 0 ? `${hrs}h ${rem}m` : `${hrs}h`;
+        }
+        return rem > 0
+          ? `${formatLocaleNumber(hrs, 'ar')} س ${formatLocaleNumber(rem, 'ar')} د`
+          : `${formatLocaleNumber(hrs, 'ar')} ساعة`;
+      }
+      return effectiveLocale === 'en'
+        ? `${mins} min`
+        : `${formatLocaleNumber(mins, 'ar')} دقيقة`;
+    },
+    [effectiveLocale],
+  );
+
+  const formatApiError = useCallback(
+    (code: string | null | undefined, msg?: string | null) =>
+      resolveApiErrorText(
+        { code: code ?? undefined, message: msg ?? undefined },
+        effectiveLocale,
+      ),
+    [effectiveLocale],
+  );
+
   const value = useMemo<I18nContextValue>(
     () => ({
       locale,
@@ -492,55 +567,16 @@ export function I18nProvider({
       pick,
       pickValue,
       pickList,
-      formatNumber: (v) => {
-        const num = Number(v ?? 0);
-        return formatLocaleNumber(Number.isFinite(num) ? num : 0, effectiveLocale);
-      },
-      formatEgp: (v, freeLabel) => {
-        const cents = Number(v ?? 0);
-        if (freeLabel && (!Number.isFinite(cents) || cents <= 0)) {
-          return effectiveLocale === 'en' ? commonDictEn['common.free'] : commonDictAr['common.free'];
-        }
-        return formatLocaleEgp(Number.isFinite(cents) ? cents : 0, effectiveLocale);
-      },
-      formatDate: (v, opts) => {
-        if (!v) return '—';
-        if (opts) {
-          const d = v instanceof Date ? v : new Date(v);
-          if (Number.isNaN(d.getTime())) return '—';
-          return new Intl.DateTimeFormat(effectiveLocale === 'en' ? 'en-US' : 'ar-EG', {
-            numberingSystem: 'latn',
-            timeZone: 'Africa/Cairo',
-            ...opts,
-          }).format(d);
-        }
-        return formatLocaleDate(v, effectiveLocale);
-      },
-      formatDateTime: (v) => formatLocaleDateTime(v, effectiveLocale),
-      formatTime: (v) => formatLocaleTimeOnly(v, effectiveLocale),
-      formatDuration: (m) => {
-        const mins = Math.max(0, Math.round(Number(m ?? 0)));
-        if (mins >= 60) {
-          const hrs = Math.floor(mins / 60);
-          const rem = mins % 60;
-          if (effectiveLocale === 'en') {
-            return rem > 0 ? `${hrs}h ${rem}m` : `${hrs}h`;
-          }
-          return rem > 0 ? `${formatLocaleNumber(hrs, 'ar')} س ${formatLocaleNumber(rem, 'ar')} د` : `${formatLocaleNumber(hrs, 'ar')} ساعة`;
-        }
-        return effectiveLocale === 'en'
-          ? `${mins} min`
-          : `${formatLocaleNumber(mins, 'ar')} دقيقة`;
-      },
-      formatApiError: (code, msg) =>
-        resolveApiErrorText(
-          { code: code ?? undefined, message: msg ?? undefined },
-          effectiveLocale,
-        ),
+      formatNumber,
+      formatEgp,
+      formatDate,
+      formatDateTime,
+      formatTime,
+      formatDuration,
+      formatApiError,
     }),
     [
       locale,
-      effectiveLocale,
       dir,
       isEn,
       isRtl,
@@ -560,6 +596,13 @@ export function I18nProvider({
       pick,
       pickValue,
       pickList,
+      formatNumber,
+      formatEgp,
+      formatDate,
+      formatDateTime,
+      formatTime,
+      formatDuration,
+      formatApiError,
     ],
   );
 

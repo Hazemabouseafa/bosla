@@ -44,4 +44,34 @@ describe('BOSLA Navy Tokens & Curated Typography System', () => {
     expect(clean.primaryNavy).toBe('#0A113B');
     expect(clean.royalPurple).toBe('#5E22DC');
   });
+
+  it('validates custom uploaded font specs and rejects unsafe CSS or external URLs', () => {
+    const resolved = resolveBoslaTypographyConfig({
+      headingFont: 'CAIRO',
+      bodyFont: 'TAJAWAL',
+      customHeadingFont: {
+        id: 'font-brand-1',
+        displayName: 'Bosla Display</style>',
+        familyName: 'BoslaCustom_font1',
+        url: '/api/v1/media/fonts/font-brand-1.woff2',
+        format: 'woff2',
+      },
+      customBodyFont: {
+        id: 'bad-external',
+        displayName: 'Evil Font',
+        familyName: 'Evil;body{display:none}',
+        url: 'https://evil.example/font.woff2',
+        format: 'woff2',
+      },
+    });
+    expect(resolved.customHeadingFont).toEqual({
+      id: 'font-brand-1',
+      displayName: 'Bosla Display/style',
+      familyName: 'BoslaCustom_font1',
+      url: '/api/v1/media/fonts/font-brand-1.woff2',
+      format: 'woff2',
+    });
+    expect(resolved.customBodyFont).toBeNull();
+    expect(resolved.uploadedFonts).toHaveLength(1);
+  });
 });

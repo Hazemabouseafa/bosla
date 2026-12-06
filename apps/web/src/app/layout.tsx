@@ -57,6 +57,15 @@ export default async function RootLayout({
       : undefined;
   const activeFontClasses = getActiveFontVarClasses(liveCfg?.typography);
   const themeCss = buildPublicThemeCssText(liveCfg?.typography, liveCfg?.theme);
+  const customHeadingFont = liveCfg?.typography?.customHeadingFont;
+  const customBodyFont = liveCfg?.typography?.customBodyFont;
+  const customFontPreloads = Array.from(
+    new Map(
+      [customHeadingFont, customBodyFont]
+        .filter((f: any): f is { url: string; format: string } => Boolean(f?.url))
+        .map((f) => [f.url, f]),
+    ).values(),
+  );
 
   return (
     <html
@@ -66,6 +75,24 @@ export default async function RootLayout({
       className={activeFontClasses}
     >
       <head>
+        {customFontPreloads.map((font) => (
+          <link
+            key={font.url}
+            rel="preload"
+            as="font"
+            href={font.url}
+            type={
+              font.format === 'woff2'
+                ? 'font/woff2'
+                : font.format === 'woff'
+                  ? 'font/woff'
+                  : font.format === 'opentype'
+                    ? 'font/otf'
+                    : 'font/ttf'
+            }
+            crossOrigin="anonymous"
+          />
+        ))}
         <style
           id="bosla-public-theme-tokens"
           dangerouslySetInnerHTML={{ __html: themeCss }}
@@ -76,7 +103,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className="font-sans antialiased">
+      <body className="antialiased">
         <I18nProvider
           initialLocale={locale}
           initialScopes={['common', 'public', 'auth']}

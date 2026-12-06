@@ -337,7 +337,7 @@ export default function StudentDashboardPage() {
           <Link href="/courses">
             <Button variant="primary" size="sm">
               <BookOpen className="h-4 w-4" />
-              {isEn ? 'Browse Courses' : 'تصفح الكورسات'}
+              <span data-bosla-i18n-key="dash.browseCourses">{t('dash.browseCourses')}</span>
             </Button>
           </Link>
         </div>
@@ -347,7 +347,15 @@ export default function StudentDashboardPage() {
           <p className="font-extrabold text-bosla-ink">
             {isEn ? 'Membership Status' : 'حالة العضوية'}
           </p>
-          <p className="text-[var(--bosla-accent)] font-bold">
+          <p
+            data-bosla-dynamic-source="student.membership"
+            data-bosla-dynamic-label={
+              isEn
+                ? 'Student Active Membership (DB Read-Only)'
+                : 'حالة اشتراك المتدرب (بيانات فعلية من النظام)'
+            }
+            className="text-[var(--bosla-accent)] font-bold"
+          >
             {activePlanName}
           </p>
         </div>

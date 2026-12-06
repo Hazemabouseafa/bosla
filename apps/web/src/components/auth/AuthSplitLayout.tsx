@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
+import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
 import { SkeletonBlock } from '@/components/ui/primitives';
 import { useI18n } from '@/i18n/I18nProvider';
 
@@ -19,6 +20,10 @@ export function AuthSplitLayout({
   children: React.ReactNode;
 }) {
   const { dir, isEn, t } = useI18n();
+  const { liveConfig } = useBoslaLiveTheme();
+  const customHeroImage = liveConfig?.pageHero?.imageUrl?.trim();
+  const heroAlt =
+    (isEn ? liveConfig?.pageHero?.altEn : liveConfig?.pageHero?.altAr) || t('auth.heroImgAlt');
 
   return (
     <PublicPageLayout>
@@ -55,11 +60,14 @@ export function AuthSplitLayout({
         {/* Hero image column (55% desktop on end edge / compact top banner on mobile) */}
         <div
           data-testid={visualTestId}
+          data-bosla-section="page"
+          data-bosla-section-label={isEn ? 'Page Hero Artwork' : 'صورة الصفحة الجانبية'}
           className="order-1 relative overflow-clip bg-[#080F3A] h-36 min-h-[124px] max-h-[21dvh] sm:h-44 lg:order-2 lg:h-auto lg:max-h-none lg:min-h-full"
         >
           <img
-            src="/images/homepage-threshold/hero-scene2-desktop.webp"
-            alt={t('auth.heroImgAlt')}
+            src={customHeroImage || '/images/homepage-threshold/hero-scene2-desktop.webp'}
+            alt={heroAlt}
+            data-bosla-page-hero-image="true"
             width={2560}
             height={1440}
             loading="eager"

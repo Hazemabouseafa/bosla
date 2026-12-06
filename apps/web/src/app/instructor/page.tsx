@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -49,6 +49,7 @@ export default function InstructorDashboardPage() {
   const [courses, setCourses] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const hasLoadedRef = useRef(false);
   const [showNewCourseWizard, setShowNewCourseWizard] = useState(false);
   const [section, setSection] = useState<
     'courses' | 'communities' | 'collab' | 'recommendations' | 'finance'
@@ -71,7 +72,9 @@ export default function InstructorDashboardPage() {
 
   const loadData = useCallback(async () => {
     if (!user) return;
-    setLoading(true);
+    if (!hasLoadedRef.current) {
+      setLoading(true);
+    }
     try {
       const [cRes, catsRes] = await Promise.all([
         apiFetch<any[]>('/instructor/courses'),
@@ -79,6 +82,7 @@ export default function InstructorDashboardPage() {
       ]);
       setCourses(cRes ?? []);
       setCategories(catsRes ?? []);
+      hasLoadedRef.current = true;
     } catch (err: any) {
       pushToast(
         formatApiError(
@@ -255,7 +259,15 @@ export default function InstructorDashboardPage() {
         <InstructorFinanceCompetencyPanel />
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-4">
+          <div
+            className="grid gap-4 sm:grid-cols-4"
+            data-bosla-dynamic-source="instructor.metrics"
+            data-bosla-dynamic-label={
+              isEn
+                ? 'Live Instructor Metrics (Calculated from DB)'
+                : 'إحصائيات المدرب الفعلية (محسوبة من قاعدة البيانات)'
+            }
+          >
             <StatCard
               label={isEn ? 'Total Courses' : 'إجمالي كورساتي'}
               value={formatNumber(courses.length)}

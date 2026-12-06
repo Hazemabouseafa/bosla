@@ -61,7 +61,7 @@ export function SmartLearningCta({
 }) {
   const router = useRouter();
   const { user, pushToast } = useAuth();
-  const { isEn, isRtl, formatEgp, formatApiError } = useI18n();
+  const { isEn, isRtl, formatEgp, formatApiError, t } = useI18n();
   const {
     loading: gatewaysLoading,
     gateways: activeGateways,
@@ -421,13 +421,16 @@ export function SmartLearningCta({
                     onClick={() => void handleDirectPurchase()}
                   >
                     <CreditCard className="h-4 w-4" />
-                    {buying
-                      ? isEn
-                        ? 'Preparing checkout...'
-                        : 'جاري تجهيز الدفع...'
-                      : isEn
-                        ? `Buy Course Individually (${formatEgp(effectivePriceCents)})`
-                        : `شراء الكورس منفرداً (${formatEgp(effectivePriceCents)})`}
+                    {buying ? (
+                      <span>{isEn ? 'Preparing checkout...' : 'جاري تجهيز الدفع...'}</span>
+                    ) : (
+                      <span>
+                        <span data-bosla-i18n-key="courses.directBuy">
+                          {t('courses.directBuy')}
+                        </span>{' '}
+                        ({formatEgp(effectivePriceCents)})
+                      </span>
+                    )}
                   </Button>
                   <Button
                     type="button"
@@ -437,20 +440,20 @@ export function SmartLearningCta({
                     onClick={() => void handleAddToCart()}
                   >
                     <ShoppingCart className="h-4 w-4" />
-                    {addingCart
-                      ? isEn
-                        ? 'Adding...'
-                        : 'جاري الإضافة...'
-                      : isEn
-                        ? 'Add to Cart'
-                        : 'أضف للسلة'}
+                    {addingCart ? (
+                      <span>{isEn ? 'Adding...' : 'جاري الإضافة...'}</span>
+                    ) : (
+                      <span data-bosla-i18n-key="courses.addToCart">{t('courses.addToCart')}</span>
+                    )}
                   </Button>
                 </>
               )}
               {includedInMembership ? (
                 <Link href="/pricing">
                   <Button variant="outline" size="lg">
-                    {isEn ? 'Or Subscribe to Full Membership' : 'أو اشترك في العضوية الشاملة'}
+                    <span data-bosla-i18n-key="courses.orSubscribeMembership">
+                      {t('courses.orSubscribeMembership')}
+                    </span>
                     <ArrowIcon className="h-4 w-4" />
                   </Button>
                 </Link>

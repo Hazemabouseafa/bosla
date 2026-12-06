@@ -424,6 +424,21 @@ export class VideoController {
     });
   }
 
+  @Get('media/fonts/:filename')
+  @Throttle({ default: { ttl: 60000, limit: 240 } })
+  @ApiOperation({ summary: 'Serve uploaded public custom Web font cleanly' })
+  streamPublicFont(@Param('filename') filename: string, @Res() res: Response) {
+    const resolved = this.videoService.resolvePublicFont(filename);
+    res.setHeader('Content-Type', resolved.contentType);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const stream = fsSync.createReadStream(resolved.absFile);
+    stream.on('error', () => {
+      if (!res.headersSent) res.status(404).end();
+    });
+    stream.pipe(res);
+  }
+
   @Post('lessons/:lessonId/playback-heartbeat')
   @UseGuards(SessionAuthGuard, CsrfGuard)
   @ApiOperation({ summary: 'Record clamped active watch-time heartbeat (excludes pause & duplicate bursts)' })

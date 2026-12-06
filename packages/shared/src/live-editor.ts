@@ -319,6 +319,29 @@ export interface LiveSiteHeaderConfig {
   announcementEnabled: boolean;
   announcementAr: string;
   announcementEn: string;
+  navInitialized?: boolean;
+  navGroups?: LiveHeaderNavGroup[];
+  navItems?: LiveHeaderNavItem[];
+}
+
+export interface LiveHeaderNavGroup {
+  id: string;
+  labelAr: string;
+  labelEn: string;
+  visible: boolean;
+  order: number;
+}
+
+export interface LiveHeaderNavItem {
+  id: string;
+  groupId: string | null;
+  linkId?: string;
+  labelAr: string;
+  labelEn: string;
+  hrefAr: string;
+  hrefEn: string;
+  visible: boolean;
+  order: number;
 }
 
 export interface LiveSiteFooterConfig {
@@ -540,6 +563,7 @@ export interface LiveSiteLayoutConfig {
   };
   textOverrides?: Record<string, string>;
   sharedTextOverrides?: Record<string, string>;
+  templateTextOverrides?: Record<string, string>;
   /** Editorial link destination overrides keyed by stable linkId (per page & locale revision) */
   links?: Record<string, string>;
   /** Documented canonical origins keyed by stable linkId (never overwritten on subsequent edits) */
@@ -619,14 +643,21 @@ export function normalizeLiveEditorPageKey(raw?: string | null): string {
     .toLowerCase();
   if (!clean || clean === 'home') return 'home';
   if (clean === LIVE_EDITOR_SHARED_PAGE_KEY) return LIVE_EDITOR_SHARED_PAGE_KEY;
+  if (/^(course|learn):[a-z0-9_-]{1,80}$/.test(clean)) return clean;
   if (/^courses\/[^/]+\/community$/.test(clean)) return 'course-community';
-  if (/^courses\/[^/]+$/.test(clean)) return 'course-detail';
+  if (/^courses\/[^/]+$/.test(clean)) {
+    const courseSlug = clean.slice('courses/'.length).replace(/[^a-z0-9_-]/g, '-').slice(0, 80);
+    return courseSlug ? `course:${courseSlug}` : 'course-detail';
+  }
   if (/^learning-paths\/[^/]+$/.test(clean)) return 'learning-path-detail';
   if (/^diplomas\/[^/]+$/.test(clean)) return 'diploma-detail';
   if (/^events\/[^/]+$/.test(clean)) return 'event-detail';
   if (/^careers\/[^/]+$/.test(clean)) return 'career-detail';
   if (/^instructors\/[^/]+$/.test(clean)) return 'instructor-profile';
-  if (/^learn\/[^/]+$/.test(clean)) return 'learn-player';
+  if (/^learn\/[^/]+$/.test(clean)) {
+    const learnSlug = clean.slice('learn/'.length).replace(/[^a-z0-9_-]/g, '-').slice(0, 80);
+    return learnSlug ? `learn:${learnSlug}` : 'learn-player';
+  }
   if (/^r\/[^/]+$/.test(clean)) return 'referral-landing';
   if (clean === 'certificates/verify') return 'certificates-verify';
   if (clean === 'student/settings') return 'student-settings';
@@ -638,8 +669,23 @@ export function normalizeLiveEditorPageKey(raw?: string | null): string {
   return 'home';
 }
 
+export function getLiveEditorTemplatePageKey(pageKey: string): 'course-detail' | 'learn-player' | null {
+  const normalized = normalizeLiveEditorPageKey(pageKey);
+  if (normalized === 'course-detail' || normalized.startsWith('course:')) return 'course-detail';
+  if (normalized === 'learn-player' || normalized.startsWith('learn:')) return 'learn-player';
+  return null;
+}
+
 export function getLiveEditorPageLabel(pageKey: string, locale: 'ar' | 'en' = 'ar'): string {
   const normalized = normalizeLiveEditorPageKey(pageKey);
+  if (normalized.startsWith('course:')) {
+    const slug = normalized.slice(7);
+    return locale === 'en' ? `Course: ${slug}` : `الكورس: ${slug}`;
+  }
+  if (normalized.startsWith('learn:')) {
+    const slug = normalized.slice(6);
+    return locale === 'en' ? `Lesson: ${slug}` : `الدرس: ${slug}`;
+  }
   const meta = LIVE_EDITOR_PAGE_LABELS[normalized];
   if (meta) return locale === 'en' ? meta.labelEn : meta.labelAr;
   return normalized;
@@ -1136,6 +1182,13 @@ export function applyTextLimitsToLayout(cfg: LiveSiteLayoutConfig): LiveSiteLayo
     LIVE_EDITOR_TEXT_LIMITS.ctaLabel,
   );
   cfg.header.primaryCtaHref = sanitizeLiveEditorHref(cfg.header.primaryCtaHref);
+  const migratedHeader = migrateOrNormalizeHeaderNavigation(cfg.header, {
+    links: cfg.links,
+    careersVisible: cfg.careers?.visible !== false,
+  });
+  cfg.header.navInitialized = migratedHeader.navInitialized;
+  cfg.header.navGroups = migratedHeader.navGroups;
+  cfg.header.navItems = migratedHeader.navItems;
   if (cfg.assistant) {
     const fallbackUrl = DEFAULT_MUSE_ASSISTANT_URL;
     const urlCheck = validateMuseAssistantUrl(cfg.assistant.museUrl || '');
@@ -1245,6 +1298,15 @@ export function applyTextLimitsToLayout(cfg: LiveSiteLayoutConfig): LiveSiteLayo
       }
     }
     cfg.sharedTextOverrides = cleanShared;
+  }
+  if (cfg.templateTextOverrides) {
+    const cleanTemplate: Record<string, string> = {};
+    for (const [k, v] of Object.entries(cfg.templateTextOverrides)) {
+      if (typeof k === 'string' && typeof v === 'string' && v.trim()) {
+        cleanTemplate[k.trim()] = sanitizeLiveEditorString(v).slice(0, 3000);
+      }
+    }
+    cfg.templateTextOverrides = cleanTemplate;
   }
   if (cfg.links) {
     const cleanLinks: Record<string, string> = {};
@@ -1364,5 +1426,385 @@ export function getLiveLayoutTranslationReport(cfg: LiveSiteLayoutConfig): {
     totalFields: statuses.length,
     translatedFields: statuses.filter((s) => s.hasEn).length,
     missingFields,
+  };
+}
+
+const DEFAULT_HEADER_NAV_GROUPS: ReadonlyArray<LiveHeaderNavGroup> = [
+  {
+    id: 'group_learning',
+    labelAr: 'تصفّح التعلّم',
+    labelEn: 'Browse Learning',
+    visible: true,
+    order: 0,
+  },
+  {
+    id: 'group_about',
+    labelAr: 'عن بوصلة',
+    labelEn: 'About BOSLA',
+    visible: true,
+    order: 1,
+  },
+];
+
+const DEFAULT_HEADER_NAV_ITEMS: ReadonlyArray<LiveHeaderNavItem> = [
+  {
+    id: 'nav_courses',
+    groupId: 'group_learning',
+    linkId: 'header.navAllCourses',
+    labelAr: 'الكورسات',
+    labelEn: 'Courses',
+    hrefAr: '/courses',
+    hrefEn: '/courses',
+    visible: true,
+    order: 0,
+  },
+  {
+    id: 'nav_learning_paths',
+    groupId: 'group_learning',
+    linkId: 'header.navLearningPaths',
+    labelAr: 'مسارات التعلّم',
+    labelEn: 'Learning Paths',
+    hrefAr: '/learning-paths',
+    hrefEn: '/learning-paths',
+    visible: true,
+    order: 1,
+  },
+  {
+    id: 'nav_diplomas',
+    groupId: 'group_learning',
+    linkId: 'header.navDiplomas',
+    labelAr: 'الدبلومات',
+    labelEn: 'Diplomas',
+    hrefAr: '/diplomas',
+    hrefEn: '/diplomas',
+    visible: true,
+    order: 2,
+  },
+  {
+    id: 'nav_about',
+    groupId: 'group_about',
+    linkId: 'header.navAbout',
+    labelAr: 'عن بوصلة',
+    labelEn: 'About BOSLA',
+    hrefAr: '/about',
+    hrefEn: '/about',
+    visible: true,
+    order: 0,
+  },
+  {
+    id: 'nav_instructors',
+    groupId: 'group_about',
+    linkId: 'header.navTrainers',
+    labelAr: 'المدربون',
+    labelEn: 'Instructors',
+    hrefAr: '/instructors',
+    hrefEn: '/instructors',
+    visible: true,
+    order: 1,
+  },
+  {
+    id: 'nav_careers',
+    groupId: 'group_about',
+    linkId: 'header.navCareers',
+    labelAr: 'الوظائف',
+    labelEn: 'Careers',
+    hrefAr: '/careers',
+    hrefEn: '/careers',
+    visible: true,
+    order: 2,
+  },
+  {
+    id: 'nav_teaching',
+    groupId: null,
+    linkId: 'header.navTeaching',
+    labelAr: 'درّب مع بوصلة',
+    labelEn: 'Teach with BOSLA',
+    hrefAr: '/teaching',
+    hrefEn: '/teaching',
+    visible: true,
+    order: 0,
+  },
+];
+
+export function buildDefaultHeaderNavigation(): {
+  navInitialized: true;
+  navGroups: LiveHeaderNavGroup[];
+  navItems: LiveHeaderNavItem[];
+} {
+  return {
+    navInitialized: true,
+    navGroups: DEFAULT_HEADER_NAV_GROUPS.map((g) => ({ ...g })),
+    navItems: DEFAULT_HEADER_NAV_ITEMS.map((item) => ({ ...item })),
+  };
+}
+
+function cleanNavId(raw: unknown, fallback: string): string {
+  const s = typeof raw === 'string' ? raw.trim().replace(/[^a-zA-Z0-9_-]/g, '') : '';
+  return s.length >= 2 && s.length <= 64 ? s : fallback;
+}
+
+function cleanNavLabel(raw: unknown, fallback: string): string {
+  const s = typeof raw === 'string' ? sanitizeLiveEditorString(raw).slice(0, 60) : '';
+  return s || fallback;
+}
+
+function cleanNavHref(raw: unknown, fallback: string): string {
+  const s = typeof raw === 'string' && raw.trim() ? sanitizeLiveEditorHref(raw).slice(0, 1000) : '';
+  return s || fallback;
+}
+
+/**
+ * Normalizes header dropdown groups & items while strictly preserving Admin edits.
+ * - First-time legacy configs (`navInitialized !== true`): auto-migrates links into the
+ *   initial 2 dropdown groups ("تصفّح التعلّم" & "عن بوصلة") + standalone "درّب مع بوصلة",
+ *   preserving any previously customized labels, destinations, or visibility.
+ * - Already-initialized configs (`navInitialized === true`): preserves exact group/item visibility
+ *   including all-hidden states across refreshes & re-publishes; never re-adds deleted/hidden defaults.
+ */
+export function migrateOrNormalizeHeaderNavigation(
+  rawHeader: Partial<LiveSiteHeaderConfig> | null | undefined,
+  options?: { links?: Record<string, string>; careersVisible?: boolean },
+): {
+  navInitialized: true;
+  navGroups: LiveHeaderNavGroup[];
+  navItems: LiveHeaderNavItem[];
+} {
+  const h = rawHeader && typeof rawHeader === 'object' ? rawHeader : {};
+  const links = options?.links && typeof options.links === 'object' ? options.links : {};
+
+  if (h.navInitialized === true) {
+    const rawGroups = Array.isArray(h.navGroups) ? h.navGroups : [];
+    const rawItems = Array.isArray(h.navItems) ? h.navItems : [];
+    const seenGroupIds = new Set<string>();
+    const navGroups: LiveHeaderNavGroup[] = [];
+    rawGroups.slice(0, 20).forEach((g, idx) => {
+      if (!g || typeof g !== 'object') return;
+      const obj = g as unknown as Record<string, unknown>;
+      const id = cleanNavId(obj.id, `group_${idx + 1}`);
+      if (seenGroupIds.has(id)) return;
+      seenGroupIds.add(id);
+      navGroups.push({
+        id,
+        labelAr: cleanNavLabel(obj.labelAr, 'مجموعة'),
+        labelEn: cleanNavLabel(obj.labelEn, 'Group'),
+        visible: obj.visible !== false,
+        order: typeof obj.order === 'number' && Number.isFinite(obj.order) ? Math.round(obj.order) : idx,
+      });
+    });
+    navGroups.sort((a, b) => a.order - b.order);
+
+    const seenItemIds = new Set<string>();
+    const navItems: LiveHeaderNavItem[] = [];
+    rawItems.slice(0, 60).forEach((item, idx) => {
+      if (!item || typeof item !== 'object') return;
+      const obj = item as unknown as Record<string, unknown>;
+      const id = cleanNavId(obj.id, `nav_${idx + 1}`);
+      if (seenItemIds.has(id)) return;
+      seenItemIds.add(id);
+      const rawGroupId = typeof obj.groupId === 'string' && obj.groupId.trim() ? obj.groupId.trim() : null;
+      const groupId = rawGroupId && seenGroupIds.has(rawGroupId) ? rawGroupId : null;
+      const linkId = typeof obj.linkId === 'string' && obj.linkId.trim() ? obj.linkId.trim().slice(0, 120) : undefined;
+      const hrefAr = cleanNavHref(obj.hrefAr ?? obj.href ?? (linkId ? links[linkId] : undefined), '/');
+      const hrefEn = cleanNavHref(obj.hrefEn ?? obj.href ?? (linkId ? links[linkId] : undefined), hrefAr);
+      navItems.push({
+        id,
+        groupId,
+        ...(linkId ? { linkId } : {}),
+        labelAr: cleanNavLabel(obj.labelAr, 'رابط'),
+        labelEn: cleanNavLabel(obj.labelEn, 'Link'),
+        hrefAr,
+        hrefEn,
+        visible: obj.visible !== false,
+        order: typeof obj.order === 'number' && Number.isFinite(obj.order) ? Math.round(obj.order) : idx,
+      });
+    });
+    navItems.sort((a, b) => a.order - b.order);
+    return { navInitialized: true, navGroups, navItems };
+  }
+
+  // First-time automatic migration from legacy flat header links
+  const navGroups = DEFAULT_HEADER_NAV_GROUPS.map((g) => ({ ...g }));
+  const isCustomHref = (val: unknown, defaults: string[]): string | null => {
+    if (typeof val !== 'string' || !val.trim()) return null;
+    const clean = cleanNavHref(val, '');
+    return clean && !defaults.includes(clean) ? clean : null;
+  };
+  const isCustomLabel = (val: unknown, defaults: string[]): string | null => {
+    if (typeof val !== 'string' || !val.trim()) return null;
+    const clean = cleanNavLabel(val, '');
+    return clean && !defaults.includes(clean) ? clean : null;
+  };
+
+  const coursesHref =
+    isCustomHref(links['header.navAllCourses'], ['/courses']) ??
+    isCustomHref(links['header.navCourses'], ['#courses-showcase']) ??
+    isCustomHref(h.navCoursesHref, ['#courses-showcase']) ??
+    '/courses';
+  const coursesLabelAr = isCustomLabel(h.navCoursesLabelAr, ['الكورسات', 'كل الكورسات']) ?? 'الكورسات';
+  const coursesLabelEn = isCustomLabel(h.navCoursesLabelEn, ['Courses', 'All Courses']) ?? 'Courses';
+
+  const trainersHref =
+    isCustomHref(links['header.navTrainers'], ['#trainers', '#instructors']) ??
+    isCustomHref(h.navTrainersHref, ['#trainers', '#instructors']) ??
+    '/instructors';
+  const trainersLabelAr = isCustomLabel(h.navTrainersLabelAr, ['المدربون']) ?? 'المدربون';
+  const trainersLabelEn = isCustomLabel(h.navTrainersLabelEn, ['Trainers', 'Instructors']) ?? 'Instructors';
+
+  const careersHref =
+    cleanNavHref(links['header.navCareers'] ?? h.navCareersHref, '/careers');
+  const careersLabelAr = cleanNavLabel(h.navCareersLabelAr, 'الوظائف');
+  const careersLabelEn = cleanNavLabel(h.navCareersLabelEn, 'Careers');
+
+  const aboutHref = cleanNavHref(links['header.navAbout'], '/about');
+  const teachingHref = cleanNavHref(links['header.navTeaching'], '/teaching');
+
+  const learningItems: LiveHeaderNavItem[] = [
+    {
+      id: 'nav_courses',
+      groupId: 'group_learning',
+      linkId: 'header.navAllCourses',
+      labelAr: coursesLabelAr,
+      labelEn: coursesLabelEn,
+      hrefAr: coursesHref,
+      hrefEn: coursesHref,
+      visible: true,
+      order: 0,
+    },
+    {
+      id: 'nav_learning_paths',
+      groupId: 'group_learning',
+      linkId: 'header.navLearningPaths',
+      labelAr: 'مسارات التعلّم',
+      labelEn: 'Learning Paths',
+      hrefAr: cleanNavHref(links['header.navLearningPaths'], '/learning-paths'),
+      hrefEn: cleanNavHref(links['header.navLearningPaths'], '/learning-paths'),
+      visible: true,
+      order: 1,
+    },
+    {
+      id: 'nav_diplomas',
+      groupId: 'group_learning',
+      linkId: 'header.navDiplomas',
+      labelAr: 'الدبلومات',
+      labelEn: 'Diplomas',
+      hrefAr: cleanNavHref(links['header.navDiplomas'], '/diplomas'),
+      hrefEn: cleanNavHref(links['header.navDiplomas'], '/diplomas'),
+      visible: true,
+      order: 2,
+    },
+  ];
+
+  // Preserve customized Pricing link if Admin changed its label or destination before migration
+  const customPricingHref =
+    isCustomHref(links['header.navPricing'], ['#pricing-section', '#pricing']) ??
+    isCustomHref(h.navPricingHref, ['#pricing-section', '#pricing']);
+  const customPricingAr = isCustomLabel(h.navPricingLabelAr, ['الباقات والأسعار', 'الباقات']);
+  const customPricingEn = isCustomLabel(h.navPricingLabelEn, ['Pricing', 'Packages']);
+  if (customPricingHref || customPricingAr || customPricingEn) {
+    learningItems.push({
+      id: 'nav_pricing',
+      groupId: 'group_learning',
+      linkId: 'header.navPricing',
+      labelAr: cleanNavLabel(h.navPricingLabelAr, 'الباقات'),
+      labelEn: cleanNavLabel(h.navPricingLabelEn, 'Pricing'),
+      hrefAr: customPricingHref ?? '/pricing',
+      hrefEn: customPricingHref ?? '/pricing',
+      visible: true,
+      order: 3,
+    });
+  }
+
+  const aboutItems: LiveHeaderNavItem[] = [
+    {
+      id: 'nav_about',
+      groupId: 'group_about',
+      linkId: 'header.navAbout',
+      labelAr: 'عن بوصلة',
+      labelEn: 'About BOSLA',
+      hrefAr: aboutHref,
+      hrefEn: aboutHref,
+      visible: true,
+      order: 0,
+    },
+    {
+      id: 'nav_instructors',
+      groupId: 'group_about',
+      linkId: 'header.navTrainers',
+      labelAr: trainersLabelAr,
+      labelEn: trainersLabelEn,
+      hrefAr: trainersHref,
+      hrefEn: trainersHref,
+      visible: true,
+      order: 1,
+    },
+    {
+      id: 'nav_careers',
+      groupId: 'group_about',
+      linkId: 'header.navCareers',
+      labelAr: careersLabelAr,
+      labelEn: careersLabelEn,
+      hrefAr: careersHref,
+      hrefEn: careersHref,
+      visible: options?.careersVisible !== false,
+      order: 2,
+    },
+  ];
+
+  const customPartnersHref =
+    isCustomHref(links['header.navPartners'], ['#partners-strip', '#partners']) ??
+    isCustomHref(h.navPartnersHref, ['#partners-strip', '#partners']);
+  const customPartnersAr = isCustomLabel(h.navPartnersLabelAr, ['شركاء النجاح', 'الشركاء']);
+  const customPartnersEn = isCustomLabel(h.navPartnersLabelEn, ['Partners', 'Success Partners']);
+  if (customPartnersHref || customPartnersAr || customPartnersEn) {
+    aboutItems.push({
+      id: 'nav_partners',
+      groupId: 'group_about',
+      linkId: 'header.navPartners',
+      labelAr: cleanNavLabel(h.navPartnersLabelAr, 'الشركاء'),
+      labelEn: cleanNavLabel(h.navPartnersLabelEn, 'Partners'),
+      hrefAr: customPartnersHref ?? '/partners',
+      hrefEn: customPartnersHref ?? '/partners',
+      visible: true,
+      order: aboutItems.length,
+    });
+  }
+
+  const customContactHref =
+    isCustomHref(links['header.navContact'], ['#footer', '#contact']) ??
+    isCustomHref(h.navContactHref, ['#footer', '#contact']);
+  const customContactAr = isCustomLabel(h.navContactLabelAr, ['تواصل معنا', 'اتصل بنا', 'تواصل']);
+  const customContactEn = isCustomLabel(h.navContactLabelEn, ['Contact Us', 'Contact']);
+  if (customContactHref || customContactAr || customContactEn) {
+    aboutItems.push({
+      id: 'nav_contact',
+      groupId: 'group_about',
+      linkId: 'header.navContact',
+      labelAr: cleanNavLabel(h.navContactLabelAr, 'تواصل معنا'),
+      labelEn: cleanNavLabel(h.navContactLabelEn, 'Contact'),
+      hrefAr: customContactHref ?? '/contact',
+      hrefEn: customContactHref ?? '/contact',
+      visible: true,
+      order: aboutItems.length,
+    });
+  }
+
+  const standaloneItems: LiveHeaderNavItem[] = [
+    {
+      id: 'nav_teaching',
+      groupId: null,
+      linkId: 'header.navTeaching',
+      labelAr: 'درّب مع بوصلة',
+      labelEn: 'Teach with BOSLA',
+      hrefAr: teachingHref,
+      hrefEn: teachingHref,
+      visible: true,
+      order: 0,
+    },
+  ];
+
+  return {
+    navInitialized: true,
+    navGroups,
+    navItems: [...learningItems, ...aboutItems, ...standaloneItems],
   };
 }

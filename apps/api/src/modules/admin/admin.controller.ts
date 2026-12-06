@@ -1,4 +1,5 @@
-import { BadRequestException, Body, Controller, Delete, Get, Inject, Optional, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Inject, Optional, Param, Patch, Post, Put, Query, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import type {
@@ -624,6 +625,66 @@ export class AdminController {
     @Req() req: Request,
   ) {
     return this.videoService.deleteCoverImageForAdmin(admin.id, filename, req.ip);
+  }
+
+  @Get('media/fonts')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('settings.manage')
+  @ApiOperation({ summary: 'List uploaded custom Web fonts for Live Editor typography' })
+  listMediaFonts() {
+    return this.videoService.listCustomFontsForAdmin();
+  }
+
+  @Post('media/fonts')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('settings.manage')
+  @UseInterceptors(
+    FileInterceptor('fontFile', {
+      limits: { fileSize: 8 * 1024 * 1024 },
+    }),
+  )
+  @ApiOperation({ summary: 'Upload custom Web font (.woff2/.woff/.ttf/.otf) for Arabic or English typography' })
+  uploadMediaFont(
+    @CurrentUser() admin: AuthenticatedContextUser,
+    @UploadedFile() file: { originalname?: string; buffer?: Buffer } | undefined,
+    @Body() body: { filename?: string; base64Data?: string; displayName?: string } | undefined,
+    @Req() req: Request,
+  ) {
+    if (file?.buffer) {
+      return this.videoService.uploadCustomFont({
+        userId: admin.id,
+        userRole: admin.role,
+        originalFilename: file.originalname || 'custom-font.woff2',
+        displayName: body?.displayName,
+        buffer: file.buffer,
+        ip: req.ip,
+      });
+    }
+    const base64Raw = typeof body?.base64Data === 'string' ? body.base64Data.trim() : '';
+    if (!base64Raw) {
+      throw new BadRequestException('يرجى إرفاق ملف خط صالح (WOFF2 / WOFF / TTF / OTF)');
+    }
+    const cleanB64 = base64Raw.includes(',') ? base64Raw.slice(base64Raw.indexOf(',') + 1) : base64Raw;
+    return this.videoService.uploadCustomFont({
+      userId: admin.id,
+      userRole: admin.role,
+      originalFilename: body?.filename || 'custom-font.woff2',
+      displayName: body?.displayName,
+      buffer: Buffer.from(cleanB64, 'base64'),
+      ip: req.ip,
+    });
+  }
+
+  @Delete('media/fonts/:filename')
+  @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
+  @RequirePermissions('settings.manage')
+  @ApiOperation({ summary: 'Delete unused uploaded custom Web font' })
+  deleteMediaFont(
+    @CurrentUser() admin: AuthenticatedContextUser,
+    @Param('filename') filename: string,
+    @Req() req: Request,
+  ) {
+    return this.videoService.deleteCustomFontForAdmin(admin.id, filename, req.ip);
   }
 
   @Get('settings/assistant')

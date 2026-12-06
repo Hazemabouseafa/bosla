@@ -519,7 +519,7 @@ function LoginContent() {
           className="space-y-4"
         >
         {loginMethod === 'phone' ? (
-          <Field id="login-phone" label={t('auth.phoneLabel')}>
+          <Field id="login-phone" label={t('auth.phoneLabel')} labelI18nKey="auth.phoneLabel">
             <input
               id="login-phone"
               name="phone"
@@ -539,7 +539,7 @@ function LoginContent() {
             />
           </Field>
         ) : (
-          <Field id="login-email" label={t('auth.emailLabel')}>
+          <Field id="login-email" label={t('auth.emailLabel')} labelI18nKey="auth.emailLabel">
             <input
               id="login-email"
               name="email"
@@ -560,7 +560,7 @@ function LoginContent() {
           </Field>
         )}
 
-        <Field id="login-pass" label={t('auth.passwordLabel')}>
+        <Field id="login-pass" label={t('auth.passwordLabel')} labelI18nKey="auth.passwordLabel">
           <div dir="ltr">
             <PasswordInput
               id="login-pass"
@@ -578,12 +578,14 @@ function LoginContent() {
             href="/recovery"
             className="py-1 text-xs sm:text-sm font-medium text-[#D8CEFF] hover:text-white hover:underline underline-offset-4 transition-colors duration-150"
           >
-            {t('auth.forgotPassword')}
+            <span data-bosla-i18n-key="auth.forgotPassword">{t('auth.forgotPassword')}</span>
           </Link>
         </div>
 
           <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>
-            {busy ? t('auth.loginBusy') : t('auth.loginSubmit')}
+            <span data-bosla-i18n-key={busy ? 'auth.loginBusy' : 'auth.loginSubmit'}>
+              {busy ? t('auth.loginBusy') : t('auth.loginSubmit')}
+            </span>
           </Button>
         </form>
       )}

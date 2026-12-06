@@ -289,7 +289,9 @@ export function DashboardShell({
                     className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-bosla-primary px-3 py-2 text-xs font-semibold text-bosla-ctaInk transition-colors hover:bg-bosla-primaryHover"
                   >
                     <BookOpen className="h-3.5 w-3.5" />
-                    <span>{sidebarCtaLabel || t('dash.browseCourses')}</span>
+                    <span data-bosla-i18n-key={!sidebarCtaLabel ? 'dash.browseCourses' : undefined}>
+                      {sidebarCtaLabel || t('dash.browseCourses')}
+                    </span>
                   </Link>
                 )}
               </div>
@@ -392,7 +394,7 @@ export function DashboardShell({
         </div>
       </div>
 
-      <BoslaSiteEditTrigger pageKey={normalizeLiveEditorPageKey(pathname)} />
+      {!isAdminVariant && <BoslaSiteEditTrigger pageKey={normalizeLiveEditorPageKey(pathname)} />}
     </div>
   );
 }

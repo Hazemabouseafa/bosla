@@ -137,12 +137,70 @@ body {
 }
 
 /* Enforce zero tracking and crisp tabular numerals across Arabic RTL UI */
-:lang(ar) {
-  font-family: var(--font-ibm-arabic), 'IBM Plex Sans Arabic', system-ui, sans-serif;
+:lang(ar):not(.bosla-admin-scope):not(.bosla-admin-scope *):not(.font-mono) {
+  font-family: var(--bosla-pub-font-body, var(--font-ibm-arabic), 'IBM Plex Sans Arabic', system-ui, sans-serif);
 }
 
-:lang(en) {
-  font-family: var(--font-plus-jakarta), var(--font-ibm-arabic), system-ui, sans-serif;
+:lang(en):not(.bosla-admin-scope):not(.bosla-admin-scope *):not(.font-mono) {
+  font-family: var(--bosla-pub-font-body, var(--font-plus-jakarta), var(--font-ibm-arabic), system-ui, sans-serif);
+}
+
+:where(
+  body:not(.bosla-admin-scope),
+  input,
+  textarea,
+  select,
+  option,
+  button,
+  dialog
+):not(.bosla-admin-scope *):not(.font-mono) {
+  font-family: var(--bosla-pub-font-body, var(--font-ibm-arabic), 'IBM Plex Sans Arabic', system-ui, sans-serif);
+}
+
+:where(h1, h2, h3, h4, h5, h6, .bosla-display-font):not(.bosla-admin-scope *):not(.font-mono) {
+  font-family: var(--bosla-pub-font-heading, var(--font-ibm-arabic), 'IBM Plex Sans Arabic', system-ui, sans-serif);
+}
+
+/* Unified Public Site Header & Viewport-Aware Dropdown Popovers (Modern Web Guidance) */
+.bosla-site-header {
+  position: relative;
+}
+
+.bosla-site-header.is-measuring * {
+  transition: none !important;
+  animation: none !important;
+}
+
+.bosla-nav-panel {
+  margin: 0;
+  padding: 0;
+}
+
+.bosla-nav-panel[popover] {
+  position: fixed;
+  margin: 0;
+}
+
+@supports (position-area: block-end) {
+  .bosla-nav-panel[popover] {
+    inset: auto;
+    margin: 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+@media (forced-colors: active) {
+  .bosla-nav-panel {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* Pre-measurement SSR mobile guard so 390px viewports never flash uncollapsed nav */
+@media (max-width: 767px) {
+  .bosla-site-header[data-nav-measured="false"] .bosla-nav-desktop-row {
+    display: none;
+  }
 }
 
 :lang(ar) h1,
@@ -1749,15 +1807,24 @@ html[data-bosla-editor-open='1'] .bosla-public-scope > header {
   top: var(--bosla-editor-bar-h, 88px) !important;
 }
 html[data-bosla-editor-open='1'] .bosla-home-scope,
-html[data-bosla-editor-open='1'] .bosla-public-scope {
+html[data-bosla-editor-open='1'] .bosla-public-scope,
+html[data-bosla-editor-open='1'] .bosla-dash-root:not(.bosla-admin-scope) {
   padding-top: var(--bosla-editor-bar-h, 88px);
+}
+html[data-bosla-editor-open='1'] .bosla-dash-root:not(.bosla-admin-scope) .bosla-dash-header,
+html[data-bosla-editor-open='1'] .bosla-dash-root:not(.bosla-admin-scope) .bosla-dash-sidebar {
+  top: var(--bosla-editor-bar-h, 88px) !important;
 }
 html[data-bosla-editor-open='1'] [data-testid='onsite-live-editor-sidebar'] {
   top: var(--bosla-editor-bar-h, 88px) !important;
 }
 @media (min-width: 1024px) {
+  html[data-bosla-editor-open='1'] .bosla-dash-root:not(.bosla-admin-scope) .bosla-dash-sidebar {
+    height: calc(100dvh - var(--bosla-editor-bar-h, 88px)) !important;
+  }
   html[data-bosla-editing='edit'][data-bosla-editor-sidebar='open'] .bosla-home-scope,
-  html[data-bosla-editing='edit'][data-bosla-editor-sidebar='open'] .bosla-public-scope {
+  html[data-bosla-editing='edit'][data-bosla-editor-sidebar='open'] .bosla-public-scope,
+  html[data-bosla-editing='edit'][data-bosla-editor-sidebar='open'] .bosla-dash-root:not(.bosla-admin-scope) {
     padding-inline-start: min(92vw, 372px);
   }
   html[data-bosla-editing='edit'][data-bosla-editor-sidebar='open'] .bosla-home-scope > header,

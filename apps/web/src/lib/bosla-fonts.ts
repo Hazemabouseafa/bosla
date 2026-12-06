@@ -3,6 +3,7 @@ import {
   type BoslaFontKey,
   type BoslaLiveThemeConfig,
   type BoslaTypographyConfig,
+  type BoslaUploadedFontSpec,
   normalizeBoslaFontKey,
   resolveBoslaThemeConfig,
   resolveBoslaTypographyConfig,
@@ -66,13 +67,54 @@ export function getActiveFontVarClasses(typographyRaw?: unknown): string {
   const typo = resolveBoslaTypographyConfig(typographyRaw);
   const headingCls = BOSLA_FONT_VAR_CLASS_MAP[typo.headingFont];
   const bodyCls = BOSLA_FONT_VAR_CLASS_MAP[typo.bodyFont];
-  return Array.from(new Set([ibmArabic.variable, plusJakarta.variable, headingCls, bodyCls])).join(' ');
+  return Array.from(
+    new Set([
+      ibmArabic.variable,
+      plusJakarta.variable,
+      tajawal.variable,
+      cairo.variable,
+      notoKufi.variable,
+      readexPro.variable,
+      headingCls,
+      bodyCls,
+    ]),
+  ).join(' ');
 }
 
-export function getFontFamilyStackCss(fontKeyRaw: unknown): string {
+export function getFontFamilyStackCss(
+  fontKeyRaw: unknown,
+  customFont?: BoslaUploadedFontSpec | null,
+): string {
   const key = normalizeBoslaFontKey(fontKeyRaw);
   const opt = BOSLA_FONT_CATALOG[key];
-  return `var(${opt.cssVar}), ${opt.fallbackStack}`;
+  const baseStack = `var(${opt.cssVar}), ${opt.fallbackStack}`;
+  if (customFont?.familyName) {
+    return `'${customFont.familyName}', ${baseStack}`;
+  }
+  return baseStack;
+}
+
+export function buildCustomFontFaceCss(typographyRaw?: unknown): string {
+  const typo = resolveBoslaTypographyConfig(typographyRaw);
+  const unique = new Map<string, BoslaUploadedFontSpec>();
+  for (const f of [typo.customHeadingFont, typo.customBodyFont]) {
+    if (f && !unique.has(f.familyName)) {
+      unique.set(f.familyName, f);
+    }
+  }
+  if (unique.size === 0) return '';
+  return Array.from(unique.values())
+    .map(
+      (f) => `@font-face {
+  font-family: '${f.familyName}';
+  src: url('${f.url}') format('${f.format}');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  font-size-adjust: from-font;
+}`,
+    )
+    .join('\n');
 }
 
 export function getHeadingScaleFactor(scale: BoslaTypographyConfig['headingScale']): string {
@@ -87,11 +129,12 @@ export function buildPublicThemeCssText(
 ): string {
   const typo: BoslaTypographyConfig = resolveBoslaTypographyConfig(typographyRaw);
   const theme: BoslaLiveThemeConfig = resolveBoslaThemeConfig(themeRaw);
-  const headingStack = getFontFamilyStackCss(typo.headingFont);
-  const bodyStack = getFontFamilyStackCss(typo.bodyFont);
+  const headingStack = getFontFamilyStackCss(typo.headingFont, typo.customHeadingFont);
+  const bodyStack = getFontFamilyStackCss(typo.bodyFont, typo.customBodyFont);
   const scale = getHeadingScaleFactor(typo.headingScale);
+  const customFontFaces = buildCustomFontFaceCss(typo);
 
-  return `.bosla-public-scope {
+  return `${customFontFaces ? `${customFontFaces}\n` : ''}:root, .bosla-public-scope, .bosla-home-scope {
   --bosla-pub-font-heading: ${headingStack};
   --bosla-pub-font-body: ${bodyStack};
   --bosla-pub-heading-scale: ${scale};

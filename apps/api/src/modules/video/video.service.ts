@@ -33,6 +33,38 @@ const ALLOWED_HLS_PATH_RE =
 
 const MAX_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 const PUBLIC_COVER_IMAGE_RE = /^cover-[a-z0-9-]+\.(jpg|png|webp|gif)$/i;
+const PUBLIC_CUSTOM_FONT_RE = /^font-[a-z0-9-]+\.(woff2|woff|ttf|otf)$/i;
+const MAX_CUSTOM_FONT_BYTES = 8 * 1024 * 1024;
+
+export function detectFontBinary(buffer: Buffer): {
+  ext: 'woff2' | 'woff' | 'ttf' | 'otf';
+  format: 'woff2' | 'woff' | 'truetype' | 'opentype';
+  contentType: string;
+} | null {
+  if (!buffer || buffer.length < 32 || buffer.length > MAX_CUSTOM_FONT_BYTES) return null;
+  const tag = buffer.subarray(0, 4).toString('ascii');
+  if (tag === 'wOF2') {
+    return { ext: 'woff2', format: 'woff2', contentType: 'font/woff2' };
+  }
+  if (tag === 'wOFF') {
+    return { ext: 'woff', format: 'woff', contentType: 'font/woff' };
+  }
+  if (tag === 'OTTO') {
+    return { ext: 'otf', format: 'opentype', contentType: 'font/otf' };
+  }
+  const b0 = buffer[0];
+  const b1 = buffer[1];
+  const b2 = buffer[2];
+  const b3 = buffer[3];
+  const isTtfSfnt =
+    (b0 === 0x00 && b1 === 0x01 && b2 === 0x00 && b3 === 0x00) ||
+    tag === 'true' ||
+    tag === 'typ1';
+  if (isTtfSfnt) {
+    return { ext: 'ttf', format: 'truetype', contentType: 'font/ttf' };
+  }
+  return null;
+}
 
 export function detectVideoContainer(
   header: Buffer,
@@ -1373,6 +1405,209 @@ export class VideoService {
       ipAddress: ip,
     });
 
+    return { deleted: true, filename };
+  }
+
+  async uploadCustomFont(params: {
+    userId: string;
+    userRole: UserRole;
+    originalFilename: string;
+    displayName?: string;
+    buffer: Buffer;
+    ip?: string;
+  }) {
+    if (!params.buffer || params.buffer.length === 0) {
+      throw new BadRequestException('ملف الخط فارغ');
+    }
+    if (params.buffer.length > MAX_CUSTOM_FONT_BYTES) {
+      throw new BadRequestException('حجم ملف الخط يتجاوز الحد المسموح (8 ميجابايت)');
+    }
+    const detected = detectFontBinary(params.buffer);
+    if (!detected) {
+      throw new BadRequestException(
+        'صيغة ملف الخط غير صالحة. الصيغ المعتمدة: WOFF2 و WOFF و TTF و OTF.',
+      );
+    }
+
+    await this.storage.ensureDirectories();
+    const uid = crypto.randomUUID();
+    const id = `font-${uid}`;
+    const filename = `${id}.${detected.ext}`;
+    const familyName = `BoslaCustom_${uid.replace(/-/g, '').slice(0, 14)}`;
+    const baseName = path
+      .basename(params.originalFilename || id, path.extname(params.originalFilename || ''))
+      .replace(/[<>{};"'`\\]/g, '')
+      .trim();
+    const cleanDisplay = (params.displayName || baseName || 'Custom Font')
+      .replace(/[<>{};"'`\\]/g, '')
+      .trim()
+      .slice(0, 80);
+
+    const absFile = this.storage.resolveSafeSubpath(this.storage.fontsDir, filename);
+    const metaFile = this.storage.resolveSafeSubpath(this.storage.fontsDir, `${id}.meta.json`);
+    const createdAt = new Date().toISOString();
+    await fs.writeFile(absFile, params.buffer);
+    await fs.writeFile(
+      metaFile,
+      JSON.stringify({
+        id,
+        filename,
+        displayName: cleanDisplay || 'Custom Font',
+        familyName,
+        format: detected.format,
+        sizeBytes: params.buffer.length,
+        createdAt,
+        uploadedById: params.userId,
+      }),
+      'utf8',
+    );
+
+    if (this.audit?.log) {
+      await this.audit.log({
+        actorId: params.userId,
+        actorRole: params.userRole,
+        action: 'ADMIN_CUSTOM_FONT_UPLOADED',
+        entityType: 'MediaFont',
+        entityId: filename,
+        ipAddress: params.ip,
+        metadata: {
+          filename,
+          displayName: cleanDisplay,
+          familyName,
+          format: detected.format,
+          sizeBytes: params.buffer.length,
+        },
+      });
+    }
+
+    return {
+      id,
+      filename,
+      displayName: cleanDisplay || 'Custom Font',
+      familyName,
+      url: `/api/v1/media/fonts/${filename}`,
+      format: detected.format,
+      sizeBytes: params.buffer.length,
+      createdAt,
+    };
+  }
+
+  resolvePublicFont(filename: string): { absFile: string; contentType: string } {
+    if (!PUBLIC_CUSTOM_FONT_RE.test(filename)) {
+      throw new NotFoundException('ملف الخط غير موجود');
+    }
+    const absFile = this.storage.resolveSafeSubpath(this.storage.fontsDir, filename);
+    if (!fsSync.existsSync(absFile)) {
+      throw new NotFoundException('ملف الخط غير موجود');
+    }
+    const ext = path.extname(filename).toLowerCase();
+    const contentType =
+      ext === '.woff2'
+        ? 'font/woff2'
+        : ext === '.woff'
+          ? 'font/woff'
+          : ext === '.otf'
+            ? 'font/otf'
+            : 'font/ttf';
+    return { absFile, contentType };
+  }
+
+  async listCustomFontsForAdmin() {
+    await this.storage.ensureDirectories();
+    const entries = await fs.readdir(this.storage.fontsDir, { withFileTypes: true }).catch(() => []);
+    const fontFiles = entries
+      .filter((entry) => entry.isFile() && PUBLIC_CUSTOM_FONT_RE.test(entry.name))
+      .map((entry) => entry.name);
+
+    const publishedLayouts = await this.prisma.siteLayoutRevision
+      .findMany({
+        where: { status: 'PUBLISHED' },
+        select: { pageKey: true, locale: true, config: true },
+      })
+      .catch(() => []);
+
+    const items = await Promise.all(
+      fontFiles.map(async (filename) => {
+        const id = filename.replace(/\.(woff2|woff|ttf|otf)$/i, '');
+        const absFile = this.storage.resolveSafeSubpath(this.storage.fontsDir, filename);
+        const metaFile = this.storage.resolveSafeSubpath(this.storage.fontsDir, `${id}.meta.json`);
+        const [stat, metaRaw] = await Promise.all([
+          fs.stat(absFile).catch(() => null),
+          fs.readFile(metaFile, 'utf8').catch(() => ''),
+        ]);
+        let meta: Record<string, unknown> = {};
+        if (metaRaw) {
+          try {
+            meta = JSON.parse(metaRaw);
+          } catch {
+            meta = {};
+          }
+        }
+        const ext = path.extname(filename).toLowerCase();
+        const defaultFormat =
+          ext === '.woff2'
+            ? 'woff2'
+            : ext === '.woff'
+              ? 'woff'
+              : ext === '.otf'
+                ? 'opentype'
+                : 'truetype';
+        const usedIn = publishedLayouts
+          .filter((rev) => JSON.stringify(rev.config ?? {}).includes(filename))
+          .map((rev) => `${rev.pageKey} (${rev.locale})`);
+        return {
+          id,
+          filename,
+          displayName: String(meta.displayName || id),
+          familyName: String(meta.familyName || `BoslaCustom_${id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 14)}`),
+          url: `/api/v1/media/fonts/${filename}`,
+          format: (meta.format as string) || defaultFormat,
+          sizeBytes: stat?.size ?? 0,
+          createdAt: String(meta.createdAt || stat?.mtime?.toISOString() || new Date().toISOString()),
+          inUse: usedIn.length > 0,
+          usedIn,
+        };
+      }),
+    );
+
+    return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async deleteCustomFontForAdmin(adminId: string, filename: string, ip?: string) {
+    if (!PUBLIC_CUSTOM_FONT_RE.test(filename)) {
+      throw new BadRequestException('اسم ملف الخط غير صالح');
+    }
+    const publishedLayouts = await this.prisma.siteLayoutRevision
+      .findMany({
+        where: { status: 'PUBLISHED' },
+        select: { pageKey: true, locale: true, versionNumber: true, config: true },
+      })
+      .catch(() => []);
+    const activeUse = publishedLayouts.find((rev) =>
+      JSON.stringify(rev.config ?? {}).includes(filename),
+    );
+    if (activeUse) {
+      throw new BadRequestException(
+        `هذا الخط مستخدم حالياً في التصميم المنشور (${activeUse.pageKey}). اختر خطاً آخر ثم احذف الملف.`,
+      );
+    }
+    const absFile = this.storage.resolveSafeSubpath(this.storage.fontsDir, filename);
+    if (!fsSync.existsSync(absFile)) {
+      throw new NotFoundException('ملف الخط غير موجود على الخادم');
+    }
+    const id = filename.replace(/\.(woff2|woff|ttf|otf)$/i, '');
+    const metaFile = this.storage.resolveSafeSubpath(this.storage.fontsDir, `${id}.meta.json`);
+    await fs.unlink(absFile);
+    await fs.unlink(metaFile).catch(() => {});
+
+    await this.audit.log({
+      actorId: adminId,
+      actorRole: 'ADMIN',
+      action: 'ADMIN_CUSTOM_FONT_DELETED',
+      entityType: 'MediaFont',
+      entityId: filename,
+      ipAddress: ip,
+    });
     return { deleted: true, filename };
   }
 

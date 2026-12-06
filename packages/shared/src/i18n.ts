@@ -14,7 +14,7 @@ export function normalizeBoslaDashTheme(raw: unknown): BoslaDashTheme {
   return raw === 'dark' ? 'dark' : 'light';
 }
 
-export type I18nOverrideScope = 'page' | 'shared';
+export type I18nOverrideScope = 'page' | 'template' | 'shared';
 
 const PLACEHOLDER_REGEX = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}|\{\s*([a-zA-Z0-9_.-]+)\s*\}/g;
 

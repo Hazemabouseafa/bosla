@@ -163,25 +163,43 @@ export default async function CourseDetailPage({
               ) : (
                 <>
                   <Badge tone={course.includedInMembership === false ? 'warning' : 'info'}>
-                    {course.includedInMembership === false
-                      ? isEn
-                        ? 'Standalone / Outside Membership'
-                        : 'خارج العضوية / اشتراك منفرد'
-                      : t('courses.membershipBadge')}
+                    {course.includedInMembership === false ? (
+                      isEn ? 'Standalone / Outside Membership' : 'خارج العضوية / اشتراك منفرد'
+                    ) : (
+                      <span data-bosla-i18n-key="courses.membershipBadge">
+                        {t('courses.membershipBadge')}
+                      </span>
+                    )}
                   </Badge>
                   {course.allowIndividualPurchase !== false && Number(course.priceCents) > 0 && (
-                    <Badge tone="purple">
-                      {isEn ? 'Single purchase: ' : 'شراء منفرد: '}
-                      {formatLocaleEgp(course.priceCents, locale)}
-                    </Badge>
+                    <span
+                      data-bosla-dynamic-source="course.price"
+                      data-bosla-dynamic-label={isEn ? 'Course Price (Catalog DB)' : 'سعر الكورس (من قاعدة بيانات الكورسات)'}
+                      data-bosla-admin-href="/admin/courses"
+                    >
+                      <Badge tone="purple">
+                        {isEn ? 'Single purchase: ' : 'شراء منفرد: '}
+                        {formatLocaleEgp(course.priceCents, locale)}
+                      </Badge>
+                    </span>
                   )}
                 </>
               )}
             </div>
-            <h1 className="hero-seq-2 text-3xl font-extrabold leading-[1.38] text-[#EEF0FF] sm:text-4xl">
+            <h1
+              data-bosla-dynamic-source="course.title"
+              data-bosla-dynamic-label={isEn ? 'Course Title (Catalog DB)' : 'عنوان الكورس (يُدار من إدارة الكورسات)'}
+              data-bosla-admin-href="/admin/courses"
+              className="hero-seq-2 text-3xl font-extrabold leading-[1.38] text-[#EEF0FF] sm:text-4xl"
+            >
               {courseTitle}
             </h1>
-            <p className="hero-seq-3 text-base leading-[1.8] text-[#A9B1E0]">
+            <p
+              data-bosla-dynamic-source="course.description"
+              data-bosla-dynamic-label={isEn ? 'Course Description (Catalog DB)' : 'وصف الكورس (من إدارة الكورسات)'}
+              data-bosla-admin-href="/admin/courses"
+              className="hero-seq-3 text-base leading-[1.8] text-[#A9B1E0]"
+            >
               {courseSubtitleOrDesc}
             </p>
             <div className="hero-seq-3 flex flex-wrap items-center gap-5 pt-1 text-sm font-semibold text-[#EEF0FF] tabular-nums">

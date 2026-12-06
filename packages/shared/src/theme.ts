@@ -116,16 +116,34 @@ export const BOSLA_FONT_OPTIONS: readonly BoslaFontOption[] = BOSLA_FONT_KEYS.ma
 export const BOSLA_HEADING_SCALES = ['compact', 'standard', 'expressive'] as const;
 export type BoslaHeadingScale = (typeof BOSLA_HEADING_SCALES)[number];
 
+export const BOSLA_UPLOADED_FONT_FORMATS = ['woff2', 'woff', 'truetype', 'opentype'] as const;
+export type BoslaUploadedFontFormat = (typeof BOSLA_UPLOADED_FONT_FORMATS)[number];
+
+export interface BoslaUploadedFontSpec {
+  id: string;
+  displayName: string;
+  familyName: string;
+  url: string;
+  format: BoslaUploadedFontFormat;
+  createdAt?: string;
+}
+
 export interface BoslaTypographyConfig {
   headingFont: BoslaFontKey;
   bodyFont: BoslaFontKey;
   headingScale: BoslaHeadingScale;
+  customHeadingFont?: BoslaUploadedFontSpec | null;
+  customBodyFont?: BoslaUploadedFontSpec | null;
+  uploadedFonts?: BoslaUploadedFontSpec[];
 }
 
 export const DEFAULT_BOSLA_TYPOGRAPHY: BoslaTypographyConfig = {
   headingFont: 'IBM_PLEX_SANS_ARABIC',
   bodyFont: 'IBM_PLEX_SANS_ARABIC',
   headingScale: 'standard',
+  customHeadingFont: null,
+  customBodyFont: null,
+  uploadedFonts: [],
 };
 
 export const BOSLA_THEME_PRESET_IDS = [
@@ -221,12 +239,88 @@ export function normalizeBoslaHeadingScale(
   return fallback;
 }
 
+const SAFE_UPLOADED_FONT_ID_RE = /^[a-zA-Z0-9_-]{3,64}$/;
+const SAFE_UPLOADED_FONT_FAMILY_RE = /^[a-zA-Z0-9_-]{3,48}$/;
+const SAFE_UPLOADED_FONT_URL_RE = /^\/api\/(?:v1\/)?media\/fonts\/font-[a-zA-Z0-9_-]+\.(woff2|woff|ttf|otf)$/;
+
+export function normalizeBoslaUploadedFontFormat(
+  value: unknown,
+  url?: string,
+): BoslaUploadedFontFormat | null {
+  if (typeof value === 'string') {
+    const low = value.trim().toLowerCase();
+    if ((BOSLA_UPLOADED_FONT_FORMATS as readonly string[]).includes(low)) {
+      return low as BoslaUploadedFontFormat;
+    }
+    if (low === 'ttf') return 'truetype';
+    if (low === 'otf') return 'opentype';
+  }
+  if (typeof url === 'string') {
+    const ext = url.split('.').pop()?.toLowerCase();
+    if (ext === 'woff2') return 'woff2';
+    if (ext === 'woff') return 'woff';
+    if (ext === 'ttf') return 'truetype';
+    if (ext === 'otf') return 'opentype';
+  }
+  return null;
+}
+
+export function resolveBoslaUploadedFontSpec(raw: unknown): BoslaUploadedFontSpec | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const rawId = typeof obj.id === 'string' ? obj.id.trim() : '';
+  const rawFamily = typeof obj.familyName === 'string' ? obj.familyName.trim() : '';
+  const rawUrl = typeof obj.url === 'string' ? obj.url.trim() : '';
+  if (
+    !SAFE_UPLOADED_FONT_ID_RE.test(rawId) ||
+    !SAFE_UPLOADED_FONT_FAMILY_RE.test(rawFamily) ||
+    !SAFE_UPLOADED_FONT_URL_RE.test(rawUrl)
+  ) {
+    return null;
+  }
+  const format = normalizeBoslaUploadedFontFormat(obj.format, rawUrl);
+  if (!format) return null;
+  const rawDisplay =
+    typeof obj.displayName === 'string' ? obj.displayName.replace(/[<>{};"'`\\]/g, '').trim() : '';
+  const displayName = (rawDisplay || rawId).slice(0, 80);
+  const createdAt = typeof obj.createdAt === 'string' ? obj.createdAt.slice(0, 40) : undefined;
+  return {
+    id: rawId,
+    displayName,
+    familyName: rawFamily,
+    url: rawUrl,
+    format,
+    ...(createdAt ? { createdAt } : {}),
+  };
+}
+
 export function resolveBoslaTypographyConfig(raw: unknown): BoslaTypographyConfig {
   const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const rawUploaded = Array.isArray(src.uploadedFonts) ? src.uploadedFonts : [];
+  const uploadedFonts: BoslaUploadedFontSpec[] = [];
+  const seenIds = new Set<string>();
+  for (const item of rawUploaded.slice(0, 24)) {
+    const resolved = resolveBoslaUploadedFontSpec(item);
+    if (resolved && !seenIds.has(resolved.id)) {
+      seenIds.add(resolved.id);
+      uploadedFonts.push(resolved);
+    }
+  }
+  const customHeadingFont = resolveBoslaUploadedFontSpec(src.customHeadingFont);
+  const customBodyFont = resolveBoslaUploadedFontSpec(src.customBodyFont);
+  for (const custom of [customHeadingFont, customBodyFont]) {
+    if (custom && !seenIds.has(custom.id) && uploadedFonts.length < 24) {
+      seenIds.add(custom.id);
+      uploadedFonts.push(custom);
+    }
+  }
   return {
     headingFont: normalizeBoslaFontKey(src.headingFont, DEFAULT_BOSLA_TYPOGRAPHY.headingFont),
     bodyFont: normalizeBoslaFontKey(src.bodyFont, DEFAULT_BOSLA_TYPOGRAPHY.bodyFont),
     headingScale: normalizeBoslaHeadingScale(src.headingScale, DEFAULT_BOSLA_TYPOGRAPHY.headingScale),
+    customHeadingFont,
+    customBodyFont,
+    uploadedFonts,
   };
 }
 
