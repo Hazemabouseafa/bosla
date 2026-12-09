@@ -615,10 +615,8 @@ export class VideoService {
       lessonId: lesson.id,
       durationSeconds: activeVideoAsset.durationSeconds,
       qualities: activeVideoAsset.qualities,
-      isDownloadable: activeVideoAsset.isDownloadable,
-      downloadUrl: activeVideoAsset.isDownloadable
-        ? `/api/v1/videos/${encodeURIComponent(activeVideoAsset.id)}/download`
-        : null,
+      isDownloadable: false,
+      downloadUrl: null,
       preferredPlaybackRate: learnerRow?.preferredPlaybackRate ?? 1,
       watermark,
       captions,

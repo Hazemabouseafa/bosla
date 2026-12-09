@@ -479,35 +479,6 @@ export class VideoController {
     fsSync.createReadStream(resolved.absFile).pipe(res);
   }
 
-  @Get('videos/:videoAssetId/download')
-  @UseGuards(SessionAuthGuard)
-  @ApiOperation({ summary: 'Download source video file only when permitted by VideoAsset.isDownloadable & entitlement' })
-  async downloadPermittedVideo(
-    @CurrentUser() user: AuthenticatedContextUser,
-    @Param('videoAssetId') videoAssetId: string,
-    @Res() res: Response,
-  ) {
-    const resolved = await this.captionsAnalytics.resolveAuthorizedVideoDownload(
-      user,
-      videoAssetId,
-    );
-    const encodedName = encodeURIComponent(resolved.filename);
-    res.setHeader('Content-Type', 'video/mp4');
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="bosla-lecture.mp4"; filename*=UTF-8''${encodedName}`,
-    );
-    res.setHeader('Cache-Control', 'private, no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    if (process.env.USE_NGINX_ACCEL === 'true') {
-      const prefix = process.env.NGINX_INTERNAL_SOURCES_PREFIX || '/_internal_sources';
-      res.setHeader('X-Accel-Redirect', `${prefix}/${resolved.relSourcePath}`);
-      res.end();
-      return;
-    }
-    fsSync.createReadStream(resolved.absFile).pipe(res);
-  }
-
   @Get('instructor/videos/:videoAssetId/captions')
   @UseGuards(SessionAuthGuard, RolesGuard)
   @Roles('INSTRUCTOR', 'ADMIN')

@@ -65,14 +65,14 @@ export const BOSLA_CANONICAL_POLICIES: Readonly<Record<BoslaPolicySlug, BoslaCan
     clausesAr: [
       'تجمع أكاديمية بوصلة البيانات اللازمة لتقديم خدماتها فقط: الاسم، ورقم الهاتف، والبريد الإلكتروني عند التسجيل في الدورات أو طلب الكتاب أو الخدمات.',
       'تُستخدم هذه البيانات لتسجيلك في الدورات، ومتابعة تقدمك، وتوصيل الطلبات، والتواصل معك بخصوص طلبك أو دورتك فقط.',
-      'لا نبيع بياناتك أو نشاركها مع أي طرف ثالث، إلا إذا كان ذلك ضروريًا لتقديم الخدمة (مثل شركات الشحن لتوصيل الكتاب) أو إذا طلب القانون ذلك.',
+      'لا نبيع بياناتك أو نشاركها مع أي طرف ثالث، إلا إذا كان ذلك ضروريًا لتقديم الخدمة (مثل مزودي الخدمات التقنية اللازمة لتشغيل المنصة) أو إذا طلب القانون ذلك.',
       'يمكنك طلب تعديل بياناتك أو حذفها بالتواصل معنا عبر واتساب 01001226683 أو عبر موقع bosla.academy.',
       'الموقع قد يستخدم ملفات تعريف الارتباط (Cookies) لتحسين تجربة الاستخدام وقياس الأداء.',
     ],
     clausesEn: [
       'BOSLA Academy collects only the data necessary to provide its services: name, phone number, and email address when enrolling in courses or ordering the book or services.',
       'This data is used solely to enroll you in courses, track your progress, deliver orders, and contact you regarding your order or course.',
-      'We do not sell your data or share it with any third party, except when necessary to deliver the service (such as shipping companies to deliver the book) or when required by law.',
+      'We do not sell your data or share it with any third party, except when necessary to deliver the service (such as technical providers required to operate the platform) or when required by law.',
       'You may request to update or delete your data by contacting us via WhatsApp on 01001226683 or through bosla.academy.',
       'The website may use cookies to improve user experience and measure performance.',
     ],
@@ -97,7 +97,7 @@ export const BOSLA_CANONICAL_POLICIES: Readonly<Record<BoslaPolicySlug, BoslaCan
       'Terms & Conditions — BOSLA Academy: platform usage rules, pricing, course content licensing, certificates, and payments.',
     clausesAr: [
       'باستخدامك موقع bosla.academy أو التسجيل في دورات أكاديمية بوصلة، فأنت توافق على هذه الشروط.',
-      'الأسعار المعروضة على الموقع بعملة بلد المشترك، وتُعرض لكل دولة بعملتها.',
+      'الأسعار المعروضة على الموقع بالجنيه المصري، وتظهر الأسعار قبل تأكيد أي عملية شراء.',
       'المحتوى التعليمي (فيديوهات، ملفات، اختبارات) مخصص للاستخدام الشخصي للمشترك فقط، ولا يجوز نسخه أو إعادة نشره أو بيعه.',
       'تحتفظ الأكاديمية بحق تحديث محتوى الدورات أو مواعيدها، مع إبلاغ المشتركين بأي تغيير جوهري.',
       'شهادات إتمام الدورات تُمنح للمشتركين الذين يستوفون متطلبات الدورة كما هو معلن في وصفها.',
@@ -106,7 +106,7 @@ export const BOSLA_CANONICAL_POLICIES: Readonly<Record<BoslaPolicySlug, BoslaCan
     ],
     clausesEn: [
       'By using bosla.academy or enrolling in BOSLA Academy courses, you agree to these terms.',
-      'Prices displayed on the website are in the subscriber’s country currency, and each country is shown its own currency.',
+      'Prices on the website are displayed in Egyptian pounds before checkout.',
       'Educational content (videos, files, quizzes) is intended for the subscriber’s personal use only, and may not be copied, republished, or sold.',
       'The Academy reserves the right to update course content or schedules, while notifying subscribers of any material change.',
       'Course completion certificates are granted to subscribers who satisfy the course requirements as announced in its description.',

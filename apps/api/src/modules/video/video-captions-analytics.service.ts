@@ -16,7 +16,6 @@ import {
   captionUploadSchema,
   clampActiveWatchDelta,
   DEFAULT_WATERMARK_POLICY,
-  evaluateCourseAccess,
   playbackHeartbeatSchema,
   validateAndNormalizeWebVtt,
   videoDownloadPolicySchema,
@@ -776,94 +775,11 @@ export class VideoCaptionsAndAnalyticsService {
   ) {
     await this.assertStaffOwnsOrManagesVideo(actor, videoAssetId);
     const parsed = videoDownloadPolicySchema.parse(rawBody);
+    if (parsed.isDownloadable) throw new ForbiddenException('تحميل ملفات الفيديو الأصلية مغلق على المنصة');
     return this.prisma.videoAsset.update({
       where: { id: videoAssetId },
       data: { isDownloadable: parsed.isDownloadable },
       select: { id: true, titleAr: true, isDownloadable: true },
     });
-  }
-
-  async resolveAuthorizedVideoDownload(
-    user: AuthenticatedContextUser,
-    videoAssetId: string,
-  ): Promise<{ absFile: string; relSourcePath: string; filename: string }> {
-    const asset = await this.prisma.videoAsset.findUnique({
-      where: { id: videoAssetId },
-      include: {
-        lessons: {
-          include: {
-            section: {
-              include: {
-                courseVersion: {
-                  include: {
-                    course: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
-
-    if (!asset) {
-      throw new NotFoundException('ملف الفيديو غير موجود');
-    }
-
-    const isAdmin = this.isAdminUser(user);
-    const isOwner = asset.instructorId === user.id;
-
-    if (!asset.isDownloadable && !isAdmin) {
-      throw new ForbiddenException('تحميل ملف هذا الفيديو غير مسموح به وفق سياسة حماية المحتوى');
-    }
-
-    if (!isAdmin && !isOwner) {
-      const summary = await this.membership.getMyMembershipSummary(user.id);
-      let entitled = false;
-      for (const lesson of asset.lessons) {
-        const version = lesson.section?.courseVersion;
-        const course = version?.course;
-        if (!course || !version) continue;
-        if (course.publishedVersionId !== version.id) continue;
-        const decision = evaluateCourseAccess({
-          isCoursePublished: course.status === 'PUBLISHED' && Boolean(course.publishedVersionId),
-          hasPublishedVersion: Boolean(course.publishedVersionId),
-          isCourseFree: course.isFree,
-          isLessonFreePreview: course.status === 'PUBLISHED' ? lesson.isFreePreview : false,
-          isAdmin: false,
-          isCourseOwnerInstructor: course.instructorId === user.id,
-          directPurchasedCourseIds: summary.directPurchasedCourseIds ?? [],
-          organizationEntitledCourseIds: summary.b2bEntitledCourseIds ?? [],
-          activeSubscriptions: course.includedInMembership && summary.activeSubscription
-            ? [
-                {
-                  status: 'ACTIVE',
-                  currentPeriodEnd: new Date(summary.activeSubscription.currentPeriodEnd),
-                  entitledCourseIds: summary.entitledCourseIds,
-                },
-              ]
-            : [],
-          courseId: course.id,
-        });
-        if (decision.allowed) {
-          entitled = true;
-          break;
-        }
-      }
-      if (!entitled) {
-        throw new ForbiddenException('يلزم تفعيل صلاحية الكورس أولاً لتحميل هذه المحاضرة');
-      }
-    }
-
-    const absFile = this.storage.resolveSafeSubpath(this.storage.sourcesDir, asset.sourcePath);
-    if (!fsSync.existsSync(absFile)) {
-      throw new NotFoundException('الملف الأصلي غير متاح للتنزيل حالياً');
-    }
-
-    return {
-      absFile,
-      relSourcePath: asset.sourcePath,
-      filename: asset.originalFilename || `${asset.id}.mp4`,
-    };
   }
 }

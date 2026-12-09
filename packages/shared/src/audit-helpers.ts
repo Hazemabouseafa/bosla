@@ -96,7 +96,10 @@ export function resolveMonotonicLessonProgress(
   incoming: IncomingLessonProgressUpdate,
 ): ExistingLessonProgressSnapshot & { ignoredOutOfOrder: boolean } {
   const prevSeq = existing?.lastClientSequence ?? 0;
-  const incomingSeq = incoming.clientSequence;
+  // Older players sent an epoch in milliseconds into a PostgreSQL INTEGER column.
+  // Their clientEventAt still orders these events across page loads.
+  const seq = incoming.clientSequence;
+  const incomingSeq = typeof seq === 'number' && seq <= 2147483647 ? seq : undefined;
 
   if (
     existing &&

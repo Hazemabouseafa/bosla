@@ -7,8 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const execFileAsync = promisify(execFile);
 
-const SHOT_DIR =
-  'C:/Users/w.i/.gemini/antigravity/brain/bdfd6423-e74c-403e-80c6-c124d2759916/screenshots-intro-video';
+const SHOT_DIR = path.resolve(__dirname, '../test-results/screenshots-intro-video');
 
 const WINGET_FFMPEG =
   'C:\\Users\\w.i\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg.Essentials_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-9.0.1-essentials_build\\bin\\ffmpeg.exe';

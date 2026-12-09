@@ -6,8 +6,6 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRight,
-  Download,
-  Lock,
   RefreshCw,
   Sparkles,
   Subtitles,
@@ -93,32 +91,6 @@ export default function InstructorVideosPage() {
     }
     void loadVideos();
   }, [authLoading, user, router]);
-
-  const handleToggleDownloadable = async (v: any) => {
-    try {
-      const nextVal = !v.isDownloadable;
-      await apiFetch(`/instructor/videos/${encodeURIComponent(v.id)}/download-policy`, {
-        method: 'PATCH',
-        body: JSON.stringify({ isDownloadable: nextVal }),
-      });
-      pushToast(
-        nextVal
-          ? isEn
-            ? 'Video downloads enabled for enrolled learners'
-            : 'تم السماح بتنزيل ملف الفيديو للمتدربين المسجلين'
-          : isEn
-            ? 'Video downloads disabled — encrypted streaming only'
-            : 'تم قفل تنزيل ملف الفيديو والاكتفاء بالبث المشفّر',
-        'info',
-      );
-      await loadVideos();
-    } catch (err: any) {
-      pushToast(
-        formatApiError(err, isEn ? 'Unable to update download policy' : 'تعذر تحديث صلاحية التحميل'),
-        'error',
-      );
-    }
-  };
 
   const handleOpenCaptionsModal = (v: any) => {
     setCaptionVideo(v);
@@ -294,23 +266,7 @@ export default function InstructorVideosPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void handleToggleDownloadable(v)}
-                    >
-                      {v.isDownloadable ? (
-                        <>
-                          <Download className="h-3.5 w-3.5 text-[var(--bosla-status-success)]" />
-                          {isEn ? 'Downloads Allowed' : 'التحميل مسموح'}
-                        </>
-                      ) : (
-                        <>
-                          <Lock className="h-3.5 w-3.5 text-[var(--bosla-accent)]" />
-                          {isEn ? 'Protected from Download' : 'محمي من التحميل'}
-                        </>
-                      )}
-                    </Button>
+                    <span className="text-xs text-bosla-muted">{isEn ? 'Streaming only' : 'المشاهدة عبر البث فقط'}</span>
 
                     <Button
                       variant="outline"

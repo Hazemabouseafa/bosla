@@ -197,6 +197,7 @@ export function PasswordInput({
   placeholder,
   autoComplete,
   required,
+  disabled,
   name,
   ariaInvalid,
   ariaDescribedBy,
@@ -207,6 +208,7 @@ export function PasswordInput({
   placeholder?: string;
   autoComplete?: string;
   required?: boolean;
+  disabled?: boolean;
   name?: string;
   ariaInvalid?: boolean;
   ariaDescribedBy?: string;
@@ -223,6 +225,7 @@ export function PasswordInput({
         placeholder={placeholder}
         autoComplete={autoComplete}
         required={required}
+        disabled={disabled}
         aria-invalid={ariaInvalid}
         aria-describedby={ariaDescribedBy}
         className={`${inputClassName} pe-12`}
@@ -230,6 +233,7 @@ export function PasswordInput({
       />
       <button
         type="button"
+        disabled={disabled}
         onClick={() => setVisible((v) => !v)}
         aria-label={visible ? 'Hide password / إخفاء كلمة المرور' : 'Show password / إظهار كلمة المرور'}
         aria-pressed={visible}

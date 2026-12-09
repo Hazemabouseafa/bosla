@@ -5,8 +5,6 @@ import Hls from 'hls.js';
 import {
   AlertTriangle,
   Captions,
-  CheckCircle2,
-  Download,
   Gauge,
   Loader2,
   Maximize,
@@ -33,8 +31,6 @@ interface PlaybackSessionResponse {
   lessonId: string;
   manifestUrl?: string;
   masterPlaylistUrl?: string;
-  isDownloadable?: boolean;
-  downloadUrl?: string | null;
   preferredPlaybackRate?: number;
   watermark?: {
     enabled?: boolean;
@@ -77,6 +73,7 @@ interface ReadinessResponse {
 
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2] as const;
 const MAX_AUTO_RECOVERY_ATTEMPTS = 3;
+const isPreparing = (status?: string | null) => ['QUEUED', 'UPLOADED_QUEUED', 'PROCESSING', 'INITIATED'].includes(status ?? '');
 
 export function BoslaHlsPlayer({
   lessonId,
@@ -86,7 +83,7 @@ export function BoslaHlsPlayer({
   videoAssetId,
   initialVideoStatus,
   canRetranscode = false,
-  initialWatchedSeconds = 0,
+  initialWatchedSeconds: resumeAtMount = 0,
   durationSeconds = 0,
   seekToSeconds = null,
   seekTriggerKey = 0,
@@ -109,6 +106,7 @@ export function BoslaHlsPlayer({
   onTimeChange?: (currentSeconds: number, totalDurationSeconds: number) => void;
   onIntroEnded?: () => void;
 }) {
+  const [initialWatchedSeconds] = useState(resumeAtMount);
   const { user } = useAuth();
   const { isEn, t, pick, formatNumber, formatApiError } = useI18n();
   useI18nScopes(['learning']);
@@ -117,6 +115,7 @@ export function BoslaHlsPlayer({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hlsRef = useRef<Hls | null>(null);
+  const initializationRef = useRef(0);
 
   const [session, setSession] = useState<PlaybackSessionResponse | null>(null);
   const sessionTokenRef = useRef<string | null>(null);
@@ -133,6 +132,7 @@ export function BoslaHlsPlayer({
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(initialWatchedSeconds);
+  const lastSavedPositionRef = useRef(initialWatchedSeconds);
   const [totalDuration, setTotalDuration] = useState(durationSeconds);
   const [wmPos, setWmPos] = useState<{ top: string; right: string }>({
     top: '14%',
@@ -158,7 +158,6 @@ export function BoslaHlsPlayer({
 
   const watchedRef = useRef<number>(initialWatchedSeconds);
   const savedPositionRef = useRef<number>(initialWatchedSeconds);
-  const progressSeqRef = useRef<number>(Date.now());
   const watchAccumulatedRef = useRef<number>(0);
   const lastTickEpochRef = useRef<number>(Date.now());
   const rebufferCountRef = useRef<number>(0);
@@ -181,14 +180,13 @@ export function BoslaHlsPlayer({
   }, []);
 
   const syncProgress = useCallback(
-    async (completed = false, overridePos?: number) => {
+    async (completed = false, overridePos?: number, resetPosition = false) => {
       if (!user || playbackMode === 'intro') return;
       const vid = videoRef.current;
       const currentPos =
         overridePos !== undefined ? overridePos : Math.floor(vid?.currentTime ?? 0);
-      watchedRef.current = Math.max(watchedRef.current, currentPos);
+      watchedRef.current = resetPosition ? 0 : Math.max(watchedRef.current, currentPos);
       savedPositionRef.current = currentPos;
-      progressSeqRef.current += 1;
 
       try {
         const res = await apiFetch<any>(`/learning/lessons/${lessonId}/progress`, {
@@ -202,16 +200,16 @@ export function BoslaHlsPlayer({
               1,
             ),
             isCompleted: completed,
-            clientSequence: progressSeqRef.current,
+            resetPosition,
             clientEventAt: new Date().toISOString(),
           }),
         });
         onProgressSaved?.(res);
-      } catch {
-        // Silent background progress sync
+      } catch (err) {
+        console.error('[Bosla player] Progress save failed', err);
       }
     },
-    [lessonId, onProgressSaved, playbackMode, user],
+    [lessonId, onProgressSaved, playbackMode, totalDuration, user],
   );
 
   const syncAnalyticsHeartbeat = useCallback(
@@ -306,10 +304,11 @@ export function BoslaHlsPlayer({
     } catch {
       return null;
     }
-  }, [lessonId]);
+  }, [courseId, lessonId, playbackMode]);
 
   const initializePlayer = useCallback(
     async (resumePositionSeconds?: number) => {
+      const generation = ++initializationRef.current;
       setLoading(true);
       setError(null);
       setRecoveringMessage(null);
@@ -321,9 +320,10 @@ export function BoslaHlsPlayer({
 
       // Step 1: Verify video readiness before attempting playback
       const readyState = await checkReadiness();
+      if (generation !== initializationRef.current) return;
       if (readyState && !readyState.readyForPlayback) {
         setLoading(false);
-        if (readyState.status === 'FAILED') {
+        if (!isPreparing(readyState.status)) {
           setError(
             readyState.failureReason ||
               (i18nRef.current.isEn
@@ -344,6 +344,7 @@ export function BoslaHlsPlayer({
           method: 'POST',
         });
 
+        if (generation !== initializationRef.current) return;
         const resolvedToken = playbackRes.token || playbackRes.sessionToken || '';
         setSession(playbackRes);
         sessionTokenRef.current = resolvedToken;
@@ -420,11 +421,14 @@ export function BoslaHlsPlayer({
             manifestLoadingMaxRetry: 3,
             levelLoadingMaxRetry: 3,
             fragLoadingMaxRetry: 4,
-            xhrSetup: (xhr) => {
+            xhrSetup: (xhr, url) => {
               xhr.withCredentials = true;
               const tok = sessionTokenRef.current || resolvedToken;
               if (tok) {
-                xhr.setRequestHeader('X-Playback-Session', tok);
+                const streamUrl = new URL(url, window.location.href);
+                if (streamUrl.origin !== window.location.origin) throw new Error('Unexpected stream origin');
+                streamUrl.searchParams.set('token', tok);
+                xhr.open('GET', streamUrl.href, true);
               }
             },
           });
@@ -488,8 +492,12 @@ export function BoslaHlsPlayer({
                       )})...`,
                 );
                 void refreshPlaybackToken().finally(() => {
-                  if (hlsRef.current) {
-                    hlsRef.current.startLoad(currentPos > 0 ? currentPos : -1);
+                  if (hlsRef.current === hls) {
+                    if (data.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR || data.details === Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT) {
+                      hls.loadSource(fullMasterUrl);
+                    } else {
+                      hls.startLoad(currentPos > 0 ? currentPos : -1);
+                    }
                   }
                 });
                 return;
@@ -540,6 +548,7 @@ export function BoslaHlsPlayer({
           setLoading(false);
         }
       } catch (err: any) {
+        if (generation !== initializationRef.current) return;
         setError(
           i18nRef.current.formatApiError(
             err,
@@ -555,6 +564,7 @@ export function BoslaHlsPlayer({
   );
 
   useEffect(() => {
+    lastSavedPositionRef.current = initialWatchedSeconds;
     watchedRef.current = initialWatchedSeconds;
     savedPositionRef.current = initialWatchedSeconds;
     setCurrentTime(initialWatchedSeconds);
@@ -566,6 +576,7 @@ export function BoslaHlsPlayer({
     void initializePlayer(initialWatchedSeconds);
 
     return () => {
+      initializationRef.current++;
       if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;
@@ -578,7 +589,7 @@ export function BoslaHlsPlayer({
     const status = readiness?.status || initialVideoStatus;
     if (
       readiness?.readyForPlayback ||
-      (status !== 'UPLOADED_QUEUED' && status !== 'PROCESSING' && status !== 'INITIATED')
+      !isPreparing(status)
     ) {
       return;
     }
@@ -628,7 +639,23 @@ export function BoslaHlsPlayer({
     }
   };
 
-  // Dynamic watermark movement + periodic token refresh
+  // Keep session renewal independent of progress updates and parent renders.
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    let timer: number;
+    const renew = async () => {
+      const token = await refreshPlaybackToken();
+      if (active && !token) timer = window.setTimeout(renew, 5000);
+    };
+    timer = window.setTimeout(renew, (session.refreshAfterSeconds || 240) * 1000);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [session, refreshPlaybackToken]);
+
+  // Move the watermark and report playback progress.
   useEffect(() => {
     if (!session) return;
 
@@ -638,9 +665,6 @@ export function BoslaHlsPlayer({
       setWmPos({ top: `${top}%`, right: `${right}%` });
     }, 14000);
 
-    const refreshTimer = window.setInterval(() => {
-      void refreshPlaybackToken();
-    }, 240000);
 
     const progressTimer = window.setInterval(() => {
       if (videoRef.current && !videoRef.current.paused) {
@@ -655,7 +679,7 @@ export function BoslaHlsPlayer({
 
     return () => {
       window.clearInterval(wmTimer);
-      window.clearInterval(refreshTimer);
+
       window.clearInterval(progressTimer);
     };
   }, [session, refreshPlaybackToken, syncProgress, syncAnalyticsHeartbeat]);
@@ -763,7 +787,7 @@ export function BoslaHlsPlayer({
     savedPositionRef.current = 0;
     setCurrentTime(0);
     setShowResumeBanner(false);
-    void syncProgress(false, 0);
+    void syncProgress(false, 0, true);
     void vid.play().catch(() => {});
   };
 
@@ -793,9 +817,7 @@ export function BoslaHlsPlayer({
   const isProcessingStage =
     readiness &&
     !readiness.readyForPlayback &&
-    (readiness.status === 'UPLOADED_QUEUED' ||
-      readiness.status === 'PROCESSING' ||
-      readiness.status === 'INITIATED');
+    isPreparing(readiness.status);
 
   return (
     <div
@@ -815,6 +837,12 @@ export function BoslaHlsPlayer({
           controlsList="nodownload noplaybackrate"
           disablePictureInPicture
           crossOrigin="use-credentials"
+          onPlaying={() => setRecoveringMessage(null)}
+          onError={() => {
+            if (hlsRef.current) return;
+            setLoading(false);
+            setError(isEn ? 'Unable to load this video. Please retry.' : 'تعذر تحميل الفيديو. حاول مرة أخرى.');
+          }}
           onPlay={() => {
             lastTickEpochRef.current = Date.now();
             setIsPlaying(true);
@@ -842,6 +870,10 @@ export function BoslaHlsPlayer({
               setTotalDuration(durSec);
             }
             onTimeChange?.(nowSec, durSec);
+            if (user && playbackMode !== 'intro' && nowSec > 0 && nowSec % 5 === 0 && nowSec !== lastSavedPositionRef.current) {
+              lastSavedPositionRef.current = nowSec;
+              void syncProgress(false, nowSec);
+            }
           }}
           onEnded={() => {
             setIsPlaying(false);
@@ -851,7 +883,7 @@ export function BoslaHlsPlayer({
               onIntroEnded?.();
               return;
             }
-            void syncProgress(true, 0);
+            void syncProgress(true);
             void syncAnalyticsHeartbeat(true);
           }}
         >
@@ -1028,8 +1060,6 @@ export function BoslaHlsPlayer({
                 <>
                   <span>{session.watermark.fullName}</span>
                   <span className="mx-1.5">•</span>
-                  <span dir="ltr">{session.watermark.identifier}</span>
-                  <span className="mx-1.5">•</span>
                   <span dir="ltr">#{session.watermark.sessionShortId}</span>
                 </>
               )}
@@ -1168,31 +1198,7 @@ export function BoslaHlsPlayer({
             </select>
           </label>
 
-          {/* Authorized Video Download (when instructor enabled download policy) */}
-          {session?.isDownloadable && session?.downloadUrl && (
-            <a
-              href={session.downloadUrl}
-              download
-              data-testid="player-download-video-btn"
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-950/50 px-2.5 text-xs font-bold text-emerald-300 hover:bg-emerald-900/60 transition-colors"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isEn ? 'Download Video' : 'تحميل الفيديو'}</span>
-            </a>
-          )}
 
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              void syncProgress(true, 0);
-              void syncAnalyticsHeartbeat(true);
-            }}
-          >
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-            {t('player.markComplete')}
-          </Button>
 
           <button
             type="button"

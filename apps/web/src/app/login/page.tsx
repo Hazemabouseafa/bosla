@@ -64,6 +64,8 @@ function LoginContent() {
 
   const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const [busy, setBusy] = useState(false);
   const [deviceBusy, setDeviceBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -491,7 +493,7 @@ function LoginContent() {
             resending={waResending}
           />
         ) : (
-          <form onSubmit={handleRequestWhatsappLogin} className="space-y-4">
+          <form method="post" onSubmit={handleRequestWhatsappLogin} className="space-y-4">
             <Field id="login-wa-phone" label={t('auth.phoneLabel')}>
               <input
                 id="login-wa-phone"
@@ -507,7 +509,7 @@ function LoginContent() {
                 required
               />
             </Field>
-            <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>
+            <Button type="submit" variant="primary" size="lg" className="w-full" disabled={!hydrated || busy}>
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               {busy ? t('auth.loginBusy') : t('auth.otpLoginSendBtn')}
             </Button>
@@ -515,12 +517,14 @@ function LoginContent() {
         )
       ) : (
         <form
+          method="post"
           onSubmit={loginMethod === 'phone' ? handlePhoneLogin : handleEmailLogin}
           className="space-y-4"
         >
         {loginMethod === 'phone' ? (
           <Field id="login-phone" label={t('auth.phoneLabel')} labelI18nKey="auth.phoneLabel">
             <input
+              disabled={!hydrated}
               id="login-phone"
               name="phone"
               type="tel"
@@ -541,6 +545,7 @@ function LoginContent() {
         ) : (
           <Field id="login-email" label={t('auth.emailLabel')} labelI18nKey="auth.emailLabel">
             <input
+              disabled={!hydrated}
               id="login-email"
               name="email"
               type="email"
@@ -563,6 +568,7 @@ function LoginContent() {
         <Field id="login-pass" label={t('auth.passwordLabel')} labelI18nKey="auth.passwordLabel">
           <div dir="ltr">
             <PasswordInput
+              disabled={!hydrated}
               id="login-pass"
               name="password"
               autoComplete="current-password"
@@ -582,7 +588,7 @@ function LoginContent() {
           </Link>
         </div>
 
-          <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>
+          <Button type="submit" variant="primary" size="lg" className="w-full" disabled={!hydrated || busy}>
             <span data-bosla-i18n-key={busy ? 'auth.loginBusy' : 'auth.loginSubmit'}>
               {busy ? t('auth.loginBusy') : t('auth.loginSubmit')}
             </span>

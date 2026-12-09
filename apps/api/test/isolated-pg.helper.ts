@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import * as fs from 'node:fs/promises';
 import * as net from 'node:net';
 import * as path from 'node:path';
@@ -72,7 +74,13 @@ export async function teardownIsolatedTestEnv(resources: {
     await resources.prisma.$disconnect().catch(() => {});
   }
   if (resources.pg) {
-    await resources.pg.stop().catch(() => {});
+    const pgCtl = process.platform === 'win32' && process.env.TEST_PG_CTL;
+    const dataDir = resources.tmpDir && path.join(resources.tmpDir, 'pg-data');
+    if (pgCtl && dataDir && await fs.stat(path.join(dataDir, 'postmaster.pid')).then(() => true, () => false)) {
+      await promisify(execFile)(pgCtl, ['stop', '-D', dataDir, '-m', 'fast', '-w', '-t', '30']);
+    } else {
+      await resources.pg.stop();
+    }
   }
   if (resources.tmpDir) {
     await fs.rm(resources.tmpDir, { recursive: true, force: true }).catch(() => {});

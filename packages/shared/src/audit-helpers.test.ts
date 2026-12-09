@@ -44,6 +44,14 @@ describe('Audit Domain Helpers (TDD)', () => {
   });
 
   describe('resolveMonotonicLessonProgress (3.B Resume Watching)', () => {
+    it('orders legacy millisecond counters by event time and keeps the stored counter in range', () => {
+      const event = { watchedSeconds: 10, durationSeconds: 60, clientSequence: 1700000000000, clientEventAt: '2026-01-01T10:00:00Z' };
+      const progress = resolveMonotonicLessonProgress(null, event);
+      expect(progress.lastClientSequence).toBe(0);
+      expect(progress.watchedSeconds).toBe(10);
+      expect(resolveMonotonicLessonProgress(progress, { ...event, clientEventAt: '2026-01-01T09:59:59Z' }).ignoredOutOfOrder).toBe(true);
+    });
+
     it('ignores out-of-order older clientSequence updates so delayed ticks never rewind seek', () => {
       const existing = {
         watchedSeconds: 240,
