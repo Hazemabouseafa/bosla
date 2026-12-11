@@ -1,3 +1,4 @@
+import { getCourseMarket } from '@/lib/course-market';
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -75,9 +76,10 @@ export async function generateMetadata({
 }
 
 export default async function CourseDetailPage({
-  params,
+  params, searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ market?: string }>;
 }) {
   const [{ slug }, { locale, isEn, t }] = await Promise.all([
     params,
@@ -87,6 +89,13 @@ export default async function CourseDetailPage({
   if (!course) {
     notFound();
   }
+
+  const market = await getCourseMarket((await searchParams).market);
+  const isInternational = market === 'international';
+  const displayedPrice = isInternational ? course.internationalPriceCents : course.priceCents;
+  const regionalPrice = isInternational && displayedPrice != null
+    ? new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(displayedPrice / 100)
+    : formatLocaleEgp(displayedPrice ?? 0, locale);
 
   const ArrowIcon = isEn ? ArrowRight : ArrowLeft;
   const version = course.publishedVersion;
@@ -171,7 +180,7 @@ export default async function CourseDetailPage({
                       </span>
                     )}
                   </Badge>
-                  {course.allowIndividualPurchase !== false && Number(course.priceCents) > 0 && (
+                  {course.allowIndividualPurchase !== false && displayedPrice != null && Number(displayedPrice) > 0 && (
                     <span
                       data-bosla-dynamic-source="course.price"
                       data-bosla-dynamic-label={isEn ? 'Course Price (Catalog DB)' : 'سعر الكورس (من قاعدة بيانات الكورسات)'}
@@ -179,7 +188,7 @@ export default async function CourseDetailPage({
                     >
                       <Badge tone="purple">
                         {isEn ? 'Single purchase: ' : 'شراء منفرد: '}
-                        {formatLocaleEgp(course.priceCents, locale)}
+                        {regionalPrice}
                       </Badge>
                     </span>
                   )}
@@ -216,7 +225,19 @@ export default async function CourseDetailPage({
               <span>{getDifficultyLabel(course.difficulty, locale)}</span>
             </div>
 
-            <div className="hero-seq-4">
+            <div className="hero-seq-4 space-y-3">
+              {!course.isFree && course.allowIndividualPurchase !== false && (
+                <div className="flex flex-wrap gap-3 text-sm text-white">
+                  <Link href={'?market=' + (isInternational ? 'eg' : 'international')} className="underline underline-offset-4">
+                    {isInternational ? (isEn ? 'Price in Egypt' : 'السعر داخل مصر') : (isEn ? 'International price' : 'السعر خارج مصر')}
+                  </Link>
+                  {isInternational && (
+                    <Link href="/contact" className="underline underline-offset-4">
+                      {isEn ? 'Contact us for international purchase' : 'تواصل معنا للشراء من خارج مصر'}
+                    </Link>
+                  )}
+                </div>
+              )}
               <SmartLearningCta
                 kind="course"
                 targetId={course.id}
@@ -228,7 +249,7 @@ export default async function CourseDetailPage({
                 priceCents={Number(course.priceCents ?? 0)}
                 compareAtPriceCents={course.compareAtPriceCents}
                 includedInMembership={course.includedInMembership !== false}
-                allowIndividualPurchase={course.allowIndividualPurchase !== false}
+                allowIndividualPurchase={!isInternational && course.allowIndividualPurchase !== false}
                 communityEnabled={course.communitySettings?.isEnabled !== false}
               />
             </div>

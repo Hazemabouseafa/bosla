@@ -28,6 +28,7 @@ export interface HomepageShowcaseCourse {
   slug: string;
   isFree: boolean;
   priceCents: number;
+  internationalPriceCents?: number | null;
   currency: string;
   includedInMembership: boolean;
   allowIndividualPurchase: boolean;
@@ -112,12 +113,20 @@ function formatCourseAccessLabel(
   course: HomepageShowcaseCourse,
   isEn: boolean,
   fmtEgp: (cents: number) => string,
+  market: 'eg' | 'international',
 ): {
   label: string;
   tone: 'free' | 'membership' | 'paid';
 } {
   if (course.isFree) {
     return { label: isEn ? 'Free Access' : 'مجاني بالكامل', tone: 'free' };
+  }
+  if (market === 'international' && course.allowIndividualPurchase !== false) {
+    const price = course.internationalPriceCents == null
+      ? (isEn ? 'Contact us for pricing' : 'تواصل معنا لمعرفة السعر')
+      : new Intl.NumberFormat(isEn ? 'en' : 'ar', { style: 'currency', currency: 'USD' })
+        .format(course.internationalPriceCents / 100);
+    return { label: price, tone: 'paid' };
   }
   if (course.includedInMembership === false) {
     return {
@@ -145,6 +154,7 @@ function formatCourseAccessLabel(
 }
 
 export function BoslaCoursesShowcase({
+  market = 'eg',
   initialData,
   initialFailed,
   learningPaths = [],
@@ -160,6 +170,7 @@ export function BoslaCoursesShowcase({
   editorActive = false,
   motionPaused = false,
 }: {
+  market?: 'eg' | 'international';
   initialData: HomepageCoursesPayload | null;
   initialFailed: boolean;
   learningPaths?: LearningPathCardData[];
@@ -236,11 +247,11 @@ export function BoslaCoursesShowcase({
     for (const c of courses) {
       if (!c.slug || seen.has(`course:${c.slug}`)) continue;
       seen.add(`course:${c.slug}`);
-      const access = formatCourseAccessLabel(c, isEn, formatEgp);
+      const access = formatCourseAccessLabel(c, isEn, formatEgp, market);
       out.push({
         uid: `course:${c.id}`,
         kind: 'course',
-        href: `/courses/${c.slug}`,
+        href: `/courses/${c.slug}?market=${market}`,
         titleAr: isEn ? c.titleEn || c.titleAr : c.titleAr,
         subtitleAr: isEn ? c.subtitleEn || c.subtitleAr : c.subtitleAr,
         thumbnailUrl: c.thumbnailUrl || '/images/brand/course-biosecurity.webp',
@@ -319,7 +330,7 @@ export function BoslaCoursesShowcase({
     }
 
     return out;
-  }, [activeLocale, courses, diplomas, formatDuration, formatEgp, formatNumber, isEn, learningPaths, t]);
+  }, [activeLocale, courses, diplomas, formatDuration, formatEgp, formatNumber, isEn, learningPaths, market, t]);
 
   const effectivePaused = ribbonPaused || motionPaused;
   const useInfiniteMarquee = marqueeItems.length >= 2 && !effectivePaused;

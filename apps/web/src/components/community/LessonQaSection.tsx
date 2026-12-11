@@ -470,7 +470,9 @@ export function LessonQaSection({
               {isEn ? 'Loading lesson questions...' : 'جاري تحميل أسئلة الدرس...'}
             </div>
           ) : posts.length === 0 ? (
-            <EmptyState
+            <div>
+              <img src="/images/brand/bosla-logo.webp" alt="" className="mx-auto mt-5 h-12 w-auto object-contain" />
+              <EmptyState
               title={isEn ? 'No questions for this lesson yet' : 'لا توجد أسئلة لهذا الدرس حتى الآن'}
               description={
                 isEn
@@ -485,6 +487,7 @@ export function LessonQaSection({
                 ) : undefined
               }
             />
+            </div>
           ) : (
             <div className="space-y-3">
               {posts.map((q) => (

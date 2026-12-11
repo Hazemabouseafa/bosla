@@ -21,7 +21,11 @@ export function AuthSplitLayout({
 }) {
   const { dir, isEn, t } = useI18n();
   const { liveConfig } = useBoslaLiveTheme();
-  const customHeroImage = liveConfig?.pageHero?.imageUrl?.trim();
+  const originalHero = '/images/homepage-threshold/hero-scene2-desktop.webp';
+  const configuredHero = liveConfig?.pageHero?.imageUrl?.trim();
+  const customHeroImage = visualTestId === 'login-visual-panel' && (!configuredHero || configuredHero === originalHero)
+    ? '/images/brand/bosla-login-field.webp'
+    : configuredHero || originalHero;
   const heroAlt =
     (isEn ? liveConfig?.pageHero?.altEn : liveConfig?.pageHero?.altAr) || t('auth.heroImgAlt');
 
@@ -65,7 +69,7 @@ export function AuthSplitLayout({
           className="order-1 relative overflow-clip bg-[#080F3A] h-36 min-h-[124px] max-h-[21dvh] sm:h-44 lg:order-2 lg:h-auto lg:max-h-none lg:min-h-full"
         >
           <img
-            src={customHeroImage || '/images/homepage-threshold/hero-scene2-desktop.webp'}
+            src={customHeroImage}
             alt={heroAlt}
             data-bosla-page-hero-image="true"
             width={2560}

@@ -311,6 +311,7 @@ export class CatalogService {
           slug: true,
           isFree: true,
           priceCents: true,
+          internationalPriceCents: true,
           currency: true,
           includedInMembership: true,
           allowIndividualPurchase: true,
@@ -395,6 +396,7 @@ export class CatalogService {
         slug: c.slug,
         isFree: c.isFree,
         priceCents: c.priceCents,
+        internationalPriceCents: c.internationalPriceCents,
         currency: c.currency,
         includedInMembership: c.includedInMembership,
         allowIndividualPurchase: c.allowIndividualPurchase,
@@ -823,6 +825,53 @@ export class CatalogService {
       ...r,
       domain: domains.find((d) => d.id === r.id),
     }));
+  }
+
+  async submitBusinessRequest(userId: string, input: object) {
+    const body = input as Record<string, unknown>;
+    const companyName = typeof body.companyName === 'string' ? body.companyName.trim() : '';
+    const notes = typeof body.notes === 'string' ? body.notes.trim() : '';
+    const contact = typeof body.phoneNumber === 'string' ? body.phoneNumber.trim() : '';
+    const phoneE164 = contact.length <= 25 ? normalizePhoneToE164(contact, '+20') : null;
+    const service = body.service;
+    if (companyName.length < 2 || companyName.length > 150 || notes.length > 1000 || !phoneE164 ||
+      (service !== 'CONSULTATION' && service !== 'TEAM_TRAINING')) {
+      throw new BadRequestException('راجع اسم الشركة ورقم التواصل ونوع الخدمة المطلوبة');
+    }
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId }, select: { fullName: true, email: true },
+    });
+    const serviceAr = service === 'CONSULTATION' ? 'استشارة' : 'تأهيل وتدريب فريق';
+    const serviceEn = service === 'CONSULTATION' ? 'Consultation' : 'Team training';
+    return this.prisma.$transaction(async (tx) => {
+      const lead = await tx.leadSubmission.create({
+        data: {
+          type: 'CORPORATE_B2B', fullName: user.fullName, email: user.email,
+          companyName, phoneE164, interest: serviceAr, need: serviceAr, notes: notes || null,
+        },
+        select: { id: true },
+      });
+      const recipients = await tx.user.findMany({
+        where: { status: 'ACTIVE', OR: [
+          { role: 'SUPER_ADMIN' },
+          { id: { in: (await tx.userRoleAssignment.findMany({
+            where: { role: { code: 'SUPER_ADMIN' } }, select: { userId: true },
+          })).map((assignment) => assignment.userId) } },
+        ] },
+        select: { id: true },
+      });
+      if (recipients.length) {
+        await tx.notification.createMany({
+          data: recipients.map(({ id }) => ({
+            userId: id, type: 'B2B_REQUEST_RECEIVED', dedupKey: 'b2b:' + lead.id,
+            titleAr: 'طلب جديد من شركة', titleEn: 'New business request',
+            bodyAr: companyName + ' — ' + serviceAr, bodyEn: companyName + ' — ' + serviceEn,
+            actionUrl: '/admin/crm',
+          })),
+        });
+      }
+      return lead;
+    });
   }
 
   async submitLead(data: {

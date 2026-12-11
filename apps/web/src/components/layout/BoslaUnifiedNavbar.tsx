@@ -28,7 +28,6 @@ import {
 } from '@bosla/shared';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n } from '@/i18n/I18nProvider';
-import { useMuseAssistant } from '@/lib/useMuseAssistant';
 import { getDefaultDashboardForUser } from '@/lib/labels';
 import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
 import {
@@ -86,7 +85,9 @@ export function BoslaUnifiedNavbar({
   const { user, requiresPasskeyEnrollment, logout } = useAuth();
   const { locale, t } = useI18n();
   const { liveConfig, editorContentLocale, editorGuestPreview } = useBoslaLiveTheme();
-  const assistant = useMuseAssistant();
+  const whatsappNumber = String(liveConfig?.contact?.whatsapp || '').replace(/[^0-9]/g, '');
+  const assistantHref = whatsappNumber ? 'https://wa.me/' + whatsappNumber : '/contact';
+  const assistantLabel = locale === 'en' ? 'Ask BOSLA' : 'اسأل بوصلة';
 
   const activeLocale: BoslaLocale = editorContentLocale ?? (locale === 'en' ? 'en' : 'ar');
   const isEn = activeLocale === 'en';
@@ -209,9 +210,10 @@ export function BoslaUnifiedNavbar({
       items.push({ href: '/instructor', label: t('nav.instructorPortal') });
       items.push({ href: '/instructor/courses', label: t('nav.myCourses') });
       items.push({ href: '/instructor/videos', label: t('nav.videoLibrary') });
+      items.push({ href: '/instructor/live-training', label: isEn ? 'Live training' : 'التدريب المباشر' });
     }
     return items;
-  }, [isRolePortal, t, user]);
+  }, [isRolePortal, isEn, t, user]);
 
   // Close popovers and drawer on route change
   useEffect(() => {
@@ -350,8 +352,6 @@ export function BoslaUnifiedNavbar({
     activeLocale,
     visibleGroups,
     visibleStandalone,
-    assistant.enabled,
-    assistant.buttonLabel,
     effectiveUser,
     requiresPasskeyEnrollment,
     brandName,
@@ -443,7 +443,6 @@ export function BoslaUnifiedNavbar({
   };
 
   const firstName = (effectiveUser?.fullName || '').trim().split(/\s+/)[0] || '';
-  const assistantHref = assistant.museUrl || '/ask-sara';
 
   const navLinkClass =
     'relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium text-[#A9B1E0] hover:text-white hover:bg-white/[0.06] transition-colors whitespace-nowrap shrink-0 cursor-pointer';
@@ -514,10 +513,11 @@ export function BoslaUnifiedNavbar({
                 <span>{rp.label}</span>
               </span>
             ))}
-            {!isRolePortal && assistant.enabled && (
+            {!isRolePortal && (<Link href="/certificates/verify" className="rounded-lg px-3 py-2 text-sm font-bold text-white hover:bg-white/10">{t('nav.verifyCert')}</Link>)}
+                {!isRolePortal && (
               <span className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold whitespace-nowrap">
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>{assistant.buttonLabel}</span>
+                <span>{assistantLabel}</span>
               </span>
             )}
           </div>
@@ -554,7 +554,7 @@ export function BoslaUnifiedNavbar({
               <img
                 src="/images/brand/bosla-logo.webp"
                 alt={brandName}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-contain p-0.5"
               />
             </div>
             <div className="min-w-0 leading-tight">
@@ -735,37 +735,20 @@ export function BoslaUnifiedNavbar({
                 );
               })}
 
-              {!isRolePortal && assistant.enabled && (
-                assistant.displayMode === 'EMBED' ? (
-                  <Link
-                    href="/ask-sara"
-                    data-testid="nav-ask-sara-desktop"
-                    aria-current={isRouteMatch(pathname, '/ask-sara') ? 'page' : undefined}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold transition-all whitespace-nowrap shrink-0 ${
-                      isRouteMatch(pathname, '/ask-sara')
-                        ? 'border-[#8CA2FF] bg-[#5E22DC] text-white'
-                        : 'border-[#8CA2FF]/35 bg-[#5E22DC]/20 text-[#EDEDFD] hover:bg-[#5E22DC] hover:text-white'
-                    }`}
-                  >
-                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                    <span data-bosla-live-field="assistant.buttonLabel">
-                      {assistant.buttonLabel}
-                    </span>
-                  </Link>
-                ) : (
-                  <a
+              {!isRolePortal && (<Link href="/certificates/verify" className="rounded-lg px-3 py-2 text-sm font-bold text-white hover:bg-white/10">{t('nav.verifyCert')}</Link>)}
+                {!isRolePortal && (
+                <a
                     href={assistantHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    data-testid="nav-ask-sara-desktop"
+                    data-testid="nav-ask-bosla-desktop"
                     className="inline-flex items-center gap-1.5 rounded-xl border border-[#8CA2FF]/35 bg-[#5E22DC]/20 px-3 py-1.5 text-xs font-extrabold text-[#EDEDFD] hover:bg-[#5E22DC] hover:text-white transition-all whitespace-nowrap shrink-0"
                   >
                     <Sparkles className="h-3.5 w-3.5 shrink-0" />
                     <span data-bosla-live-field="assistant.buttonLabel">
-                      {assistant.buttonLabel}
+                      {assistantLabel}
                     </span>
                   </a>
-                )
               )}
             </div>
           )}
@@ -866,6 +849,7 @@ export function BoslaUnifiedNavbar({
                           className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[#8CA2FF]/30 bg-[#142660] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#5E22DC]/35 transition-colors whitespace-nowrap"
                         >
                           <UserCheck className="h-4 w-4 text-[#A490FF] shrink-0" />
+                          {effectiveUser?.avatarUrl && <img src={effectiveUser.avatarUrl} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />}
                           <span>{firstName || primaryDash.label}</span>
                           <ChevronDown
                             className={`h-3.5 w-3.5 transition-transform ${
@@ -1079,34 +1063,21 @@ export function BoslaUnifiedNavbar({
                   );
                 })}
 
-                {!isRolePortal && assistant.enabled && (
-                  assistant.displayMode === 'EMBED' ? (
-                    <Link
-                      href="/ask-sara"
-                      data-testid="nav-ask-sara-mobile"
-                      onClick={() => setMobileOpen(false)}
-                      className="flex items-center justify-center gap-2 rounded-2xl border border-[#8CA2FF]/35 bg-[#5E22DC]/25 px-4 py-3 text-sm font-extrabold text-white"
-                    >
-                      <Sparkles className="h-4 w-4" />
-                      <span data-bosla-live-field="assistant.buttonLabel">
-                        {assistant.buttonLabel}
-                      </span>
-                    </Link>
-                  ) : (
-                    <a
+                {!isRolePortal && (<Link href="/certificates/verify" className="rounded-lg px-3 py-2 text-sm font-bold text-white hover:bg-white/10">{t('nav.verifyCert')}</Link>)}
+                {!isRolePortal && (
+                  <a
                       href={assistantHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      data-testid="nav-ask-sara-mobile"
+                      data-testid="nav-ask-bosla-mobile"
                       onClick={() => setMobileOpen(false)}
                       className="flex items-center justify-center gap-2 rounded-2xl border border-[#8CA2FF]/35 bg-[#5E22DC]/25 px-4 py-3 text-sm font-extrabold text-white"
                     >
                       <Sparkles className="h-4 w-4" />
                       <span data-bosla-live-field="assistant.buttonLabel">
-                        {assistant.buttonLabel}
+                        {assistantLabel}
                       </span>
                     </a>
-                  )
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/15">

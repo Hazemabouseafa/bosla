@@ -40,6 +40,10 @@ import {
 import { PaymentSettingsService } from '../membership/payment-settings.service';
 import { PaymobClient } from '../membership/paymob.client';
 import { Sha7nawyClient } from '../membership/sha7nawy.client';
+import {
+  coursePaymentReference, createHostedCourseCheckout, isHostedCourseGateway,
+  listHostedCourseGateways, verifyHostedCourseCheckout, type HostedCourseGateway,
+} from './hosted-course-payments';
 import { SellersService } from '../sellers/sellers.service';
 
 @Injectable()
@@ -839,6 +843,18 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
       enforceSellerRateLimit: true,
     });
 
+    const hostedProvider = isHostedCourseGateway(priced.data.paymentMethod) ? priced.data.paymentMethod : null;
+    if (hostedProvider) {
+      if (priced.data.gateway || !listHostedCourseGateways().includes(hostedProvider)) {
+        throw new BadRequestException('بوابة الدفع غير متاحة حاليًا');
+      }
+      if (priced.totalPiasters > 0 &&
+          ((hostedProvider === 'EASYKASH' && (!user.email || !/^\+20\d{10}$/.test(user.phoneE164 || '') || priced.totalPiasters <= 100)) ||
+           (hostedProvider === 'GEIDEA' && !user.email && !/^\+20\d{10}$/.test(user.phoneE164 || '')))) {
+        throw new BadRequestException('راجع البريد ورقم الموبايل المصري والحد الأدنى لمبلغ الدفع قبل اختيار البوابة');
+      }
+    }
+
     const seq = Math.floor(1000 + Math.random() * 9000);
     const orderNumber = `ORD-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}-${seq}`;
 
@@ -980,6 +996,44 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
         },
         ipAddress,
       });
+    }
+
+    if (hostedProvider && priced.totalPiasters > 0) {
+      const providerReference = coursePaymentReference(hostedProvider, created.orderNumber);
+      const pending = await this.prisma.orderPayment.create({
+        data: {
+          orderId: created.id, paymentMethod: hostedProvider, provider: hostedProvider,
+          providerMode: 'LIVE', providerReference,
+          amount: piastersToDecimalString(priced.totalPiasters), status: 'PENDING', allocatedAmount: '0.00',
+        },
+      });
+      try {
+        const checkout = await createHostedCourseCheckout({
+          gateway: hostedProvider, reference: providerReference, orderNumber: created.orderNumber,
+          amountCents: priced.totalPiasters, publicOrigin: process.env.APP_URL || 'https://bosla.academy',
+          fullName: user.fullName, email: user.email, phone: user.phoneE164, locale: priced.data.locale,
+        });
+        await this.prisma.orderPayment.update({
+          where: { id: pending.id },
+          data: { providerSessionId: checkout.sessionId, checkoutUrl: checkout.checkoutUrl },
+        });
+        return { order: created, checkoutUrl: checkout.checkoutUrl };
+      } catch (error) {
+        await this.prisma.$transaction(async (tx) => {
+          await tx.orderPayment.updateMany({ where: { id: pending.id, status: 'PENDING' }, data: { status: 'FAILED' } });
+          const cancelled = await tx.order.updateMany({
+            where: { id: created.id, status: 'PENDING_PAYMENT', paidAmount: '0.00' },
+            data: { status: 'CANCELLED' },
+          });
+          if (cancelled.count) {
+            await tx.cartItem.createMany({
+              data: priced.pricedItems.map(({ courseId }) => ({ userId: user.id, courseId })),
+              skipDuplicates: true,
+            });
+          }
+        });
+        throw error;
+      }
     }
 
     // Online payment initiation (Paymob / Kashier / Sha7nawy) — route via active ready gateway
@@ -1442,11 +1496,35 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
     return fresh!;
   }
 
+  availableHostedCourseGateways() {
+    return listHostedCourseGateways();
+  }
+
+  async handleHostedCoursePayment(gateway: HostedCourseGateway, payload: unknown) {
+    const verified = verifyHostedCourseCheckout(gateway, payload);
+    if (!verified) return { received: true };
+    const payment = await this.prisma.orderPayment.findFirst({
+      where: { provider: gateway, providerReference: verified.reference, paymentMethod: gateway },
+      include: { order: { select: { orderNumber: true, currency: true } } },
+    });
+    if (!payment || !['PENDING', 'PAID'].includes(payment.status) ||
+        payment.order.currency !== verified.currency ||
+        toPiasters(payment.amount.toString()) !== verified.amountCents) {
+      throw new BadRequestException('بيانات الدفعة لا تطابق الطلب');
+    }
+    return this.settleExternalOrderPayment({
+      orderNumber: payment.order.orderNumber, externalTxId: gateway + ':' + verified.txId,
+      paymentMethod: gateway, provider: gateway, amountPiasters: verified.amountCents, strictTotalMatch: true,
+      pendingPaymentId: payment.id,
+    });
+  }
+
   async settleExternalOrderPayment(params: {
     orderNumber: string;
     externalTxId: string;
     amountPiasters: number;
-    paymentMethod: 'PAYMOB_CARD' | 'PAYMOB_WALLET' | 'KASHIER' | 'SHA7NAWY';
+    paymentMethod: 'PAYMOB_CARD' | 'PAYMOB_WALLET' | 'KASHIER' | 'SHA7NAWY' | HostedCourseGateway;
+    pendingPaymentId?: string;
     provider?: string;
     providerSessionId?: string;
     providerChannel?: string;
@@ -1533,7 +1611,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
           }
 
           const pending = await tx.orderPayment.findFirst({
-            where: { orderId: order.id, status: 'PENDING', externalTxId: null },
+            where: { orderId: order.id, status: 'PENDING', externalTxId: null, ...(params.pendingPaymentId ? { id: params.pendingPaymentId } : {}) },
             orderBy: { createdAt: 'desc' },
           });
 
@@ -2023,6 +2101,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
       payments: order.payments.map((p) => ({
         id: p.id,
         methodLabelAr:
+          p.paymentMethod === 'GEIDEA' ? 'جيديا' : p.paymentMethod === 'EASYKASH' ? 'إيزي كاش' :
           p.paymentMethod === 'PAYMOB_CARD'
             ? 'بطاقة بنكية إلكترونية'
             : p.paymentMethod === 'PAYMOB_WALLET'
@@ -2039,6 +2118,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
                         ? 'سداد تدريب حضوري'
                         : 'سداد مؤسسي (B2B)',
         methodLabelEn:
+          p.paymentMethod === 'GEIDEA' ? 'Geidea' : p.paymentMethod === 'EASYKASH' ? 'EasyKash' :
           p.paymentMethod === 'PAYMOB_CARD'
             ? 'Online Bank Card'
             : p.paymentMethod === 'PAYMOB_WALLET'

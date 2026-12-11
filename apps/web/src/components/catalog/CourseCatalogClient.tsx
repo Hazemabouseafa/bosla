@@ -15,6 +15,7 @@ export interface CatalogCourseCard {
   slug: string;
   isFree: boolean;
   priceCents?: number;
+  internationalPriceCents?: number | null;
   includedInMembership?: boolean;
   allowIndividualPurchase?: boolean;
   difficulty: string;
@@ -55,19 +56,31 @@ const STAGGER_CLASSES = [
 export function CourseCatalogClient({
   courses,
   categories,
+  market = 'eg',
+  initialSearch = '',
   initialCategory = 'all',
   initialDifficulty = 'all',
   initialFree = false,
 }: {
   courses: CatalogCourseCard[];
   categories: Array<{ id: string; slug: string; nameAr: string; nameEn?: string | null }>;
+  market?: 'eg' | 'international';
+  initialSearch?: string;
   initialCategory?: string;
   initialDifficulty?: string;
   initialFree?: boolean;
 }) {
   const { user, pushToast } = useAuth();
   const { locale, isEn, t, formatEgp, formatNumber, formatApiError } = useI18n();
-  const [search, setSearch] = useState('');
+  const international = market === 'international';
+  const priceLabel = (course: CatalogCourseCard) => {
+    if (!international) return formatEgp(course.priceCents ?? 45000);
+    return course.internationalPriceCents == null
+      ? (isEn ? 'Contact us for pricing' : 'تواصل معنا لمعرفة السعر')
+      : new Intl.NumberFormat(isEn ? 'en' : 'ar', { style: 'currency', currency: 'USD' })
+        .format(course.internationalPriceCents / 100);
+  };
+  const [search, setSearch] = useState(initialSearch);
   const [category, setCategory] = useState(initialCategory);
   const [difficulty, setDifficulty] = useState(initialDifficulty);
   const [freeOnly, setFreeOnly] = useState(initialFree);
@@ -328,7 +341,7 @@ export function CourseCatalogClient({
                 className={`scroll-reveal-up ${STAGGER_CLASSES[idx % 3]} bosla-card-hover group flex flex-col overflow-hidden`}
               >
                 <Link
-                  href={`/courses/${course.slug}`}
+                  href={`/courses/${course.slug}?market=${market}`}
                   className="relative overflow-hidden bg-bosla-navy block"
                 >
                   <CoverImageFrame
@@ -359,9 +372,9 @@ export function CourseCatalogClient({
                       {course.isFree
                         ? t('courses.freeBadge')
                         : course.includedInMembership === false
-                          ? `${isEn ? 'Standalone' : 'خارج العضوية'} • ${formatEgp(course.priceCents ?? 45000)}`
+                          ? `${isEn ? 'Standalone' : 'خارج العضوية'} • ${priceLabel(course)}`
                           : course.allowIndividualPurchase !== false && Number(course.priceCents) > 0
-                            ? `${isEn ? 'Membership or' : 'ضمن العضوية أو'} ${formatEgp(course.priceCents!)}`
+                            ? `${isEn ? 'Membership or' : 'ضمن العضوية أو'} ${priceLabel(course)}`
                             : t('courses.membershipBadge')}
                     </Badge>
                   </span>
@@ -392,7 +405,7 @@ export function CourseCatalogClient({
                   <span className="text-xs font-bold text-[#C084FC]">
                     {isEn ? course.category?.nameEn || course.category?.nameAr : course.category?.nameAr}
                   </span>
-                  <Link href={`/courses/${course.slug}`}>
+                  <Link href={`/courses/${course.slug}?market=${market}`}>
                     <h2 className="mt-1.5 text-lg font-bold text-[#EEF0FF] transition-colors group-hover:text-[#E9D5FF] line-clamp-2">
                       <bdi>{courseTitle}</bdi>
                     </h2>
@@ -428,7 +441,7 @@ export function CourseCatalogClient({
                           {course.instructor.fullName}
                         </span>
                       </div>
-                      <Link href={`/courses/${course.slug}`}>
+                      <Link href={`/courses/${course.slug}?market=${market}`}>
                         <Button variant="primary" size="sm">
                           {t('common.details')}
                         </Button>

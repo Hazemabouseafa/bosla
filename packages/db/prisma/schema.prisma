@@ -266,6 +266,7 @@ enum NotificationType {
   INSTRUCTOR_TASK_ASSIGNED
   INSTRUCTOR_TASK_UPDATED
   INSTRUCTOR_CHAT_MESSAGE
+  B2B_REQUEST_RECEIVED
   CAREER_APPLICATION_RECEIVED
   INSTRUCTOR_APPLICATION_RECEIVED
   INSTRUCTOR_APPLICATION_APPROVED
@@ -609,6 +610,7 @@ model Course {
   status                  EditorialStatus @default(DRAFT)
   isFree                  Boolean         @default(false)
   priceCents              Int             @default(45000)
+  internationalPriceCents Int?
   compareAtPriceCents     Int?
   currency                String          @default("EGP")
   includedInMembership           Boolean         @default(true)
@@ -2129,6 +2131,8 @@ enum PaymentChannel {
   PAYMOB_WALLET
   KASHIER
   SHA7NAWY
+  GEIDEA
+  EASYKASH
   BANK_TRANSFER
   MANUAL_CASH
   OFFLINE_TRAINING

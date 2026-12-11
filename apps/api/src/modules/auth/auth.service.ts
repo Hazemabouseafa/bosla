@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ServiceUnavailableException,
   ConflictException,
   ForbiddenException,
   HttpException,
@@ -36,7 +37,6 @@ import {
   phoneRegisterSchema,
   phoneRegisterVerifyOtpSchema,
   recoveryIdentifySchema,
-  recoveryWithCodeSchema,
   resetPasswordConfirmSchema,
   supportRecoverySchema,
   updateProfileSchema,
@@ -104,49 +104,6 @@ export class AuthService {
     }
 
     return { rpName, rpId, expectedOrigins: configuredOrigins, effectiveOrigin };
-  }
-
-  private hashRecoveryCode(userId: string, rawCode: string): string {
-    const normalized = rawCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-    const configured = process.env.RECOVERY_CODE_PEPPER || process.env.SESSION_SECRET;
-    if ((!configured || configured.trim().length < 16) && process.env.NODE_ENV === 'production') {
-      throw new Error('RECOVERY_CODE_PEPPER or SESSION_SECRET must be set in production');
-    }
-    const pepper =
-      configured || 'dev_only_replace_with_64_char_random_secret_for_sessions';
-    return createHmac('sha256', pepper)
-      .update(`${userId}:${normalized}`)
-      .digest('hex');
-  }
-
-  private generateRecoveryCodeSet(count = 10): string[] {
-    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    const codes: string[] = [];
-    for (let i = 0; i < count; i += 1) {
-      const bytes = randomBytes(16);
-      let raw = '';
-      for (let j = 0; j < 16; j += 1) {
-        raw += alphabet[bytes[j]! % alphabet.length];
-      }
-      codes.push(
-        `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}-${raw.slice(12, 16)}`,
-      );
-    }
-    return codes;
-  }
-
-  private async issueRecoveryCodesForUser(userId: string): Promise<string[]> {
-    const plainCodes = this.generateRecoveryCodeSet(10);
-    await this.prisma.$transaction(async (tx) => {
-      await tx.recoveryCode.deleteMany({ where: { userId } });
-      await tx.recoveryCode.createMany({
-        data: plainCodes.map((code) => ({
-          userId,
-          codeHash: this.hashRecoveryCode(userId, code),
-        })),
-      });
-    });
-    return plainCodes;
   }
 
   async createSessionForUser(params: {
@@ -234,7 +191,6 @@ export class AuthService {
         _count: {
           select: {
             passkeys: true,
-            recoveryCodes: { where: { usedAt: null } },
           },
         },
       },
@@ -249,7 +205,7 @@ export class AuthService {
       organizationIds: access.organizationIds,
       hasGoogleLinked: Boolean(user.googleSub),
       passkeyCount: user._count.passkeys,
-      unusedRecoveryCodesCount: user._count.recoveryCodes,
+      unusedRecoveryCodesCount: 0,
       googleSub: undefined,
       _count: undefined,
     };
@@ -608,6 +564,14 @@ export class AuthService {
       throw new ConflictException('رقم الموبايل مسجل بالفعل في أكاديمية بوصلة');
     }
 
+    const whatsappCaps = await this.whatsappSettings.getPublicCapabilities();
+    if (!whatsappCaps.enabled || !whatsappCaps.requireOnRegister) {
+      throw new ServiceUnavailableException({
+        code: 'WHATSAPP_REGISTRATION_UNAVAILABLE',
+        message: 'التحقق عبر واتساب غير متاح حاليًا. حاول مرة أخرى أو تابع باستخدام Google.',
+      });
+    }
+
     const passwordHash = await argon2.hash(parsed.password, {
       type: argon2.argon2id,
       memoryCost: 65536,
@@ -615,88 +579,51 @@ export class AuthService {
       parallelism: 1,
     });
 
-    const whatsappCaps = await this.whatsappSettings.getPublicCapabilities();
-    if (whatsappCaps.requireOnRegister) {
-      const registrationToken = randomBytes(32).toString('base64url');
-      const tokenHash = createHash('sha256').update(registrationToken).digest('hex');
-      const now = new Date();
-      const pendingSession = await this.prisma.pendingRegistrationSession.create({
-        data: {
-          tokenHash,
-          fullName: parsed.fullName,
-          phoneE164,
-          passwordHash,
-          termsAcceptedAt: now,
-          privacyAcceptedAt: now,
-          ipAddress: ip ?? null,
-          userAgent: ua ?? null,
-          expiresAt: new Date(now.getTime() + 20 * 60_000),
-        },
-      });
-
-      try {
-        const challenge = await this.whatsappOtp.issueChallenge({
-          phoneE164,
-          purpose: 'REGISTRATION',
-          registrationSessionId: pendingSession.id,
-          ipAddress: ip,
-          userAgent: ua,
-          metadata: { flow: 'register_phone' },
-        });
-
-        await this.prisma.pendingRegistrationSession.update({
-          where: { id: pendingSession.id },
-          data: { activeChallengeId: challenge.challengeId },
-        });
-
-        return {
-          requiresPhoneOtp: true as const,
-          registrationToken,
-          maskedPhone: challenge.maskedPhone,
-          challenge,
-          messageAr: 'تم إرسال رمز التحقق عبر واتساب لإتمام إنشاء حسابك.',
-        };
-      } catch (err) {
-        await this.prisma.pendingRegistrationSession
-          .delete({ where: { id: pendingSession.id } })
-          .catch(() => undefined);
-        throw err;
-      }
-    }
-
-    const user = await this.prisma.user.create({
+    const registrationToken = randomBytes(32).toString('base64url');
+    const tokenHash = createHash('sha256').update(registrationToken).digest('hex');
+    const now = new Date();
+    const pendingSession = await this.prisma.pendingRegistrationSession.create({
       data: {
+        tokenHash,
         fullName: parsed.fullName,
         phoneE164,
         passwordHash,
-        role: 'STUDENT',
-        status: 'ENROLLMENT_PENDING',
-        authProvider: 'PHONE_PASSWORD',
-        termsAcceptedAt: new Date(),
-        privacyAcceptedAt: new Date(),
+        termsAcceptedAt: now,
+        privacyAcceptedAt: now,
+        ipAddress: ip ?? null,
+        userAgent: ua ?? null,
+        expiresAt: new Date(now.getTime() + 20 * 60_000),
       },
     });
 
-    await this.audit.log({
-      actorId: user.id,
-      actorRole: user.role,
-      action: 'PHONE_REGISTER_PENDING_PASSKEY',
-      entityType: 'User',
-      entityId: user.id,
-      metadata: { phoneE164 },
-      ipAddress: ip,
-    });
+    try {
+      const challenge = await this.whatsappOtp.issueChallenge({
+        phoneE164,
+        purpose: 'REGISTRATION',
+        registrationSessionId: pendingSession.id,
+        ipAddress: ip,
+        userAgent: ua,
+        metadata: { flow: 'register_phone' },
+      });
 
-    const sessionResult = await this.createSessionForUser({
-      user,
-      ipAddress: ip,
-      userAgent: ua,
-    });
+      await this.prisma.pendingRegistrationSession.update({
+        where: { id: pendingSession.id },
+        data: { activeChallengeId: challenge.challengeId },
+      });
 
-    return {
-      requiresPasskeyEnrollment: true,
-      ...sessionResult,
-    };
+      return {
+        requiresPhoneOtp: true as const,
+        registrationToken,
+        maskedPhone: challenge.maskedPhone,
+        challenge,
+        messageAr: 'تم إرسال رمز التحقق عبر واتساب لإتمام إنشاء حسابك.',
+      };
+    } catch (err) {
+      await this.prisma.pendingRegistrationSession
+        .delete({ where: { id: pendingSession.id } })
+        .catch(() => undefined);
+      throw err;
+    }
   }
 
   async loginWithPhone(rawInput: unknown, ip?: string, ua?: string) {
@@ -818,6 +745,7 @@ export class AuthService {
         transports: pk.transports,
       })),
       authenticatorSelection: {
+        authenticatorAttachment: 'platform',
         residentKey: 'preferred',
         userVerification: 'required',
       },
@@ -936,11 +864,6 @@ export class AuthService {
       });
     });
 
-    let recoveryCodes: string[] | null = null;
-    if (wasPending || (await this.prisma.recoveryCode.count({ where: { userId: user.id, usedAt: null } })) === 0) {
-      recoveryCodes = await this.issueRecoveryCodesForUser(user.id);
-    }
-
     await this.audit.log({
       actorId: user.id,
       actorRole: user.role,
@@ -954,7 +877,6 @@ export class AuthService {
     return {
       verified: true,
       accountActivated: wasPending,
-      recoveryCodes,
       userStatus: 'ACTIVE',
     };
   }
@@ -1330,21 +1252,8 @@ export class AuthService {
     return { reauthenticated: true };
   }
 
-  async regenerateRecoveryCodes(userId: string, sessionId: string, ip?: string) {
-    await this.assertRecentReauthentication(sessionId);
-    const codes = await this.issueRecoveryCodesForUser(userId);
-    await this.audit.log({
-      actorId: userId,
-      action: 'RECOVERY_CODES_REGENERATED',
-      entityType: 'User',
-      entityId: userId,
-      ipAddress: ip,
-    });
-    return { recoveryCodes: codes };
-  }
-
   // ============================================================
-  // NON-OTP PASSWORD RECOVERY (PASSKEY / RECOVERY CODE / SUPPORT)
+  // NON-OTP PASSWORD RECOVERY (PASSKEY / SUPPORT)
   // ============================================================
 
   async identifyRecoveryAccount(rawInput: unknown, ip?: string) {
@@ -1368,7 +1277,6 @@ export class AuthService {
         _count: {
           select: {
             passkeys: true,
-            recoveryCodes: { where: { usedAt: null } },
           },
         },
       },
@@ -1388,10 +1296,10 @@ export class AuthService {
 
     return {
       canSelfRecover:
-        user._count.passkeys > 0 || user._count.recoveryCodes > 0,
+        user._count.passkeys > 0,
       methods: {
         passkey: user._count.passkeys > 0,
-        recoveryCode: user._count.recoveryCodes > 0,
+        recoveryCode: false,
         supportAssisted: true,
       },
     };
@@ -1538,90 +1446,6 @@ export class AuthService {
     };
   }
 
-  async verifyRecoveryCode(rawInput: unknown, ip?: string) {
-    const parsed = recoveryWithCodeSchema.parse(rawInput);
-    const phoneE164 = normalizePhoneToE164(parsed.phoneNumber, parsed.countryCode);
-    if (!phoneE164) {
-      throw new BadRequestException('رقم الموبايل غير صالح');
-    }
-
-    const rl = await this.redis.incrementRateLimit(
-      `auth:rec:code:${phoneE164}:${ip || 'local'}`,
-      900,
-    );
-    if (rl.count > 5) {
-      throw new HttpException(
-        'تم تجاوز عدد محاولات كود الاسترداد المسموحة (5 محاولات كل 15 دقيقة).',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-
-    const user = await this.prisma.user.findUnique({ where: { phoneE164 } });
-    if (!user || user.status === 'SUSPENDED' || user.status === 'LOCKED') {
-      throw new UnauthorizedException('كود الاسترداد غير صالح أو منتهي الاستخدام');
-    }
-
-    const codeHash = this.hashRecoveryCode(user.id, parsed.recoveryCode);
-
-    // Atomic single-use consumption inside transaction
-    const resetToken = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.recoveryCode.updateMany({
-        where: {
-          userId: user.id,
-          codeHash,
-          usedAt: null,
-        },
-        data: { usedAt: new Date() },
-      });
-
-      if (updated.count !== 1) {
-        return null;
-      }
-
-      const rawResetToken = randomBytes(32).toString('base64url');
-      const tokenHash = createHash('sha256').update(rawResetToken).digest('hex');
-
-      await tx.passwordResetToken.create({
-        data: {
-          userId: user.id,
-          tokenHash,
-          method: 'RECOVERY_CODE',
-          expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
-        },
-      });
-
-      return rawResetToken;
-    });
-
-    if (!resetToken) {
-      await this.audit.log({
-        actorId: user.id,
-        action: 'PASSWORD_RECOVERY_CODE_FAILED',
-        entityType: 'User',
-        entityId: user.id,
-        ipAddress: ip,
-      });
-      throw new UnauthorizedException('كود الاسترداد غير صالح أو مستخدم مسبقاً');
-    }
-
-    await this.audit.log({
-      actorId: user.id,
-      actorRole: user.role,
-      action: 'PASSWORD_RECOVERY_CODE_CONSUMED',
-      entityType: 'User',
-      entityId: user.id,
-      metadata: { notificationChannel: user.email ? 'ACCOUNT_AUDIT_AND_EMAIL_LOG' : 'ACCOUNT_AUDIT' },
-      ipAddress: ip,
-    });
-
-    return {
-      resetToken,
-      expiresInSeconds: RESET_TOKEN_TTL_MS / 1000,
-      securityNoticeAr:
-        'تم استهلاك كود الاسترداد بنجاح وإبطاله نهائياً. سجّل الحدث الأمني في حسابك.',
-    };
-  }
-
   async confirmPasswordReset(rawInput: unknown, ip?: string) {
     const parsed = resetPasswordConfirmSchema.parse(rawInput);
     const tokenHash = createHash('sha256').update(parsed.resetToken).digest('hex');
@@ -1638,7 +1462,7 @@ export class AuthService {
         where: { tokenHash },
         include: { user: { select: { id: true, status: true } } },
       });
-      if (!record || record.consumedAt || record.expiresAt <= new Date()) {
+      if (!record || record.method === 'RECOVERY_CODE' || record.consumedAt || record.expiresAt <= new Date()) {
         return null;
       }
       if (record.user.status === 'SUSPENDED' || record.user.status === 'LOCKED') {
@@ -1728,6 +1552,7 @@ export class AuthService {
     userId: string,
     rawInput: {
       fullName?: string;
+      avatarUrl?: string | null;
       email?: string | null;
       headlineAr?: string | null;
       headlineEn?: string | null;
@@ -1766,6 +1591,7 @@ export class AuthService {
       where: { id: userId },
       data: {
         ...(input.fullName ? { fullName: input.fullName.trim() } : {}),
+        ...(input.avatarUrl !== undefined ? { avatarUrl: input.avatarUrl } : {}),
         ...(normalizedEmail !== undefined ? { email: normalizedEmail } : {}),
         ...(emailChanged ? { emailVerifiedAt: null } : {}),
         ...(input.headlineAr !== undefined
@@ -2430,7 +2256,7 @@ export class AuthService {
           phoneVerifiedAt: verifiedChallenge.verifiedAt ?? now,
           passwordHash: pending.passwordHash,
           role: 'STUDENT',
-          status: 'ENROLLMENT_PENDING',
+          status: 'ACTIVE',
           authProvider: 'PHONE_PASSWORD',
           termsAcceptedAt: pending.termsAcceptedAt,
           privacyAcceptedAt: pending.privacyAcceptedAt,
@@ -2484,7 +2310,7 @@ export class AuthService {
     });
 
     return {
-      requiresPasskeyEnrollment: true,
+      requiresPasskeyEnrollment: false,
       ...sessionResult,
     };
   }

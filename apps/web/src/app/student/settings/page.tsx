@@ -7,7 +7,6 @@ import {
   Bell,
   BookOpen,
   Compass,
-  Copy,
   Fingerprint,
   Globe,
   KeyRound,
@@ -15,7 +14,6 @@ import {
   MessageCircle,
   Phone,
   Plus,
-  RefreshCw,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
@@ -25,6 +23,7 @@ import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { DashboardShell, type DashboardNavItem } from '@/components/layout/DashboardShell';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
+import { supportsMobilePasskey } from '@/lib/mobile-passkey';
 import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import {
   WhatsAppOtpStepCard,
@@ -54,8 +53,9 @@ export default function StudentSettingsPage() {
   const [bioAr, setBioAr] = useState('');
 
   const [passkeys, setPasskeys] = useState<any[]>([]);
+  const [canAddPasskey, setCanAddPasskey] = useState(false);
+  useEffect(() => { void supportsMobilePasskey().then(setCanAddPasskey); }, []);
   const [newPasskeyName, setNewPasskeyName] = useState('');
-  const [newRecoveryCodes, setNewRecoveryCodes] = useState<string[] | null>(null);
   const [notifPrefs, setNotifPrefs] = useState<{
     notifyOnNewStudentQuestion: boolean;
     notifyOnInstructorReply: boolean;
@@ -362,6 +362,7 @@ export default function StudentSettingsPage() {
   };
 
   const handleAddPasskey = async () => {
+    if (!canAddPasskey) return;
     setError(null);
     setBusy(true);
     try {
@@ -473,43 +474,6 @@ export default function StudentSettingsPage() {
             (isEn ? 'Device passkey verification failed' : 'تعذر التحقق من بصمة أو قفل الجهاز'),
         ),
       );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleRegenerateCodes = async () => {
-    setError(null);
-    setBusy(true);
-    try {
-      const res = await apiFetch<{ recoveryCodes: string[] }>(
-        '/auth/recovery-codes/regenerate',
-        { method: 'POST' },
-      );
-      setNewRecoveryCodes(res.recoveryCodes);
-      await refreshSession();
-      pushToast(
-        isEn
-          ? '10 new recovery codes issued; previous codes invalidated'
-          : 'تم إصدار 10 أكواد استرداد جديدة وإبطال القديمة',
-        'success',
-      );
-    } catch (err: any) {
-      if (
-        err?.status === 403 ||
-        err?.code === 'REAUTH_REQUIRED' ||
-        String(err?.message).includes('إعادة') ||
-        String(err?.message).toLowerCase().includes('re-auth')
-      ) {
-        setReauthOpen(true);
-      } else {
-        setError(
-          formatApiError(
-            err?.code,
-            err?.message || (isEn ? 'Unable to regenerate recovery codes' : 'تعذر تجديد أكواد الاسترداد'),
-          ),
-        );
-      }
     } finally {
       setBusy(false);
     }
@@ -939,6 +903,7 @@ export default function StudentSettingsPage() {
             )}
           </div>
 
+          {canAddPasskey && (
           <div className="flex flex-col gap-3 sm:flex-row border-t border-bosla-line pt-4">
             <input
               className={inputClassName}
@@ -956,70 +921,11 @@ export default function StudentSettingsPage() {
               className="shrink-0"
             >
               <Plus className="h-4 w-4" />
-              {isEn ? 'Add Trusted Device' : 'إضافة جهاز موثق جديد'}
+              {isEn ? 'Enable passkey on this phone' : 'تفعيل البصمة على هذا الهاتف'}
             </Button>
           </div>
+          )}
         </Card>
-
-        {/* Recovery Codes + Google Linking */}
-        <div className="grid gap-6 md:grid-cols-2">
-          <Card className="p-6 space-y-4">
-            <h2 className="flex items-center gap-2 text-lg font-extrabold text-bosla-ink">
-              <KeyRound className="h-5 w-5 text-amber-500 dark:text-[#F5B94A]" />
-              {isEn ? 'Backup Recovery Codes' : 'أكواد الاسترداد الاحتياطية'}
-            </h2>
-            <p className="text-xs text-bosla-muted">
-              {isEn ? (
-                <>
-                  You have <strong>{formatNumber(user.unusedRecoveryCodesCount ?? 0)}</strong> unused recovery codes. Regenerate and save them securely if you run low or replace your device.
-                </>
-              ) : (
-                <>
-                  لديك <strong>{formatNumber(user.unusedRecoveryCodesCount ?? 0)}</strong> أكواد استرداد غير مستخدمة. يُنصح بتجديدها وحفظها إذا نفدت أو استبدلت جهازك.
-                </>
-              )}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={handleRegenerateCodes}
-            >
-              <RefreshCw className="h-4 w-4" />
-              {isEn
-                ? 'Issue 10 New Codes (Revokes Old Ones)'
-                : 'إصدار 10 أكواد جديدة (يلغي القديمة)'}
-            </Button>
-            {newRecoveryCodes && (
-              <div className="space-y-3 rounded-xl border border-emerald-500/35 bg-[var(--bosla-surface-raised)] p-3">
-                <div className="grid grid-cols-2 gap-1.5">
-                  {newRecoveryCodes.map((c) => (
-                    <code
-                      key={c}
-                      dir="ltr"
-                      className="rounded border border-[var(--bosla-border-subtle)] bg-[var(--bosla-surface-card)] px-2 py-1 text-center font-mono text-xs font-bold text-emerald-700 dark:text-[#77E2B5]"
-                    >
-                      {c}
-                    </code>
-                  ))}
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(newRecoveryCodes.join('\n'));
-                    pushToast(
-                      isEn ? 'New codes copied to clipboard' : 'تم نسخ الأكواد الجديدة',
-                      'success',
-                    );
-                  }}
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  {isEn ? 'Copy Codes' : 'نسخ الأكواد'}
-                </Button>
-              </div>
-            )}
-          </Card>
 
           <Card className="p-6 space-y-4">
             <h2 className="text-lg font-extrabold text-bosla-ink">
@@ -1044,7 +950,6 @@ export default function StudentSettingsPage() {
               />
             )}
           </Card>
-        </div>
 
         {/* Notification Preferences */}
         <Card className="p-6 space-y-4">
@@ -1136,8 +1041,8 @@ export default function StudentSettingsPage() {
           <div className="space-y-5">
             <p className="text-xs text-bosla-muted">
               {isEn
-                ? 'To protect your account when removing a device, regenerating recovery codes, or linking Google, verify your identity with a passkey or password.'
-                : 'لحماية حسابك عند إزالة جهاز موثق أو تجديد أكواد الاسترداد أو ربط حساب Google، أكّد هويتك ببصمة الجهاز أو كلمة المرور.'}
+                ? 'To protect your account when removing a device or linking Google, verify your identity with a passkey or password.'
+                : 'لحماية حسابك عند إزالة جهاز موثق  أو ربط حساب Google، أكّد هويتك ببصمة الجهاز أو كلمة المرور.'}
             </p>
             <Button
               type="button"

@@ -29,6 +29,7 @@ import {
   type HomepageDiplomaItem,
 } from './BoslaCoursesShowcase';
 import { BoslaHeroEditorial, type HeroCollectionTarget, type HomeStoryCardItem } from './BoslaHeroEditorial';
+import { HomeQuickLinks } from './HomeQuickLinks';
 import { BoslaPartnersSection } from './BoslaPartnersSection';
 import { BoslaPricingSection } from './BoslaPricingSection';
 import { BoslaTestimonialsSection } from './BoslaTestimonialsSection';
@@ -67,6 +68,7 @@ export interface BoslaIntroHomeProps {
   diplomas?: HomepageDiplomaItem[];
   sectionVisibility?: Record<string, boolean> | null;
   coursesFetchFailed?: boolean;
+  market?: 'eg' | 'international';
   liveLayout?: any;
   onSelectSectionInEditor?: (sectionKey: string) => void;
 }
@@ -103,6 +105,7 @@ export function BoslaIntroHome(props: BoslaIntroHomeProps) {
 
 function BoslaIntroHomeInner({
   intro,
+  market = 'eg',
   coursesData,
   learningPaths = [],
   diplomas = [],
@@ -429,7 +432,7 @@ function BoslaIntroHomeInner({
         kind: 'course',
         kindLabelAr: c.category?.nameAr || 'كورس تطبيقي',
         titleAr: c.titleAr,
-        href: `/courses/${c.slug}`,
+        href: `/courses/${c.slug}?market=${market}`,
         thumbnailUrl: c.thumbnailUrl || '/images/brand/course-biosecurity.webp',
         coverFocalX: (c as any).coverFocalX ?? 50,
         coverFocalY: (c as any).coverFocalY ?? 50,
@@ -440,9 +443,14 @@ function BoslaIntroHomeInner({
             : `${c.lessonCount} دروس`,
         priceLabelAr: c.isFree
           ? 'مجاني'
-          : c.priceCents > 0
-            ? formatEgp(c.priceCents)
-            : 'ضمن العضوية',
+          : market === 'international' && c.allowIndividualPurchase !== false
+            ? (c.internationalPriceCents == null
+              ? (isEn ? 'Contact us for pricing' : 'تواصل معنا لمعرفة السعر')
+              : new Intl.NumberFormat(isEn ? 'en' : 'ar', { style: 'currency', currency: 'USD' })
+                .format(c.internationalPriceCents / 100))
+            : c.priceCents > 0
+              ? formatEgp(c.priceCents)
+              : 'ضمن العضوية',
       });
     }
 
@@ -490,9 +498,12 @@ function BoslaIntroHomeInner({
   }, [
     coursesData?.courses,
     diplomas,
+    formatEgp,
+    isEn,
     learningPaths,
     liveConfig?.courses?.selectedCourseIds,
     liveConfig?.featuredCourseIds,
+    market,
     secVis.diplomas,
   ]);
 
@@ -505,9 +516,19 @@ function BoslaIntroHomeInner({
   }> =
     Array.isArray(liveConfig?.faqs) && liveConfig.faqs.length > 0
       ? liveConfig.faqs
-      : Array.isArray(liveLayout?.faqs)
+      : Array.isArray(liveLayout?.faqs) && liveLayout.faqs.length > 0
         ? liveLayout.faqs
-        : [];
+        : [
+            { questionAr: 'إزاي أبدأ على بوصلة؟', questionEn: 'How do I get started?',
+              answerAr: 'أنشئ حسابًا وتصفّح الكورسات. شروط الوصول وطريقة الاشتراك موضحة في صفحة كل كورس.',
+              answerEn: 'Create an account and browse courses. Each course page describes its access and enrollment options.' },
+            { questionAr: 'إزاي أتحقق من شهادة؟', questionEn: 'How can I verify a certificate?',
+              answerAr: 'افتح التحقق من الشهادات من شريط التنقل وأدخل رمز التحقق الموجود على الشهادة.',
+              answerEn: 'Open Certificate Verification from the navigation and enter the code printed on the certificate.' },
+            { questionAr: 'هل بوصلة بتقدّم تدريب للشركات؟', questionEn: 'Is training available for companies?',
+              answerAr: 'تقدر تقدّم طلب استشارة أو تدريب لفريقك من صفحة تدريب الشركات.',
+              answerEn: 'Submit a consultation or a team training request on the Business Training page.' },
+          ];
 
   const partnersList =
     Array.isArray(liveConfig?.partners) && liveConfig.partners.length > 0
@@ -663,6 +684,7 @@ function BoslaIntroHomeInner({
             onClick={() => selectSection(sec.id)}
           >
             <BoslaCoursesShowcase
+              market={market}
               initialData={coursesData}
               initialFailed={coursesFetchFailed}
               learningPaths={secVis.learningPaths ? learningPaths : []}
@@ -1243,7 +1265,12 @@ function BoslaIntroHomeInner({
       onSelectSectionInEditor={selectSection}
     >
       <div ref={rootRef} className="w-full overflow-x-clip">
-        {canonicalSections.map((sec) => renderSection(sec))}
+        {canonicalSections.map((sec) => (
+          <React.Fragment key={sec.id}>
+            {renderSection(sec)}
+            {sec.type === 'hero' && !editorActive && <HomeQuickLinks isEn={isEn} />}
+          </React.Fragment>
+        ))}
       </div>
     </HomepageShell>
   );

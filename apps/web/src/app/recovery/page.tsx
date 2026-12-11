@@ -45,10 +45,10 @@ export default function RecoveryPage() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [identified, setIdentified] = useState<{
     canSelfRecover: boolean;
-    methods: { passkey: boolean; recoveryCode: boolean; supportAssisted: boolean };
+    methods: { passkey: boolean; supportAssisted: boolean };
   } | null>(null);
 
-  const [activeMethod, setActiveMethod] = useState<'passkey' | 'code' | 'whatsapp' | 'support'>('passkey');
+  const [activeMethod, setActiveMethod] = useState<'passkey' | 'whatsapp' | 'support'>('passkey');
   const [whatsappRecoveryEnabled, setWhatsappRecoveryEnabled] = useState(false);
   const [whatsappCountryCode, setWhatsappCountryCode] = useState('+20');
   const [waChallenge, setWaChallenge] = useState<WhatsAppOtpChallengeView | null>(null);
@@ -58,7 +58,6 @@ export default function RecoveryPage() {
   const [waSending, setWaSending] = useState(false);
   const [waVerifying, setWaVerifying] = useState(false);
   const [waResending, setWaResending] = useState(false);
-  const [recoveryCode, setRecoveryCode] = useState('');
   const [resetToken, setResetToken] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -137,9 +136,8 @@ export default function RecoveryPage() {
       setIdentified(res);
       setWaChallenge(null);
       setWaOtpError(null);
-      if (res.methods.passkey) setActiveMethod('passkey');
-      else if (whatsappRecoveryEnabled) setActiveMethod('whatsapp');
-      else if (res.methods.recoveryCode) setActiveMethod('code');
+      if (whatsappRecoveryEnabled) setActiveMethod('whatsapp');
+      else if (res.methods.passkey) setActiveMethod('passkey');
       else setActiveMethod('support');
     } catch (err: any) {
       setError(
@@ -180,7 +178,7 @@ export default function RecoveryPage() {
           err?.code,
           err?.message ||
             (isEn
-              ? 'Device verification failed. Try using a backup recovery code or contact support.'
+              ? 'Device verification failed. Try WhatsApp verification or contact support.'
               : 'فشل التحقق عبر الجهاز، يمكنك تجربة كود الاسترداد أو الدعم.'),
         ),
       );
@@ -277,36 +275,6 @@ export default function RecoveryPage() {
       }
     } finally {
       setWaResending(false);
-    }
-  };
-
-  const handleCodeRecovery = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      const res = await apiFetch<{ resetToken: string }>('/auth/recovery/code/verify', {
-        method: 'POST',
-        skipCsrf: true,
-        body: JSON.stringify({
-          countryCode: '+20',
-          phoneNumber: phoneNumber.trim(),
-          recoveryCode,
-        }),
-      });
-      setResetToken(res.resetToken);
-    } catch (err: any) {
-      setError(
-        formatApiError(
-          err?.code,
-          err?.message ||
-            (isEn
-              ? 'Recovery code is invalid or already used'
-              : 'كود الاسترداد غير صحيح أو مستخدم مسبقاً'),
-        ),
-      );
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -412,7 +380,7 @@ export default function RecoveryPage() {
               </h1>
               <p className="hero-seq-3 text-sm sm:text-base text-[#A9B1E0]">
                 {isEn
-                  ? 'Use your registered device passkey, one of your backup recovery codes, verified email, or request admin support.'
+                  ? 'Use WhatsApp to verify your phone number and reset your password.'
                   : 'استخدم بصمة أو قفل جهازك المسجل، أو أحد أكواد الاسترداد، أو قدّم طلب مراجعة للدعم.'}
               </p>
             </div>
@@ -661,18 +629,6 @@ export default function RecoveryPage() {
                   )}
                   <button
                     type="button"
-                    onClick={() => setActiveMethod('code')}
-                    className={`min-h-[44px] rounded-xl border p-2.5 text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
-                      activeMethod === 'code'
-                        ? 'border-[#C084FC]/60 bg-[#6B21A8] text-white'
-                        : 'border-[#8CA2FF]/18 bg-[#0B1440] text-[#EEF0FF] hover:border-[#C084FC]/50'
-                    }`}
-                  >
-                    <KeyRound className={`mx-auto h-4 w-4 mb-1 ${activeMethod === 'code' ? 'text-white' : 'text-[#C084FC]'}`} />
-                    {isEn ? 'Recovery Code' : 'كود استرداد'}
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setActiveMethod('support')}
                     className={`min-h-[44px] rounded-xl border p-2.5 text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
                       activeMethod === 'support'
@@ -774,39 +730,6 @@ export default function RecoveryPage() {
                   </div>
                 )}
 
-                {activeMethod === 'code' && (
-                  <form onSubmit={handleCodeRecovery} className="space-y-4 pt-2">
-                    <Field
-                      id="rec-code"
-                      label={
-                        isEn
-                          ? `One of your ${formatNumber(10)} backup recovery codes (single-use)`
-                          : `أحد أكواد الاسترداد الـ ${formatNumber(10)} (تُستهلك مرة واحدة)`
-                      }
-                      required
-                    >
-                      <input
-                        id="rec-code"
-                        dir="ltr"
-                        className={`${inputClassName} font-mono tabular-nums`}
-                        value={recoveryCode}
-                        onChange={(e) => setRecoveryCode(e.target.value)}
-                        placeholder="XXXX-XXXX-XXXX"
-                        required
-                      />
-                    </Field>
-                    <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>
-                      {busy
-                        ? isEn
-                          ? 'Verifying code...'
-                          : 'جاري التحقق من الكود...'
-                        : isEn
-                          ? 'Verify & Consume Code'
-                          : 'التحقق واستهلاك الكود'}
-                    </Button>
-                  </form>
-                )}
-
                 {activeMethod === 'support' && (
                   <div className="pt-2">
                     {supportTicket ? (
@@ -828,7 +751,7 @@ export default function RecoveryPage() {
                       <form onSubmit={handleSupportSubmit} className="space-y-4">
                         <p className="text-xs sm:text-sm text-[#A9B1E0]">
                           {isEn
-                            ? 'If you cannot access your passkey device or backup recovery codes, submit a request for review by BOSLA support.'
+                            ? 'If you cannot verify your phone, submit a request for review by BOSLA support.'
                             : 'في حال تعذر الوصول إلى جهازك الموثق وأكواد الاسترداد، أرسل طلباً ليراجعه فريق دعم بوصلة.'}
                         </p>
                         <Field

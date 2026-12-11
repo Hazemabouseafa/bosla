@@ -179,13 +179,7 @@ function RegisterContent() {
         );
         return;
       }
-      await refreshSession();
-      pushToast(t('auth.registerSuccessToast'), 'success');
-      window.location.assign(
-        effectiveNextPath
-          ? `/security/passkey-setup?next=${encodeURIComponent(effectiveNextPath)}`
-          : '/security/passkey-setup',
-      );
+      setError(isEn ? 'WhatsApp verification could not be started.' : 'تعذر بدء التحقق عبر واتساب.');
     } catch (err: any) {
       if (Array.isArray(err?.errors)) {
         const mapped: FieldErrors = {};
@@ -223,11 +217,7 @@ function RegisterContent() {
       });
       await refreshSession();
       pushToast(t('auth.registerSuccessToast'), 'success');
-      window.location.assign(
-        effectiveNextPath
-          ? `/security/passkey-setup?next=${encodeURIComponent(effectiveNextPath)}`
-          : '/security/passkey-setup',
-      );
+      window.location.assign(effectiveNextPath || '/student/settings');
     } catch (err: any) {
       setOtpError(formatApiError(err?.code, err?.message) || t('auth.registerFailed'));
       if (err instanceof ApiError && typeof err.attemptsRemaining === 'number') {

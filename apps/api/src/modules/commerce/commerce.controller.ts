@@ -196,6 +196,25 @@ export class CommerceController {
     });
   }
 
+  @Get('hosted-course-gateways')
+  availableHostedCourseGateways() {
+    return this.commerce.availableHostedCourseGateways();
+  }
+
+  @Post('webhooks/geidea')
+  @SkipCsrf()
+  @HttpCode(200)
+  handleGeideaWebhook(@Body() payload: unknown) {
+    return this.commerce.handleHostedCoursePayment('GEIDEA', payload);
+  }
+
+  @Post('webhooks/easykash')
+  @SkipCsrf()
+  @HttpCode(200)
+  handleEasyKashWebhook(@Body() payload: unknown) {
+    return this.commerce.handleHostedCoursePayment('EASYKASH', payload);
+  }
+
   // ---- Electronic Payment Gateway Webhooks (Idempotent on externalTxId) ----
   @Post('webhooks/paymob')
   @SkipCsrf()

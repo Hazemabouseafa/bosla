@@ -260,6 +260,24 @@ export class LmsAdvancedService {
     });
   }
 
+  async createInstructorLiveSession(actor: AuthenticatedContextUser, input: unknown, ipAddress?: string) {
+    if (!hasAnyRole(['INSTRUCTOR'], actor.role, actor.roles)) {
+      throw new ForbiddenException('جدولة التدريب المباشر متاحة للمدربين');
+    }
+    const body = input && typeof input === 'object' ? input as Record<string, unknown> : {};
+    let meetingUrl: URL;
+    try {
+      meetingUrl = new URL(typeof body.manualMeetingUrl === 'string' ? body.manualMeetingUrl : '');
+      if (meetingUrl.protocol !== 'https:' || meetingUrl.username || meetingUrl.password) throw new Error();
+    } catch {
+      throw new BadRequestException('أدخل رابط اجتماع آمن يبدأ بـ HTTPS');
+    }
+    return this.createSession(actor, {
+      courseId: body.courseId, titleAr: body.titleAr, startsAt: body.startsAt, endsAt: body.endsAt,
+      manualMeetingUrl: meetingUrl.href, sessionType: 'ONLINE_LIVE',
+    }, ipAddress);
+  }
+
   async createSession(actor: AuthenticatedContextUser, body: unknown, ipAddress?: string) {
     const parsed = trainingSessionSchema.safeParse(body);
     if (!parsed.success) {
@@ -270,7 +288,7 @@ export class LmsAdvancedService {
     await this.assertActorCanManageCourseLms(actor, d.courseId);
     const startsAt = new Date(d.startsAt);
     const endsAt = new Date(d.endsAt);
-    if (endsAt <= startsAt) {
+    if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt) {
       throw new BadRequestException('وقت نهاية الجلسة يجب أن يكون بعد وقت البداية');
     }
 

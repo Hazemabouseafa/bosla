@@ -10,6 +10,8 @@ import React, {
 } from 'react';
 import { usePathname } from 'next/navigation';
 import {
+  BOSLA_THEME_PRESET_IDS,
+  type BoslaThemePresetId,
   type BoslaLiveThemeConfig,
   type BoslaLocale,
   type BoslaTypographyConfig,
@@ -27,6 +29,8 @@ import {
 interface BoslaLiveThemeContextValue {
   typography: BoslaTypographyConfig;
   theme: BoslaLiveThemeConfig;
+  visitorTheme: BoslaThemePresetId | null;
+  setVisitorTheme: (value: BoslaThemePresetId | null) => void;
   liveConfig: any;
   sectionDataCounts: Record<string, number>;
   liveLayoutMeta: any;
@@ -48,6 +52,8 @@ interface BoslaLiveThemeContextValue {
 const BoslaLiveThemeContext = createContext<BoslaLiveThemeContextValue>({
   typography: resolveBoslaTypographyConfig(undefined),
   theme: resolveBoslaThemeConfig(undefined),
+  visitorTheme: null,
+  setVisitorTheme: () => {},
   liveConfig: null,
   sectionDataCounts: {},
   liveLayoutMeta: null,
@@ -87,6 +93,21 @@ export function BoslaLiveThemeProvider({
   const [publishedTheme, setPublishedTheme] = useState<BoslaLiveThemeConfig>(() =>
     resolveBoslaThemeConfig(initialConfig?.theme),
   );
+  const [visitorTheme, setVisitorThemeState] = useState<BoslaThemePresetId | null>(null);
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem('bosla_public_theme');
+      const preset = BOSLA_THEME_PRESET_IDS.find((id) => id === stored);
+      if (preset) setVisitorThemeState(preset);
+    } catch { /* Browser storage is optional. */ }
+  }, []);
+  const setVisitorTheme = useCallback((value: BoslaThemePresetId | null) => {
+    setVisitorThemeState(value);
+    try {
+      if (value) localStorage.setItem('bosla_public_theme', value);
+      else localStorage.removeItem('bosla_public_theme');
+    } catch { /* Honor the choice for this visit. */ }
+  }, []);
   const [publishedLiveConfig, setPublishedLiveConfig] = useState<any>(initialConfig);
   const [publishedDataCounts, setPublishedDataCounts] = useState<Record<string, number>>(
     () => initialLiveLayout?.sectionDataCounts ?? {},
@@ -189,7 +210,10 @@ export function BoslaLiveThemeProvider({
   }, [editorContentLocale, previewLiveConfig, setLiveDraftOverrides]);
 
   const activeTypography = previewTypography ?? publishedTypography;
-  const activeTheme = previewTheme ?? publishedTheme;
+  const activeTheme = useMemo(
+    () => previewTheme ?? (visitorTheme ? resolveBoslaThemeConfig({ presetId: visitorTheme }) : publishedTheme),
+    [previewTheme, visitorTheme, publishedTheme],
+  );
   const activeLiveConfig = previewLiveConfig ?? publishedLiveConfig;
 
   const setPreviewAppearance = useCallback(
@@ -248,6 +272,8 @@ export function BoslaLiveThemeProvider({
     () => ({
       typography: activeTypography,
       theme: activeTheme,
+      visitorTheme,
+      setVisitorTheme,
       liveConfig: activeLiveConfig,
       sectionDataCounts: publishedDataCounts,
       liveLayoutMeta,
@@ -266,6 +292,8 @@ export function BoslaLiveThemeProvider({
       activeLiveConfig,
       activeTheme,
       activeTypography,
+      visitorTheme,
+      setVisitorTheme,
       editorContentLocale,
       editorGuestPreview,
       liveLayoutMeta,

@@ -212,27 +212,9 @@ export class AuthController {
   @Post('register/phone')
   @SkipCsrf()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @ApiOperation({ summary: 'Option B: Register student with mobile (E.164) + Argon2id password, optionally requiring WhatsApp OTP per admin policy' })
-  async registerPhone(
-    @Body() body: unknown,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const result = await this.authService.registerWithPhone(
-      body,
-      req.ip,
-      req.headers['user-agent'],
-    );
-    if ('requiresPhoneOtp' in result && result.requiresPhoneOtp) {
-      return result;
-    }
-    this.setSessionCookie(req, res, result.rawToken, result.expiresAt);
-    return {
-      requiresPhoneOtp: false,
-      user: result.user,
-      csrfToken: result.csrfSecret,
-      requiresPasskeyEnrollment: result.requiresPasskeyEnrollment,
-    };
+  @ApiOperation({ summary: 'Start password registration with WhatsApp verification' })
+  registerPhone(@Body() body: unknown, @Req() req: Request) {
+    return this.authService.registerWithPhone(body, req.ip, req.headers['user-agent']);
   }
 
   @Post('register/phone/verify-otp')
@@ -318,7 +300,7 @@ export class AuthController {
   @Post('passkeys/register/verify')
   @UseGuards(SessionAuthGuard, CsrfGuard)
   @AllowPendingEnrollment()
-  @ApiOperation({ summary: 'Verify WebAuthn registration, activate account if pending, and return one-time recovery codes' })
+  @ApiOperation({ summary: 'Verify WebAuthn registration and add a device passkey' })
   verifyPasskeyRegistration(
     @CurrentUser() user: AuthenticatedContextUser,
     @Body() body: { response: any; friendlyName?: string },
@@ -426,16 +408,6 @@ export class AuthController {
     );
   }
 
-  @Post('recovery-codes/regenerate')
-  @UseGuards(SessionAuthGuard, CsrfGuard)
-  @ApiOperation({ summary: 'Regenerate 10 single-use backup recovery codes after recent reauthentication' })
-  regenerateRecoveryCodes(
-    @CurrentUser() user: AuthenticatedContextUser,
-    @Req() req: Request,
-  ) {
-    return this.authService.regenerateRecoveryCodes(user.id, user.sessionId, req.ip);
-  }
-
   @Post('google/link')
   @UseGuards(SessionAuthGuard, CsrfGuard)
   @ApiOperation({ summary: 'Explicitly link Google identity after recent reauthentication' })
@@ -460,6 +432,7 @@ export class AuthController {
     @Body()
     body: {
       fullName?: string;
+      avatarUrl?: string | null;
       email?: string | null;
       headlineAr?: string | null;
       headlineEn?: string | null;
@@ -519,13 +492,6 @@ export class AuthController {
       requestOrigin: originHeader,
       ip: req.ip,
     });
-  }
-
-  @Post('recovery/code/verify')
-  @SkipCsrf()
-  @ApiOperation({ summary: 'Method B: Consume single-use hashed recovery code atomically and issue password reset token' })
-  recoveryCodeVerify(@Body() body: unknown, @Req() req: Request) {
-    return this.authService.verifyRecoveryCode(body, req.ip);
   }
 
   @Post('recovery/reset-password')

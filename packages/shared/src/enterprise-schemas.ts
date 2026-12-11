@@ -101,6 +101,8 @@ export const orderPreviewOrCreateSchema = z.object({
       'PAYMOB_WALLET',
       'KASHIER',
       'SHA7NAWY',
+      'GEIDEA',
+      'EASYKASH',
       'BANK_TRANSFER',
       'MANUAL_CASH',
       'OFFLINE_TRAINING',

@@ -192,6 +192,17 @@ export class AdminController {
     });
   }
 
+  @Patch('courses/:courseId/international-price')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.manage')
+  updateCourseInternationalPrice(
+    @CurrentUser() admin: AuthenticatedContextUser,
+    @Param('courseId') courseId: string,
+    @Body() body: unknown,
+  ) {
+    return this.admin.updateCourseInternationalPrice(admin.id, courseId, body);
+  }
+
   @Post('courses/:courseId/publish')
   @Roles('ADMIN', 'ACADEMY_MANAGER')
   @RequirePermissions('courses.publish')

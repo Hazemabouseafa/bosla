@@ -486,6 +486,7 @@ export class AdminService {
           status: initialStatus,
           isFree: parsed.isFree,
           ...(parsed.priceCents !== undefined ? { priceCents: parsed.priceCents } : {}),
+          ...(parsed.internationalPriceCents !== undefined ? { internationalPriceCents: parsed.internationalPriceCents } : {}),
           ...(parsed.compareAtPriceCents !== undefined
             ? { compareAtPriceCents: parsed.compareAtPriceCents }
             : {}),
@@ -561,6 +562,18 @@ export class AdminService {
     return created;
   }
 
+  async updateCourseInternationalPrice(actorId: string, courseId: string, input: unknown) {
+    const body = adminUpdateCourseSchema.pick({ internationalPriceCents: true }).required().parse(input);
+    const course = await this.prisma.course.findUnique({ where: { id: courseId }, select: { id: true } });
+    if (!course) throw new NotFoundException('الكورس غير موجود');
+    await this.prisma.course.update({ where: { id: courseId }, data: body });
+    await this.audit.log({
+      actorId, action: 'COURSE_INTERNATIONAL_PRICE_UPDATED', entityType: 'Course',
+      entityId: courseId, metadata: body,
+    });
+    return body;
+  }
+
   async updateCourse(adminId: string, courseId: string, rawInput: unknown, ip?: string) {
     const parsed = adminUpdateCourseSchema.parse(rawInput);
     const course = await this.prisma.course.findUnique({
@@ -591,6 +604,7 @@ export class AdminService {
           ...(parsed.categoryId !== undefined ? { categoryId: parsed.categoryId } : {}),
           ...(parsed.isFree !== undefined ? { isFree: parsed.isFree } : {}),
           ...(parsed.priceCents !== undefined ? { priceCents: parsed.priceCents } : {}),
+          ...(parsed.internationalPriceCents !== undefined ? { internationalPriceCents: parsed.internationalPriceCents } : {}),
           ...(parsed.compareAtPriceCents !== undefined
             ? { compareAtPriceCents: parsed.compareAtPriceCents }
             : {}),

@@ -52,6 +52,14 @@ export default function CartAndCheckoutPage() {
   const [couponCode, setCouponCode] = useState('');
   const [sellerCode, setSellerCode] = useState('');
   const [clearPrefill, setClearPrefill] = useState(false);
+  const [hostedGateways, setHostedGateways] = useState<string[]>([]);
+  useEffect(() => {
+    let active = true;
+    void apiFetch<string[]>('/commerce/hosted-course-gateways')
+      .then((ids) => { if (active) setHostedGateways(ids); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [paymentMethod, setPaymentMethod] = useState<string>('PAYMOB_CARD');
   const [preview, setPreview] = useState<any>(null);
   const [busy, setBusy] = useState(false);
@@ -74,9 +82,10 @@ export default function CartAndCheckoutPage() {
       if ((prev === 'PAYMOB_CARD' || prev === 'PAYMOB_WALLET') && hasPaymob) return prev;
       if (prev === 'KASHIER' && hasKashier) return prev;
       if (prev === 'SHA7NAWY' && hasSha7nawy) return prev;
+      if (hostedGateways.includes(prev)) return prev;
       return activeGateways[0].defaultCartPaymentMethod;
     });
-  }, [gatewaysLoading, activeGateways, hasPaymob, hasKashier, hasSha7nawy]);
+  }, [gatewaysLoading, activeGateways, hasPaymob, hasKashier, hasSha7nawy, hostedGateways]);
 
   const refreshGuestStorage = useCallback(() => {
     setGuestCart(getGuestCartItems());
@@ -724,6 +733,8 @@ export default function CartAndCheckoutPage() {
                             : 'شحناوي — محافظ مصر (فودافون / أورانج / اتصالات كاش)'}
                         </option>
                       )}
+                      {hostedGateways.includes('GEIDEA') && <option value="GEIDEA">{isEn ? 'Geidea' : 'جيديا'}</option>}
+                      {hostedGateways.includes('EASYKASH') && <option value="EASYKASH">{isEn ? 'EasyKash' : 'إيزي كاش'}</option>}
                       <option value="BANK_TRANSFER">
                         {isEn ? 'Bank Transfer (Requires finance review)' : 'تحويل بنكي (يتطلب توثيق مالي)'}
                       </option>

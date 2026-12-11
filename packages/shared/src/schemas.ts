@@ -436,6 +436,7 @@ export const adminUpdateUserRoleSchema = z.object({
 });
 
 export const adminCreateCourseSchema = createCourseSchema.extend({
+  internationalPriceCents: z.number().int().min(0).max(100000000).nullable().optional(),
   instructorId: z.string().trim().min(1).optional().nullable(),
   publishImmediately: z.boolean().default(false),
   featuredOrder: z.coerce.number().int().min(0).max(9999).optional(),
@@ -543,6 +544,14 @@ export const gradeDiplomaSubmissionSchema = z.object({
 });
 
 export const updateProfileSchema = z.object({
+  avatarUrl: z.string().url().max(500).refine((value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:' && !url.username && !url.password;
+    } catch {
+      return false;
+    }
+  }, 'أدخل رابط صورة يبدأ بـ HTTPS').nullable().optional(),
   fullName: z.string().trim().min(2, 'الاسم يجب أن يكون حرفين على الأقل').max(120).optional(),
   email: z
     .union([z.string().trim().email('أدخل بريداً إلكترونياً صحيحاً'), z.literal('')])

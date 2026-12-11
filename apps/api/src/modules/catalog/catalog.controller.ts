@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Header, Inject, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, Inject, Param, Post, Query, UseGuards, BadRequestException } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { normalizeBoslaLocale, leadSubmissionSchema, partnerApplicationSchema } from '@bosla/shared';
-import { SkipCsrf } from '../../core/decorators';
+import { CsrfGuard, SessionAuthGuard } from '../../core/guards';
+import { AuthenticatedContextUser, CurrentUser, SkipCsrf } from '../../core/decorators';
 import { ZodValidationPipe } from '../../core/zod-validation.pipe';
 import { LiveEditorAndPaymobService } from '../admin/live-editor-paymob.service';
 import { CatalogService } from './catalog.service';
@@ -129,6 +130,14 @@ export class CatalogController {
   @ApiOperation({ summary: 'Submit individual, corporate B2B, sponsor, or waitlist lead' })
   submitLead(@Body(new ZodValidationPipe(leadSubmissionSchema)) body: any) {
     return this.catalog.submitLead(body);
+  }
+
+  @Post('business-requests')
+  @UseGuards(SessionAuthGuard, CsrfGuard)
+  @Throttle({ default: { limit: 4, ttl: 60_000 } })
+  submitBusinessRequest(@CurrentUser() actor: AuthenticatedContextUser, @Body() body: unknown) {
+    if (!body || typeof body !== 'object') throw new BadRequestException('بيانات الطلب مطلوبة');
+    return this.catalog.submitBusinessRequest(actor.id, body);
   }
 
   @Post('partner-applications')

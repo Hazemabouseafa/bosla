@@ -199,6 +199,7 @@ export function CourseWizardEditor({
 
   // Step 4: Pricing, Availability & Preview
   const [isFree, setIsFree] = useState(false);
+  const [priceUsd, setPriceUsd] = useState('');
   const [priceEgp, setPriceEgp] = useState('450');
   const [compareAtPriceEgp, setCompareAtPriceEgp] = useState('');
   const [includedInMembership, setIncludedInMembership] = useState(true);
@@ -244,6 +245,7 @@ export function CourseWizardEditor({
       );
       setCertificateMode(c.certificateMode ?? 'AUTOMATIC_ON_COMPLETION');
       setIsFree(Boolean(c.isFree));
+      setPriceUsd(c.internationalPriceCents == null ? '' : String(c.internationalPriceCents / 100));
       setPriceEgp(String(Math.round(Number(c.priceCents ?? 0) / 100)));
       setCompareAtPriceEgp(
         c.compareAtPriceCents ? String(Math.round(Number(c.compareAtPriceCents) / 100)) : '',
@@ -336,6 +338,7 @@ export function CourseWizardEditor({
       difficulty,
       isFree,
       priceCents: parsedPriceCents,
+      ...(mode === 'admin' ? { internationalPriceCents: !isFree && priceUsd.trim() ? Math.round(Number(priceUsd) * 100) : null } : {}),
       compareAtPriceCents: parsedCompareCents,
       includedInMembership: isFree ? true : includedInMembership,
       allowIndividualPurchase: isFree ? false : allowIndividualPurchase,
@@ -371,6 +374,7 @@ export function CourseWizardEditor({
     objectivesText,
     posterUrl,
     priceEgp,
+    priceUsd,
     requirementsText,
     slug,
     subtitleAr,
@@ -485,6 +489,13 @@ export function CourseWizardEditor({
           method: 'PUT',
           body: JSON.stringify(payload),
         });
+        if (mode === 'admin') {
+          await apiFetch('/admin/courses/' + courseId + '/international-price', {
+            method: 'PATCH',
+            body: JSON.stringify({ internationalPriceCents: payload.internationalPriceCents }),
+          });
+          updated.internationalPriceCents = payload.internationalPriceCents;
+        }
         setCourse(updated);
         dirtyRef.current = false;
         setAutoSaveState('SAVED');
@@ -2890,6 +2901,13 @@ export function CourseWizardEditor({
                         />
                       </Field>
 
+                      {mode === 'admin' && (
+                        <Field id="wizard-price-usd" label={isEn ? 'International price (USD)' : 'السعر خارج مصر (USD)'}>
+                          <input id="wizard-price-usd" type="number" min="0" max="1000000" step="0.01" value={priceUsd}
+                            onChange={(event) => { setPriceUsd(event.target.value); markDirty(); }}
+                            className={inputClassName} />
+                        </Field>
+                      )}
                       <Field
                         label={
                           isEn

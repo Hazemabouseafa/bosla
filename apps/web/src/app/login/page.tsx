@@ -1,5 +1,6 @@
 'use client';
 
+import { supportsMobilePasskey } from '@/lib/mobile-passkey';
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -69,16 +70,14 @@ function LoginContent() {
   const [busy, setBusy] = useState(false);
   const [deviceBusy, setDeviceBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [passkeySupported, setPasskeySupported] = useState(true);
+  const [passkeySupported, setPasskeySupported] = useState(false);
 
   const hasGoogleAuth = Boolean(
     providers.googleEnabled && providers.googleClientId && !providers.googleClientId.includes('placeholder'),
   );
 
   useEffect(() => {
-    setPasskeySupported(
-      typeof window !== 'undefined' && typeof window.PublicKeyCredential !== 'undefined',
-    );
+    void supportsMobilePasskey().then(setPasskeySupported);
   }, []);
 
   const routeAfterAuth = (user: any, requiresPasskey?: boolean) => {
