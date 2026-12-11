@@ -92,12 +92,26 @@ describe('ArabyBotService & Security Primitives (Unit)', () => {
     expect(postReq.url).toBe(`${ARABYBOT_OTP_BASE_URL}/send`);
     expect(postReq.method).toBe('POST');
     expect(typeof postReq.body).toBe('string');
+    expect(JSON.parse(postReq.body || '{}').phone).toBe('201070038766');
     const expectedPostSig =
       'sha256=' +
       createHmac('sha256', creds.apiSecretKey)
         .update(postReq.body || '', 'utf8')
         .digest('hex');
     expect(postReq.headers['X-Signature']).toBe(expectedPostSig);
+  });
+
+  it('accepts a send response containing only a request ID without accepting explicit failures', async () => {
+    const transport = vi.fn<OtpHttpTransport>();
+    transport
+      .mockResolvedValueOnce({ status: 200, bodyText: '{"request_id":"req_minimal"}' })
+      .mockResolvedValueOnce({ status: 200, bodyText: '{"success":false,"request_id":"req_failed","error_code":"quota_exceeded"}' });
+    const service = new ArabyBotService(transport);
+    const creds = { apiPublicKey: 'ab_otp_fixture', hmacEnabled: false, timeoutMs: 5000 };
+    const input = { phone: '+201001234567', lang: 'ar' as const, length: 6, expirySeconds: 300 };
+
+    expect(await service.sendOtp(creds, input)).toMatchObject({ ok: true, requestId: 'req_minimal' });
+    expect(await service.sendOtp(creds, input)).toMatchObject({ ok: false, errorCode: 'quota_exceeded' });
   });
 
   it('omits X-Signature header when HMAC signing is disabled', async () => {

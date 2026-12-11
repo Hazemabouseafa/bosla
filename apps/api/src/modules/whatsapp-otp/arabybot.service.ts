@@ -278,7 +278,8 @@ export class ArabyBotService implements OtpProviderPort {
     input: OtpProviderSendInput,
   ): Promise<OtpProviderSendResult> {
     const payload: Record<string, unknown> = {
-      phone: input.phone,
+      // Keep E.164 in BOSLA; the provider accepts the international digits.
+      phone: input.phone.trim().replace(/^\+/, ''),
       lang: input.lang,
       length: input.length,
       expiry_seconds: input.expirySeconds,
@@ -322,8 +323,9 @@ export class ArabyBotService implements OtpProviderPort {
       res.httpStatus &&
       res.httpStatus >= 200 &&
       res.httpStatus < 300 &&
-      body?.success === true &&
-      typeof body.request_id === 'string' &&
+      body?.success !== false &&
+      !body?.error_code &&
+      typeof body?.request_id === 'string' &&
       body.request_id.trim().length > 0
     ) {
       const expiresIn =
