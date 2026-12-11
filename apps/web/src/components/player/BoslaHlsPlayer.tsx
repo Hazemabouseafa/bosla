@@ -411,9 +411,11 @@ export function BoslaHlsPlayer({
           hlsRef.current = null;
         }
 
-        if (Hls.isSupported()) {
+        const attachHls = (startPosition: number, compatibilityMode: boolean) => {
           const hls = new Hls({
-            enableWorker: true,
+            enableWorker: !compatibilityMode,
+            startLevel: compatibilityMode ? 0 : -1,
+            startPosition: startPosition > 0 ? startPosition : -1,
             lowLatencyMode: false,
             capLevelToPlayerSize: true,
             maxBufferLength: 30,
@@ -433,8 +435,6 @@ export function BoslaHlsPlayer({
             },
           });
           hlsRef.current = hls;
-          hls.loadSource(fullMasterUrl);
-          hls.attachMedia(videoEl);
 
           hls.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
             const parsedLevels = (data.levels ?? []).map((lvl, idx) => ({
@@ -445,9 +445,6 @@ export function BoslaHlsPlayer({
             setLevels(parsedLevels);
             setSelectedLevel(-1);
 
-            if (targetStartPos > 0) {
-              videoEl.currentTime = targetStartPos;
-            }
             const preferredRate =
               typeof serverPrefRate === 'number' && SPEED_OPTIONS.includes(serverPrefRate as any)
                 ? serverPrefRate
@@ -470,7 +467,7 @@ export function BoslaHlsPlayer({
           });
 
           hls.on(Hls.Events.ERROR, (_event, data) => {
-            if (!data.fatal) return;
+            if (!data.fatal || hlsRef.current !== hls || generation !== initializationRef.current) return;
 
             const currentPos = Math.floor(
               videoRef.current?.currentTime || savedPositionRef.current || 0,
@@ -492,7 +489,7 @@ export function BoslaHlsPlayer({
                       )})...`,
                 );
                 void refreshPlaybackToken().finally(() => {
-                  if (hlsRef.current === hls) {
+                  if (hlsRef.current === hls && generation === initializationRef.current) {
                     if (data.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR || data.details === Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT) {
                       hls.loadSource(fullMasterUrl);
                     } else {
@@ -503,17 +500,23 @@ export function BoslaHlsPlayer({
                 return;
               }
 
-              if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+              if (
+                !compatibilityMode &&
+                (data.type === Hls.ErrorTypes.MEDIA_ERROR ||
+                  data.details === Hls.ErrorDetails.INTERNAL_EXCEPTION)
+              ) {
                 setRecoveringMessage(
                   i18nRef.current.isEn
-                    ? `Recovering media stream automatically (attempt ${i18nRef.current.formatNumber(attempt)} of ${i18nRef.current.formatNumber(
-                        MAX_AUTO_RECOVERY_ATTEMPTS,
-                      )})...`
-                    : `جارٍ معالجة تدفق الوسائط تلقائياً (محاولة ${i18nRef.current.formatNumber(attempt)} من ${i18nRef.current.formatNumber(
-                        MAX_AUTO_RECOVERY_ATTEMPTS,
-                      )})...`,
+                    ? 'Retrying playback with compatible settings…'
+                    : 'جارٍ إعادة التشغيل بإعدادات متوافقة…',
                 );
-                hls.recoverMediaError();
+                const shouldResume = !videoEl.paused;
+                window.setTimeout(() => {
+                  if (hlsRef.current !== hls || generation !== initializationRef.current) return;
+                  hls.destroy();
+                  attachHls(currentPos, true);
+                  if (shouldResume) void videoEl.play().catch(() => {});
+                }, 0);
                 return;
               }
             }
@@ -523,10 +526,16 @@ export function BoslaHlsPlayer({
             setLoading(false);
             setError(
               i18nRef.current.isEn
-                ? 'Adaptive playback could not continue after automatic recovery attempts. You can retry immediately from the same timestamp.'
-                : 'تعذر استمرار البث التكيفي بعد عدة محاولات تلقائية. يمكنك إعادة محاولة التشغيل من نفس الموضع فوراً.',
+                ? `Playback failed (${data.details}). You can retry from the same timestamp.`
+                : `تعذر تشغيل الفيديو (${data.details}). يمكنك إعادة المحاولة من نفس الموضع.`,
             );
           });
+          hls.attachMedia(videoEl);
+          hls.loadSource(fullMasterUrl);
+        };
+
+        if (Hls.isSupported()) {
+          attachHls(targetStartPos, false);
         } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
           videoEl.src = fullMasterUrl;
           videoEl.addEventListener(
@@ -839,7 +848,7 @@ export function BoslaHlsPlayer({
           crossOrigin="use-credentials"
           onPlaying={() => setRecoveringMessage(null)}
           onError={() => {
-            if (hlsRef.current) return;
+            if (hlsRef.current || !videoRef.current?.error) return;
             setLoading(false);
             setError(isEn ? 'Unable to load this video. Please retry.' : 'تعذر تحميل الفيديو. حاول مرة أخرى.');
           }}

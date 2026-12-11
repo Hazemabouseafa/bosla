@@ -14,7 +14,12 @@ async function proxyRequest(
   const headers = new Headers();
   req.headers.forEach((value, key) => {
     const lower = key.toLowerCase();
-    if (lower === 'host' || lower === 'connection' || lower === 'content-length') {
+    if (
+      lower === 'host' ||
+      lower === 'connection' ||
+      lower === 'content-length' ||
+      lower === 'x-bosla-hls-accel'
+    ) {
       return;
     }
     headers.set(key, value);

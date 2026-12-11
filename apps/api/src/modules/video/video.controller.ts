@@ -267,7 +267,8 @@ export class VideoController {
       return;
     }
 
-    if (process.env.USE_NGINX_ACCEL === 'true') {
+    // Only the Nginx gateway resolves internal redirects into actual HLS bytes.
+    if (process.env.USE_NGINX_ACCEL === 'true' && req.headers['x-bosla-hls-accel'] === '1') {
       res.setHeader('Content-Type', 'video/mp2t');
       res.setHeader('X-Accel-Redirect', result.internalAccelPath);
       res.end();

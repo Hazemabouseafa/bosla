@@ -146,9 +146,9 @@ export async function runLocalHlsTranscode(params: {
       ]);
       const parsed = JSON.parse(stdout) as {
         format?: { duration?: string };
-        streams?: Array<{ codec_type?: string; width?: number; height?: number }>;
+        streams?: Array<{ codec_type?: string; disposition?: { attached_pic?: number }; width?: number; height?: number }>;
       };
-      const videoStream = parsed.streams?.find((s) => s.codec_type === 'video');
+      const videoStream = parsed.streams?.find((s) => s.codec_type === 'video' && s.disposition?.attached_pic !== 1);
       if (!videoStream || !videoStream.width || !videoStream.height) {
         throw new Error('لم يتم العثور على مسار فيديو صالح داخل الملف المرفوع');
       }
@@ -174,6 +174,8 @@ export async function runLocalHlsTranscode(params: {
         String(captureAtSec),
         '-i',
         sourceAbsPath,
+        '-map',
+        '0:V:0',
         '-vframes',
         '1',
         '-q:v',
@@ -219,10 +221,15 @@ export async function runLocalHlsTranscode(params: {
 
         const ffmpegArgs = [
           '-y',
+          '-nostats',
+          '-loglevel',
+          'error',
           '-threads',
           String(ffmpegThreads),
           '-i',
           sourceAbsPath,
+          '-map',
+          '0:V:0',
           '-vf',
           `scale=${width}:${height}:flags=lanczos`,
           '-c:v',
@@ -239,16 +246,21 @@ export async function runLocalHlsTranscode(params: {
           `${profile.videoBitrateKbps}k`,
           '-bufsize',
           `${profile.videoBitrateKbps * 2}k`,
-          '-g',
-          '48',
-          '-keyint_min',
-          '48',
+          '-force_key_frames',
+          'expr:gte(t,n_forced*4)',
           '-sc_threshold',
           '0',
         ];
 
         if (hasAudio) {
-          ffmpegArgs.push('-c:a', 'aac', '-b:a', `${profile.audioBitrateKbps}k`, '-ac', '2');
+          ffmpegArgs.push(
+            '-map', '0:a:0',
+            '-c:a', 'aac',
+            '-profile:a', 'aac_low',
+            '-ar', '48000',
+            '-b:a', `${profile.audioBitrateKbps}k`,
+            '-ac', '2',
+          );
         } else {
           ffmpegArgs.push('-an');
         }
