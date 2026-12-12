@@ -54,8 +54,9 @@ class MockArabyBotGateway {
   }
 
   latestCodeForPhone(phoneE164: string): string | undefined {
+    const targetDigits = phoneE164.trim().replace(/^\+/, '');
     const entries = Array.from(this.sessions.values()).reverse();
-    return entries.find((s) => s.phone === phoneE164)?.code;
+    return entries.find((s) => s.phone.replace(/^\+/, '') === targetDigits)?.code;
   }
 
   transport: OtpHttpTransport = async (req) => {
@@ -847,7 +848,7 @@ describe('ArabyBot WhatsApp OTP Integration, Flows & Security Audit', () => {
       .expect(400);
   });
 
-  it('6. Enforces max verify attempts lock, max requests per phone, and preserves legacy auth when disabled', async () => {
+  it('6. Enforces max verify attempts lock, max requests per phone, and fails closed on registration when disabled', async () => {
     // Lower limit temporarily to 2 requests/phone/hour to test rate limit cleanly
     await saveAdminSettings({
       maxVerifyAttempts: 2,
@@ -905,16 +906,16 @@ describe('ArabyBot WhatsApp OTP Integration, Flows & Security Audit', () => {
       .expect(429);
     expect(blocked.body.code).toBe('OTP_PHONE_RATE_LIMIT');
 
-    // Disable integration completely & verify classic registration without OTP works unchanged
+    // Disable integration completely & verify phone registration fails closed cleanly (WHATSAPP_REGISTRATION_UNAVAILABLE)
     await saveAdminSettings({ isEnabled: false }).expect(200);
     const provs = await request(app.getHttpServer()).get('/api/v1/auth/providers').expect(200);
     expect(provs.body.whatsappOtp.enabled).toBe(false);
     expect(provs.body.whatsappOtp.requireOnRegister).toBe(false);
 
-    const legacyReg = await request(app.getHttpServer())
+    const disabledReg = await request(app.getHttpServer())
       .post('/api/v1/auth/register/phone')
       .send({
-        fullName: 'طالب تسجيل تقليدي بدون OTP',
+        fullName: 'طالب محاولة تسجيل عند تعطيل الخدمة',
         countryCode: '+20',
         phoneNumber: '01044332211',
         password: 'LegacyPassword#2026',
@@ -922,8 +923,10 @@ describe('ArabyBot WhatsApp OTP Integration, Flows & Security Audit', () => {
         acceptTerms: true,
         acceptPrivacy: true,
       })
-      .expect(201);
-    expect(legacyReg.body.requiresPhoneOtp).toBe(false);
-    expect(legacyReg.body.user.phoneVerifiedAt).toBeNull();
+      .expect(503);
+    expect(disabledReg.body.code).toBe('WHATSAPP_REGISTRATION_UNAVAILABLE');
+    expect(
+      await prisma.user.findUnique({ where: { phoneE164: '+201044332211' } }),
+    ).toBeNull();
   });
 });

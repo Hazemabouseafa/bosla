@@ -234,6 +234,23 @@ export class ArabyBotService implements OtpProviderPort {
     }
 
     const body = res.json;
+    const providerStatus =
+      typeof body?.status === 'string' ? body.status.trim().toLowerCase() : null;
+    if (
+      providerStatus &&
+      ['paused', 'inactive', 'disabled', 'suspended'].includes(providerStatus)
+    ) {
+      return {
+        ok: false,
+        httpStatus: res.httpStatus,
+        errorCode: 'invalid_key',
+        invalidCredentials: true,
+        messageAr: 'تطبيق ArabyBot متوقف أو موقوف حاليًا. فعّل المفتاح من لوحة ArabyBot.',
+        messageEn: 'The ArabyBot OTP application is currently paused or inactive.',
+        latencyMs: res.latencyMs,
+      };
+    }
+
     if (res.httpStatus && res.httpStatus >= 200 && res.httpStatus < 300 && body?.success === true) {
       return {
         ok: true,
@@ -260,7 +277,7 @@ export class ArabyBotService implements OtpProviderPort {
       };
     }
 
-    const errorCode = typeof body?.error_code === 'string' ? body.error_code : undefined;
+    const errorCode = this.resolveProviderErrorCode(body, res.httpStatus);
     const mapped = mapArabyBotErrorToBilingualMessage(errorCode, res.httpStatus);
     return {
       ok: false,
@@ -273,13 +290,39 @@ export class ArabyBotService implements OtpProviderPort {
     };
   }
 
+  private resolveProviderErrorCode(
+    body: Record<string, any> | null,
+    httpStatus: number | null,
+    options?: { treatFailureAsInvalidCode?: boolean },
+  ): string | undefined {
+    const rawCode =
+      typeof body?.error_code === 'string' && body.error_code.trim()
+        ? body.error_code.trim()
+        : undefined;
+    if (rawCode) return rawCode;
+
+    if (httpStatus === 402) return 'quota_exceeded';
+    if (httpStatus === 410) return 'expired';
+    if (httpStatus === 422) return 'invalid_phone';
+    if (httpStatus === 429) {
+      return options?.treatFailureAsInvalidCode ? 'too_many_attempts' : 'rate_limit_phone';
+    }
+    if (options?.treatFailureAsInvalidCode && (body?.success === false || httpStatus === 401)) {
+      const msg = typeof body?.message === 'string' ? body.message : '';
+      if (!/(?:api[_ ]?key|public[_ ]?key|signature|suspended|paused)/i.test(msg)) {
+        return 'invalid_code';
+      }
+    }
+    return undefined;
+  }
+
   async sendOtp(
     creds: OtpProviderCredentials,
     input: OtpProviderSendInput,
   ): Promise<OtpProviderSendResult> {
     const payload: Record<string, unknown> = {
       // Keep E.164 in BOSLA; the provider accepts the international digits.
-      phone: input.phone.trim().replace(/^\+/, ''),
+      phone: input.phone.trim().replace(/^(?:\+|00)/, ''),
       lang: input.lang,
       length: input.length,
       expiry_seconds: input.expirySeconds,
@@ -346,7 +389,7 @@ export class ArabyBotService implements OtpProviderPort {
       };
     }
 
-    const errorCode = typeof body?.error_code === 'string' ? body.error_code : undefined;
+    const errorCode = this.resolveProviderErrorCode(body, res.httpStatus);
     const retryAfter =
       typeof body?.retry_after === 'number' && Number.isFinite(body.retry_after)
         ? body.retry_after
@@ -415,7 +458,9 @@ export class ArabyBotService implements OtpProviderPort {
       };
     }
 
-    const errorCode = typeof body?.error_code === 'string' ? body.error_code : undefined;
+    const errorCode = this.resolveProviderErrorCode(body, res.httpStatus, {
+      treatFailureAsInvalidCode: true,
+    });
     const retryAfter =
       typeof body?.retry_after === 'number' && Number.isFinite(body.retry_after)
         ? body.retry_after
@@ -480,7 +525,16 @@ export class ArabyBotService implements OtpProviderPort {
     }
 
     const body = res.json;
-    if (res.httpStatus && res.httpStatus >= 200 && res.httpStatus < 300 && body?.success === true) {
+    const hasRequestId =
+      typeof body?.request_id === 'string' && body.request_id.trim().length > 0;
+    if (
+      res.httpStatus &&
+      res.httpStatus >= 200 &&
+      res.httpStatus < 300 &&
+      body?.success !== false &&
+      !body?.error_code &&
+      (body?.success === true || hasRequestId)
+    ) {
       const expiresIn =
         typeof body.expires_in === 'number' && Number.isFinite(body.expires_in)
           ? body.expires_in
@@ -490,7 +544,7 @@ export class ArabyBotService implements OtpProviderPort {
       return {
         ok: true,
         httpStatus: res.httpStatus,
-        requestId: typeof body.request_id === 'string' ? body.request_id : input.requestId,
+        requestId: hasRequestId ? body.request_id.trim() : input.requestId,
         expiresInSeconds: expiresIn,
         expiresAt,
         messageAr: 'تمت إعادة إرسال رمز التحقق عبر واتساب.',
@@ -499,7 +553,7 @@ export class ArabyBotService implements OtpProviderPort {
       };
     }
 
-    const errorCode = typeof body?.error_code === 'string' ? body.error_code : undefined;
+    const errorCode = this.resolveProviderErrorCode(body, res.httpStatus);
     const retryAfter =
       typeof body?.retry_after === 'number' && Number.isFinite(body.retry_after)
         ? body.retry_after
@@ -551,7 +605,16 @@ export class ArabyBotService implements OtpProviderPort {
     }
 
     const body = res.json;
-    if (res.httpStatus && res.httpStatus >= 200 && res.httpStatus < 300 && body?.success === true) {
+    const hasStatusPayload =
+      typeof body?.status === 'string' || typeof body?.request_id === 'string';
+    if (
+      res.httpStatus &&
+      res.httpStatus >= 200 &&
+      res.httpStatus < 300 &&
+      body?.success !== false &&
+      !body?.error_code &&
+      (body?.success === true || hasStatusPayload)
+    ) {
       return {
         ok: true,
         httpStatus: res.httpStatus,

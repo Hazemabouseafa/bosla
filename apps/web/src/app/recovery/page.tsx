@@ -8,7 +8,6 @@ import {
   ArrowRight,
   Fingerprint,
   HelpCircle,
-  KeyRound,
   Lock,
   Mail,
   MessageCircle,

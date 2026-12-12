@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
@@ -29,7 +28,6 @@ import { BoslaLenisProvider, useHomeLenis } from './BoslaLenisProvider';
 import { HomepageShell } from './HomepageShell';
 import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
 import { resolveSectionVisibility } from '@/lib/section-visibility';
-import { BoslaEditorialLink } from '@/components/live-editor/BoslaEditorialLink';
 
 export interface HomeIntroContent {
   titleAr?: string | null;

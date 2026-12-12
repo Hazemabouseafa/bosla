@@ -55,6 +55,7 @@ interface AdminWhatsAppSettingsPayload {
   providerKey: string;
   providerName: string;
   baseUrl: string;
+  credentialSource?: 'database' | 'env' | 'none';
   isEnabled: boolean;
   hasPublicKey: boolean;
   hasSecretKey: boolean;

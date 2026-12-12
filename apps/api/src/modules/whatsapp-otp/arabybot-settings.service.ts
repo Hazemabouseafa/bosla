@@ -17,6 +17,16 @@ import type { AuthenticatedContextUser } from '../../core/decorators';
 import { PrismaService } from '../../core/prisma.service';
 import { OTP_PROVIDER_TOKEN, type OtpProviderPort } from './otp-provider.interface';
 
+export type ArabyBotCredentialSource = 'database' | 'env' | 'none';
+
+function parseEnvBoolean(raw: string | undefined, fallback: boolean): boolean {
+  const clean = (raw || '').trim().toLowerCase();
+  if (!clean) return fallback;
+  if (['1', 'true', 'yes', 'on'].includes(clean)) return true;
+  if (['0', 'false', 'no', 'off'].includes(clean)) return false;
+  return fallback;
+}
+
 export interface StoredWhatsAppOtpPublicConfig {
   hmacEnabled: boolean;
   defaultCountryCode: string;
@@ -44,6 +54,7 @@ export interface StoredWhatsAppOtpPublicConfig {
 }
 
 export interface ResolvedWhatsAppOtpRuntimeConfig {
+  credentialSource: ArabyBotCredentialSource;
   isEnabled: boolean;
   apiPublicKey: string;
   apiSecretKey: string;
@@ -256,22 +267,136 @@ export class ArabyBotSettingsService {
     return 'DISCONNECTED';
   }
 
+  private resolveEnvBootstrapConfig() {
+    const publicKey = (
+      process.env.ARABYBOT_PUBLIC_KEY ||
+      process.env.ARABYBOT_API_KEY ||
+      ''
+    ).trim();
+    const secretKey = (process.env.ARABYBOT_SECRET_KEY || '').trim();
+    const forceEnv = parseEnvBoolean(process.env.ARABYBOT_FORCE_ENV, false);
+    const enabled = parseEnvBoolean(process.env.ARABYBOT_ENABLED, Boolean(publicKey));
+    const hmacEnabled = parseEnvBoolean(
+      process.env.ARABYBOT_HMAC_ENABLED,
+      Boolean(secretKey),
+    );
+    const rawCountry = (process.env.ARABYBOT_DEFAULT_COUNTRY_CODE || '').trim();
+    const defaultCountryCode = /^\+\d{1,4}$/.test(rawCountry) ? rawCountry : '+20';
+    const rawLang = (process.env.ARABYBOT_DEFAULT_LANG || '').trim().toLowerCase();
+    const defaultLang: 'ar' | 'en' = rawLang === 'en' ? 'en' : 'ar';
+    const rawLen = Number(process.env.ARABYBOT_OTP_LENGTH);
+    const otpLength =
+      Number.isInteger(rawLen) && rawLen >= 4 && rawLen <= 8 ? rawLen : 6;
+    const rawExpiry = Number(process.env.ARABYBOT_EXPIRY_SECONDS);
+    const expirySeconds =
+      Number.isInteger(rawExpiry) && rawExpiry >= 60 && rawExpiry <= 900
+        ? rawExpiry
+        : 300;
+    const policies: WhatsAppOtpPolicies = {
+      requireOnRegister: parseEnvBoolean(process.env.ARABYBOT_REQUIRE_ON_REGISTER, true),
+      verifyAddedPhone: parseEnvBoolean(process.env.ARABYBOT_VERIFY_ADDED_PHONE, true),
+      verifyPhoneChange: parseEnvBoolean(process.env.ARABYBOT_VERIFY_PHONE_CHANGE, true),
+      enablePasswordRecovery: parseEnvBoolean(
+        process.env.ARABYBOT_ENABLE_PASSWORD_RECOVERY,
+        true,
+      ),
+      enablePasswordlessLogin: parseEnvBoolean(
+        process.env.ARABYBOT_ENABLE_PASSWORDLESS_LOGIN,
+        false,
+      ),
+      optionalVerifyForGoogleUsers: parseEnvBoolean(
+        process.env.ARABYBOT_OPTIONAL_VERIFY_GOOGLE_USERS,
+        true,
+      ),
+    };
+    return {
+      publicKey,
+      secretKey,
+      forceEnv,
+      enabled,
+      hmacEnabled,
+      defaultCountryCode,
+      defaultLang,
+      otpLength,
+      expirySeconds,
+      policies,
+    };
+  }
+
   async resolveRuntimeConfig(): Promise<ResolvedWhatsAppOtpRuntimeConfig> {
     const row = await this.prisma.systemIntegrationConfig
       .findUnique({ where: { providerKey: ARABYBOT_OTP_PROVIDER_KEY } })
       .catch(() => null);
 
     const cfg = this.parsePublicConfig(row?.publicConfig);
+    const envCfg = this.resolveEnvBootstrapConfig();
     const secrets = (row?.encryptedSecrets as Record<string, string | null> | null) ?? {};
-    const apiPublicKey = this.decryptSecret(secrets.apiPublicKeyEnc);
-    const apiSecretKey = this.decryptSecret(secrets.apiSecretKeyEnc);
-    const isEnabled = Boolean(row?.isEnabled);
+    const dbPublicKey = this.decryptSecret(secrets.apiPublicKeyEnc);
+    const dbSecretKey = this.decryptSecret(secrets.apiSecretKeyEnc);
+    const hasUnreadableDbPublicKey = Boolean(secrets.apiPublicKeyEnc) && !dbPublicKey;
+    const hasDifferentInvalidDbKey =
+      Boolean(dbPublicKey) &&
+      row?.lastVerifyStatus === 'INVALID_CREDENTIALS' &&
+      envCfg.publicKey !== dbPublicKey;
+    const shouldOverrideBrokenDbWithEnv =
+      Boolean(envCfg.publicKey) &&
+      (envCfg.forceEnv || !dbPublicKey || hasDifferentInvalidDbKey);
+
+    const explicitlyDisabledInDb =
+      Boolean(row) &&
+      !envCfg.forceEnv &&
+      !row!.isEnabled &&
+      row!.lastVerifyStatus === 'DISABLED' &&
+      Boolean(dbPublicKey);
+
+    const useEnvCredentials = shouldOverrideBrokenDbWithEnv && !explicitlyDisabledInDb;
+    const credentialSource: ArabyBotCredentialSource = useEnvCredentials
+      ? 'env'
+      : dbPublicKey
+        ? 'database'
+        : 'none';
+
+    const apiPublicKey = useEnvCredentials ? envCfg.publicKey : dbPublicKey;
+    const apiSecretKey = useEnvCredentials
+      ? (envCfg.forceEnv ? envCfg.secretKey : dbSecretKey || envCfg.secretKey)
+      : dbSecretKey;
+
+    const hasAnyDbPolicy = Object.values(cfg.policies).some(Boolean);
+    const envBootstrapFreshState =
+      useEnvCredentials &&
+      (!row ||
+        envCfg.forceEnv ||
+        row.lastVerifyStatus === 'NOT_CONFIGURED' ||
+        hasUnreadableDbPublicKey ||
+        hasDifferentInvalidDbKey);
+
+    const isEnabled = envBootstrapFreshState
+      ? envCfg.enabled
+      : row
+        ? Boolean(row.isEnabled || (useEnvCredentials && !row.isEnabled && row.lastVerifyStatus !== 'DISABLED' && envCfg.enabled))
+        : false;
+
+    const hmacEnabled = envBootstrapFreshState
+      ? envCfg.hmacEnabled
+      : useEnvCredentials && !apiSecretKey
+        ? false
+        : cfg.hmacEnabled;
+
+    const policies: WhatsAppOtpPolicies =
+      useEnvCredentials && !hasAnyDbPolicy && isEnabled ? envCfg.policies : cfg.policies;
+
+    const effectiveLastVerifyStatus = envBootstrapFreshState
+      ? isEnabled && apiPublicKey && (!hmacEnabled || Boolean(apiSecretKey))
+        ? 'CONNECTED'
+        : 'DISABLED'
+      : row?.lastVerifyStatus;
+
     const connectionStatus = this.resolveConnectionStatus({
       hasPublicKey: Boolean(apiPublicKey),
       hasSecretKey: Boolean(apiSecretKey),
-      hmacEnabled: cfg.hmacEnabled,
+      hmacEnabled,
       isEnabled,
-      lastVerifyStatus: row?.lastVerifyStatus,
+      lastVerifyStatus: effectiveLastVerifyStatus,
     });
 
     const lastSuccessfulTestAt = cfg.lastSuccessfulTestAt
@@ -281,15 +406,16 @@ export class ArabyBotSettingsService {
         : null;
 
     return {
+      credentialSource,
       isEnabled,
       apiPublicKey,
       apiSecretKey,
-      hmacEnabled: cfg.hmacEnabled,
-      defaultCountryCode: cfg.defaultCountryCode,
-      defaultLang: cfg.defaultLang,
+      hmacEnabled,
+      defaultCountryCode: !row && useEnvCredentials ? envCfg.defaultCountryCode : cfg.defaultCountryCode,
+      defaultLang: !row && useEnvCredentials ? envCfg.defaultLang : cfg.defaultLang,
       timeoutMs: cfg.timeoutMs,
-      otpLength: cfg.otpLength,
-      expirySeconds: cfg.expirySeconds,
+      otpLength: !row && useEnvCredentials ? envCfg.otpLength : cfg.otpLength,
+      expirySeconds: !row && useEnvCredentials ? envCfg.expirySeconds : cfg.expirySeconds,
       resendCooldownSeconds: cfg.resendCooldownSeconds,
       maxVerifyAttempts: cfg.maxVerifyAttempts,
       maxResendAttempts: cfg.maxResendAttempts,
@@ -297,14 +423,18 @@ export class ArabyBotSettingsService {
       maxRequestsPerIp: cfg.maxRequestsPerIp,
       dailyMessageLimit: cfg.dailyMessageLimit,
       monthlyMessageLimit: cfg.monthlyMessageLimit,
-      policies: cfg.policies,
+      policies,
       connectionStatus,
       lastVerifiedAt: row?.lastVerifiedAt ?? null,
       lastSuccessfulTestAt:
         lastSuccessfulTestAt && !Number.isNaN(lastSuccessfulTestAt.getTime())
           ? lastSuccessfulTestAt
           : null,
-      lastVerifyMessageAr: row?.lastVerifyMessageAr ?? null,
+      lastVerifyMessageAr:
+        row?.lastVerifyMessageAr ??
+        (useEnvCredentials && isEnabled
+          ? 'تم تفعيل خدمة ArabyBot تلقائيًا من متغيرات البيئة (ARABYBOT_PUBLIC_KEY).'
+          : null),
       providerSnapshot: cfg.providerSnapshot ?? null,
       updatedAt: row?.updatedAt ?? null,
       updatedByName: row?.updatedByName ?? null,
@@ -346,6 +476,7 @@ export class ArabyBotSettingsService {
       providerKey: ARABYBOT_OTP_PROVIDER_KEY,
       providerName: 'ArabyBot WhatsApp OTP',
       baseUrl: ARABYBOT_OTP_BASE_URL,
+      credentialSource: rt.credentialSource,
       isEnabled: rt.isEnabled,
       hasPublicKey: Boolean(rt.apiPublicKey),
       hasSecretKey: Boolean(rt.apiSecretKey),
@@ -393,13 +524,16 @@ export class ArabyBotSettingsService {
     const existing = await this.prisma.systemIntegrationConfig.findUnique({
       where: { providerKey: ARABYBOT_OTP_PROVIDER_KEY },
     });
+    const envCfg = this.resolveEnvBootstrapConfig();
     const existingPublic = this.parsePublicConfig(existing?.publicConfig);
     const existingSecrets =
       (existing?.encryptedSecrets as Record<string, string | null> | null) ?? {};
     const existingPlainPublic = this.decryptSecret(existingSecrets.apiPublicKeyEnc);
     const existingPlainSecret = this.decryptSecret(existingSecrets.apiSecretKeyEnc);
+    const baselinePlainPublic = existingPlainPublic || envCfg.publicKey;
+    const baselinePlainSecret = existingPlainSecret || envCfg.secretKey;
 
-    let nextPublicPlain = existingPlainPublic;
+    let nextPublicPlain = baselinePlainPublic;
     let nextPublicEnc = existingSecrets.apiPublicKeyEnc || null;
     let credentialsChanged = false;
 
@@ -418,7 +552,7 @@ export class ArabyBotSettingsService {
       nextPublicEnc = this.encryptSecret(existingPlainPublic);
     }
 
-    let nextSecretPlain = existingPlainSecret;
+    let nextSecretPlain = baselinePlainSecret;
     let nextSecretEnc = existingSecrets.apiSecretKeyEnc || null;
     if (parsed.apiSecretKey !== undefined) {
       const candidate = parsed.apiSecretKey.trim();
@@ -459,7 +593,7 @@ export class ArabyBotSettingsService {
     } else if (!parsed.isEnabled) {
       nextVerifyStatus = 'DISABLED';
       nextVerifyMessageAr = getConnectionStatusLabelAr('DISABLED');
-    } else if (credentialsChanged || hmacChanged) {
+    } else if (credentialsChanged || hmacChanged || nextVerifyStatus === 'NOT_CONFIGURED') {
       nextVerifyStatus = 'DISCONNECTED';
       nextVerifyMessageAr = 'تم تحديث بيانات الربط. يرجى تشغيل "اختبار الاتصال (/ping)" للتحقق.';
       nextProviderSnapshot = null;
@@ -473,10 +607,26 @@ export class ArabyBotSettingsService {
       parsed.policies.enablePasswordlessLogin ||
       parsed.policies.optionalVerifyForGoogleUsers;
 
-    if (anyPolicyEnabled && (!parsed.isEnabled || nextVerifyStatus !== 'CONNECTED')) {
-      throw new BadRequestException(
-        'لا يمكن تفعيل سياسات التحقق عبر واتساب قبل تفعيل الخدمة وإتمام اختبار الاتصال (/ping) بنجاح.',
-      );
+    let autoPingVerifiedAt: Date | null = null;
+    let autoPingLastSuccessIso: string | null = null;
+    if (anyPolicyEnabled && parsed.isEnabled && nextVerifyStatus !== 'CONNECTED') {
+      const pingRes = await this.provider.ping({
+        apiPublicKey: nextPublicPlain,
+        apiSecretKey: nextSecretPlain || undefined,
+        hmacEnabled: parsed.hmacEnabled,
+        timeoutMs: parsed.timeoutMs,
+      });
+      if (!pingRes.ok) {
+        throw new BadRequestException(
+          pingRes.messageAr ||
+            'لا يمكن تفعيل سياسات التحقق عبر واتساب قبل تفعيل الخدمة وإتمام اختبار الاتصال (/ping) بنجاح.',
+        );
+      }
+      autoPingVerifiedAt = new Date();
+      autoPingLastSuccessIso = autoPingVerifiedAt.toISOString();
+      nextVerifyStatus = 'CONNECTED';
+      nextVerifyMessageAr = pingRes.messageAr;
+      nextProviderSnapshot = pingRes.appSnapshot ?? null;
     }
 
     const nextPublicConfig: StoredWhatsAppOtpPublicConfig = {
@@ -496,7 +646,8 @@ export class ArabyBotSettingsService {
       policies: parsed.isEnabled ? parsed.policies : { ...DEFAULT_WHATSAPP_OTP_POLICIES },
       providerSnapshot: nextProviderSnapshot,
       lastSuccessfulTestAt:
-        credentialsChanged || hmacChanged ? null : existingPublic.lastSuccessfulTestAt ?? null,
+        autoPingLastSuccessIso ??
+        (credentialsChanged || hmacChanged ? null : existingPublic.lastSuccessfulTestAt ?? null),
     };
 
     await this.prisma.systemIntegrationConfig.upsert({
@@ -508,6 +659,7 @@ export class ArabyBotSettingsService {
           apiPublicKeyEnc: nextPublicEnc,
           apiSecretKeyEnc: nextSecretEnc,
         },
+        ...(autoPingVerifiedAt ? { lastVerifiedAt: autoPingVerifiedAt } : {}),
         lastVerifyStatus: nextVerifyStatus,
         lastVerifyMessageAr: nextVerifyMessageAr,
         updatedById: actor.id,
@@ -521,6 +673,7 @@ export class ArabyBotSettingsService {
           apiPublicKeyEnc: nextPublicEnc,
           apiSecretKeyEnc: nextSecretEnc,
         },
+        ...(autoPingVerifiedAt ? { lastVerifiedAt: autoPingVerifiedAt } : {}),
         lastVerifyStatus: nextVerifyStatus,
         lastVerifyMessageAr: nextVerifyMessageAr,
         updatedById: actor.id,
@@ -568,7 +721,26 @@ export class ArabyBotSettingsService {
     const existing = await this.prisma.systemIntegrationConfig.findUnique({
       where: { providerKey: ARABYBOT_OTP_PROVIDER_KEY },
     });
-    const publicCfg = this.parsePublicConfig(existing?.publicConfig);
+    const publicCfg: StoredWhatsAppOtpPublicConfig = existing
+      ? this.parsePublicConfig(existing.publicConfig)
+      : {
+          hmacEnabled: rt.hmacEnabled,
+          defaultCountryCode: rt.defaultCountryCode,
+          defaultLang: rt.defaultLang,
+          timeoutMs: rt.timeoutMs,
+          otpLength: rt.otpLength,
+          expirySeconds: rt.expirySeconds,
+          resendCooldownSeconds: rt.resendCooldownSeconds,
+          maxVerifyAttempts: rt.maxVerifyAttempts,
+          maxResendAttempts: rt.maxResendAttempts,
+          maxRequestsPerPhone: rt.maxRequestsPerPhone,
+          maxRequestsPerIp: rt.maxRequestsPerIp,
+          dailyMessageLimit: rt.dailyMessageLimit,
+          monthlyMessageLimit: rt.monthlyMessageLimit,
+          policies: { ...rt.policies },
+          providerSnapshot: rt.providerSnapshot,
+          lastSuccessfulTestAt: rt.lastSuccessfulTestAt?.toISOString() ?? null,
+        };
     const now = new Date();
 
     const nextStatus: ArabyBotConnectionStatus = pingResult.ok
@@ -588,19 +760,28 @@ export class ArabyBotSettingsService {
     };
 
     await this.prisma.$transaction(async (tx) => {
-      if (existing) {
-        await tx.systemIntegrationConfig.update({
-          where: { providerKey: ARABYBOT_OTP_PROVIDER_KEY },
-          data: {
-            publicConfig: nextPublicCfg as unknown as Prisma.InputJsonValue,
-            lastVerifiedAt: pingResult.ok ? now : existing.lastVerifiedAt,
-            lastVerifyStatus: nextStatus,
-            lastVerifyMessageAr: pingResult.messageAr,
-            updatedById: actor.id,
-            updatedByName: actor.fullName,
-          },
-        });
-      }
+      await tx.systemIntegrationConfig.upsert({
+        where: { providerKey: ARABYBOT_OTP_PROVIDER_KEY },
+        update: {
+          publicConfig: nextPublicCfg as unknown as Prisma.InputJsonValue,
+          lastVerifiedAt: pingResult.ok ? now : existing?.lastVerifiedAt ?? null,
+          lastVerifyStatus: nextStatus,
+          lastVerifyMessageAr: pingResult.messageAr,
+          updatedById: actor.id,
+          updatedByName: actor.fullName,
+        },
+        create: {
+          providerKey: ARABYBOT_OTP_PROVIDER_KEY,
+          isEnabled: rt.isEnabled,
+          publicConfig: nextPublicCfg as unknown as Prisma.InputJsonValue,
+          encryptedSecrets: {},
+          lastVerifiedAt: pingResult.ok ? now : null,
+          lastVerifyStatus: nextStatus,
+          lastVerifyMessageAr: pingResult.messageAr,
+          updatedById: actor.id,
+          updatedByName: actor.fullName,
+        },
+      });
 
       await tx.otpProviderEventLog.create({
         data: {

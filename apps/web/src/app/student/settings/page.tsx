@@ -9,7 +9,6 @@ import {
   Compass,
   Fingerprint,
   Globe,
-  KeyRound,
   Lock,
   MessageCircle,
   Phone,

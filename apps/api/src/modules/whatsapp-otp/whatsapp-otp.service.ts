@@ -218,6 +218,13 @@ export class WhatsAppOtpService {
           ipAddress: params.ipAddress,
         });
 
+        if (sendResult.httpStatus === 422 || sendResult.errorCode === 'invalid_phone') {
+          throw new BadRequestException({
+            message: sendResult.messageAr,
+            code: 'WHATSAPP_OTP_INVALID_PHONE',
+          });
+        }
+
         if (sendResult.httpStatus === 429) {
           throw new HttpException(
             {
@@ -413,6 +420,32 @@ export class WhatsAppOtpService {
       });
 
       if (!verifyRes.ok) {
+        const isProviderAuthOrOutageError =
+          verifyRes.errorCode === 'invalid_key' ||
+          verifyRes.errorCode === 'missing_key' ||
+          verifyRes.errorCode === 'bad_signature' ||
+          verifyRes.errorCode === 'missing_signature' ||
+          verifyRes.errorCode === 'quota_exceeded' ||
+          verifyRes.errorCode === 'provider_timeout' ||
+          verifyRes.errorCode === 'service_unavailable' ||
+          verifyRes.httpStatus === 402 ||
+          verifyRes.httpStatus === 403 ||
+          (typeof verifyRes.httpStatus === 'number' && verifyRes.httpStatus >= 500);
+
+        if (isProviderAuthOrOutageError) {
+          await this.prisma.otpVerificationChallenge.update({
+            where: { id: freshChallenge.id },
+            data: {
+              lastErrorCode: verifyRes.errorCode ?? 'PROVIDER_ERROR',
+              lastErrorMessageAr: verifyRes.messageAr,
+            },
+          });
+          throw new ServiceUnavailableException({
+            message: verifyRes.messageAr,
+            code: 'WHATSAPP_OTP_VERIFY_UNAVAILABLE',
+          });
+        }
+
         const nextAttempts = freshChallenge.verifyAttempts + 1;
         const exhausted =
           nextAttempts >= freshChallenge.maxVerifyAttempts ||
@@ -698,6 +731,18 @@ export class WhatsAppOtpService {
           );
         }
 
+        if (
+          resendRes.httpStatus === 410 ||
+          resendRes.errorCode === 'expired' ||
+          resendRes.errorCode === 'already_resolved' ||
+          resendRes.errorCode === 'not_found'
+        ) {
+          throw new BadRequestException({
+            message: resendRes.messageAr,
+            code: 'OTP_EXPIRED',
+          });
+        }
+
         throw new ServiceUnavailableException({
           message: resendRes.messageAr,
           code: 'WHATSAPP_OTP_RESEND_FAILED',
@@ -710,11 +755,16 @@ export class WhatsAppOtpService {
       const nextExpiresIn =
         resendRes.expiresInSeconds ??
         Math.max(30, Math.round((nextExpiresAt.getTime() - now.getTime()) / 1000));
+      const updatedProviderRequestId =
+        resendRes.requestId && resendRes.requestId.trim()
+          ? resendRes.requestId.trim()
+          : fresh.providerRequestId;
 
       await this.prisma.otpVerificationChallenge.update({
         where: { id: fresh.id },
         data: {
           status: 'PENDING',
+          providerRequestId: updatedProviderRequestId,
           resendCount: { increment: 1 },
           lastResendAt: now,
           nextResendAt,

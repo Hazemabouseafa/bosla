@@ -201,6 +201,7 @@ export function mapArabyBotErrorToBilingualMessage(
       };
     case 'cooldown_active':
     case 'cooldown':
+    case 'rate_limit':
     case 'rate_limit_exceeded':
     case 'rate_limit_phone':
     case 'rate_limit_app_day':
@@ -234,6 +235,27 @@ export function mapArabyBotErrorToBilingualMessage(
           messageAr: 'تعذر التوثيق مع خدمة ArabyBot؛ تحقق من بيانات الربط.',
           messageEn: 'Authentication with ArabyBot failed; verify credentials.',
           invalidCredentials: true,
+        };
+      }
+      if (httpStatus === 402) {
+        return {
+          messageAr: 'الرصيد أو الحصة المتاحة لدى مزود التحقق غير كافية حاليًا.',
+          messageEn: 'Provider messaging quota or balance is insufficient.',
+          invalidCredentials: false,
+        };
+      }
+      if (httpStatus === 410) {
+        return {
+          messageAr: 'انتهت صلاحية رمز التحقق أو تم استخدامه بالفعل. اطلب رمزًا جديدًا.',
+          messageEn: 'Verification code expired or was already used. Request a new code.',
+          invalidCredentials: false,
+        };
+      }
+      if (httpStatus === 422) {
+        return {
+          messageAr: 'صيغة رقم الهاتف غير مدعومة لدى خدمة التحقق.',
+          messageEn: 'Phone number format is invalid for WhatsApp OTP delivery.',
+          invalidCredentials: false,
         };
       }
       if (httpStatus === 429) {

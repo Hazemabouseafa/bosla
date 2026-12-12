@@ -1,7 +1,9 @@
 import { createHmac } from 'node:crypto';
+import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ARABYBOT_OTP_BASE_URL,
+  ARABYBOT_OTP_PROVIDER_KEY,
   arabyBotSettingsUpdateSchema,
   decryptSecretAesGcm,
   encryptSecretAesGcm,
@@ -10,6 +12,7 @@ import {
   maskSecretValue,
   normalizePhoneToE164,
 } from '@bosla/shared';
+import { ArabyBotSettingsService } from './arabybot-settings.service';
 import { ArabyBotService } from './arabybot.service';
 import {
   mapArabyBotErrorToBilingualMessage,
@@ -228,5 +231,268 @@ describe('ArabyBotService & Security Primitives (Unit)', () => {
         expirySeconds: 45,
       }),
     ).toThrow();
+  });
+
+  it('handles verify {success:false}, resend/status without success:true, 00-prefixed phones, paused /ping, and HTTP status fallbacks', async () => {
+    const capturedBodies: string[] = [];
+    const transport = vi.fn<OtpHttpTransport>(async (req) => {
+      if (req.body) capturedBodies.push(req.body);
+      if (req.url.endsWith('/ping')) {
+        return {
+          status: 200,
+          bodyText: JSON.stringify({ success: true, app_name: 'bosla', status: 'paused' }),
+        };
+      }
+      if (req.url.endsWith('/send')) {
+        return {
+          status: 200,
+          bodyText: JSON.stringify({ request_id: 'req_00_prefix' }),
+        };
+      }
+      if (req.url.endsWith('/verify')) {
+        const body = JSON.parse(req.body || '{}');
+        if (body.code === '000001') {
+          return { status: 200, bodyText: JSON.stringify({ success: false }) };
+        }
+        if (body.code === '000002') {
+          return { status: 401, bodyText: JSON.stringify({ message: 'Wrong OTP code' }) };
+        }
+        return {
+          status: 401,
+          bodyText: JSON.stringify({ error_code: 'invalid_key', message: 'Invalid public key' }),
+        };
+      }
+      if (req.url.endsWith('/resend')) {
+        return { status: 200, bodyText: JSON.stringify({ request_id: 'req_resent_2' }) };
+      }
+      if (req.url.includes('/status/')) {
+        return {
+          status: 200,
+          bodyText: JSON.stringify({ request_id: 'req_resent_2', status: 'pending' }),
+        };
+      }
+      return { status: 404, bodyText: '{"error_code":"not_found"}' };
+    });
+
+    const service = new ArabyBotService(transport);
+    const creds = { apiPublicKey: 'ab_otp_test', hmacEnabled: false, timeoutMs: 5000 };
+
+    const pingPaused = await service.ping(creds);
+    expect(pingPaused.ok).toBe(false);
+    expect(pingPaused.invalidCredentials).toBe(true);
+
+    const sendRes = await service.sendOtp(creds, {
+      phone: '00201001234567',
+      lang: 'ar',
+      length: 6,
+      expirySeconds: 300,
+    });
+    expect(sendRes.ok).toBe(true);
+    expect(sendRes.requestId).toBe('req_00_prefix');
+    expect(JSON.parse(capturedBodies[0] || '{}').phone).toBe('201001234567');
+
+    const verifyBooleanFalse = await service.verifyOtp(creds, {
+      requestId: 'req_00_prefix',
+      code: '000001',
+    });
+    expect(verifyBooleanFalse.ok).toBe(false);
+    expect(verifyBooleanFalse.errorCode).toBe('invalid_code');
+    expect(verifyBooleanFalse.messageAr).toContain('غير صحيح');
+
+    const verifyHttp401NoCode = await service.verifyOtp(creds, {
+      requestId: 'req_00_prefix',
+      code: '000002',
+    });
+    expect(verifyHttp401NoCode.ok).toBe(false);
+    expect(verifyHttp401NoCode.errorCode).toBe('invalid_code');
+
+    const verifyBadKey = await service.verifyOtp(creds, {
+      requestId: 'req_00_prefix',
+      code: '000003',
+    });
+    expect(verifyBadKey.ok).toBe(false);
+    expect(verifyBadKey.errorCode).toBe('invalid_key');
+
+    const resendRes = await service.resendOtp(creds, { requestId: 'req_00_prefix' });
+    expect(resendRes.ok).toBe(true);
+    expect(resendRes.requestId).toBe('req_resent_2');
+
+    const statusRes = await service.getStatus(creds, 'req_resent_2');
+    expect(statusRes.ok).toBe(true);
+    expect(statusRes.status).toBe('pending');
+
+    expect(mapArabyBotErrorToBilingualMessage(undefined, 402).messageAr).toContain('الحصة');
+    expect(mapArabyBotErrorToBilingualMessage(undefined, 410).messageAr).toContain('صلاحية');
+    expect(mapArabyBotErrorToBilingualMessage(undefined, 422).messageAr).toContain('صيغة رقم الهاتف');
+    expect(mapArabyBotErrorToBilingualMessage('rate_limit', 429).messageEn).toContain('limit');
+  });
+});
+
+describe('ArabyBotSettingsService Env Bootstrap & One-Step Save (Unit)', () => {
+  it('bootstraps runtime configuration from ARABYBOT_PUBLIC_KEY when DB is empty and heals INVALID_CREDENTIALS DB rows', async () => {
+    const savedEnv = { ...process.env };
+    try {
+      process.env.ARABYBOT_PUBLIC_KEY = 'ab_otp_env_live_key_999';
+      delete process.env.ARABYBOT_SECRET_KEY;
+      delete process.env.ARABYBOT_ENABLED;
+      delete process.env.ARABYBOT_HMAC_ENABLED;
+      delete process.env.ARABYBOT_REQUIRE_ON_REGISTER;
+
+      let dbRow: any = null;
+      const prismaMock: any = {
+        systemIntegrationConfig: {
+          findUnique: vi.fn(async () => dbRow),
+          upsert: vi.fn(async (args: any) => {
+            dbRow = dbRow
+              ? { ...dbRow, ...args.update }
+              : { id: 'cfg_1', ...args.create, createdAt: new Date(), updatedAt: new Date() };
+            return dbRow;
+          }),
+        },
+        otpProviderEventLog: {
+          create: vi.fn(async () => ({})),
+        },
+        $transaction: vi.fn(async (fn: any) => fn(prismaMock)),
+      };
+      const auditMock: any = { log: vi.fn(async () => {}) };
+      const providerMock: any = {
+        ping: vi.fn(async (creds: any) =>
+          creds.apiPublicKey === 'ab_otp_env_live_key_999'
+            ? {
+                ok: true,
+                httpStatus: 200,
+                messageAr: 'تم الاتصال بخدمة ArabyBot بنجاح.',
+                messageEn: 'Connected.',
+                latencyMs: 12,
+                appSnapshot: {
+                  appName: 'bosla',
+                  brandName: 'أكاديمية بوصلة',
+                  defaultLang: 'ar',
+                  codeLength: 6,
+                  validitySeconds: 300,
+                  providerStatus: 'active',
+                },
+              }
+            : {
+                ok: false,
+                httpStatus: 401,
+                invalidCredentials: true,
+                errorCode: 'invalid_key',
+                messageAr: 'مفتاح API غير صالح.',
+                messageEn: 'Invalid key.',
+                latencyMs: 10,
+              },
+        ),
+      };
+
+      const settingsService = new ArabyBotSettingsService(prismaMock, auditMock, providerMock);
+      const rtEmpty = await settingsService.resolveRuntimeConfig();
+      expect(rtEmpty.credentialSource).toBe('env');
+      expect(rtEmpty.isEnabled).toBe(true);
+      expect(rtEmpty.hmacEnabled).toBe(false);
+      expect(rtEmpty.apiPublicKey).toBe('ab_otp_env_live_key_999');
+      expect(rtEmpty.connectionStatus).toBe('CONNECTED');
+
+      const caps = await settingsService.getPublicCapabilities();
+      expect(caps.enabled).toBe(true);
+      expect(caps.requireOnRegister).toBe(true);
+
+      const adminView = await settingsService.getSettingsForAdmin();
+      expect(adminView.hasPublicKey).toBe(true);
+      expect(adminView.apiPublicKeyMasked).not.toContain('live_key');
+      expect(adminView.apiPublicKeyMasked).toContain('••••');
+      expect((adminView as any).credentialSource).toBe('env');
+
+      // Test connection persists verification via upsert even without an initial DB row
+      const pingResult = await settingsService.testConnectionForAdmin({
+        id: 'admin_1',
+        role: 'SUPER_ADMIN',
+        fullName: 'BOSLA Owner',
+      } as any);
+      expect(pingResult.ok).toBe(true);
+      expect(dbRow).not.toBeNull();
+      expect(dbRow.providerKey).toBe(ARABYBOT_OTP_PROVIDER_KEY);
+      expect(dbRow.lastVerifyStatus).toBe('CONNECTED');
+
+      // Failed testConnection on the env key itself stays INVALID_CREDENTIALS (no false CONNECTED)
+      process.env.ARABYBOT_PUBLIC_KEY = 'ab_otp_env_bad_key';
+      const failedPingResult = await settingsService.testConnectionForAdmin({
+        id: 'admin_1',
+        role: 'SUPER_ADMIN',
+        fullName: 'BOSLA Owner',
+      } as any);
+      expect(failedPingResult.ok).toBe(false);
+      const afterFailedEnvPing = await settingsService.resolveRuntimeConfig();
+      expect(afterFailedEnvPing.connectionStatus).toBe('INVALID_CREDENTIALS');
+      process.env.ARABYBOT_PUBLIC_KEY = 'ab_otp_env_live_key_999';
+
+      // Heal broken DB key with a different invalid key saved previously
+      dbRow = {
+        id: 'cfg_1',
+        providerKey: ARABYBOT_OTP_PROVIDER_KEY,
+        isEnabled: true,
+        publicConfig: { hmacEnabled: false, policies: { requireOnRegister: true } },
+        encryptedSecrets: {
+          apiPublicKeyEnc: encryptSecretAesGcm('ab_otp_stale_bad_key', 'dev_secret'),
+          apiSecretKeyEnc: null,
+        },
+        lastVerifyStatus: 'INVALID_CREDENTIALS',
+      };
+      const healed = await settingsService.resolveRuntimeConfig();
+      expect(healed.credentialSource).toBe('env');
+      expect(healed.apiPublicKey).toBe('ab_otp_env_live_key_999');
+      expect(healed.connectionStatus).toBe('CONNECTED');
+    } finally {
+      process.env = savedEnv;
+    }
+  });
+
+  it('auto-verifies valid credentials in one step when enabling policies, and rejects bad keys', async () => {
+    let dbRow: any = null;
+    const prismaMock: any = {
+      systemIntegrationConfig: {
+        findUnique: vi.fn(async () => dbRow),
+        upsert: vi.fn(async (args: any) => {
+          dbRow = dbRow ? { ...dbRow, ...args.update } : { id: 'cfg_2', ...args.create };
+          return dbRow;
+        }),
+      },
+    };
+    const auditMock: any = { log: vi.fn(async () => {}) };
+    const providerMock: any = {
+      ping: vi.fn(async (creds: any) => ({
+        ok: creds.apiPublicKey === 'ab_otp_valid_single_step',
+        httpStatus: creds.apiPublicKey === 'ab_otp_valid_single_step' ? 200 : 401,
+        invalidCredentials: creds.apiPublicKey !== 'ab_otp_valid_single_step',
+        messageAr:
+          creds.apiPublicKey === 'ab_otp_valid_single_step'
+            ? 'تم الاتصال بنجاح.'
+            : 'مفتاح API غير صالح.',
+        messageEn: 'mock',
+        latencyMs: 10,
+      })),
+    };
+
+    const settingsService = new ArabyBotSettingsService(prismaMock, auditMock, providerMock);
+    const actor = { id: 'admin_1', role: 'SUPER_ADMIN', fullName: 'BOSLA Owner' } as any;
+
+    await expect(
+      settingsService.updateSettingsForAdmin(actor, {
+        isEnabled: true,
+        apiPublicKey: 'ab_otp_invalid_key',
+        hmacEnabled: false,
+        policies: { requireOnRegister: true },
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    const saved = await settingsService.updateSettingsForAdmin(actor, {
+      isEnabled: true,
+      apiPublicKey: 'ab_otp_valid_single_step',
+      hmacEnabled: false,
+      policies: { requireOnRegister: true },
+    });
+    expect(saved.connectionStatus).toBe('CONNECTED');
+    expect(saved.policies.requireOnRegister).toBe(true);
+    expect(providerMock.ping).toHaveBeenCalledTimes(2);
   });
 });
