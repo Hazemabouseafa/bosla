@@ -1,5 +1,7 @@
 'use client';
 
+import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
+
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
@@ -18,6 +20,7 @@ export function HomepageShell({
   motionPaused,
   onToggleMotion,
   liveConfig,
+  contactFallback,
   careersCount: _careersCount = 0,
   onEditorActiveChange,
   onSelectSectionInEditor,
@@ -27,6 +30,7 @@ export function HomepageShell({
   motionPaused: boolean;
   onToggleMotion: () => void;
   liveConfig?: any;
+  contactFallback?: { whatsapp?: string | null; email?: string | null };
   careersCount?: number;
   onEditorActiveChange?: (active: boolean) => void;
   onSelectSectionInEditor?: (sectionKey: string) => void;
@@ -164,20 +168,20 @@ export function HomepageShell({
     ? hCfg.loginLabelEn || hCfg.loginLabelAr || t('nav.login')
     : hCfg.loginLabelAr || t('nav.login');
 
-  const whatsappRaw = liveConfig?.contact?.whatsapp || '';
+  const whatsappRaw = liveConfig?.contact?.whatsapp || contactFallback?.whatsapp || '';
   const whatsappClean = whatsappRaw.replace(/[^0-9]/g, '');
-  const supportEmail = (liveConfig?.contact?.email || '').trim();
+  const supportEmail = (liveConfig?.contact?.email || contactFallback?.email || '').trim();
   const footerWhatsappHref = resolveEditorialHref(
     liveConfig,
     'footer.whatsapp',
     activeLocale,
-    whatsappClean ? `https://wa.me/${whatsappClean}` : '',
+    resolveEditorialHref(liveConfig, 'contact.whatsapp', activeLocale, whatsappClean ? `https://wa.me/${whatsappClean}` : ''),
   );
   const footerEmailHref = resolveEditorialHref(
     liveConfig,
     'footer.email',
     activeLocale,
-    supportEmail ? `mailto:${supportEmail}` : '',
+    resolveEditorialHref(liveConfig, 'contact.email', activeLocale, supportEmail ? `mailto:${supportEmail}` : ''),
   );
   const configuredSocials = [
     {
@@ -258,6 +262,7 @@ export function HomepageShell({
 
       {/* BOSLA Deep Navy Architectural Footer */}
       <footer
+        id="contact"
         data-bosla-section="footer"
         data-bosla-section-label={isEn ? 'Site Footer' : 'تذييل الموقع (Footer)'}
         style={{
@@ -270,14 +275,8 @@ export function HomepageShell({
           <div className="grid gap-10 border-b border-[var(--bosla-home-divider)] pb-12 md:grid-cols-12">
             <div className="md:col-span-5 space-y-4">
               <div className="flex items-center gap-3">
-                <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-2 shadow-sm">
-                  <img
-                    src="/images/brand/bosla-logo.webp"
-                    alt={t('brand.logoAlt')}
-                    width={32}
-                    height={32}
-                    className="h-full w-full object-contain"
-                  />
+                <span className="inline-flex h-11 shrink-0 items-center">
+                  <BoslaBrandLogo alt={t('brand.logoAlt')} className="h-11 w-auto max-w-28 object-contain" />
                 </span>
                 <div>
                   <p className="text-base font-extrabold text-[var(--bosla-color-white)] bosla-display-font">
@@ -340,7 +339,7 @@ export function HomepageShell({
                       liveConfig,
                       'footer.partnerApply',
                       activeLocale,
-                      '/partner-apply',
+                      resolveEditorialHref(liveConfig, 'contact.partnerCard', activeLocale, '/partner-apply'),
                     )}
                     linkId="footer.partnerApply"
                     data-testid="footer-partner-apply-link"
@@ -353,7 +352,7 @@ export function HomepageShell({
                 </li>
                 <li>
                   <BoslaEditorialLink
-                    href={resolveEditorialHref(liveConfig, 'footer.allCourses', activeLocale, '/courses')}
+                    href={resolveEditorialHref(liveConfig, 'footer.allCourses', activeLocale, resolveEditorialHref(liveConfig, 'contact.portalCourses', activeLocale, '/courses'))}
                     i18nKey="home.footer.allAccredited"
                     linkId="footer.allCourses"
                     className="inline-block py-1 font-extrabold text-[var(--bosla-color-purple-ink)] hover:underline"
@@ -378,7 +377,7 @@ export function HomepageShell({
                       liveConfig,
                       'footer.careers',
                       activeLocale,
-                      fCfg.careersHref || '/careers',
+                      resolveEditorialHref(liveConfig, 'contact.careersCard', activeLocale, fCfg.careersHref || '/careers'),
                     )}
                     liveField="footer.careersLabel"
                     linkId="footer.careers"
@@ -406,7 +405,7 @@ export function HomepageShell({
                   <>
                     <li>
                       <BoslaEditorialLink
-                        href={resolveEditorialHref(liveConfig, 'footer.login', activeLocale, '/login')}
+                        href={resolveEditorialHref(liveConfig, 'footer.login', activeLocale, resolveEditorialHref(liveConfig, 'contact.portalLogin', activeLocale, '/login'))}
                         linkId="footer.login"
                         className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-ink)]"
                       >
@@ -415,7 +414,7 @@ export function HomepageShell({
                     </li>
                     <li>
                       <BoslaEditorialLink
-                        href={resolveEditorialHref(liveConfig, 'footer.register', activeLocale, '/register')}
+                        href={resolveEditorialHref(liveConfig, 'footer.register', activeLocale, resolveEditorialHref(liveConfig, 'contact.portalPrimaryCta', activeLocale, '/register'))}
                         linkId="footer.register"
                         className="inline-block py-1 font-extrabold text-[var(--bosla-color-purple-ink)] hover:underline"
                       >
@@ -439,7 +438,7 @@ export function HomepageShell({
                       liveConfig,
                       'footer.verify',
                       activeLocale,
-                      fCfg.verifyHref || '/certificates/verify',
+                      resolveEditorialHref(liveConfig, 'contact.verifyCard', activeLocale, fCfg.verifyHref || '/certificates/verify'),
                     )}
                     liveField="footer.verifyLabel"
                     linkId="footer.verify"
@@ -449,6 +448,15 @@ export function HomepageShell({
                     {(isEn
                       ? fCfg.verifyLabelEn || fCfg.verifyLabelAr
                       : fCfg.verifyLabelAr) || t('nav.verifyCert')}
+                  </BoslaEditorialLink>
+                </li>
+                <li>
+                  <BoslaEditorialLink
+                    href={resolveEditorialHref(liveConfig, 'contact.supportCard', activeLocale, '/support')}
+                    linkId="contact.supportCard"
+                    className="inline-block py-1 font-bold text-[var(--bosla-color-ink-muted)] hover:text-white"
+                  >
+                    {t('home.contact.supportTitle')}
                   </BoslaEditorialLink>
                 </li>
                 {(whatsappClean || footerWhatsappHref) && footerWhatsappHref && (

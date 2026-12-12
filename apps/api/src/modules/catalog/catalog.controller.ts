@@ -27,6 +27,10 @@ export class CatalogController {
     return this.liveEditor.getPublicLiveLayout(pageKey || 'home', normalizeBoslaLocale(locale));
   }
 
+  @Get('brand')
+  @Header('Cache-Control', 'no-store')
+  getBrand() { return this.catalog.getBrand(); }
+
   @Get('home')
   @Header('Cache-Control', 'no-store, must-revalidate')
   @ApiOperation({ summary: 'Get database-driven homepage CMS, featured courses, paths, diplomas, and specialization quiz' })
@@ -138,6 +142,14 @@ export class CatalogController {
   submitBusinessRequest(@CurrentUser() actor: AuthenticatedContextUser, @Body() body: unknown) {
     if (!body || typeof body !== 'object') throw new BadRequestException('بيانات الطلب مطلوبة');
     return this.catalog.submitBusinessRequest(actor.id, body);
+  }
+
+  @Post('company-consultations')
+  @SkipCsrf()
+  @Throttle({ default: { limit: 4, ttl: 60_000 } })
+  submitConsultation(@Body() body: unknown) {
+    if (!body || typeof body !== 'object') throw new BadRequestException('بيانات الطلب مطلوبة');
+    return this.catalog.submitBusinessRequest(null, { ...body, service: 'CONSULTATION' });
   }
 
   @Post('partner-applications')

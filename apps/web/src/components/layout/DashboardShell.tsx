@@ -19,6 +19,7 @@ import { usePathname } from 'next/navigation';
 import { normalizeLiveEditorPageKey } from '@bosla/shared';
 import { useI18nScopes } from '@/i18n/I18nProvider';
 import { BoslaSiteEditTrigger } from '@/components/live-editor/BoslaSiteEditTrigger';
+import { BoslaBrandLogo } from './BoslaBrand';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { DashboardAccordionNav, DashboardThemeToggle } from './DashboardAccordionNav';
 
@@ -176,15 +177,7 @@ export function DashboardShell({
             {/* Brand Lockup Header */}
             <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-bosla-line">
               <Link href="/" className="flex items-center gap-2.5 min-w-0 group">
-                <span className="bosla-dash-brand-badge inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-bosla-line bg-bosla-surface p-1.5">
-                  <img
-                    src="/images/brand/bosla-logo.webp"
-                    alt={t('brand.logoAlt')}
-                    width={28}
-                    height={28}
-                    className="h-7 w-7 object-contain"
-                  />
-                </span>
+                <BoslaBrandLogo alt={t('brand.logoAlt')} className="h-8 w-8 shrink-0 object-contain" />
                 {!desktopCollapsed && (
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-bosla-ink group-hover:text-bosla-tealText transition-colors">
@@ -367,11 +360,13 @@ export function DashboardShell({
                 <NotificationBell />
 
                 <Link
-                  href="/student/settings"
+                  href={pathname?.startsWith('/instructor') ? '/instructor/profile' : variant === 'admin' ? '/admin/settings' : '/student/settings'}
                   aria-label={t('dash.profileTooltip')}
                   className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-bosla-borderActive/50 bg-bosla-surfaceHover text-sm font-semibold text-bosla-ink hover:border-bosla-borderActive transition-colors"
                 >
-                  {displayInitial}
+                  {user?.avatarUrl
+                    ? <img src={user.avatarUrl} alt="" className="h-full w-full rounded-full object-cover" />
+                    : displayInitial}
                 </Link>
 
                 <button

@@ -5,14 +5,7 @@ import Link from 'next/link';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
-  Award,
-  Briefcase,
-  Building2,
   EyeOff,
-  LifeBuoy,
-  Mail,
-  MapPin,
-  MessageCircle,
 } from 'lucide-react';
 import {
   buildCanonicalSectionsFromLayout,
@@ -30,7 +23,6 @@ import {
 } from './BoslaCoursesShowcase';
 import { BoslaHeroEditorial, type HeroCollectionTarget, type HomeStoryCardItem } from './BoslaHeroEditorial';
 import { HomeQuickLinks } from './HomeQuickLinks';
-import { BoslaPartnersSection } from './BoslaPartnersSection';
 import { BoslaPricingSection } from './BoslaPricingSection';
 import { BoslaTestimonialsSection } from './BoslaTestimonialsSection';
 import { BoslaTrainersMarquee } from './BoslaTrainersMarquee';
@@ -275,8 +267,6 @@ function BoslaIntroHomeInner({
   }, [activeLocale, editorActive, lenisControl, motionPaused, sectionSignature, showHiddenInEditor]);
 
   const primaryDash = getDefaultDashboardForUser(user, activeLocale);
-  const whatsappClean = (liveConfig?.contact?.whatsapp || intro?.whatsapp || '').replace(/[^0-9]/g, '');
-  const supportEmail = (liveConfig?.contact?.email || intro?.email || '').trim();
 
   const scrollToElementId = (elementId: string) => {
     const target = document.getElementById(elementId);
@@ -299,58 +289,6 @@ function BoslaIntroHomeInner({
     scrollToElementId('courses-showcase');
   };
 
-  const configuredSocials = [
-    {
-      linkId: 'social.facebook',
-      label: isEn ? 'Facebook' : 'فيسبوك',
-      href: resolveEditorialHref(
-        liveConfig,
-        'social.facebook',
-        activeLocale,
-        liveConfig?.social?.facebookUrl || '',
-      ),
-    },
-    {
-      linkId: 'social.youtube',
-      label: isEn ? 'YouTube' : 'يوتيوب',
-      href: resolveEditorialHref(
-        liveConfig,
-        'social.youtube',
-        activeLocale,
-        liveConfig?.social?.youtubeUrl || '',
-      ),
-    },
-    {
-      linkId: 'social.linkedin',
-      label: isEn ? 'LinkedIn' : 'لينكدإن',
-      href: resolveEditorialHref(
-        liveConfig,
-        'social.linkedin',
-        activeLocale,
-        liveConfig?.social?.linkedinUrl || '',
-      ),
-    },
-    {
-      linkId: 'social.instagram',
-      label: isEn ? 'Instagram' : 'إنستجرام',
-      href: resolveEditorialHref(
-        liveConfig,
-        'social.instagram',
-        activeLocale,
-        liveConfig?.social?.instagramUrl || '',
-      ),
-    },
-    {
-      linkId: 'social.x',
-      label: 'X',
-      href: resolveEditorialHref(
-        liveConfig,
-        'social.x',
-        activeLocale,
-        liveConfig?.social?.xUrl || '',
-      ),
-    },
-  ].filter((item) => Boolean(item.href && /^https?:\/\//i.test(item.href)));
 
   const sanitizeLegacyHeroTitle = (raw?: string | null) => {
     if (!raw) return 'معرفة تتحوّل إلى خبرة';
@@ -542,6 +480,8 @@ function BoslaIntroHomeInner({
           descriptionEn: p.descriptionEn || null,
         }))
       : (liveLayout?.partners?.length ? liveLayout.partners : coursesData?.partners) ?? [];
+
+  const partnerLogos = partnersList.filter((partner: { logoUrl?: string | null }) => Boolean(partner.logoUrl));
 
   const selectSection = (sectionKey: string) => {
     if (onSelectSectionInEditor) {
@@ -822,49 +762,9 @@ function BoslaIntroHomeInner({
           </div>,
         );
 
-      case 'partners': {
-        const partnersCfg = !Array.isArray(liveConfig?.partners) ? liveConfig?.partners : undefined;
-        const resolvedPartnersHref = resolveEditorialHref(
-          liveConfig,
-          'partners.cta',
-          activeLocale,
-          '/partner-apply',
-        );
-        return wrapSectionVisibility(
-          sec,
-          renderState,
-          <div
-            data-bosla-section={sec.id}
-            data-bosla-section-label={isEn ? 'Success Partners' : 'شركاؤنا وزر الشراكة'}
-            onClick={() => selectSection(sec.id)}
-          >
-            <BoslaPartnersSection
-              partners={partnersList}
-              badgeAr={
-                isEn
-                  ? partnersCfg?.badgeEn || partnersCfg?.badgeAr || undefined
-                  : partnersCfg?.badgeAr || undefined
-              }
-              titleAr={
-                isEn
-                  ? partnersCfg?.titleEn || partnersCfg?.titleAr || undefined
-                  : partnersCfg?.titleAr || undefined
-              }
-              subtitleAr={
-                isEn
-                  ? partnersCfg?.subtitleEn || partnersCfg?.subtitleAr || undefined
-                  : partnersCfg?.subtitleAr || undefined
-              }
-              ctaLabelAr={
-                (isEn
-                  ? partnersCfg?.ctaLabelEn || partnersCfg?.ctaLabelAr
-                  : partnersCfg?.ctaLabelAr) || t('partners.ctaJoin')
-              }
-              ctaHref={resolvedPartnersHref}
-            />
-          </div>,
-        );
-      }
+      case 'partners':
+      case 'contact':
+        return null;
 
       case 'faq':
         if (faqList.length === 0 && !editorActive) return null;
@@ -938,317 +838,6 @@ function BoslaIntroHomeInner({
           </section>,
         );
 
-      case 'contact': {
-        const partnersHrefForContact = resolveEditorialHref(
-          liveConfig,
-          'contact.partnerCard',
-          activeLocale,
-          '/partner-apply',
-        );
-        const contactWhatsappHref = resolveEditorialHref(
-          liveConfig,
-          'contact.whatsapp',
-          activeLocale,
-          whatsappClean ? `https://wa.me/${whatsappClean}` : '',
-        );
-        const contactEmailHref = resolveEditorialHref(
-          liveConfig,
-          'contact.email',
-          activeLocale,
-          supportEmail ? `mailto:${supportEmail}` : '',
-        );
-        const cCfg = liveConfig?.contact ?? {};
-        return wrapSectionVisibility(
-          sec,
-          renderState,
-          <section
-            id="contact"
-            data-bosla-section="contact"
-            data-bosla-section-label={isEn ? 'Contact & Portal Access' : 'التواصل والقنوات الرسمية'}
-            onClick={() => selectSection('contact')}
-            style={{
-              backgroundColor: 'var(--bosla-navy-primary)',
-              backgroundImage: 'var(--bosla-band-contact)',
-            }}
-            className="relative overflow-hidden py-16 sm:py-20 text-[var(--bosla-color-ink)]"
-            aria-label={isEn ? 'Direct contact & portal links' : 'التواصل المباشر وبوابة الدخول'}
-          >
-            <div className="mx-auto max-w-[1320px] px-4 sm:px-8 space-y-12">
-              <div className="grid gap-10 lg:grid-cols-12 items-start">
-                <div className="lg:col-span-5 space-y-6">
-                  <div className="space-y-3">
-                    <p
-                      data-bosla-live-field="contact.badge"
-                      className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]"
-                    >
-                      {(isEn ? cCfg.badgeEn || cCfg.badgeAr : cCfg.badgeAr) || t('contact.badge')}
-                    </p>
-                    <h2
-                      data-bosla-live-field="contact.title"
-                      className="text-[clamp(1.75rem,3vw,2.5rem)] font-black leading-[1.28] text-[var(--bosla-color-ink)] bosla-display-font"
-                    >
-                      {(isEn ? cCfg.titleEn || cCfg.titleAr : cCfg.titleAr) || t('contact.title')}
-                    </h2>
-                    <p
-                      data-bosla-live-field="contact.subtitle"
-                      className="text-sm sm:text-base leading-[1.75] font-medium text-[var(--bosla-color-ink-muted)]"
-                    >
-                      {(isEn ? cCfg.subtitleEn || cCfg.subtitleAr : cCfg.subtitleAr) || t('contact.subtitle')}
-                    </p>
-                  </div>
-
-                  <div className="divide-y divide-[var(--bosla-home-divider)] border-y border-[var(--bosla-home-divider)]">
-                    {(whatsappClean || contactWhatsappHref) && contactWhatsappHref && (
-                      <BoslaEditorialLink
-                        href={contactWhatsappHref}
-                        linkId="contact.whatsapp"
-                        onClick={(e) => e.stopPropagation()}
-                        className="flex min-h-[48px] items-center justify-between py-2.5 text-sm font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:text-[var(--bosla-color-success-bg)]"
-                      >
-                        <span className="flex items-center gap-2.5">
-                          <MessageCircle className="h-4 w-4 text-[var(--bosla-color-success-bg)]" strokeWidth={1.8} aria-hidden="true" />
-                          <span data-bosla-live-field="contact.whatsappLabel">
-                            {(isEn ? cCfg.whatsappLabelEn || cCfg.whatsappLabelAr : cCfg.whatsappLabelAr) ||
-                              t('home.contact.whatsappLabel')}
-                          </span>
-                        </span>
-                        {whatsappClean && (
-                          <bdi dir="ltr" className="text-xs font-extrabold text-[var(--bosla-color-ink-muted)] tabular-nums">
-                            +{whatsappClean}
-                          </bdi>
-                        )}
-                      </BoslaEditorialLink>
-                    )}
-                    {(supportEmail || contactEmailHref) && contactEmailHref && (
-                      <BoslaEditorialLink
-                        href={contactEmailHref}
-                        linkId="contact.email"
-                        onClick={(e) => e.stopPropagation()}
-                        className="flex min-h-[48px] items-center justify-between py-2.5 text-sm font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:text-[var(--bosla-color-purple-ink)]"
-                      >
-                        <span className="flex items-center gap-2.5">
-                          <Mail className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" strokeWidth={1.8} aria-hidden="true" />
-                          <span data-bosla-live-field="contact.emailLabel">
-                            {(isEn ? cCfg.emailLabelEn || cCfg.emailLabelAr : cCfg.emailLabelAr) ||
-                              t('home.contact.emailLabel')}
-                          </span>
-                        </span>
-                        {supportEmail && (
-                          <bdi dir="ltr" className="text-xs font-extrabold text-[var(--bosla-color-ink-muted)]">
-                            {supportEmail}
-                          </bdi>
-                        )}
-                      </BoslaEditorialLink>
-                    )}
-                    <div className="flex min-h-[48px] items-center gap-2.5 py-2.5 text-xs font-extrabold text-[var(--bosla-color-ink-muted)]">
-                      <MapPin className="h-4 w-4 text-[var(--bosla-color-purple-ink)] shrink-0" strokeWidth={1.8} aria-hidden="true" />
-                      <span data-bosla-live-field="contact.address">
-                        {(isEn ? cCfg.addressEn || cCfg.addressAr : cCfg.addressAr) ||
-                          (isEn ? 'Cairo, Egypt' : 'القاهرة، جمهورية مصر العربية')}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="lg:col-span-7">
-                  <div className="rounded-3xl border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-surface)] p-6 sm:p-8 space-y-6">
-                    <div className="border-b border-[var(--bosla-home-divider)] pb-4 space-y-1.5">
-                      <h3
-                        data-bosla-i18n-key="home.contact.channelsTitle"
-                        className="text-lg sm:text-xl font-black text-[var(--bosla-color-ink)] bosla-display-font"
-                      >
-                        {t('home.contact.channelsTitle')}
-                      </h3>
-                      <p
-                        data-bosla-i18n-key="home.contact.channelsSubtitle"
-                        className="text-xs sm:text-sm font-medium text-[var(--bosla-color-ink-muted)]"
-                      >
-                        {t('home.contact.channelsSubtitle')}
-                      </p>
-                    </div>
-
-                    <div className="grid gap-3.5 sm:grid-cols-2 text-xs sm:text-sm">
-                      <BoslaEditorialLink
-                        href={partnersHrefForContact}
-                        linkId="contact.partnerCard"
-                        onClick={(e) => e.stopPropagation()}
-                        className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] p-4 hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] transition-colors space-y-1.5 block"
-                      >
-                        <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--bosla-color-ink)]">
-                          <Building2 className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
-                          {t('nav.partnerApply')}
-                        </span>
-                        <p data-bosla-i18n-key="home.contact.partnerDesc" className="text-xs font-medium text-[var(--bosla-color-ink-muted)]">
-                          {t('home.contact.partnerDesc')}
-                        </p>
-                      </BoslaEditorialLink>
-
-                      <BoslaEditorialLink
-                        href={resolveEditorialHref(liveConfig, 'contact.supportCard', activeLocale, '/support')}
-                        linkId="contact.supportCard"
-                        onClick={(e) => e.stopPropagation()}
-                        className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] p-4 hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] transition-colors space-y-1.5 block"
-                      >
-                        <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--bosla-color-ink)]">
-                          <LifeBuoy className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
-                          <span data-bosla-i18n-key="home.contact.supportTitle">{t('home.contact.supportTitle')}</span>
-                        </span>
-                        <p data-bosla-i18n-key="home.contact.supportDesc" className="text-xs font-medium text-[var(--bosla-color-ink-muted)]">
-                          {t('home.contact.supportDesc')}
-                        </p>
-                      </BoslaEditorialLink>
-
-                      <BoslaEditorialLink
-                        href={resolveEditorialHref(
-                          liveConfig,
-                          'contact.verifyCard',
-                          activeLocale,
-                          '/certificates/verify',
-                        )}
-                        linkId="contact.verifyCard"
-                        onClick={(e) => e.stopPropagation()}
-                        className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] p-4 hover:border-[#77E2B5]/45 hover:bg-[var(--bosla-color-surface-elevated)] transition-colors space-y-1.5 block"
-                      >
-                        <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--bosla-color-ink)]">
-                          <Award className="h-4 w-4 text-[var(--bosla-color-success-bg)]" aria-hidden="true" />
-                          {t('nav.verifyCert')}
-                        </span>
-                        <p data-bosla-i18n-key="home.contact.verifyDesc" className="text-xs font-medium text-[var(--bosla-color-ink-muted)]">
-                          {t('home.contact.verifyDesc')}
-                        </p>
-                      </BoslaEditorialLink>
-
-                      <BoslaEditorialLink
-                        href={resolveEditorialHref(liveConfig, 'contact.careersCard', activeLocale, '/careers')}
-                        linkId="contact.careersCard"
-                        onClick={(e) => e.stopPropagation()}
-                        className="rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] p-4 hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] transition-colors space-y-1.5 block"
-                      >
-                        <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--bosla-color-ink)]">
-                          <Briefcase className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
-                          {t('nav.careers')}
-                        </span>
-                        <p data-bosla-i18n-key="home.contact.careersDesc" className="text-xs font-medium text-[var(--bosla-color-ink-muted)]">
-                          {t('home.contact.careersDesc')}
-                        </p>
-                      </BoslaEditorialLink>
-                    </div>
-
-                    {configuredSocials.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-2 border-t border-[var(--bosla-home-divider)] pt-4 text-xs">
-                        <span className="font-extrabold text-[var(--bosla-color-ink-muted)] me-1">
-                          {t('home.contact.socialsPrefix')}
-                        </span>
-                        {configuredSocials.map((s) => (
-                          <BoslaEditorialLink
-                            key={s.linkId}
-                            href={s.href}
-                            linkId={s.linkId}
-                            onClick={(e) => e.stopPropagation()}
-                            className="rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] px-3 py-1.5 font-extrabold text-[var(--bosla-color-ink)] hover:border-[var(--bosla-home-border-strong)] hover:text-white"
-                          >
-                            {s.label}
-                          </BoslaEditorialLink>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Grounded Royal-Purple Portal Bar */}
-              <div className="rounded-3xl bg-[image:var(--bosla-gradient-purple)] p-6 sm:p-9 text-[var(--bosla-color-white)] flex flex-wrap items-center justify-between gap-6 shadow-[0_24px_48px_-24px_rgba(94,34,220,0.48)]">
-                <div className="flex flex-wrap items-center gap-4">
-                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 p-2">
-                    <img
-                      src="/images/brand/bosla-logo.webp"
-                      alt={t('brand.shortName')}
-                      width={34}
-                      height={34}
-                      className="h-full w-full object-contain"
-                    />
-                  </span>
-                  <div>
-                    <h2
-                      data-bosla-live-field="contact.portalCtaTitle"
-                      className="text-[clamp(1.2rem,2vw,1.6rem)] font-black text-[var(--bosla-color-white)] mb-1 bosla-display-font"
-                    >
-                      {(isEn ? cCfg.portalCtaTitleEn || cCfg.portalCtaTitleAr : cCfg.portalCtaTitleAr) ||
-                        (isEn ? 'BOSLA Academy for Livestock & Poultry Mastery' : 'بوصلة للإنتاج الحيواني والداجني')}
-                    </h2>
-                    <p
-                      data-bosla-live-field="contact.portalCtaSubtitle"
-                      className="text-xs sm:text-sm text-[#EDE9FE] font-semibold"
-                    >
-                      {(isEn ? cCfg.portalCtaSubtitleEn || cCfg.portalCtaSubtitleAr : cCfg.portalCtaSubtitleAr) ||
-                        (isEn
-                          ? 'Secure learning portal for trainees, instructors, and partner organizations'
-                          : 'بوابة الدخول الآمن للمتدربين والمدربين والمؤسسات المسجلة')}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-3">
-                  <BoslaEditorialLink
-                    href={resolveEditorialHref(liveConfig, 'contact.portalCourses', activeLocale, '/courses')}
-                    linkId="contact.portalCourses"
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-white/35 bg-white/12 px-5 text-sm font-bold text-[var(--bosla-color-white)] transition-colors hover:bg-white/22"
-                  >
-                    {t('nav.courses')}
-                  </BoslaEditorialLink>
-                  {!user ? (
-                    <>
-                      <BoslaEditorialLink
-                        href={resolveEditorialHref(liveConfig, 'contact.portalLogin', activeLocale, '/login')}
-                        linkId="contact.portalLogin"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-white/35 bg-transparent px-5 text-sm font-bold text-[var(--bosla-color-white)] transition-colors hover:bg-white/12"
-                      >
-                        {t('nav.login')}
-                      </BoslaEditorialLink>
-                      <BoslaEditorialLink
-                        href={resolveEditorialHref(
-                          liveConfig,
-                          'contact.portalPrimaryCta',
-                          activeLocale,
-                          '/register',
-                        )}
-                        liveField="contact.portalCtaButton"
-                        linkId="contact.portalPrimaryCta"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--bosla-color-white)] px-5 text-sm font-extrabold text-[#3002A5] transition-colors hover:bg-[#EDEDFD]"
-                      >
-                        {(isEn ? cCfg.portalCtaButtonEn || cCfg.portalCtaButtonAr : cCfg.portalCtaButtonAr) ||
-                          t('nav.register')}
-                      </BoslaEditorialLink>
-                    </>
-                  ) : requiresPasskeyEnrollment ? (
-                    <Link
-                      href="/security/passkey-setup"
-                      onClick={(e) => e.stopPropagation()}
-                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--bosla-color-white)] px-5 text-sm font-extrabold text-[#3002A5] transition-colors hover:bg-[#EDEDFD]"
-                    >
-                      {t('nav.completeVerification')}
-                    </Link>
-                  ) : (
-                    <Link
-                      href={primaryDash.href}
-                      data-bosla-live-field="contact.portalCtaButton"
-                      onClick={(e) => e.stopPropagation()}
-                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--bosla-color-white)] px-5 text-sm font-extrabold text-[#3002A5] transition-colors hover:bg-[#EDEDFD]"
-                    >
-                      {(isEn ? cCfg.portalCtaButtonEn || cCfg.portalCtaButtonAr : cCfg.portalCtaButtonAr) ||
-                        t('home.nav.dashboard')}
-                    </Link>
-                  )}
-                </div>
-              </div>
-            </div>
-          </section>,
-        );
-      }
-
       default:
         return null;
     }
@@ -1259,6 +848,7 @@ function BoslaIntroHomeInner({
       motionPaused={motionPaused}
       onToggleMotion={onToggleMotion}
       liveConfig={liveConfig}
+      contactFallback={intro}
       careersCount={liveLayout?.careersCount ?? 0}
       onEditorActiveChange={onEditorActiveChange}
       externalSelectedSection={externalSelectedSection}
@@ -1271,6 +861,23 @@ function BoslaIntroHomeInner({
             {sec.type === 'hero' && !editorActive && <HomeQuickLinks isEn={isEn} />}
           </React.Fragment>
         ))}
+        <section id="partners" data-bosla-section="partners"
+          className="bg-[var(--bosla-color-surface)] px-4 py-12 text-center sm:px-8 sm:py-16"
+          aria-labelledby="home-partners-heading">
+          <h2 id="home-partners-heading" className="text-2xl font-extrabold text-[var(--bosla-color-ink)]">
+            {isEn ? 'Our partners' : 'شركاؤنا'}
+          </h2>
+          {partnerLogos.length > 0 ? (
+            <ul className="mx-auto mt-7 flex max-w-5xl flex-wrap justify-center gap-x-8 gap-y-5">
+              {partnerLogos.map((partner: { id: string; nameAr: string; nameEn?: string | null; logoUrl: string }) => (
+                <li key={partner.id} className="grid h-20 w-36 place-items-center">
+                  <img src={partner.logoUrl} alt={isEn ? partner.nameEn || partner.nameAr : partner.nameAr}
+                    width={144} height={80} loading="lazy" decoding="async" className="h-20 w-36 object-contain" />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
       </div>
     </HomepageShell>
   );

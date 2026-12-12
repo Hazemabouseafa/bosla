@@ -27,6 +27,7 @@ import { InstructorCollabPanel } from '@/components/instructor/InstructorCollabP
 import { InstructorFinanceCompetencyPanel } from '@/components/instructor/InstructorFinanceCompetencyPanel';
 import { InstructorRecommendationsPanel } from '@/components/instructor/InstructorRecommendationsPanel';
 import { buildInstructorAccordionNavItems } from '@/components/instructor/InstructorNavMap';
+import { DashboardTour } from '@/components/layout/DashboardTour';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { InstructorShell } from '@/components/layout/SiteShell';
 import { CoverImageFrame } from '@/components/ui/CoverImageFrame';
@@ -196,7 +197,19 @@ export default function InstructorDashboardPage() {
               <span>{isEn ? 'Student Portal' : 'واجهة المتدرب'}</span>
             </Button>
           </Link>
-          <Link href="/instructor/videos">
+          <DashboardTour isEn={isEn} steps={[
+            { target: 'instructor-create', title: isEn ? 'Create a course' : 'أنشئ كورس', detail: isEn ? 'Use the course wizard to add course details, lessons, and material.' : 'افتح معالج الكورس علشان تضيف بياناته ودروسه ومواده.' },
+            { target: 'instructor-videos', title: isEn ? 'Video library' : 'مكتبة الفيديو', detail: isEn ? 'Upload lesson videos and follow their processing here.' : 'ارفع فيديوهات الدروس وتابع حالة معالجتها من هنا.' },
+            { target: 'instructor-live', title: isEn ? 'Live training' : 'التدريب المباشر', detail: isEn ? 'Schedule a session, then open the room and turn on your camera and microphone.' : 'حدّد موعد الجلسة وافتح غرفة البث وشغّل الكاميرا والمايك.' },
+            { target: 'instructor-profile', title: isEn ? 'Profile photo' : 'صورة البروفايل', detail: isEn ? 'Update the image associated with your instructor account.' : 'غيّر صورة الحساب الخاصة بيك من صفحة الملف الشخصي.' },
+          ]} />
+          <Link href="/instructor/live-training" data-bosla-tour="instructor-live" className="inline-flex min-h-10 items-center rounded-xl border border-bosla-line px-3 text-xs font-bold text-bosla-ink">
+            {isEn ? 'Live training' : 'التدريب المباشر'}
+          </Link>
+          <Link href="/instructor/profile" data-bosla-tour="instructor-profile" className="inline-flex min-h-10 items-center rounded-xl border border-bosla-line px-3 text-xs font-bold text-bosla-ink">
+            {isEn ? 'Profile' : 'الملف الشخصي'}
+          </Link>
+          <Link href="/instructor/videos" data-bosla-tour="instructor-videos">
             <Button
               variant="secondary"
               size="sm"
@@ -212,6 +225,7 @@ export default function InstructorDashboardPage() {
             variant="primary"
             size="sm"
             data-testid="instructor-new-course-wizard-btn"
+            data-bosla-tour="instructor-create"
             className="!min-h-[38px] !px-2.5 xl:!px-3 text-xs whitespace-nowrap"
             onClick={() => {
               setSection('courses');

@@ -18,6 +18,7 @@ import type {
 import {
   adminCreateCourseSchema,
   adminUpdateCourseSchema,
+  siteBrandSchema,
   adminUpdateUserRoleSchema,
   BOSLA_POLICY_IMPORT_VERSION,
   competencyRequestReviewSchema,
@@ -1932,6 +1933,11 @@ export class AdminService {
       }
       normalizedValue = explicitMap;
     }
+    if (key === 'website_brand') {
+      const brand = siteBrandSchema.safeParse(normalizedValue);
+      if (!brand.success) throw new BadRequestException('ارفع صورة صالحة لشعار الأكاديمية');
+      normalizedValue = brand.data;
+    }
     if (normalizedValue === undefined) {
       throw new BadRequestException('قيمة الإعداد مطلوبة');
     }
@@ -1959,6 +1965,15 @@ export class AdminService {
       metadata: { key },
     });
     return updated;
+  }
+
+  listCompanyConsultations() {
+    return this.prisma.leadSubmission.findMany({
+      where: { businessRequestKind: 'CONSULTATION' },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: { id: true, companyName: true, fullName: true, email: true, phoneE164: true, notes: true, status: true, createdAt: true },
+    });
   }
 
   listLeads() {

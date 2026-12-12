@@ -33,6 +33,7 @@ import {
 } from '@/lib/labels';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
+import { DashboardTour } from '@/components/layout/DashboardTour';
 import { DashboardShell, type DashboardNavItem } from '@/components/layout/DashboardShell';
 import {
   ActivityGaugeCard,
@@ -334,7 +335,16 @@ export default function StudentDashboardPage() {
               {t('settings.title')}
             </Button>
           </Link>
-          <Link href="/courses">
+          <DashboardTour isEn={isEn} steps={[
+            { target: 'student-catalog', title: isEn ? 'Find a course' : 'اختار كورس', detail: isEn ? 'Open the catalog to compare courses and see how to enroll.' : 'افتح الكتالوج علشان تقارن الكورسات وتشوف طريقة الاشتراك.' },
+            { target: 'student-learning', title: isEn ? 'Your learning library' : 'مكتبة التعلّم', detail: isEn ? 'Use these tabs to open your courses, paths, diplomas, and certificates.' : 'التبويبات دي بتوصّلك لكورساتك ومساراتك ودبلوماتك وشهاداتك.' },
+            { target: 'student-plans', title: isEn ? 'Membership plans' : 'خطط الاشتراك', detail: isEn ? 'Compare plans and see which courses each membership unlocks.' : 'قارن الخطط واعرف الكورسات اللي بتفتحها كل عضوية.' },
+          ]} />
+          <Link href="/pricing" data-bosla-tour="student-plans"
+            className="inline-flex min-h-10 items-center rounded-xl border border-bosla-line px-3 text-xs font-bold text-bosla-ink">
+            {isEn ? 'Membership plans' : 'خطط الاشتراك'}
+          </Link>
+          <Link href="/courses" data-bosla-tour="student-catalog">
             <Button variant="primary" size="sm">
               <BookOpen className="h-4 w-4" />
               <span data-bosla-i18n-key="dash.browseCourses">{t('dash.browseCourses')}</span>
@@ -412,13 +422,13 @@ export default function StudentDashboardPage() {
             startsAt: reg.event?.startsAt || new Date().toISOString(),
             cityAr: pick(reg.event, 'city').text || reg.event?.cityAr,
           })),
-          ...((data?.lmsSchedule?.upcomingSessions ?? []).map((sess: any) => ({
+          ...((data?.lmsSchedule?.sessions ?? []).map((sess: any) => ({
             id: `sess-${sess.id}`,
             titleAr: `${isEn ? 'Session' : 'جلسة'}: ${pick(sess, 'title').text || sess.titleAr}`,
             startsAt: sess.startsAt,
             cityAr:
-              pick(sess, 'location').text ||
-              sess.locationAr ||
+              pick(sess, 'venue').text ||
+              sess.venueAr ||
               (isEn ? 'Online / Live Stream' : 'أونلاين / بث مباشر'),
           }))),
         ];
@@ -543,6 +553,7 @@ export default function StudentDashboardPage() {
 
         {/* Segmented Dashboard Tabs */}
         <div
+          data-bosla-tour="student-learning"
           role="tablist"
           aria-label={isEn ? 'Student portal sections' : 'أقسام بوابة المتدرب'}
           className="flex flex-wrap items-center gap-2 rounded-2xl border border-bosla-line bg-[var(--bosla-surface-card)] p-1.5"
@@ -1484,8 +1495,8 @@ export default function StudentDashboardPage() {
         )}
 
         {/* Real DB Upcoming Training Sessions & Assignments */}
-        {((data?.lmsSchedule?.upcomingSessions?.length ?? 0) > 0 ||
-          (data?.lmsSchedule?.upcomingAssignments?.length ?? 0) > 0) && (
+        {((data?.lmsSchedule?.sessions?.length ?? 0) > 0 ||
+          (data?.lmsSchedule?.assignments?.length ?? 0) > 0) && (
           <Card className="p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-base font-extrabold text-bosla-ink">
@@ -1499,7 +1510,7 @@ export default function StudentDashboardPage() {
               </span>
             </div>
             <div className="grid gap-3 md:grid-cols-2 text-xs">
-              {(data?.lmsSchedule?.upcomingSessions ?? []).slice(0, 4).map((sess: any) => (
+              {(data?.lmsSchedule?.sessions ?? []).slice(0, 4).map((sess: any) => (
                 <div key={sess.id} className="rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-3 space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-bosla-ink">
@@ -1509,11 +1520,17 @@ export default function StudentDashboardPage() {
                   </div>
                   <p className="text-bosla-muted tabular-nums">
                     {formatDate(sess.startsAt)}{' '}
-                    {sess.locationAr ? `• ${pick(sess, 'location').text || sess.locationAr}` : ''}
+                    {sess.venueAr ? `• ${pick(sess, 'venue').text || sess.venueAr}` : ''}
                   </p>
+                  {sess.canJoinSession && sess.sessionType === 'ONLINE_LIVE' && new Date(sess.endsAt).getTime() > Date.now() && (
+                    <Link href={sess.manualMeetingUrl || `/live-training/${sess.id}`}
+                      className="inline-flex min-h-10 items-center font-bold text-[var(--bosla-accent)] hover:underline">
+                      {isEn ? 'Open live session' : 'افتح التدريب المباشر'}
+                    </Link>
+                  )}
                 </div>
               ))}
-              {(data?.lmsSchedule?.upcomingAssignments ?? []).slice(0, 4).map((asg: any) => (
+              {(data?.lmsSchedule?.assignments ?? []).slice(0, 4).map((asg: any) => (
                 <div key={asg.id} className="rounded-xl border border-amber-500/25 bg-[var(--bosla-surface-raised)] p-3 space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-bosla-ink">

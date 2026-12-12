@@ -827,7 +827,14 @@ export class CatalogService {
     }));
   }
 
-  async submitBusinessRequest(userId: string, input: object) {
+  async getBrand() {
+    const config = await this.prisma.siteSetting.findUnique({ where: { key: 'website_brand' } });
+    const value = config?.value;
+    const logoUrl = value && typeof value === 'object' && !Array.isArray(value) ? value.logoUrl : null;
+    return { logoUrl: typeof logoUrl === 'string' ? logoUrl : null };
+  }
+
+  async submitBusinessRequest(userId: string | null, input: object) {
     const body = input as Record<string, unknown>;
     const companyName = typeof body.companyName === 'string' ? body.companyName.trim() : '';
     const notes = typeof body.notes === 'string' ? body.notes.trim() : '';
@@ -838,24 +845,37 @@ export class CatalogService {
       (service !== 'CONSULTATION' && service !== 'TEAM_TRAINING')) {
       throw new BadRequestException('راجع اسم الشركة ورقم التواصل ونوع الخدمة المطلوبة');
     }
-    const user = await this.prisma.user.findUniqueOrThrow({
+    if (!userId && service !== 'CONSULTATION') throw new BadRequestException('سجّل دخول حساب الشركة أولًا');
+    const user = userId ? await this.prisma.user.findUniqueOrThrow({
       where: { id: userId }, select: { fullName: true, email: true },
-    });
+    }) : null;
+    const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : user?.fullName || '';
+    const email = typeof body.email === 'string' ? body.email.trim() : user?.email || '';
+    const teamSize = typeof body.teamSize === 'string' ? body.teamSize.trim() : '';
+    if (fullName.length < 2 || fullName.length > 150 || teamSize.length > 80 ||
+        (email && (email.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) ||
+        (!user && (!email || !notes))) {
+      throw new BadRequestException('راجع بيانات التواصل وتفاصيل الطلب');
+    }
     const serviceAr = service === 'CONSULTATION' ? 'استشارة' : 'تأهيل وتدريب فريق';
     const serviceEn = service === 'CONSULTATION' ? 'Consultation' : 'Team training';
     return this.prisma.$transaction(async (tx) => {
-      const lead = await tx.leadSubmission.create({
-        data: {
-          type: 'CORPORATE_B2B', fullName: user.fullName, email: user.email,
-          companyName, phoneE164, interest: serviceAr, need: serviceAr, notes: notes || null,
-        },
-        select: { id: true },
-      });
+      const data = {
+        type: 'CORPORATE_B2B' as const, fullName, email: email || null,
+        companyName, phoneE164, interest: serviceAr, need: serviceAr, notes: notes || null,
+        teamSize: teamSize || null, businessRequestKind: service,
+      };
+      const lead = service === 'TEAM_TRAINING' && userId
+        ? await tx.leadSubmission.upsert({
+            where: { businessAccountOwnerId: userId }, update: { businessAccountOwnerId: userId },
+            create: { ...data, businessAccountOwnerId: userId }, select: { id: true },
+          })
+        : await tx.leadSubmission.create({ data, select: { id: true } });
       const recipients = await tx.user.findMany({
         where: { status: 'ACTIVE', OR: [
-          { role: 'SUPER_ADMIN' },
+          { role: { in: ['SUPER_ADMIN', 'ADMIN'] } },
           { id: { in: (await tx.userRoleAssignment.findMany({
-            where: { role: { code: 'SUPER_ADMIN' } }, select: { userId: true },
+            where: { role: { code: { in: ['SUPER_ADMIN', 'ADMIN'] } } }, select: { userId: true },
           })).map((assignment) => assignment.userId) } },
         ] },
         select: { id: true },
@@ -866,8 +886,9 @@ export class CatalogService {
             userId: id, type: 'B2B_REQUEST_RECEIVED', dedupKey: 'b2b:' + lead.id,
             titleAr: 'طلب جديد من شركة', titleEn: 'New business request',
             bodyAr: companyName + ' — ' + serviceAr, bodyEn: companyName + ' — ' + serviceEn,
-            actionUrl: '/admin/crm',
+            actionUrl: service === 'CONSULTATION' ? '/admin/company-consultations' : '/admin/crm',
           })),
+          skipDuplicates: true,
         });
       }
       return lead;

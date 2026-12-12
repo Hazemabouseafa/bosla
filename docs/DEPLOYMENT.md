@@ -38,3 +38,12 @@ Copy `.env.example` and configure real secrets in your Coolify resource or VPS e
 - **Google OIDC**: Live Google sign-in requires valid `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` matching authorized JavaScript origins.
 - **Live Paymob Gateway**: Real card/wallet checkouts require merchant Paymob keys and live HMAC secrets; until configured, `PAYMOB_MODE=sandbox` exercises the local HMAC-SHA512 webhook checkout simulator.
 - **Docker / Redis / Nginx on current Windows build host**: Docker Desktop, native Redis, and Nginx were not installed on the development machine used during implementation, so container compose execution and Nginx `X-Accel-Redirect` header offloading should be validated on the target Linux/Coolify VPS upon first deployment.
+
+## Live training
+
+Configure `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` for the API container.
+Use a browser-reachable `wss://` endpoint and serve Bosla over HTTPS so instructors can
+grant access to their camera and microphone. Apply the Prisma migrations before deploying
+the new API. For a self-hosted media server, follow the [LiveKit deployment guide](https://docs.livekit.io/transport/self-hosting/deployment/)
+including its WebRTC and TURN configuration. Verify that an instructor and an enrolled
+trainee on different networks can join the same test session and receive audio and video.

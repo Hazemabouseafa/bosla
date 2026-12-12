@@ -328,7 +328,7 @@ export class LearningService {
       };
     });
 
-    const startOfRecentWindow = new Date(Date.now() - 24 * 3600_000);
+    const scheduleNow = new Date();
 
     const [
       eventRegistrations,
@@ -398,7 +398,7 @@ export class LearningService {
         const rows = await this.prisma.trainingSession.findMany({
           where: {
             courseId: { in: scheduleCourseIds },
-            endsAt: { gte: startOfRecentWindow },
+            endsAt: { gte: scheduleNow },
           },
           include: {
             course: { select: { slug: true, publishedVersion: { select: { titleAr: true, titleEn: true } } } },
@@ -416,6 +416,7 @@ export class LearningService {
             (entitledSet.has(s.courseId) || freeSet.has(s.courseId) || activeCohortSet.has(s.cohortId ?? ''));
           return {
             ...s,
+            canJoinSession,
             manualMeetingUrl: canJoinSession ? s.manualMeetingUrl : null,
           };
         });
@@ -490,6 +491,7 @@ export class LearningService {
           endsAt: s.endsAt,
           venueAr: s.venueAr,
           manualMeetingUrl: s.manualMeetingUrl,
+          canJoinSession: s.canJoinSession,
           courseSlug: s.course.slug,
           courseTitleAr: s.course.publishedVersion?.titleAr || s.course.slug,
           instructorNameAr: s.instructor?.fullName ?? null,

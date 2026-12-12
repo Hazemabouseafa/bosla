@@ -543,15 +543,20 @@ export const gradeDiplomaSubmissionSchema = z.object({
   feedbackAr: z.string().trim().max(2000).optional().nullable(),
 });
 
+export const managedImageUrlSchema = z.string().max(200).regex(
+  /^\/api\/v1\/media\/images\/cover-[0-9a-f-]{36}\.(?:jpe?g|png|webp|gif)$/i,
+);
+export const siteBrandSchema = z.object({ logoUrl: managedImageUrlSchema.nullable() });
+
 export const updateProfileSchema = z.object({
-  avatarUrl: z.string().url().max(500).refine((value) => {
+  avatarUrl: z.union([managedImageUrlSchema, z.string().url().max(500).refine((value) => {
     try {
       const url = new URL(value);
       return url.protocol === 'https:' && !url.username && !url.password;
     } catch {
       return false;
     }
-  }, 'أدخل رابط صورة يبدأ بـ HTTPS').nullable().optional(),
+  }, 'أدخل رابط صورة يبدأ بـ HTTPS')]).nullable().optional(),
   fullName: z.string().trim().min(2, 'الاسم يجب أن يكون حرفين على الأقل').max(120).optional(),
   email: z
     .union([z.string().trim().email('أدخل بريداً إلكترونياً صحيحاً'), z.literal('')])

@@ -1,5 +1,8 @@
 'use client';
 
+import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
+
+
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -471,7 +474,7 @@ export function LessonQaSection({
             </div>
           ) : posts.length === 0 ? (
             <div>
-              <img src="/images/brand/bosla-logo.webp" alt="" className="mx-auto mt-5 h-12 w-auto object-contain" />
+              <BoslaBrandLogo alt="" className="h-11 w-auto max-w-28 object-contain" />
               <EmptyState
               title={isEn ? 'No questions for this lesson yet' : 'لا توجد أسئلة لهذا الدرس حتى الآن'}
               description={

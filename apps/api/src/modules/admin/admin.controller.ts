@@ -729,6 +729,13 @@ export class AdminController {
     return this.admin.upsertSiteSetting(admin.id, key, resolvedValue);
   }
 
+  @Get('company-consultations')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('crm.manage')
+  listCompanyConsultations() {
+    return this.admin.listCompanyConsultations();
+  }
+
   @Get('leads')
   @Roles('ADMIN', 'ACADEMY_MANAGER', 'SUPPORT')
   @RequirePermissions('crm.manage')

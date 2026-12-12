@@ -1349,7 +1349,7 @@ export class VideoService {
     }
 
     const urlSuffix = `/api/v1/media/images/${filename}`;
-    const [inUseCourse, inUseEvent, publishedLayouts] = await Promise.all([
+    const [inUseCourse, inUseEvent, publishedLayouts, usedAsAvatar, usedAsLogo] = await Promise.all([
       this.prisma.courseVersion.findFirst({
         where: {
           OR: [
@@ -1367,7 +1367,18 @@ export class VideoService {
         where: { status: 'PUBLISHED' },
         select: { id: true, pageKey: true, versionNumber: true, config: true },
       }),
+      this.prisma.user.findFirst({
+        where: { avatarUrl: urlSuffix },
+        select: { id: true },
+      }),
+      this.prisma.siteSetting.findFirst({
+        where: { key: 'website_brand', value: { path: ['logoUrl'], equals: urlSuffix } },
+        select: { key: true },
+      }),
     ]);
+    if (usedAsAvatar || usedAsLogo) {
+      throw new BadRequestException('استبدل صورة الحساب أو شعار الأكاديمية أولًا قبل حذف الصورة المستخدمة.');
+    }
     if (inUseCourse) {
       throw new BadRequestException(
         `هذه الصورة مستخدمة حالياً كغلاف للكورس: ${inUseCourse.titleAr}. استبدل الغلاف أولاً قبل حذفها.`,

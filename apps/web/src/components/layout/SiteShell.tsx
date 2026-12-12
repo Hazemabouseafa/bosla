@@ -1,5 +1,7 @@
 'use client';
 
+import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
+
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
@@ -297,13 +299,7 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
         <div className="grid gap-10 md:grid-cols-4">
           <div className="md:col-span-2 space-y-4">
             <div className="flex items-center gap-3">
-              <img
-                src="/images/brand/bosla-logo.webp"
-                alt={t('brand.logoAlt')}
-                width={44}
-                height={44}
-                className="h-11 w-11 rounded-xl border border-bosla-line bg-bosla-surface p-1 object-contain"
-              />
+              <BoslaBrandLogo alt={t('brand.logoAlt')} className="h-11 w-auto max-w-28 object-contain" />
               <div className="mb-1">
                 <p className={`text-base font-semibold ${isRolePortal ? 'text-bosla-ink' : 'text-[#EEF0FF]'}`}>
                   {t('brand.name')} — {t('brand.shortName')}

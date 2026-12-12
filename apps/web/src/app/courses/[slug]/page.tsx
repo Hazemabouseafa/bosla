@@ -161,6 +161,13 @@ export default async function CourseDetailPage({
         />
         <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-12">
           <div className="lg:col-span-7 space-y-4">
+            <nav aria-label={isEn ? 'Breadcrumb' : 'مسار التنقل'} className="text-sm text-[#A9B1E0]">
+              <Link href="/courses" className="font-semibold text-[#C0CBFF] hover:underline">
+                {isEn ? 'All courses' : 'كل الكورسات'}
+              </Link>
+              <span className="mx-2" aria-hidden="true">/</span>
+              <span aria-current="page">{courseTitle}</span>
+            </nav>
             <div className="hero-seq-1 flex flex-wrap items-center gap-2">
               <span className="text-xs sm:text-sm font-semibold text-[#8CA2FF]">
                 {categoryName}
@@ -292,6 +299,10 @@ export default async function CourseDetailPage({
         </div>
       </section>
 
+      <nav aria-label={isEn ? 'Course sections' : 'أقسام الكورس'} className="mx-auto flex max-w-7xl flex-wrap gap-x-6 gap-y-2 px-4 pt-5 text-sm font-bold text-[#C0CBFF] sm:px-6">
+        <a className="py-2 hover:underline" href="#course-overview">{isEn ? 'Overview' : 'عن الكورس'}</a>
+        <a className="py-2 hover:underline" href="#course-curriculum">{isEn ? 'Curriculum' : 'محتوى الكورس'}</a>
+      </nav>
       {/* Main Content */}
       <section className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-12">
         <div className="lg:col-span-8 space-y-6">
@@ -301,7 +312,7 @@ export default async function CourseDetailPage({
             </AlertBanner>
           )}
 
-          <Card spotlight className="p-6 sm:p-7">
+          <Card id="course-overview" spotlight className="scroll-mt-24 p-6 sm:p-7">
             <h2 className="text-xl font-extrabold text-[#EEF0FF] mb-3">
               {isEn ? 'About This Course' : 'عن هذا الكورس'}
             </h2>
@@ -327,7 +338,7 @@ export default async function CourseDetailPage({
           )}
 
           {/* Interactive Collapsible Curriculum Modules */}
-          <Card className="p-6 sm:p-7">
+          <Card id="course-curriculum" className="scroll-mt-24 p-6 sm:p-7">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-extrabold text-[#EEF0FF] tabular-nums">
                 {isEn

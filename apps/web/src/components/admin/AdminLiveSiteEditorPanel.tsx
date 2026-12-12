@@ -1,5 +1,7 @@
 'use client';
 
+import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
+
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   History,
@@ -1837,13 +1839,7 @@ export function AdminLiveSiteEditorPanel({
                   )}
                 <div className="flex items-center justify-between bg-[#0C1444] px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#142660] p-1">
-                      <img
-                        src="/images/brand/bosla-logo.webp"
-                        alt="BOSLA"
-                        className="h-5 w-auto object-contain"
-                      />
-                    </span>
+                    <BoslaBrandLogo alt="BOSLA" className="h-6 w-auto object-contain" />
                     <span className="text-xs font-extrabold text-white">
                       {contentLocale === 'en'
                         ? draftConfig.header?.brandNameEn || draftConfig.header?.brandNameAr || 'BOSLA Academy'

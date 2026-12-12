@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { getCourseMarket } from '@/lib/course-market';
 import { serverApiGet } from '@/lib/api';
 import { buildLocalizedPageMetadata, getRequestLocale } from '@/i18n/server';
+import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
 import { BoslaIntroHome } from '@/components/home/BoslaIntroHome';
 import type { HomepageCoursesPayload } from '@/components/home/BoslaCoursesShowcase';
 
@@ -26,26 +27,9 @@ export default function HomePage() {
   return <Suspense fallback={<HomeLoading />}><HomeContent /></Suspense>;
 }
 
-async function PartnerLoadingLogos() {
-  const locale = await getRequestLocale();
-  const liveLayout = await serverApiGet<{
-    partners?: Array<{ id: string; nameAr: string; nameEn?: string; logoUrl?: string }>;
-  }>('/catalog/live-layout?pageKey=home&locale=' + locale);
-  const partners = (liveLayout?.partners ?? []).filter(({ logoUrl }) => Boolean(logoUrl)).slice(0, 5);
-  return <div className="flex min-h-9 flex-wrap justify-center gap-4">
-    {partners.map((partner) => (
-      <img key={partner.id} src={partner.logoUrl} alt={locale === 'en' ? partner.nameEn || partner.nameAr : partner.nameAr}
-        className="h-9 max-w-24 rounded bg-white p-1 object-contain" />
-    ))}
-  </div>;
-}
-
 function HomeLoading() {
   return <div role="status" className="grid min-h-[65vh] place-items-center bg-[#0C1444] text-white">
-    <div className="space-y-5 text-center">
-      <img src="/images/brand/bosla-logo.webp" alt="BOSLA Academy" className="mx-auto h-20 w-20 object-contain" />
-      <Suspense fallback={<div className="h-9" />}><PartnerLoadingLogos /></Suspense>
-    </div>
+    <BoslaBrandLogo alt="BOSLA Academy" className="h-20 w-20 object-contain" />
   </div>;
 }
 

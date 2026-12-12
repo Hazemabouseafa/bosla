@@ -424,6 +424,7 @@ model User {
   instructorContractsCreated   InstructorContract[]          @relation("InstructorContractCreator")
   marketingCampaignsCreated    MarketingCampaign[]           @relation("CampaignCreator")
   assignedLeads                LeadSubmission[]              @relation("LeadAssignee")
+  businessAccountLead          LeadSubmission?               @relation("BusinessAccountOwner")
   leadActivities               LeadActivity[]                @relation("LeadActivityActor")
   orgMemberships               OrganizationMember[]          @relation("OrgMembership")
   cohortEnrollments            CohortEnrollment[]            @relation("CohortStudent")
@@ -1571,6 +1572,8 @@ model LeadSubmission {
   type               LeadType
   fullName           String
   companyName        String?
+  businessRequestKind String?
+  businessAccountOwnerId String? @unique
   phoneE164          String
   email              String?
   roleLabel          String?
@@ -1593,12 +1596,14 @@ model LeadSubmission {
 
   interestedCourse Course?            @relation(fields: [interestedCourseId], references: [id], onDelete: SetNull)
   assignedTo       User?              @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  businessAccountOwner User?          @relation("BusinessAccountOwner", fields: [businessAccountOwnerId], references: [id], onDelete: SetNull)
   campaign         MarketingCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
   activities       LeadActivity[]
 
   @@index([type, status, createdAt])
   @@index([pipelineStageKey, createdAt])
   @@index([phoneE164])
+  @@index([businessRequestKind, createdAt])
 }
 
 // ============================================================

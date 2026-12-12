@@ -1,41 +1,54 @@
 'use client';
-
 import { useState, type FormEvent } from 'react';
-import { apiFetch } from '@/lib/api';
+import { useRouter } from 'next/navigation';
+import { apiFetch, uploadCourseImage } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n } from '@/i18n/I18nProvider';
-import { Button, Card, Field, inputClassName } from '@/components/ui/primitives';
+import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
+import { AlertBanner, Button, Card, Field, inputClassName } from '@/components/ui/primitives';
 
-export function AdminAvatarForm() {
-  const { user, refreshSession, pushToast } = useAuth();
+export function AdminAvatarForm({ brand = false }: { brand?: boolean }) {
+  const router = useRouter();
+  const { user, refreshSession } = useAuth();
   const { isEn, formatApiError } = useI18n();
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<{ text: string; error: boolean }>();
+  const id = brand ? 'brand-upload' : 'profile-photo-upload';
+  const label = brand ? (isEn ? 'Academy logo' : 'لوجو الأكاديمية') : (isEn ? 'Profile photo' : 'صورة البروفايل');
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const value = new FormData(event.currentTarget).get('avatarUrl');
-    const avatarUrl = typeof value === 'string' ? value.trim() || null : null;
-    setBusy(true);
-    try {
-      await apiFetch('/auth/profile', { method: 'PATCH', body: JSON.stringify({ avatarUrl }) });
-      await refreshSession();
-      pushToast(isEn ? 'Profile photo updated' : 'تم تحديث صورة الحساب', 'success');
-    } catch (err: any) {
-      pushToast(formatApiError(err?.code, err?.message) || (isEn ? 'Could not save photo' : 'تعذر حفظ الصورة'), 'error');
-    } finally {
-      setBusy(false);
+    const form = event.currentTarget;
+    const file = new FormData(form).get('image');
+    if (!(file instanceof File) || !file.size || file.size > 10 * 1024 * 1024) {
+      setStatus({ error: true, text: isEn ? 'Choose an image under 10 MB.' : 'اختار صورة حجمها أقل من ١٠ ميجابايت.' });
+      return;
     }
+    setBusy(true);
+    setStatus(undefined);
+    try {
+      const { url } = await uploadCourseImage(file);
+      if (brand) {
+        await apiFetch('/admin/settings/website_brand', { method: 'PUT', body: JSON.stringify({ logoUrl: url }) });
+        router.refresh();
+      } else {
+        await apiFetch('/auth/profile', { method: 'PATCH', body: JSON.stringify({ avatarUrl: url }) });
+        await refreshSession();
+      }
+      form.reset();
+      setStatus({ error: false, text: isEn ? 'Image updated.' : 'تم تحديث الصورة.' });
+    } catch (err: any) {
+      setStatus({ error: true, text: formatApiError(err?.code, err?.message) || (isEn ? 'Could not save image.' : 'تعذر حفظ الصورة.') });
+    } finally { setBusy(false); }
   }
-  return (
-    <Card className="p-5">
-      <form onSubmit={save} className="flex flex-wrap items-end gap-3">
-        {user?.avatarUrl && <img src={user.avatarUrl} alt="" className="h-12 w-12 rounded-full object-cover" />}
-        <div className="min-w-48 flex-1">
-          <Field id="admin-avatar-url" label={isEn ? 'Profile photo URL' : 'رابط صورة حساب الأدمن'}>
-            <input id="admin-avatar-url" name="avatarUrl" type="url" dir="ltr" maxLength={500} defaultValue={user?.avatarUrl || ''} placeholder="https://" className={inputClassName} />
-          </Field>
-        </div>
-        <Button type="submit" disabled={busy}>{isEn ? 'Save photo' : 'حفظ الصورة'}</Button>
-      </form>
-    </Card>
-  );
+  return <Card className="space-y-4 p-5">
+    <h2 className="text-lg font-extrabold">{label}</h2>
+    {status && <AlertBanner tone={status.error ? 'danger' : 'success'}>{status.text}</AlertBanner>}
+    <form method="post" onSubmit={save} className="flex flex-wrap items-end gap-3">
+      {brand ? <BoslaBrandLogo /> : user?.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-14 w-14 rounded-full object-cover" /> : null}
+      <div className="min-w-48 flex-1"><Field id={id} label={isEn ? 'Choose an image' : 'اختار صورة'} required>
+        <input id={id} name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required className={inputClassName} />
+      </Field></div>
+      <Button type="submit" disabled={busy || !user}>{isEn ? 'Save image' : 'حفظ الصورة'}</Button>
+    </form>
+  </Card>;
 }

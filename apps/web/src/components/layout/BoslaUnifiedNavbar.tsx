@@ -1,5 +1,7 @@
 'use client';
 
+import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
+
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -210,6 +212,7 @@ export function BoslaUnifiedNavbar({
       items.push({ href: '/instructor', label: t('nav.instructorPortal') });
       items.push({ href: '/instructor/courses', label: t('nav.myCourses') });
       items.push({ href: '/instructor/videos', label: t('nav.videoLibrary') });
+      items.push({ href: '/instructor/profile', label: isEn ? 'Profile photo' : 'صورة البروفايل' });
       items.push({ href: '/instructor/live-training', label: isEn ? 'Live training' : 'التدريب المباشر' });
     }
     return items;
@@ -550,12 +553,8 @@ export function BoslaUnifiedNavbar({
         {/* Brand Link */}
         <div ref={brandRef} className="shrink-0">
           <Link href="/" className="group flex items-center gap-3">
-            <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-[#8CA2FF]/25 shadow-sm bg-[#0F1A4A]">
-              <img
-                src="/images/brand/bosla-logo.webp"
-                alt={brandName}
-                className="h-full w-full object-contain p-0.5"
-              />
+            <div className="flex h-12 shrink-0 items-center">
+              <BoslaBrandLogo alt={brandName} className="h-11 w-auto max-w-28 object-contain" />
             </div>
             <div className="min-w-0 leading-tight">
               <span

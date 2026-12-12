@@ -54,6 +54,8 @@ import { AdminSectionVisibilityPanel } from '@/components/admin/AdminSectionVisi
 import { AdminFinanceProgramsPanel } from '@/components/admin/AdminFinanceProgramsPanel';
 import { AdminInstructorApplicationsPanel } from '@/components/admin/AdminInstructorApplicationsPanel';
 import { AdminInstructorCollabPanel } from '@/components/admin/AdminInstructorCollabPanel';
+import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
+import { AdminAvatarForm } from '@/components/admin/AdminAvatarForm';
 import { AdminCrmProfessionalPanel } from '@/components/admin/AdminCrmProfessionalPanel';
 import { AdminEnterpriseSuitePanel } from '@/components/admin/AdminEnterpriseSuitePanel';
 import { AdminCommandPalette, type CommandItem } from '@/components/admin/AdminCommandPalette';
@@ -716,15 +718,7 @@ export function AdminControlCenterWorkspace({
     return (
       <div className="bosla-dash-root bosla-admin-scope min-h-dvh bg-bosla-abyss text-bosla-ink flex items-center justify-center px-4">
         <div className="w-full max-w-md rounded-2xl border border-bosla-line bg-bosla-surface p-8 text-center space-y-3 shadow-lg">
-          <div className="mx-auto h-10 w-10 rounded-xl border border-bosla-line bg-bosla-deep flex items-center justify-center">
-            <img
-              src="/images/brand/bosla-logo.webp"
-              alt={isEn ? 'BOSLA Logo' : 'شعار بوصلة'}
-              width={24}
-              height={24}
-              className="h-6 w-6 object-contain"
-            />
-          </div>
+          <BoslaBrandLogo alt={isEn ? 'BOSLA Logo' : 'شعار بوصلة'} className="mx-auto h-10 w-auto object-contain" />
           <p className="text-sm font-bold text-bosla-ink">
             {isEn ? 'Loading Admin Control Center...' : 'جاري تحميل لوحة التحكم الإدارية...'}
           </p>
@@ -2432,7 +2426,12 @@ export function AdminControlCenterWorkspace({
         )}
 
         {activeSection === 'crm' && (
-          <AdminCrmProfessionalPanel courses={allCourses} />
+          <div className="space-y-4">
+            <a href="/admin/company-consultations" className="inline-flex min-h-11 items-center rounded-xl border border-bosla-line px-4 text-sm font-bold text-bosla-ink">
+              {isEn ? 'Company consultation requests' : 'طلبات استشارة الشركات'}
+            </a>
+            <AdminCrmProfessionalPanel courses={allCourses} />
+          </div>
         )}
 
         {activeSection === 'b2b' && (
@@ -2679,6 +2678,10 @@ export function AdminControlCenterWorkspace({
                 {settingsFocus === 'assistant' && <AdminMuseAssistantSettingsCard />}
                 {settingsFocus === 'all' && (
                   <>
+                    <div className="grid gap-4 lg:grid-cols-2">
+                      <AdminAvatarForm />
+                      <AdminAvatarForm brand />
+                    </div>
                     <AdminAppearanceSettingsCard />
                     <AdminMuseAssistantSettingsCard />
                     <AdminGoogleAndMailSettingsPanel mode="both" />

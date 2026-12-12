@@ -1,5 +1,7 @@
 'use client';
 
+import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
+
 import React from 'react';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
@@ -42,13 +44,7 @@ export function AuthSplitLayout({
         >
           <div className="mx-auto w-full max-w-[392px] space-y-5 sm:space-y-6">
             <div className="flex flex-col items-start gap-3">
-              <img
-                src="/images/brand/bosla-logo.webp"
-                alt={t('brand.logoAlt')}
-                width={38}
-                height={55}
-                className="h-10 w-auto object-contain"
-              />
+              <BoslaBrandLogo alt={t('brand.logoAlt')} className="h-11 w-auto max-w-28 object-contain" />
               <h1
                 data-bosla-i18n-key={titleKey}
                 className="!text-2xl sm:!text-[1.75rem] font-bold text-white leading-snug tracking-normal"

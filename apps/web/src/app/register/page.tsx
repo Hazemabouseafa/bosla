@@ -263,7 +263,7 @@ function RegisterContent() {
 
   return (
     <AuthSplitLayout
-      title={otpStep ? t('auth.otpTitle') : t('auth.registerTitle')}
+      title={otpStep ? t('auth.otpTitle') : effectiveNextPath === '/business-training/company' ? (isEn ? 'Create a company account' : 'إنشاء حساب شركة') : t('auth.registerTitle')}
       titleKey="auth.registerTitle"
       formTestId="register-form-panel"
       visualTestId="register-visual-panel"

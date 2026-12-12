@@ -89,6 +89,15 @@ export class LmsAdvancedController {
     return this.lms.getSessionAttendance(actor, sessionId);
   }
 
+  @Post('sessions/:sessionId/live-access')
+  @UseGuards(SessionAuthGuard, CsrfGuard)
+  issueLiveRoomAccess(
+    @CurrentUser() actor: AuthenticatedContextUser,
+    @Param('sessionId') sessionId: string,
+  ) {
+    return this.lms.issueLiveRoomAccess(actor, sessionId);
+  }
+
   @Post('instructor/live-sessions')
   @UseGuards(SessionAuthGuard, CsrfGuard)
   createInstructorLiveSession(

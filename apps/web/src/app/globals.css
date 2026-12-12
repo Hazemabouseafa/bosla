@@ -1268,7 +1268,7 @@ html[data-bosla-dash-theme='light'] .bosla-dash-root .bosla-preserve-dark {
 }
 
 /* Native Top-Layer backdrop & toasts when a dashboard Light theme page is active */
-html[data-bosla-dash-theme='light']:has(.bosla-dash-root) dialog::backdrop {
+html[data-bosla-dash-theme='light']:has(.bosla-dash-root) dialog:not(.bosla-dashboard-tour)::backdrop {
   background: rgba(12, 20, 68, 0.45);
   backdrop-filter: blur(6px);
 }
@@ -1386,9 +1386,8 @@ html[data-bosla-dash-theme='light'] .bosla-dash-root :is(
   background-color: rgba(12, 20, 68, 0.45) !important;
 }
 
-html[data-bosla-dash-theme='light'] .bosla-dash-root .bosla-dash-sidebar .bosla-dash-brand-badge {
-  background-color: #0c1444 !important;
-  border-color: #5e22dc !important;
+html[data-bosla-dash-theme='light'] .bosla-dash-root .bosla-default-brand-logo {
+  filter: brightness(0) saturate(100%) invert(12%) sepia(53%) saturate(2452%) hue-rotate(223deg);
 }
 
 html[data-bosla-dash-theme='light'] .bosla-dash-root :is(
@@ -1889,4 +1888,20 @@ html[data-bosla-editor-open='1'] [data-testid='onsite-live-editor-sidebar'] {
     max-width: 100% !important;
     page-break-inside: avoid;
   }
+}
+
+@keyframes bosla-preloader-exit {
+  to { visibility: hidden; }
+}
+
+.bosla-preloader {
+  animation: bosla-preloader-exit 2s step-end forwards;
+}
+
+html[data-bosla-intro-seen] .bosla-preloader {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bosla-preloader { display: none; }
 }

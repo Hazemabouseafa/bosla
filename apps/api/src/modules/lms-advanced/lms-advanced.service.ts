@@ -4,7 +4,9 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
+import { AccessToken, TrackSource } from 'livekit-server-sdk';
 import QRCode from 'qrcode';
 import {
   assignmentCreateSchema,
@@ -265,17 +267,56 @@ export class LmsAdvancedService {
       throw new ForbiddenException('جدولة التدريب المباشر متاحة للمدربين');
     }
     const body = input && typeof input === 'object' ? input as Record<string, unknown> : {};
-    let meetingUrl: URL;
-    try {
-      meetingUrl = new URL(typeof body.manualMeetingUrl === 'string' ? body.manualMeetingUrl : '');
-      if (meetingUrl.protocol !== 'https:' || meetingUrl.username || meetingUrl.password) throw new Error();
-    } catch {
-      throw new BadRequestException('أدخل رابط اجتماع آمن يبدأ بـ HTTPS');
-    }
     return this.createSession(actor, {
       courseId: body.courseId, titleAr: body.titleAr, startsAt: body.startsAt, endsAt: body.endsAt,
-      manualMeetingUrl: meetingUrl.href, sessionType: 'ONLINE_LIVE',
+      sessionType: 'ONLINE_LIVE',
     }, ipAddress);
+  }
+
+  async issueLiveRoomAccess(actor: AuthenticatedContextUser, sessionId: string) {
+    const session = await this.prisma.trainingSession.findUnique({
+      where: { id: sessionId },
+      select: {
+        id: true, titleAr: true, courseId: true, cohortId: true, instructorId: true,
+        sessionType: true, startsAt: true, endsAt: true, manualMeetingUrl: true,
+      },
+    });
+    if (!session || session.sessionType !== 'ONLINE_LIVE' || session.manualMeetingUrl) {
+      throw new NotFoundException('غرفة البث غير موجودة');
+    }
+    const isHost = session.instructorId === actor.id && hasAnyRole(['INSTRUCTOR'], actor.role, actor.roles);
+    if (isHost) {
+      await this.assertActorCanManageCourseLms(actor, session.courseId);
+    } else {
+      const scope = await this.resolveLmsVisibilityScope(actor);
+      if (!scope.unrestricted &&
+          (!scope.allowedCourseIds.includes(session.courseId) ||
+            (session.cohortId && !scope.allowedCohortIds.has(session.cohortId)))) {
+        throw new ForbiddenException('الجلسة متاحة للمتدربين المسجلين فقط');
+      }
+    }
+    const now = Date.now();
+    if (now >= session.endsAt.getTime() || now < session.startsAt.getTime() - 10 * 60_000) {
+      throw new BadRequestException('الغرفة تفتح قبل الجلسة بعشر دقائق وتقفل عند انتهائها');
+    }
+    const url = process.env.LIVEKIT_URL?.trim();
+    const key = process.env.LIVEKIT_API_KEY?.trim();
+    const secret = process.env.LIVEKIT_API_SECRET?.trim();
+    const localUrl = url && /^ws:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/?$/.test(url);
+    if (!key || !secret || !url ||
+        (!url.startsWith('wss://') && !(process.env.NODE_ENV !== 'production' && localUrl))) {
+      throw new ServiceUnavailableException('خدمة البث المباشر غير متصلة. تواصل مع الإدارة.');
+    }
+    const token = new AccessToken(key, secret, {
+      identity: actor.id, name: actor.fullName,
+      ttl: Math.max(1, Math.min(180, Math.floor((session.endsAt.getTime() - now) / 1000))),
+    });
+    token.addGrant({
+      roomJoin: true, room: 'bosla-training-' + session.id,
+      canPublish: isHost, canSubscribe: true, canPublishData: false,
+      ...(isHost ? { canPublishSources: [TrackSource.CAMERA, TrackSource.MICROPHONE] } : {}),
+    });
+    return { url, token: await token.toJwt(), isHost, title: session.titleAr, endsAt: session.endsAt };
   }
 
   async createSession(actor: AuthenticatedContextUser, body: unknown, ipAddress?: string) {

@@ -1,3 +1,4 @@
+import { BoslaBrandProvider, BoslaPreloader } from '@/components/layout/BoslaBrand';
 import type { Metadata } from 'next';
 import { AppProviders } from '@/lib/auth-context';
 import { serverApiGet } from '@/lib/api';
@@ -49,7 +50,7 @@ export default async function RootLayout({
   const locale = await getRequestLocale();
   const dir = getBoslaDir(locale);
   const initialEntries = getServerDictionaries(locale, ['common', 'public', 'auth']);
-  const liveLayout = await serverApiGet<any>(`/catalog/live-layout?locale=${locale}`);
+  const [liveLayout, brand] = await Promise.all([serverApiGet<any>(`/catalog/live-layout?locale=${locale}`), serverApiGet<{ logoUrl: string | null }>('/catalog/brand')]);
   const liveCfg = liveLayout?.layout ?? liveLayout?.config ?? null;
   const initialI18nOverrides =
     liveLayout?.i18nOverrides && typeof liveLayout.i18nOverrides === 'object'
@@ -99,7 +100,7 @@ export default async function RootLayout({
         />
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem('bosla_dashboard_theme');document.documentElement.dataset.boslaDashTheme=(t==='dark'?'dark':'light');var m=document.cookie.match(/(?:^|;\\s*)bosla_locale=(ar|en)(?:;|$)/);if(m){document.documentElement.lang=m[1];document.documentElement.dir=(m[1]==='en'?'ltr':'rtl');}}catch(e){}`,
+            __html: `try{if(sessionStorage.getItem('bosla-intro-seen'))document.documentElement.setAttribute('data-bosla-intro-seen','');}catch(e){}try{var t=localStorage.getItem('bosla_dashboard_theme');document.documentElement.dataset.boslaDashTheme=(t==='dark'?'dark':'light');var m=document.cookie.match(/(?:^|;\\s*)bosla_locale=(ar|en)(?:;|$)/);if(m){document.documentElement.lang=m[1];document.documentElement.dir=(m[1]==='en'?'ltr':'rtl');}}catch(e){}`,
           }}
         />
       </head>
@@ -112,7 +113,10 @@ export default async function RootLayout({
         >
           <AppProviders>
             <BoslaLiveThemeProvider initialLiveLayout={liveLayout}>
-              {children}
+              <BoslaBrandProvider logoUrl={brand?.logoUrl}>
+                <BoslaPreloader />
+                {children}
+              </BoslaBrandProvider>
             </BoslaLiveThemeProvider>
           </AppProviders>
         </I18nProvider>
