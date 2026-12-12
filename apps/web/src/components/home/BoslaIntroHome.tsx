@@ -12,8 +12,6 @@ import {
   type BoslaLocale,
   type LiveSectionInstance,
 } from '@bosla/shared';
-import { useAuth } from '@/lib/auth-context';
-import { getDefaultDashboardForUser } from '@/lib/labels';
 import { useI18n } from '@/i18n/I18nProvider';
 import type { LearningPathCardData } from '@/components/catalog/LearningPathCard';
 import {
@@ -21,7 +19,7 @@ import {
   type HomepageCoursesPayload,
   type HomepageDiplomaItem,
 } from './BoslaCoursesShowcase';
-import { BoslaHeroEditorial, type HeroCollectionTarget, type HomeStoryCardItem } from './BoslaHeroEditorial';
+import { GraduateHero } from './GraduateHero';
 import { HomeQuickLinks } from './HomeQuickLinks';
 import { BoslaPricingSection } from './BoslaPricingSection';
 import { BoslaTestimonialsSection } from './BoslaTestimonialsSection';
@@ -31,7 +29,7 @@ import { BoslaLenisProvider, useHomeLenis } from './BoslaLenisProvider';
 import { HomepageShell } from './HomepageShell';
 import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
 import { resolveSectionVisibility } from '@/lib/section-visibility';
-import { BoslaEditorialLink, resolveEditorialHref } from '@/components/live-editor/BoslaEditorialLink';
+import { BoslaEditorialLink } from '@/components/live-editor/BoslaEditorialLink';
 
 export interface HomeIntroContent {
   titleAr?: string | null;
@@ -115,8 +113,7 @@ function BoslaIntroHomeInner({
   onEditorActiveChange: (active: boolean) => void;
   onToggleMotion: () => void;
 }) {
-  const { user, requiresPasskeyEnrollment } = useAuth();
-  const { locale: uiLocale, formatEgp, t } = useI18n();
+  const { locale: uiLocale, t } = useI18n();
   const lenisControl = useHomeLenis();
   const {
     liveConfig: contextLiveConfig,
@@ -266,185 +263,6 @@ function BoslaIntroHomeInner({
     };
   }, [activeLocale, editorActive, lenisControl, motionPaused, sectionSignature, showHiddenInEditor]);
 
-  const primaryDash = getDefaultDashboardForUser(user, activeLocale);
-
-  const scrollToElementId = (elementId: string) => {
-    const target = document.getElementById(elementId);
-    if (!target) return;
-    if (lenisControl) {
-      lenisControl.scrollToElement(target, { clearance: 86, duration: 0.55 });
-      return;
-    }
-    const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - 86);
-    const dist = Math.abs(top - window.scrollY);
-    const reduced =
-      motionPaused || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
-    window.scrollTo({
-      top,
-      behavior: reduced || dist > window.innerHeight * 1.1 ? ('instant' as ScrollBehavior) : 'smooth',
-    });
-  };
-
-  const handleJumpToCatalog = (_collection: HeroCollectionTarget = 'ALL') => {
-    scrollToElementId('courses-showcase');
-  };
-
-
-  const sanitizeLegacyHeroTitle = (raw?: string | null) => {
-    if (!raw) return 'معرفة تتحوّل إلى خبرة';
-    const trimmed = raw.trim();
-    if (
-      !trimmed ||
-      trimmed === 'أكاديمية بوصلة' ||
-      trimmed === 'أكاديمية بوصلة | من الطالب إلى المدير' ||
-      trimmed === 'التأهيل التطبيقي للطب البيطري والإنتاج الحيواني'
-    ) {
-      return 'معرفة تتحوّل إلى خبرة';
-    }
-    return trimmed;
-  };
-
-  const heroTitleAr = sanitizeLegacyHeroTitle(liveConfig?.hero?.titleAr || intro?.titleAr);
-  const heroTitle = isEn
-    ? (liveConfig?.hero?.titleEn || intro?.titleEn || heroTitleAr).trim()
-    : heroTitleAr;
-  const heroSubtitleAr =
-    liveConfig?.hero?.subtitleAr ||
-    intro?.subtitleAr ||
-    'منصة تعليمية تطبيقية تجمع بين الكورسات المعتمدة، المسارات المتدرجة، والدبلومات المهنية في الدواجن والطب البيطري والتغذية وإدارة الأعمال.';
-  const heroSubtitle = isEn
-    ? liveConfig?.hero?.subtitleEn || intro?.subtitleEn || t('hero.subtitleFallback')
-    : heroSubtitleAr;
-
-  const resolvedPrimaryLabelAr = (() => {
-    const raw = (liveConfig?.hero?.primaryCtaLabelAr || '').trim();
-    if (!raw || raw === 'استكشف المحتوى') return 'استكشف الكورسات';
-    return raw;
-  })();
-  const resolvedPrimaryLabel = isEn
-    ? liveConfig?.hero?.primaryCtaLabelEn || t('hero.primaryCtaFallback')
-    : resolvedPrimaryLabelAr;
-
-  const resolveHeroAssetUrl = (raw: string | null | undefined, fallback: string) => {
-    const trimmed = (raw || '').trim();
-    if (
-      !trimmed ||
-      trimmed === '/videos/bosla-door-hero-desktop.mp4' ||
-      trimmed === '/videos/bosla-door-hero-mobile.mp4' ||
-      trimmed === '/videos/bosla-hero-desktop.mp4' ||
-      trimmed === '/videos/bosla-hero-mobile.mp4' ||
-      trimmed === '/images/homepage/bosla-door-poster-desktop.webp' ||
-      trimmed === '/images/homepage/bosla-door-poster-mobile.webp' ||
-      trimmed === '/images/homepage/bosla-hero-poster-desktop.webp' ||
-      trimmed === '/images/homepage/bosla-hero-poster-mobile.webp' ||
-      trimmed === '/images/homepage/bosla-light-hero-studio.webp' ||
-      trimmed === '/images/homepage-threshold/hero-scene1-desktop.webp' ||
-      trimmed === '/images/homepage-threshold/hero-scene1-mobile.webp'
-    ) {
-      return fallback;
-    }
-    return trimmed;
-  };
-
-  const storyItems = useMemo<HomeStoryCardItem[]>(() => {
-    const items: HomeStoryCardItem[] = [];
-    const seenSlugs = new Set<string>();
-    const chosenIds: string[] =
-      liveConfig?.featuredCourseIds ?? liveConfig?.courses?.selectedCourseIds ?? [];
-
-    const rawCourses = [...(coursesData?.courses ?? [])].sort((a, b) => {
-      const ia = chosenIds.indexOf(a.id);
-      const ib = chosenIds.indexOf(b.id);
-      if (ia !== -1 && ib !== -1) return ia - ib;
-      if (ia !== -1) return -1;
-      if (ib !== -1) return 1;
-      return 0;
-    });
-
-    for (const c of rawCourses) {
-      if (items.length >= 12) break;
-      if (!c.slug || seenSlugs.has(`course:${c.slug}`)) continue;
-      seenSlugs.add(`course:${c.slug}`);
-      items.push({
-        uid: `course:${c.id}`,
-        kind: 'course',
-        kindLabelAr: c.category?.nameAr || 'كورس تطبيقي',
-        titleAr: c.titleAr,
-        href: `/courses/${c.slug}?market=${market}`,
-        thumbnailUrl: c.thumbnailUrl || '/images/brand/course-biosecurity.webp',
-        coverFocalX: (c as any).coverFocalX ?? 50,
-        coverFocalY: (c as any).coverFocalY ?? 50,
-        coverFitMode: (c as any).coverFitMode ?? 'COVER',
-        metaAr:
-          c.durationMinutes > 0
-            ? `${Math.max(1, Math.round(c.durationMinutes / 60))} ساعات`
-            : `${c.lessonCount} دروس`,
-        priceLabelAr: c.isFree
-          ? 'مجاني'
-          : market === 'international' && c.allowIndividualPurchase !== false
-            ? (c.internationalPriceCents == null
-              ? (isEn ? 'Contact us for pricing' : 'تواصل معنا لمعرفة السعر')
-              : new Intl.NumberFormat(isEn ? 'en' : 'ar', { style: 'currency', currency: 'USD' })
-                .format(c.internationalPriceCents / 100))
-            : c.priceCents > 0
-              ? formatEgp(c.priceCents)
-              : 'ضمن العضوية',
-      });
-    }
-
-    for (const p of learningPaths) {
-      if (items.length >= 12) break;
-      if (!p.slug || seenSlugs.has(`path:${p.slug}`)) continue;
-      seenSlugs.add(`path:${p.slug}`);
-      items.push({
-        uid: `path:${p.id}`,
-        kind: 'path',
-        kindLabelAr: 'مسار تعليمي',
-        titleAr: p.titleAr,
-        href: `/learning-paths/${p.slug}`,
-        thumbnailUrl: p.thumbnailUrl || '/images/brand/track-poultry.webp',
-        coverFocalX: p.coverFocalX ?? 50,
-        coverFocalY: p.coverFocalY ?? 50,
-        coverFitMode: p.coverFitMode ?? 'COVER',
-        metaAr: `${p.courses?.length ?? 0} كورسات`,
-        priceLabelAr: 'مسار متدرج',
-      });
-    }
-
-    if (secVis.diplomas) {
-      for (const d of diplomas) {
-        if (items.length >= 12) break;
-        if (!d.slug || seenSlugs.has(`diploma:${d.slug}`)) continue;
-        seenSlugs.add(`diploma:${d.slug}`);
-        items.push({
-          uid: `diploma:${d.id}`,
-          kind: 'diploma',
-          kindLabelAr: 'دبلومة مهنية',
-          titleAr: d.titleAr,
-          href: `/diplomas/${d.slug}`,
-          thumbnailUrl: d.thumbnailUrl || '/images/brand/course-vet-marketing.webp',
-          coverFocalX: d.coverFocalX ?? 50,
-          coverFocalY: d.coverFocalY ?? 50,
-          coverFitMode: d.coverFitMode ?? 'COVER',
-          metaAr: `${d.totalHours || 0} ساعة`,
-          priceLabelAr: 'شهادة معتمدة',
-        });
-      }
-    }
-
-    return items;
-  }, [
-    coursesData?.courses,
-    diplomas,
-    formatEgp,
-    isEn,
-    learningPaths,
-    liveConfig?.courses?.selectedCourseIds,
-    liveConfig?.featuredCourseIds,
-    market,
-    secVis.diplomas,
-  ]);
-
   const faqList: Array<{
     id?: string;
     questionAr: string;
@@ -550,67 +368,7 @@ function BoslaIntroHomeInner({
           sec,
           renderState,
           <div data-bosla-section="hero" data-bosla-section-label={isEn ? 'Hero Threshold' : 'المشهد الافتتاحي (Hero)'}>
-            <BoslaHeroEditorial
-              badgeAr={
-                (isEn ? liveConfig?.hero?.badgeEn || liveConfig?.hero?.badgeAr : liveConfig?.hero?.badgeAr) ||
-                t('hero.badgeFallback')
-              }
-              titleAr={heroTitle}
-              subtitleAr={heroSubtitle}
-              primaryCtaLabelAr={resolvedPrimaryLabel}
-              primaryCtaHref={resolveEditorialHref(
-                liveConfig,
-                'hero.primaryCta',
-                activeLocale,
-                '#courses-showcase',
-              )}
-              secondaryCtaLabelAr={
-                (isEn
-                  ? liveConfig?.hero?.secondaryCtaLabelEn || liveConfig?.hero?.secondaryCtaLabelAr
-                  : liveConfig?.hero?.secondaryCtaLabelAr) || t('hero.secondaryCtaFallback')
-              }
-              secondaryCtaHref={
-                !user
-                  ? resolveEditorialHref(liveConfig, 'hero.secondaryCta', activeLocale, '/register')
-                  : requiresPasskeyEnrollment
-                    ? '/security/passkey-setup'
-                    : primaryDash.href
-              }
-              isSecondaryOperational={Boolean(user)}
-              heroVideoDesktopUrl={resolveHeroAssetUrl(
-                liveConfig?.hero?.heroVideoDesktopUrl,
-                '/videos/bosla-door-hero-desktop.mp4?v=20261202',
-              )}
-              heroVideoMobileUrl={resolveHeroAssetUrl(
-                liveConfig?.hero?.heroVideoMobileUrl,
-                '/videos/bosla-door-hero-mobile.mp4?v=20261202',
-              )}
-              heroPosterDesktopUrl={resolveHeroAssetUrl(
-                liveConfig?.hero?.heroImage1Url || liveConfig?.hero?.backgroundDesktopUrl,
-                '/images/homepage/bosla-door-poster-desktop.webp?v=20261202',
-              )}
-              heroPosterMobileUrl={resolveHeroAssetUrl(
-                liveConfig?.hero?.heroImage2Url || liveConfig?.hero?.backgroundMobileUrl,
-                '/images/homepage/bosla-door-poster-mobile.webp?v=20261202',
-              )}
-              posterAltAr={
-                isEn
-                  ? liveConfig?.hero?.posterAltEn || liveConfig?.hero?.posterAltAr
-                  : liveConfig?.hero?.posterAltAr
-              }
-              scrollHintAr={
-                isEn
-                  ? liveConfig?.hero?.scrollHintEn || liveConfig?.hero?.scrollHintAr
-                  : liveConfig?.hero?.scrollHintAr
-              }
-              focalX={liveConfig?.hero?.focalX}
-              focalY={liveConfig?.hero?.focalY}
-              fitMode={liveConfig?.hero?.fitMode}
-              motionPaused={motionPaused}
-              storyItems={storyItems}
-              onJumpToCatalog={handleJumpToCatalog}
-              onSelectSectionInEditor={() => selectSection('hero')}
-            />
+            <GraduateHero isEn={isEn} paused={motionPaused} />
           </div>,
         );
 

@@ -591,11 +591,11 @@ export function AdminEnterpriseSuitePanel({
     }
   };
 
-  const handleRefundOrder = async (orderId: string, maxRefundEgp: number) => {
+  const handleRefundOrder = async (orderId: string, maxRefundEgp: number, currency = 'EGP') => {
     const amtStr = window.prompt(
       isEn
-        ? `Enter refund amount (max ${formatNumber(maxRefundEgp)} EGP):`
-        : `أدخل مبلغ الاسترداد (الحد الأقصى ${maxRefundEgp} ج.م):`,
+        ? `Enter refund amount (max ${formatNumber(maxRefundEgp)} ${currency}):`
+        : `أدخل مبلغ الاسترداد (الحد الأقصى ${maxRefundEgp} ${currency}):`,
       String(maxRefundEgp),
     );
     if (!amtStr) return;
@@ -612,6 +612,7 @@ export function AdminEnterpriseSuitePanel({
         body: JSON.stringify({
           orderId,
           refundAmountEgp: amt,
+          currency,
           refundType: amt >= maxRefundEgp ? 'FULL' : 'PARTIAL',
           revokeAccess: amt >= maxRefundEgp,
           reasonAr: reasonAr.trim(),
@@ -1312,7 +1313,7 @@ export function AdminEnterpriseSuitePanel({
                       <td className="py-2.5 px-3 text-xs">
                         {formatNumber(Number(ord.totalAmount))} /{' '}
                         <span className="text-emerald-300 font-bold">
-                          {formatNumber(Number(ord.paidAmount))} {isEn ? 'EGP' : 'ج.م'}
+                          {formatNumber(Number(ord.paidAmount))} {ord.currency || 'EGP'}
                         </span>
                       </td>
                       <td dir="ltr" className="py-2.5 px-3 font-mono text-xs">{ord.sellerCodeSnapshot || '—'}</td>
@@ -1325,7 +1326,7 @@ export function AdminEnterpriseSuitePanel({
                             </Button>
                           )}
                           {refundable > 0 && can('orders.refund') && (
-                            <Button size="sm" variant="outline" disabled={busy} onClick={() => handleRefundOrder(ord.id, refundable)}>
+                            <Button size="sm" variant="outline" disabled={busy} onClick={() => handleRefundOrder(ord.id, refundable, ord.currency)}>
                               {isEn ? 'Refund' : 'استرداد'}
                             </Button>
                           )}

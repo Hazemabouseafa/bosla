@@ -91,6 +91,8 @@ export const cartAddItemSchema = z.object({
 });
 
 export const orderPreviewOrCreateSchema = z.object({
+  market: z.enum(['eg', 'international']).default('eg'),
+  expectedTotalCents: z.number().int().nonnegative().optional(),
   courseIds: z.array(z.string().trim().min(1)).min(1, 'اختر كورساً واحداً على الأقل').max(50),
   couponCode: z.string().trim().optional().nullable(),
   sellerCode: z.string().trim().optional().nullable(),
@@ -144,6 +146,7 @@ export const orderAttributionOverrideSchema = z.object({
 export const refundRequestSchema = z.object({
   orderId: z.string().trim().min(1),
   orderItemId: z.string().trim().optional().nullable(),
+  currency: z.enum(['EGP', 'USD']).default('EGP'),
   refundAmountEgp: z.coerce.number().positive('مبلغ الاسترداد يجب أن يكون أكبر من صفر'),
   refundType: z.enum(['FULL', 'PARTIAL', 'CHARGEBACK']).default('FULL'),
   revokeAccess: z.boolean().default(false),

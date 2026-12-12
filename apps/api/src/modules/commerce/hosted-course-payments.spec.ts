@@ -1,8 +1,11 @@
 import { createHmac } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
-import { listHostedCourseGateways, verifyHostedCourseCheckout } from './hosted-course-payments';
+import { createHostedCourseCheckout, listHostedCourseGateways, verifyHostedCourseCheckout } from './hosted-course-payments';
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 it('exposes hosted gateways only after explicitly enabling and configuring them', () => {
   vi.stubEnv('GEIDEA_CHECKOUT_ENABLED', 'false');
@@ -41,4 +44,39 @@ it('rejects Geidea callbacks for which signed currency or order details were mod
   };
   expect(verifyHostedCourseCheckout('GEIDEA', payload)).toMatchObject({ amountCents: 1550, reference: 'ORD-1' });
   expect(() => verifyHostedCourseCheckout('GEIDEA', { ...payload, order: { ...order, currency: 'USD' } })).toThrow();
+});
+
+
+it('preserves the international amount and currency and requires USD enablement', async () => {
+  vi.stubEnv('GEIDEA_CHECKOUT_ENABLED', 'true');
+  vi.stubEnv('GEIDEA_PUBLIC_KEY', 'test-key');
+  vi.stubEnv('GEIDEA_API_PASSWORD', 'test-secret');
+  vi.stubEnv('GEIDEA_USD_ENABLED', 'false');
+  const request = {
+    gateway: 'GEIDEA' as const,
+    currency: 'USD' as const,
+    amountCents: 4375,
+    reference: 'ORD-USD',
+    orderNumber: 'ORD-USD',
+    publicOrigin: 'https://academy.example',
+    fullName: 'Test Student',
+    email: 'student@example.test',
+  };
+  const fetchMock = vi.fn().mockResolvedValue(Response.json({
+    responseCode: '000',
+    paymentIntent: {
+      paymentIntentId: '10000000-0000-4000-8000-000000000567',
+      link: 'https://merchant.geidea.net/payByLink/test',
+    },
+  }));
+  vi.stubGlobal('fetch', fetchMock);
+  await expect(createHostedCourseCheckout(request)).rejects.toThrow();
+  expect(fetchMock).not.toHaveBeenCalled();
+  vi.stubEnv('GEIDEA_USD_ENABLED', 'true');
+  await createHostedCourseCheckout(request);
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+    amount: 43.75,
+    currency: 'USD',
+    eInvoiceDetails: { subtotal: 43.75, grandTotal: 43.75 },
+  });
 });

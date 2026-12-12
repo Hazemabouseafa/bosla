@@ -1952,37 +1952,18 @@ export class InstructorService {
    * Rule 4: Every instructor has an independent financial account statement.
    */
   async getFinancialStatement(instructorId: string) {
-    let account = await this.prisma.instructorFinancialAccount.findUnique({
-      where: { instructorId },
-      include: {
-        entries: {
-          orderBy: { createdAt: 'desc' },
-          take: 50,
-          include: {
-            paymentRecord: true,
-          },
-        },
+    const existingAccount = await this.prisma.instructorFinancialAccount.findUnique({ where: { instructorId_currency: { instructorId, currency: 'EGP' } } });
+    const account = existingAccount ?? await this.prisma.instructorFinancialAccount.upsert({
+      where: { instructorId_currency: { instructorId, currency: 'EGP' } },
+      update: { instructorId },
+      create: {
+        accountCode: `INS-${crypto.randomBytes(6).toString('hex').toUpperCase()}`,
+        instructorId,
+        currency: 'EGP',
       },
     });
 
-    if (!account) {
-      account = await this.prisma.instructorFinancialAccount.create({
-        data: {
-          accountCode: `INS-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
-          instructorId,
-          currency: 'EGP',
-        },
-        include: {
-          entries: {
-            orderBy: { createdAt: 'desc' },
-            take: 50,
-            include: { paymentRecord: true },
-          },
-        },
-      });
-    }
-
-    const [programAssignments, payouts] = await Promise.all([
+    const [programAssignments, payouts, entries, accounts] = await Promise.all([
       this.prisma.programInstructorAssignment.findMany({
         where: { instructorId },
         include: {
@@ -2004,9 +1985,17 @@ export class InstructorService {
         orderBy: { createdAt: 'desc' },
         take: 30,
       }),
+      this.prisma.instructorStatementEntry.findMany({
+        where: { instructorId },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+        include: { paymentRecord: true, account: { select: { currency: true } } },
+      }),
+      this.prisma.instructorFinancialAccount.findMany({ where: { instructorId }, orderBy: { currency: 'asc' } }),
     ]);
 
     return {
+      accounts,
       account: {
         id: account.id,
         accountCode: account.accountCode,
@@ -2015,7 +2004,7 @@ export class InstructorService {
         pendingBalanceCents: account.pendingBalanceCents,
         currency: account.currency,
       },
-      entries: account.entries,
+      entries,
       payouts,
       programAssignments,
     };

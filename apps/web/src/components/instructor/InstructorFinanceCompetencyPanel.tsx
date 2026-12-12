@@ -88,6 +88,8 @@ export function InstructorFinanceCompetencyPanel() {
   }
 
   const account = dashboard?.financialStatement?.account;
+  const usdAccount = dashboard?.financialStatement?.accounts?.find((row: { currency: string }) => row.currency === 'USD');
+  const formatUsd = (cents: number) => new Intl.NumberFormat(isEn ? 'en' : 'ar', { style: 'currency', currency: 'USD' }).format(cents / 100);
   const assignments: any[] = dashboard?.financialStatement?.programAssignments ?? [];
   const entries: any[] = dashboard?.financialStatement?.entries ?? [];
   const competencyRequests: any[] = dashboard?.competencyRequests ?? [];
@@ -128,6 +130,10 @@ export function InstructorFinanceCompetencyPanel() {
           />
         </div>
 
+        {usdAccount && <div className="grid gap-3 sm:grid-cols-2" data-testid="instructor-usd-balances">
+          <StatCard label={isEn ? 'USD earnings' : 'الأرباح بالدولار'} value={formatUsd(usdAccount.totalEarnedCents)} icon={<Wallet className="h-5 w-5" />} />
+          <StatCard label={isEn ? 'USD balance' : 'الرصيد بالدولار'} value={formatUsd(usdAccount.pendingBalanceCents)} icon={<Wallet className="h-5 w-5" />} />
+        </div>}
         {assignments.length > 0 && (
           <div className="space-y-2">
             <h3 className="text-sm font-bold text-indigo-300">
@@ -145,7 +151,7 @@ export function InstructorFinanceCompetencyPanel() {
                       pick(a.diploma, 'title').text ||
                       (isEn ? 'Training Program' : 'برنامج تدريبي')}
                   </span>
-                  <Badge tone="purple">{formatNumber(a.sharePercent)}%</Badge>
+                  <Badge tone="purple">{formatNumber(a.revenueSharePercent ?? a.sharePercent ?? 0)}%</Badge>
                 </div>
               ))}
             </div>
@@ -166,7 +172,7 @@ export function InstructorFinanceCompetencyPanel() {
                   {pick(entry, 'description').text || entry.entryType}
                 </span>
                 <span className="font-bold text-emerald-300">
-                  {formatEgp(Number(entry.amountCents ?? 0))}
+                  {entry.account?.currency === 'USD' ? formatUsd(entry.netAmountCents) : formatEgp(Number(entry.netAmountCents ?? 0))}
                 </span>
               </div>
             ))}

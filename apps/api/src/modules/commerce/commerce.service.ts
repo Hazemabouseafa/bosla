@@ -31,6 +31,7 @@ import {
 } from '../../core/course-entitlement.helper';
 import type { AuthenticatedContextUser } from '../../core/decorators';
 import { PrismaService } from '../../core/prisma.service';
+import { creditCartInstructorShares } from '../finance/cart-instructor-shares';
 import { CommissionEngineService } from '../finance/commission-engine.service';
 import { KashierClient } from '../membership/kashier.client';
 import {
@@ -42,7 +43,7 @@ import { PaymobClient } from '../membership/paymob.client';
 import { Sha7nawyClient } from '../membership/sha7nawy.client';
 import {
   coursePaymentReference, createHostedCourseCheckout, isHostedCourseGateway,
-  listHostedCourseGateways, verifyHostedCourseCheckout, type HostedCourseGateway,
+  listHostedCourseGateways, supportsUsdCourseCheckout, verifyHostedCourseCheckout, type HostedCourseGateway,
 } from './hosted-course-payments';
 import { SellersService } from '../sellers/sellers.service';
 
@@ -91,7 +92,8 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
   // 1. SHOPPING CART
   // ============================================================
 
-  async getCart(userId: string, referralCookieToken?: string) {
+  async getCart(userId: string, referralCookieToken?: string, market?: string) {
+    const usd = market === 'international';
     const [items, prefill] = await Promise.all([
       this.prisma.cartItem.findMany({
         where: { userId },
@@ -102,6 +104,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
               id: true,
               slug: true,
               priceCents: true,
+              internationalPriceCents: true,
               compareAtPriceCents: true,
               currency: true,
               deliveryMode: true,
@@ -124,20 +127,23 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
       slug: ci.course.slug,
       titleAr: ci.course.publishedVersion?.titleAr || ci.course.slug,
       thumbnailUrl: ci.course.publishedVersion?.thumbnailUrl || null,
-      priceCents: ci.course.priceCents,
-      priceEgp: ci.course.priceCents / 100,
+      priceCents: usd ? ci.course.internationalPriceCents : ci.course.priceCents,
+      priceEgp: usd ? null : ci.course.priceCents / 100,
       deliveryMode: ci.course.deliveryMode,
       allowIndividualPurchase: ci.course.allowIndividualPurchase,
       includedInMembership: ci.course.includedInMembership,
     }));
 
-    const subtotalPiasters = mapped.reduce((sum, i) => sum + i.priceCents, 0);
+    const subtotalPiasters = mapped.reduce((sum, i) => sum + (i.priceCents ?? 0), 0);
 
     return {
       items: mapped,
       itemCount: mapped.length,
-      subtotalEgp: subtotalPiasters / 100,
-      prefilledSellerCode: prefill?.code ?? null,
+      subtotalEgp: usd ? null : subtotalPiasters / 100,
+      subtotalCents: subtotalPiasters,
+      currency: usd ? 'USD' : 'EGP',
+      usdCheckoutAvailable: usd && supportsUsdCourseCheckout(),
+      prefilledSellerCode: usd ? null : prefill?.code ?? null,
     };
   }
 
@@ -625,6 +631,10 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
     }
 
     const data = parsed.data;
+    const currency: 'EGP' | 'USD' = data.market === 'international' ? 'USD' : 'EGP';
+    if (currency === 'USD' && (data.couponCode || data.sellerCode)) {
+      throw new BadRequestException('الأكواد الحالية مخصصة للطلبات بالجنيه المصري');
+    }
     const uniqueCourseIds = Array.from(new Set(data.courseIds));
     const courses = await this.prisma.course.findMany({
       where: { id: { in: uniqueCourseIds } },
@@ -661,6 +671,9 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
         throw new BadRequestException(`الكورس (${c.publishedVersion?.titleAr || c.slug}) غير متاح للشراء المنفرد حالياً`);
       }
       this.assertCourseCapacityAvailable(c, c._count.enrollments);
+      if (currency === 'USD' && (!c.internationalPriceCents || c.internationalPriceCents < 1)) {
+        throw new BadRequestException(`لم يُحدَّد سعر بالدولار للكورس: ${c.publishedVersion?.titleAr || c.slug}`);
+      }
       return c;
     });
 
@@ -668,7 +681,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
       courseId: c.id,
       slug: c.slug,
       titleAr: c.publishedVersion?.titleAr || c.slug,
-      unitPricePiasters: c.priceCents,
+      unitPricePiasters: currency === 'USD' ? c.internationalPriceCents! : c.priceCents,
       sortOrder: idx,
     }));
 
@@ -700,7 +713,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
     if (data.sellerCode && data.sellerCode.trim().length > 0) {
       effectiveRawSellerCode = data.sellerCode.trim();
       sellerAttributionSource = 'MANUAL';
-    } else if (!data.clearSellerPrefill) {
+    } else if (currency === 'EGP' && !data.clearSellerPrefill) {
       const prefill = await this.sellers.resolvePrefillFromReferralToken(
         params.referralCookieToken,
         params.user.id,
@@ -781,6 +794,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
 
     return {
       data,
+      currency,
       pricedItems,
       subtotalPiasters,
       discountPiasters,
@@ -821,6 +835,8 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
       subtotalEgp: priced.subtotalPiasters / 100,
       discountEgp: priced.discountPiasters / 100,
       totalEgp: priced.totalPiasters / 100,
+      totalCents: priced.totalPiasters,
+      currency: priced.currency,
       couponCode: priced.coupon?.code ?? null,
       sellerCode: priced.seller?.sellerCode ?? null,
       sellerName: priced.seller?.sellerName ?? null,
@@ -843,6 +859,12 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
       enforceSellerRateLimit: true,
     });
 
+    if (priced.data.expectedTotalCents !== undefined && priced.data.expectedTotalCents !== priced.totalPiasters) {
+      throw new ConflictException('السعر اتغير. راجع إجمالي الطلب قبل الدفع');
+    }
+    if (priced.currency === 'USD' && (priced.data.paymentMethod !== 'GEIDEA' || !supportsUsdCourseCheckout())) {
+      throw new BadRequestException('الدفع بالدولار متاح عبر جيديا عند تفعيله لحساب الأكاديمية');
+    }
     const hostedProvider = isHostedCourseGateway(priced.data.paymentMethod) ? priced.data.paymentMethod : null;
     if (hostedProvider) {
       if (priced.data.gateway || !listHostedCourseGateways().includes(hostedProvider)) {
@@ -904,7 +926,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
           totalAmount: piastersToDecimalString(priced.totalPiasters),
           paidAmount: '0.00',
           refundedAmount: '0.00',
-          currency: 'EGP',
+          currency: priced.currency,
           couponId: priced.coupon?.id ?? null,
           couponCodeSnapshot: priced.coupon?.code ?? null,
           sellerId: priced.seller?.sellerId ?? null,
@@ -1010,7 +1032,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
       try {
         const checkout = await createHostedCourseCheckout({
           gateway: hostedProvider, reference: providerReference, orderNumber: created.orderNumber,
-          amountCents: priced.totalPiasters, publicOrigin: process.env.APP_URL || 'https://bosla.academy',
+          amountCents: priced.totalPiasters, currency: priced.currency, publicOrigin: process.env.APP_URL || 'https://bosla.academy',
           fullName: user.fullName, email: user.email, phone: user.phoneE164, locale: priced.data.locale,
         });
         await this.prisma.orderPayment.update({
@@ -1515,7 +1537,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
     return this.settleExternalOrderPayment({
       orderNumber: payment.order.orderNumber, externalTxId: gateway + ':' + verified.txId,
       paymentMethod: gateway, provider: gateway, amountPiasters: verified.amountCents, strictTotalMatch: true,
-      pendingPaymentId: payment.id,
+      pendingPaymentId: payment.id, currency: verified.currency,
     });
   }
 
@@ -1530,6 +1552,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
     providerChannel?: string;
     rawCallbackPayload?: Record<string, any>;
     strictTotalMatch?: boolean;
+    currency?: string;
     paidAtUtc?: Date;
   }) {
     const paidAt = params.paidAtUtc ?? new Date();
@@ -1550,6 +1573,9 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
 
           const order = await tx.order.findUnique({ where: { orderNumber: params.orderNumber } });
           if (!order) throw new NotFoundException('الطلب غير موجود');
+          if (order.currency === 'USD' && (params.currency !== 'USD' || params.paymentMethod !== 'GEIDEA' || !params.pendingPaymentId)) {
+            throw new BadRequestException('هذا الطلب يتطلب تأكيد عملية بالدولار من جيديا');
+          }
 
           // Re-check after lock acquisition
           const recheckTx = await tx.orderPayment.findUnique({
@@ -1663,7 +1689,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
                 titleAr: 'تم تأكيد سداد طلبك بنجاح',
                 titleEn: 'Your order payment has been confirmed',
                 bodyAr: `تم تأكيد دفعة بقيمة ${piastersToDecimalString(appliedAmount)} ج.م على الطلب ${order.orderNumber}.`,
-                bodyEn: `Payment of ${piastersToDecimalString(appliedAmount)} EGP for order ${order.orderNumber} has been confirmed.`,
+                bodyEn: `Payment of ${piastersToDecimalString(appliedAmount)} ${order.currency} for order ${order.orderNumber} has been confirmed.`,
                 actionUrl: '/student',
                 dedupKey: `order-paid-${payment.id}`,
               },
@@ -1718,6 +1744,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
 
         const order = await tx.order.findUnique({ where: { id: orderId } });
         if (!order) throw new NotFoundException('الطلب غير موجود');
+        if (order.currency !== 'EGP') throw new BadRequestException('الدفع اليدوي متاح بالجنيه المصري فقط');
         if (order.status === 'CANCELLED' || order.status === 'REFUNDED') {
           throw new BadRequestException('لا يمكن تسجيل دفعة على طلب ملغى أو مسترد');
         }
@@ -1802,6 +1829,11 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
           throw new NotFoundException('الدفعة غير موجودة أو غير مؤكدة');
         }
 
+        await tx.$queryRaw`SELECT "id" FROM "orders" WHERE "id" = ${payment.orderId} FOR UPDATE`;
+        const booked = await tx.instructorStatementEntry.count({ where: { orderItem: { orderId: payment.orderId } } });
+        if (booked || payment.order.currency !== 'EGP') {
+          throw new BadRequestException('توزيع الطلب غير قابل للتعديل بعد تسجيل مستحقات المدرّب أو عند الدفع بالدولار');
+        }
         const paymentTotalPiasters = toPiasters(payment.amount.toString());
         const sumRequestedPiasters = parsed.data.allocations.reduce(
           (s, a) => s + toPiasters(a.allocatedAmountEgp),
@@ -1866,6 +1898,9 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
             },
           });
           if (newAlloc >= finalPrice) {
+            if (!item.entitlementGrantedAt && payment.order.accountingType === 'COURSE_PURCHASE') {
+              await creditCartInstructorShares(tx, item, payment.order.currency);
+            }
             await this.commissionEngine.grantCourseEntitlementTx(tx, {
               userId: payment.order.userId,
               courseId: item.courseId,
@@ -1921,6 +1956,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
       include: { user: true, items: true, commissions: true },
     });
     if (!order) throw new NotFoundException('الطلب غير موجود');
+    if (order.currency !== 'EGP') throw new BadRequestException('عمولات البائع بالجنيه المصري فقط');
     if (order.commissions.some((c) => c.status === 'PAID')) {
       throw new BadRequestException('لا يمكن تغيير إسناد بائع لطلب تم صرف عمولاته بالفعل');
     }

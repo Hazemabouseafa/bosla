@@ -2,12 +2,9 @@
 
 import { useRef } from 'react';
 import Link from 'next/link';
-import { BOSLA_THEME_PRESET_IDS } from '@bosla/shared';
-import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
 import { Compass, Search, X } from 'lucide-react';
 
 export function HomeQuickLinks({ isEn }: { isEn: boolean }) {
-  const { visitorTheme, setVisitorTheme } = useBoslaLiveTheme();
   const tour = useRef<HTMLDialogElement>(null);
   const links = [
     ['/courses', isEn ? 'Explore courses' : 'استكشف الكورسات'],
@@ -33,17 +30,6 @@ export function HomeQuickLinks({ isEn }: { isEn: boolean }) {
         <Link href="/business-training" className="font-bold underline underline-offset-4">
           {isEn ? 'Business training' : 'تدريب الشركات'}
         </Link>
-        <label className="flex items-center gap-2 text-sm">
-          <span>{isEn ? 'Theme' : 'الثيم'}</span>
-          <select value={visitorTheme || ''} onChange={(event) => {
-            setVisitorTheme(BOSLA_THEME_PRESET_IDS.find((value) => value === event.target.value) ?? null);
-          }} className="rounded-lg border border-[var(--bosla-border-subtle)] bg-[var(--bosla-surface-raised)] px-2 py-1">
-            <option value="">{isEn ? 'Site default' : 'افتراضي'}</option>
-            <option value="bosla-navy-royal">{isEn ? 'Royal' : 'ملكي'}</option>
-            <option value="bosla-navy-midnight">{isEn ? 'Midnight' : 'ليلي'}</option>
-            <option value="bosla-navy-indigo">{isEn ? 'Indigo' : 'نيلي'}</option>
-          </select>
-        </label>
       </div>
       <dialog ref={tour} aria-labelledby="bosla-tour-title" className="m-auto w-[min(92vw,32rem)] rounded-2xl border border-[var(--bosla-border-subtle)] bg-[var(--bosla-surface-card)] p-6 text-bosla-ink backdrop:bg-slate-950/65">
         <div className="mb-5 flex items-center justify-between gap-4">

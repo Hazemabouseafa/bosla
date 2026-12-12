@@ -288,7 +288,7 @@ export class SupportService {
       this.prisma.lessonProgress.count({ where: { isCompleted: true } }),
       this.prisma.lessonProgress.count(),
       this.prisma.order.findMany({
-        where: { createdAt: { gte: startOfYear }, status: { in: ['PAID', 'PARTIALLY_PAID'] } },
+        where: { currency: 'EGP', createdAt: { gte: startOfYear }, status: { in: ['PAID', 'PARTIALLY_PAID'] } },
         select: { paidAmount: true, paidAt: true, createdAt: true, accountingType: true },
       }),
       this.prisma.seller.findMany({

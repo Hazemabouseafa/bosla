@@ -47,6 +47,9 @@ export function listHostedCourseGateways(): HostedCourseGateway[] {
     try { credentials(gateway); return true; } catch { return false; }
   });
 }
+export function supportsUsdCourseCheckout() {
+  return process.env.GEIDEA_USD_ENABLED === 'true' && listHostedCourseGateways().includes('GEIDEA');
+}
 export function isHostedCourseGateway(value: unknown): value is HostedCourseGateway {
   return value === 'GEIDEA' || value === 'EASYKASH';
 }
@@ -57,6 +60,7 @@ export function coursePaymentReference(gateway: HostedCourseGateway, orderNumber
 export async function createHostedCourseCheckout(input: {
   gateway: HostedCourseGateway;
   amountCents: number;
+  currency?: 'EGP' | 'USD';
   reference: string;
   orderNumber: string;
   publicOrigin: string;
@@ -67,6 +71,10 @@ export async function createHostedCourseCheckout(input: {
 }) {
   const { key, secret } = credentials(input.gateway);
   const amount = input.amountCents / 100;
+  const currency = input.currency ?? 'EGP';
+  if (currency === 'USD' && (input.gateway !== 'GEIDEA' || !supportsUsdCourseCheckout())) {
+    throw new ServiceUnavailableException('الدفع بالدولار غير متاح حاليًا');
+  }
   if (input.gateway === 'EASYKASH') {
     const resultUrl = new URL('/cart', input.publicOrigin);
     resultUrl.searchParams.set('order', input.orderNumber);
@@ -93,7 +101,7 @@ export async function createHostedCourseCheckout(input: {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12_000),
     headers: { authorization: 'Basic ' + Buffer.from(key + ':' + secret).toString('base64'), 'content-type': 'application/json' },
     body: JSON.stringify({
-      amount, currency: 'EGP', callbackUrl: callbackUrl.href, customer,
+      amount, currency, callbackUrl: callbackUrl.href, customer,
       eInvoiceDetails: {
         language: input.locale === 'ar' ? 'AR' : 'EN', merchantReferenceId: input.reference,
         subtotal: amount, grandTotal: amount,

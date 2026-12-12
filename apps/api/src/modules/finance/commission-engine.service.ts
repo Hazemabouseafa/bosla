@@ -20,6 +20,7 @@ import {
   ensureActiveCourseDirectPurchase,
 } from '../../core/course-entitlement.helper';
 import { PrismaService } from '../../core/prisma.service';
+import { creditCartInstructorShares, reverseCartInstructorShares } from './cart-instructor-shares';
 import { CommissionRulesService } from './commission-rules.service';
 
 @Injectable()
@@ -128,6 +129,13 @@ export class CommissionEngineService implements OnModuleInit, OnModuleDestroy {
 
       if (alloc.becomesFullyPaid && !wasFullyPaid) {
         newlyFullyPaidItemIds.push(item.id);
+        if (order.accountingType === 'COURSE_PURCHASE') {
+          await creditCartInstructorShares(tx, item, order.currency);
+          const previouslyRefunded = toPiasters(item.refundedAmount.toString());
+          if (previouslyRefunded > 0) {
+            await reverseCartInstructorShares(tx, item, previouslyRefunded, 'prior-' + item.id);
+          }
+        }
         await this.grantCourseEntitlementTx(tx, {
           userId: order.userId,
           courseId: item.courseId,
@@ -243,7 +251,7 @@ export class CommissionEngineService implements OnModuleInit, OnModuleDestroy {
 
     if (!order || !order.sellerId || !order.seller) return [];
     // Policy safeguard: Membership subscriptions never generate seller commissions in v1.2
-    if (order.accountingType !== 'COURSE_PURCHASE') {
+    if (order.accountingType !== 'COURSE_PURCHASE' || order.currency !== 'EGP') {
       return [];
     }
 

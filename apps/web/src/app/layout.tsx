@@ -100,7 +100,7 @@ export default async function RootLayout({
         />
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(sessionStorage.getItem('bosla-intro-seen'))document.documentElement.setAttribute('data-bosla-intro-seen','');}catch(e){}try{var t=localStorage.getItem('bosla_dashboard_theme');document.documentElement.dataset.boslaDashTheme=(t==='dark'?'dark':'light');var m=document.cookie.match(/(?:^|;\\s*)bosla_locale=(ar|en)(?:;|$)/);if(m){document.documentElement.lang=m[1];document.documentElement.dir=(m[1]==='en'?'ltr':'rtl');}}catch(e){}`,
+            __html: `try{if(sessionStorage.getItem('bosla-intro-seen'))document.documentElement.setAttribute('data-bosla-intro-seen','');}catch(e){}try{document.documentElement.dataset.boslaPublicMode=localStorage.getItem('bosla_public_mode')==='light'?'light':'dark';var t=localStorage.getItem('bosla_dashboard_theme');document.documentElement.dataset.boslaDashTheme=(t==='dark'?'dark':'light');var m=document.cookie.match(/(?:^|;\\s*)bosla_locale=(ar|en)(?:;|$)/);if(m){document.documentElement.lang=m[1];document.documentElement.dir=(m[1]==='en'?'ltr':'rtl');}}catch(e){}`,
           }}
         />
       </head>

@@ -238,7 +238,7 @@ export default async function CourseDetailPage({
                   <Link href={'?market=' + (isInternational ? 'eg' : 'international')} className="underline underline-offset-4">
                     {isInternational ? (isEn ? 'Price in Egypt' : 'السعر داخل مصر') : (isEn ? 'International price' : 'السعر خارج مصر')}
                   </Link>
-                  {isInternational && (
+                  {isInternational && displayedPrice == null && (
                     <Link href="/contact" className="underline underline-offset-4">
                       {isEn ? 'Contact us for international purchase' : 'تواصل معنا للشراء من خارج مصر'}
                     </Link>
@@ -253,10 +253,11 @@ export default async function CourseDetailPage({
                 titleEn={version?.titleEn}
                 thumbnailUrl={version?.thumbnailUrl}
                 isFree={Boolean(course.isFree)}
-                priceCents={Number(course.priceCents ?? 0)}
-                compareAtPriceCents={course.compareAtPriceCents}
+                priceCents={Number(displayedPrice ?? 0)}
+                market={market}
+                compareAtPriceCents={isInternational ? undefined : course.compareAtPriceCents}
                 includedInMembership={course.includedInMembership !== false}
-                allowIndividualPurchase={!isInternational && course.allowIndividualPurchase !== false}
+                allowIndividualPurchase={(!isInternational || displayedPrice != null) && course.allowIndividualPurchase !== false}
                 communityEnabled={course.communitySettings?.isEnabled !== false}
               />
             </div>

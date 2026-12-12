@@ -166,6 +166,10 @@ body {
   position: relative;
 }
 
+.bosla-home-scope > .bosla-site-header {
+  position: sticky;
+}
+
 .bosla-site-header.is-measuring * {
   transition: none !important;
   animation: none !important;
@@ -1137,7 +1141,7 @@ html[data-home-motion='reduce'] .bosla-compass-rotator {
 
 /* =========================================================================
    DASHBOARD LIGHT & DARK THEME SYSTEM (STRICTLY SCOPED TO .bosla-dash-root)
-   Public storefront (.bosla-public-scope / .bosla-home-scope) remains fixed dark.
+   Public storefront uses an independent light/dark preference.
    ========================================================================= */
 .bosla-public-scope,
 .bosla-home-scope {
@@ -1904,4 +1908,43 @@ html[data-bosla-intro-seen] .bosla-preloader {
 
 @media (prefers-reduced-motion: reduce) {
   .bosla-preloader { display: none; }
+}
+
+
+/* Public day mode. Editorial theme presets continue to define the night palette. */
+html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope) {
+  color-scheme: light;
+  --bosla-pub-navy-primary: #eef2ff;
+  --bosla-pub-navy-deep: #f5f7fc;
+  --bosla-pub-navy-surface: #ffffff;
+  --bosla-pub-text-soft-white: #121c49;
+  --bosla-color-ink: #121c49;
+  --bosla-color-ink-muted: #465575;
+  --bosla-color-purple-ink: #5222ad;
+  --bosla-color-surface-elevated: #eef2ff;
+  --bosla-home-border: #d5def0;
+  --bosla-home-border-strong: #b2bee1;
+  --bosla-home-divider: #d5def0;
+  --bosla-band-footer: linear-gradient(#f5f7fc, #e8eefb);
+  --bosla-rgb-canvas: 245 247 252;
+  --bosla-rgb-void: 245 247 252;
+  --bosla-rgb-deep: 238 242 255;
+  --bosla-rgb-surface: 255 255 255;
+  --bosla-rgb-surface-hover: 229 235 248;
+  --bosla-rgb-ink: 18 28 73;
+  --bosla-rgb-muted: 70 85 117;
+  --bosla-rgb-line: 213 222 240;
+  --bosla-rgb-teal-text: 82 34 173;
+  --bosla-surface-card: #fff;
+  --bosla-surface-raised: #f7f9ff;
+  --bosla-border-subtle: #d5def0;
+  --bosla-text-primary: #121c49;
+  --bosla-text-secondary: #465575;
+}
+html[data-bosla-public-mode='light'] .bosla-public-scope [data-testid='public-mode-toggle'] {
+  color: #eef0ff;
+}
+
+html[data-bosla-public-mode='light'] .bosla-public-scope .bosla-site-header [data-bosla-live-field="header.brandName"] {
+  color: #fff;
 }

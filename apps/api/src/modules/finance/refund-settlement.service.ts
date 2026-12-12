@@ -24,6 +24,7 @@ import {
 import { AuditService } from '../../core/audit.service';
 import { revokeUnlinkedCourseDirectPurchaseIfNoRemainingGrant } from '../../core/course-entitlement.helper';
 import type { AuthenticatedContextUser } from '../../core/decorators';
+import { reverseCartInstructorShares } from './cart-instructor-shares';
 import { PrismaService } from '../../core/prisma.service';
 
 @Injectable()
@@ -79,13 +80,14 @@ export class RefundSettlementService {
           },
         });
         if (!order) throw new NotFoundException('الطلب غير موجود');
+        if (data.currency !== order.currency) throw new BadRequestException('عملة الاسترداد لازم تطابق عملة الطلب');
 
         const orderPaidPiasters = toPiasters(order.paidAmount.toString());
         const orderRefundedPiasters = toPiasters(order.refundedAmount.toString());
         const maxOrderRefundable = orderPaidPiasters - orderRefundedPiasters;
         if (maxOrderRefundable <= 0 || requestedRefundPiasters > maxOrderRefundable) {
           throw new BadRequestException(
-            `مبلغ الاسترداد يتجاوز الرصيد القابل للاسترداد (${piastersToDecimalString(Math.max(0, maxOrderRefundable))} ج.م)`,
+            `مبلغ الاسترداد يتجاوز الرصيد القابل للاسترداد (${piastersToDecimalString(Math.max(0, maxOrderRefundable))} ${order.currency})`,
           );
         }
 
@@ -106,7 +108,7 @@ export class RefundSettlementService {
             toPiasters(item.allocatedPaidAmount.toString()) - toPiasters(item.refundedAmount.toString());
           if (requestedRefundPiasters > itemRemaining) {
             throw new BadRequestException(
-              `مبلغ الاسترداد يتجاوز المبلغ المحصّل المتبقي للبند (${piastersToDecimalString(itemRemaining)} ج.م)`,
+              `مبلغ الاسترداد يتجاوز المبلغ المحصّل المتبقي للبند (${piastersToDecimalString(itemRemaining)} ${order.currency})`,
             );
           }
         }
@@ -152,6 +154,8 @@ export class RefundSettlementService {
               ...(shouldRevokeAccess ? { entitlementRevokedAt: now } : {}),
             },
           });
+
+          await reverseCartInstructorShares(tx, item, newItemRefunded, refundRecord.id);
 
           if (shouldRevokeAccess) {
             await revokeUnlinkedCourseDirectPurchaseIfNoRemainingGrant(tx, {
@@ -1141,13 +1145,13 @@ export class RefundSettlementService {
     const { startUtc, endUtc } = getCairoMonthBoundsUtc(year, month);
     const [orders, payments, refunds, commissions, expenses, instructorEntries] = await Promise.all([
       this.prisma.order.findMany({
-        where: { createdAt: { gte: startUtc, lte: endUtc }, status: { in: ['PAID', 'PARTIALLY_PAID', 'REFUNDED'] } },
+        where: { currency: 'EGP', createdAt: { gte: startUtc, lte: endUtc }, status: { in: ['PAID', 'PARTIALLY_PAID', 'REFUNDED'] } },
       }),
       this.prisma.orderPayment.findMany({
-        where: { status: 'PAID', paidAt: { gte: startUtc, lte: endUtc } },
+        where: { status: 'PAID', order: { currency: 'EGP' }, paidAt: { gte: startUtc, lte: endUtc } },
       }),
       this.prisma.orderRefund.findMany({
-        where: { createdAt: { gte: startUtc, lte: endUtc } },
+        where: { order: { currency: 'EGP' }, createdAt: { gte: startUtc, lte: endUtc } },
       }),
       this.prisma.sellerCommission.findMany({
         where: { createdAt: { gte: startUtc, lte: endUtc }, status: { not: 'REVERSED' } },
@@ -1156,7 +1160,7 @@ export class RefundSettlementService {
         where: { incurredAt: { gte: startUtc, lte: endUtc } },
       }),
       this.prisma.instructorStatementEntry.findMany({
-        where: { createdAt: { gte: startUtc, lte: endUtc }, type: 'DEBIT_INSTRUCTOR_SHARE' },
+        where: { account: { currency: 'EGP' }, createdAt: { gte: startUtc, lte: endUtc }, type: { in: ['DEBIT_INSTRUCTOR_SHARE', 'DEBIT_REFUND'] } },
       }),
     ]);
 
@@ -1164,7 +1168,7 @@ export class RefundSettlementService {
     const cashCollected = payments.reduce((s, p) => s + toPiasters(p.amount.toString()), 0);
     const totalRefunds = refunds.reduce((s, r) => s + toPiasters(r.refundAmount.toString()), 0);
     const totalComms = commissions.reduce((s, c) => s + toPiasters(c.netAmount.toString()), 0);
-    const totalInstShares = instructorEntries.reduce((s, e) => s + Math.abs(e.netAmountCents), 0);
+    const totalInstShares = instructorEntries.reduce((s, e) => s + e.netAmountCents, 0);
     const totalExpenses = expenses.reduce((s, e) => s + toPiasters(e.amount.toString()), 0);
     const netProfit = cashCollected - totalRefunds - totalComms - totalInstShares - totalExpenses;
 
@@ -1216,8 +1220,10 @@ export class RefundSettlementService {
       closedPeriods,
       expiringContracts,
       legacyPaymentRecords,
+      cartShares,
     ] = await Promise.all([
       this.prisma.order.findMany({
+        where: { currency: 'EGP' },
         select: {
           id: true,
           accountingType: true,
@@ -1229,10 +1235,11 @@ export class RefundSettlementService {
         },
       }),
       this.prisma.orderPayment.findMany({
-        where: { status: 'PAID' },
+        where: { status: 'PAID', order: { currency: 'EGP' } },
         select: { amount: true, paymentMethod: true, paidAt: true },
       }),
       this.prisma.orderRefund.findMany({
+        where: { order: { currency: 'EGP' } },
         select: { refundAmount: true, commissionReversedAmount: true },
       }),
       this.prisma.sellerCommission.findMany({
@@ -1257,7 +1264,12 @@ export class RefundSettlementService {
         orderBy: { endDate: 'asc' },
       }),
       this.prisma.financialPaymentRecord.findMany({
+        where: { currency: 'EGP' },
         select: { direction: true, grossAmountCents: true, instructorShareCents: true, status: true },
+      }),
+      this.prisma.instructorStatementEntry.aggregate({
+        where: { orderItemId: { not: null }, account: { currency: 'EGP' } },
+        _sum: { netAmountCents: true },
       }),
     ]);
 
@@ -1270,7 +1282,7 @@ export class RefundSettlementService {
       .reduce((s, r) => s + r.grossAmountCents, 0);
     const instructorSharesPiasters = legacyPaymentRecords
       .filter((r) => r.direction === 'INBOUND' && r.status === 'PAID')
-      .reduce((s, r) => s + r.instructorShareCents, 0);
+      .reduce((s, r) => s + r.instructorShareCents, 0) + (cartShares._sum.netAmountCents ?? 0);
 
     const totalRefundsPiasters = refunds.reduce((s, r) => s + toPiasters(r.refundAmount.toString()), 0);
     const totalExpensesPiasters = expenses.reduce((s, e) => s + toPiasters(e.amount.toString()), 0);

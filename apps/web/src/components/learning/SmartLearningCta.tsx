@@ -44,6 +44,7 @@ export function SmartLearningCta({
   allowIndividualPurchase = true,
   firstCourseSlug,
   communityEnabled = true,
+  market = 'eg',
 }: {
   kind: 'course' | 'path' | 'diploma';
   targetId: string;
@@ -58,9 +59,10 @@ export function SmartLearningCta({
   allowIndividualPurchase?: boolean;
   firstCourseSlug?: string | null;
   communityEnabled?: boolean;
+  market?: 'eg' | 'international';
 }) {
   const router = useRouter();
-  const { user, pushToast } = useAuth();
+  const { user, isLoading: authLoading, pushToast } = useAuth();
   const { isEn, isRtl, formatEgp, formatApiError, t } = useI18n();
   const {
     loading: gatewaysLoading,
@@ -317,7 +319,7 @@ export function SmartLearningCta({
           : 'تم حفظ الكورس في سلتك المؤقتة — سجّل دخولك عند إتمام الشراء',
         'success',
       );
-      router.push('/cart');
+      router.push('/cart?market=' + market);
       return;
     }
     setAddingCart(true);
@@ -330,7 +332,7 @@ export function SmartLearningCta({
         isEn ? 'Course added to shopping cart' : 'تمت إضافة الكورس إلى سلة المشتريات',
         'success',
       );
-      router.push('/cart');
+      router.push('/cart?market=' + market);
     } catch (err: any) {
       pushToast(
         formatApiError(err?.code, err?.message || (isEn ? 'Failed to add to cart' : 'تعذر الإضافة للسلة')),
@@ -412,7 +414,7 @@ export function SmartLearningCta({
             <>
               {canBuyStandalone && (
                 <>
-                  <Button
+                  {market !== 'international' && <Button
                     id="direct-buy-course-btn"
                     type="button"
                     variant="gold"
@@ -431,12 +433,12 @@ export function SmartLearningCta({
                         ({formatEgp(effectivePriceCents)})
                       </span>
                     )}
-                  </Button>
+                  </Button>}
                   <Button
                     type="button"
                     variant="outline"
                     size="lg"
-                    disabled={addingCart}
+                    disabled={addingCart || authLoading}
                     onClick={() => void handleAddToCart()}
                   >
                     <ShoppingCart className="h-4 w-4" />

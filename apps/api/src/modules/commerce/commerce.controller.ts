@@ -41,9 +41,9 @@ export class CommerceController {
   @Get('cart')
   @UseGuards(SessionAuthGuard)
   @ApiOperation({ summary: 'Get authenticated student shopping cart & active seller prefill' })
-  getCart(@CurrentUser() user: AuthenticatedContextUser, @Req() req: Request) {
+  getCart(@CurrentUser() user: AuthenticatedContextUser, @Req() req: Request, @Query('market') market?: string) {
     const token = req.cookies?.[REFERRAL_COOKIE_NAME] as string | undefined;
-    return this.commerce.getCart(user.id, token);
+    return this.commerce.getCart(user.id, token, market);
   }
 
   @Post('cart/items')

@@ -803,11 +803,13 @@ export class LmsAdvancedService {
         headlineAr: true,
         instructorProfile: true,
         instructorContracts: { orderBy: { endDate: 'desc' } },
-        instructorFinancialAccount: true,
+        instructorFinancialAccounts: { where: { currency: 'EGP' } },
         _count: { select: { programInstructorAssignments: true } },
       },
     });
-    return instructors;
+    return instructors.map(({ instructorFinancialAccounts, ...instructor }) => ({
+      ...instructor, instructorFinancialAccount: instructorFinancialAccounts[0] ?? null,
+    }));
   }
 
   async upsertInstructorProfile(

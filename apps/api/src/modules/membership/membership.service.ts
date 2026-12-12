@@ -1947,30 +1947,25 @@ export class MembershipService {
         ? { learningPathId: params.learningPathId }
         : { diplomaId: params.diplomaId! };
 
-    let programAccount = await db.programFinancialAccount.findUnique({
+    const programAccount = await db.programFinancialAccount.upsert({
       where: whereProgramAcc,
-    });
-    if (!programAccount) {
-      programAccount = await db.programFinancialAccount.create({
-        data: {
-          accountCode: `PRG-${randomUUID().slice(0, 8).toUpperCase()}`,
-          targetType: params.targetType,
-          courseId: params.courseId ?? null,
-          learningPathId: params.learningPathId ?? null,
-          diplomaId: params.diplomaId ?? null,
-          currency: params.currency,
-        },
-      });
-    }
-
-    const updatedProgramNet = programAccount.netBalanceCents + platformShareCents;
-    await db.programFinancialAccount.update({
-      where: { id: programAccount.id },
-      data: {
+      update: {
         totalGrossRevenueCents: { increment: params.grossAmountCents },
         totalInstructorShareCents: { increment: totalInstructorShareCents },
         totalPlatformShareCents: { increment: platformShareCents },
-        netBalanceCents: updatedProgramNet,
+        netBalanceCents: { increment: platformShareCents },
+      },
+      create: {
+        accountCode: `PRG-${randomUUID().slice(0, 8).toUpperCase()}`,
+        targetType: params.targetType,
+        courseId: params.courseId ?? null,
+        learningPathId: params.learningPathId ?? null,
+        diplomaId: params.diplomaId ?? null,
+        currency: params.currency,
+        totalGrossRevenueCents: params.grossAmountCents,
+        totalInstructorShareCents: totalInstructorShareCents,
+        totalPlatformShareCents: platformShareCents,
+        netBalanceCents: platformShareCents,
       },
     });
 
@@ -1981,7 +1976,7 @@ export class MembershipService {
         amountCents: params.grossAmountCents,
         instructorShareCents: totalInstructorShareCents,
         platformShareCents,
-        balanceAfterCents: updatedProgramNet,
+        balanceAfterCents: programAccount.netBalanceCents,
         descriptionAr: `إيراد اشتراك متدرب في "${params.programTitleSnapshot}"`,
         paymentRecordId: paymentRecord.id,
         createdById: params.payerUserId,
@@ -1989,26 +1984,19 @@ export class MembershipService {
     });
 
     // 4. Upsert & credit each assigned Instructor's independent account statement (Rule 4)
-    for (const alloc of allocations) {
-      let instAccount = await db.instructorFinancialAccount.findUnique({
-        where: { instructorId: alloc.instructorId },
-      });
-      if (!instAccount) {
-        instAccount = await db.instructorFinancialAccount.create({
-          data: {
-            accountCode: `INS-${randomUUID().slice(0, 8).toUpperCase()}`,
-            instructorId: alloc.instructorId,
-            currency: params.currency,
-          },
-        });
-      }
-
-      const nextPending = instAccount.pendingBalanceCents + alloc.netAmountCents;
-      await db.instructorFinancialAccount.update({
-        where: { id: instAccount.id },
-        data: {
+    for (const alloc of allocations.sort((a, b) => a.instructorId.localeCompare(b.instructorId))) {
+      const instAccount = await db.instructorFinancialAccount.upsert({
+        where: { instructorId_currency: { instructorId: alloc.instructorId, currency: params.currency } },
+        update: {
           totalEarnedCents: { increment: alloc.netAmountCents },
-          pendingBalanceCents: nextPending,
+          pendingBalanceCents: { increment: alloc.netAmountCents },
+        },
+        create: {
+          accountCode: `INS-${randomUUID().slice(0, 8).toUpperCase()}`,
+          instructorId: alloc.instructorId,
+          currency: params.currency,
+          totalEarnedCents: alloc.netAmountCents,
+          pendingBalanceCents: alloc.netAmountCents,
         },
       });
 
@@ -2025,7 +2013,7 @@ export class MembershipService {
           grossAmountCents: params.grossAmountCents,
           sharePercent: alloc.sharePercent,
           netAmountCents: alloc.netAmountCents,
-          balanceAfterCents: nextPending,
+          balanceAfterCents: instAccount.pendingBalanceCents,
           descriptionAr: `نسبة المدرب (${alloc.sharePercent}%) من اشتراك "${params.programTitleSnapshot}"`,
           paymentRecordId: paymentRecord.id,
           createdById: params.payerUserId,

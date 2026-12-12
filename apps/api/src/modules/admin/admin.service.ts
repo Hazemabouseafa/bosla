@@ -2271,7 +2271,7 @@ export class AdminService {
 
     const result = await this.prisma.$transaction(async (tx) => {
       let account = await tx.instructorFinancialAccount.findUnique({
-        where: { instructorId },
+        where: { instructorId_currency: { instructorId, currency: 'EGP' } },
       });
       if (!account) {
         account = await tx.instructorFinancialAccount.create({
@@ -2299,14 +2299,15 @@ export class AdminService {
         },
       });
 
-      const nextPending = Math.max(0, account.pendingBalanceCents - parsed.amountCents);
-      const updatedAccount = await tx.instructorFinancialAccount.update({
-        where: { id: account.id },
+      const debited = await tx.instructorFinancialAccount.updateMany({
+        where: { id: account.id, pendingBalanceCents: { gte: parsed.amountCents } },
         data: {
           totalPaidOutCents: { increment: parsed.amountCents },
-          pendingBalanceCents: nextPending,
+          pendingBalanceCents: { decrement: parsed.amountCents },
         },
       });
+      if (!debited.count) throw new BadRequestException('مبلغ الصرف أكبر من رصيد المدرب المتاح');
+      const updatedAccount = await tx.instructorFinancialAccount.findUniqueOrThrow({ where: { id: account.id } });
 
       await tx.instructorStatementEntry.create({
         data: {
@@ -2316,7 +2317,7 @@ export class AdminService {
           grossAmountCents: parsed.amountCents,
           sharePercent: 100,
           netAmountCents: -parsed.amountCents,
-          balanceAfterCents: nextPending,
+          balanceAfterCents: updatedAccount.pendingBalanceCents,
           descriptionAr:
             parsed.notesAr ||
             `تحويل دفعة مستحقات (${parsed.paymentMethodAr}) — مرجع ${paymentRecord.referenceCode}`,

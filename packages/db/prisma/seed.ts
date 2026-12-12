@@ -1930,7 +1930,7 @@ async function main() {
   for (let i = 0; i < instructors.length; i++) {
     const inst = instructors[i];
     await prisma.instructorFinancialAccount.upsert({
-      where: { instructorId: inst.id },
+      where: { instructorId_currency: { instructorId: inst.id, currency: 'EGP' } },
       update: {},
       create: {
         accountCode: `INS-ACC-${String(i + 1).padStart(3, '0')}`,
