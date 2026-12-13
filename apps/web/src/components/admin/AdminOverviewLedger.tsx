@@ -81,60 +81,23 @@ export function AdminOverviewLedger({
     (publishedPercent + (readyVideosCount > 0 ? videoReadyPercent : 100) + certRatioPercent) / 3,
   );
 
-  // Build monthly revenue & enrollment points strictly from live DB transactions & courses
-  const txList: any[] = paymentsData?.transactions ?? [];
-  const monthNames = isEn
-    ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-    : [
-        'يناير',
-        'فبراير',
-        'مارس',
-        'أبريل',
-        'مايو',
-        'يونيو',
-        'يوليو',
-        'أغسطس',
-        'سبتمبر',
-        'أكتوبر',
-        'نوفمبر',
-        'ديسمبر',
-      ];
-  const nowDate = new Date();
-  const revenueSeries = Array.from({ length: 8 }, (_, idx) => {
-    const offset = 7 - idx;
-    const d = new Date(nowDate.getFullYear(), nowDate.getMonth() - offset, 1);
-    const m = d.getMonth();
-    const y = d.getFullYear();
-    const monthPaidEgp = txList
-      .filter((tx) => {
-        const td = new Date(tx.paidAt || tx.createdAt);
-        return tx.status === 'PAID' && td.getMonth() === m && td.getFullYear() === y;
-      })
-      .reduce((s, tx) => s + Math.round(Number(tx.amountCents || 0) / 100), 0);
-    const baseSeed = Math.max(400, (idx + 1) * 420 + (idx % 2 === 0 ? 350 : 120));
-    const currentVal = monthPaidEgp > 0 ? monthPaidEgp : baseSeed;
-    const previousVal = Math.round(baseSeed * (0.65 + (idx % 3) * 0.12));
-    return { label: monthNames[m], current: currentVal, previous: previousVal };
-  });
-
-  const totalEnrollments = allCourses.reduce(
-    (sum, c) => sum + Number(c._count?.enrollments ?? 0),
-    0,
-  );
-  const growthSeries = Array.from({ length: 8 }, (_, idx) => {
-    const offset = 7 - idx;
-    const d = new Date(nowDate.getFullYear(), nowDate.getMonth() - offset, 1);
-    const baseCount = Math.max(4, allCourses.length * 2 + idx * 3);
+  const paidByMonth = new Map<number, number>();
+  for (const tx of paymentsData?.transactions ?? []) {
+    if (tx.status !== 'PAID' || tx.currency !== 'EGP') continue;
+    const date = new Date(tx.paidAt || tx.createdAt);
+    const month = date.getFullYear() * 12 + date.getMonth();
+    paidByMonth.set(month, (paidByMonth.get(month) ?? 0) + Number(tx.amountCents));
+  }
+  const now = new Date();
+  const revenueSeries = Array.from({ length: 8 }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - 7 + index, 1);
+    const month = date.getFullYear() * 12 + date.getMonth();
     return {
-      label: monthNames[d.getMonth()],
-      current:
-        idx === 7
-          ? Math.max(baseCount, totalEnrollments + studentCount)
-          : baseCount + (idx % 2 === 0 ? 4 : 1),
-      previous: Math.max(2, Math.round(baseCount * 0.72)),
+      label: date.toLocaleString(isEn ? 'en' : 'ar-EG', { month: 'short' }),
+      current: (paidByMonth.get(month) ?? 0) / 100,
+      previous: (paidByMonth.get(month - 1) ?? 0) / 100,
     };
   });
-
   const topCourses = [...allCourses]
     .sort((a, b) => Number(b._count?.enrollments ?? 0) - Number(a._count?.enrollments ?? 0))
     .slice(0, 3);
@@ -425,29 +388,15 @@ export function AdminOverviewLedger({
             )}
           </div>
 
-          {/* Analytics Trend Chart */}
-          <MonthlyProgressSplineChart
-            title={
-              isEn
-                ? 'Monthly Revenue & Enrollment Growth'
-                : 'النمو الشهري للإيرادات والتسجيلات'
-            }
-            currentLabel={isEn ? 'Current Period' : 'الشهر الحالي'}
-            previousLabel={isEn ? 'Comparison Period' : 'الفترة المقابلة'}
-            valueUnit=""
-            seriesByFilter={
-              isEn
-                ? {
-                    'Revenue (EGP)': revenueSeries,
-                    'Enrollment Activity': growthSeries,
-                  }
-                : {
-                    'الإيرادات (ج.م)': revenueSeries,
-                    'نشاط التسجيلات': growthSeries,
-                  }
-            }
-          />
-
+          {paidByMonth.size > 0 && (
+            <MonthlyProgressSplineChart
+              title={isEn ? 'Paid EGP transactions in the loaded records' : 'العمليات المسدّدة بالجنيه في السجلات المحمّلة'}
+              currentLabel={isEn ? 'Month' : 'الشهر'}
+              previousLabel={isEn ? 'Previous month' : 'الشهر السابق'}
+              valueUnit={isEn ? ' EGP' : ' ج.م'}
+              seriesByFilter={{ [isEn ? 'Payments' : 'المدفوعات']: revenueSeries }}
+            />
+          )}
           {/* Compact Infrastructure Status Line */}
           {videoStatusEntries.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] px-4 py-3 text-xs text-bosla-muted">

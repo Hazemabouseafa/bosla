@@ -74,7 +74,9 @@ export async function teardownIsolatedTestEnv(resources: {
     await resources.prisma.$disconnect().catch(() => {});
   }
   if (resources.pg) {
-    const pgCtl = process.platform === 'win32' && process.env.TEST_PG_CTL;
+    const windowsPackage = '@embedded-postgres/windows-x64';
+    const pgCtl = process.platform === 'win32' &&
+      (process.env.TEST_PG_CTL || (await import(windowsPackage)).pg_ctl);
     const dataDir = resources.tmpDir && path.join(resources.tmpDir, 'pg-data');
     if (pgCtl && dataDir && await fs.stat(path.join(dataDir, 'postmaster.pid')).then(() => true, () => false)) {
       await promisify(execFile)(pgCtl, ['stop', '-D', dataDir, '-m', 'fast', '-w', '-t', '30']);

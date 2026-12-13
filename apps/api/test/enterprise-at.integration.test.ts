@@ -1,3 +1,6 @@
+import { MockArabyBotGateway } from './mock-arabybot.helper';
+import { ARABYBOT_HTTP_TRANSPORT } from '../src/modules/whatsapp-otp/otp-provider.interface';
+import { vi } from 'vitest';
 import 'reflect-metadata';
 import { execFile } from 'node:child_process';
 import * as fs from 'node:fs/promises';
@@ -77,7 +80,13 @@ describe('BOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency 
   let courses: Array<{ id: string; slug: string; priceCents: number }> = [];
   let demoSellerId = '';
 
+  const gateway = new MockArabyBotGateway();
   beforeAll(async () => {
+    vi.stubEnv('ARABYBOT_FORCE_ENV', 'true');
+    vi.stubEnv('ARABYBOT_ENABLED', 'true');
+    vi.stubEnv('ARABYBOT_PUBLIC_KEY', gateway.publicKey);
+    vi.stubEnv('ARABYBOT_SECRET_KEY', gateway.secretKey);
+    vi.stubEnv('ARABYBOT_HMAC_ENABLED', 'true');
     dbPort = await reserveIsolatedPort(54355);
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bosla-enterprise-at-'));
     const pgDir = path.join(tmpDir, 'pg-data');
@@ -134,7 +143,7 @@ describe('BOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency 
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    }).overrideProvider(ARABYBOT_HTTP_TRANSPORT).useValue(gateway.transport).compile();
 
     app = moduleRef.createNestApplication();
     await configureApp(app);
@@ -164,6 +173,7 @@ describe('BOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency 
   }, 120_000);
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     await teardownIsolatedTestEnv({ app, prisma, pg, tmpDir });
   }, 60_000);
 
@@ -206,7 +216,7 @@ describe('BOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency 
   it('AT-006..AT-015, AT-070, AT-071, AT-061: seller lifecycle, code normalization, QR SVG, referral prefill/override, 5/min rate limit, self-purchase block, cross-seller isolation', async () => {
     // Register a brand-new user who applies to become Seller B
     const sellerBPhone = '+201099001122';
-    const regRes = await request(app.getHttpServer())
+    const challenge = await request(app.getHttpServer())
       .post('/api/v1/auth/register/phone')
       .send({
         fullName: 'بائع اختبار ثاني',
@@ -219,6 +229,15 @@ describe('BOSLA Academy Enterprise v1.2 — AT-001 through AT-090 & Concurrency 
         acceptPrivacy: true,
       })
       .expect(201);
+    const regRes = await request(app.getHttpServer())
+      .post('/api/v1/auth/register/phone/verify-otp')
+      .send({
+        registrationToken: challenge.body.registrationToken,
+        challengeToken: challenge.body.challenge.challengeToken,
+        code: gateway.latestCodeForPhone('+201099001122'),
+      })
+      .expect(201);
+
     const sellerBUserId = regRes.body.user.id;
     await prisma.user.update({ where: { id: sellerBUserId }, data: { status: 'ACTIVE' } });
     const sellerBSession = await loginPhone(app, sellerBPhone, 'SellerBPassword#2026');

@@ -110,15 +110,24 @@ export function DashboardShell({
 
   useEffect(() => {
     if (!mobileOpen) return;
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const handleResize = () => { if (desktop.matches) setMobileOpen(false); };
+    desktop.addEventListener("change", handleResize);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     closeBtnRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setMobileOpen(false);
-        toggleBtnRef.current?.focus();
+        requestAnimationFrame(() => toggleBtnRef.current?.focus());
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      desktop.removeEventListener('change', handleResize);
+      document.body.style.overflow = previousOverflow;
+    };
   }, [mobileOpen]);
 
   const closeDrawer = () => {
@@ -137,9 +146,10 @@ export function DashboardShell({
       onSearchTrigger();
       return;
     }
+    if (onSearchChange) return;
     const q = (searchValue ?? localSearch).trim();
     if (q) {
-      router.push(`/courses?search=${encodeURIComponent(q)}`);
+      router.push(`/courses?q=${encodeURIComponent(q)}`);
     }
   };
 
@@ -176,9 +186,9 @@ export function DashboardShell({
           <div className="space-y-4">
             {/* Brand Lockup Header */}
             <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-bosla-line">
-              <Link href="/" className="flex items-center gap-2.5 min-w-0 group">
+              <Link href="/" className={desktopCollapsed && !mobileOpen ? 'hidden' : 'flex items-center gap-2.5 min-w-0 group'}>
                 <BoslaBrandLogo alt={t('brand.logoAlt')} className="h-8 w-8 shrink-0 object-contain" />
-                {!desktopCollapsed && (
+                {(!desktopCollapsed || mobileOpen) && (
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-bosla-ink group-hover:text-bosla-tealText transition-colors">
                       {t('brand.name')}
@@ -221,7 +231,7 @@ export function DashboardShell({
               storageKey={`bosla_sidebar_open_${isAdminVariant ? 'admin' : portalBadge}`}
               navItems={navItems}
               isAdminVariant={isAdminVariant}
-              collapsed={desktopCollapsed}
+              collapsed={desktopCollapsed && !mobileOpen}
               onSelectItem={() => setMobileOpen(false)}
             />
 
@@ -233,7 +243,7 @@ export function DashboardShell({
                 className="flex min-h-[40px] items-center gap-2.5 rounded-xl px-3 py-2 font-semibold text-bosla-muted hover:bg-bosla-surfaceHover hover:text-bosla-ink transition-colors"
               >
                 <ExternalLink className="h-4 w-4 text-bosla-tealText" />
-                <span>{t('nav.mainSite')}</span>
+                <span className={desktopCollapsed && !mobileOpen ? 'sr-only' : undefined}>{t('nav.mainSite')}</span>
               </Link>
               <button
                 type="button"
@@ -241,13 +251,13 @@ export function DashboardShell({
                 className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl px-3 py-2 font-semibold text-bosla-danger hover:bg-bosla-surfaceHover transition-colors cursor-pointer"
               >
                 <LogOut className="h-4 w-4" />
-                <span>{t('nav.logout')}</span>
+                <span className={desktopCollapsed && !mobileOpen ? 'sr-only' : undefined}>{t('nav.logout')}</span>
               </button>
             </div>
           </div>
 
           {/* Bottom Footer Info & Non-Admin Spotlight Promo */}
-          <div className="mt-5 space-y-3">
+          <div className={desktopCollapsed && !mobileOpen ? 'hidden' : 'mt-5 space-y-3'}>
             {sidebarFooter && (
               <div className="rounded-xl border border-bosla-line bg-bosla-surface p-3 text-xs text-bosla-muted">
                 {sidebarFooter}
@@ -293,14 +303,14 @@ export function DashboardShell({
         </aside>
 
         {/* Main Workspace Stage */}
-        <div className="min-w-0 flex-1 flex flex-col">
+        <div inert={mobileOpen} className="min-w-0 flex-1 flex flex-col">
           {/* Top Integrated Workspace Header */}
           <header
             className="bosla-dash-header sticky top-0 z-30 border-b border-bosla-line bg-bosla-void/95 backdrop-blur-md px-4 py-3 sm:px-6 lg:px-8"
           >
-            <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               {/* Page Context Title + Mobile Menu Trigger */}
-              <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="flex min-w-0 basis-56 grow items-center gap-3">
                 <button
                   ref={toggleBtnRef}
                   type="button"
@@ -312,7 +322,7 @@ export function DashboardShell({
                 >
                   <Menu className="h-5 w-5" />
                 </button>
-                <div className="min-w-[160px] flex-1">
+                <div className="min-w-0 flex-1">
                   {breadcrumbLabel && (
                     <p className="text-[11px] font-semibold text-bosla-tealText truncate">
                       {breadcrumbLabel}
@@ -328,7 +338,7 @@ export function DashboardShell({
               </div>
 
               {/* Search Input + Portal Actions + Locale + Theme + Bell + User Avatar + Logout */}
-              <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5 sm:gap-2">
+              <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
                 {!onSearchTrigger && (
                   <form
                     onSubmit={handleSearchSubmit}
@@ -351,7 +361,7 @@ export function DashboardShell({
                   </form>
                 )}
 
-                {headerActions && <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5">{headerActions}</div>}
+                {headerActions && <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5">{headerActions}</div>}
 
                 <LanguageSwitcher variant="compact" />
 
@@ -368,16 +378,6 @@ export function DashboardShell({
                     ? <img src={user.avatarUrl} alt="" className="h-full w-full rounded-full object-cover" />
                     : displayInitial}
                 </Link>
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  aria-label={t('nav.logout')}
-                  title={t('nav.logout')}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-bosla-line bg-bosla-surface text-bosla-muted hover:border-bosla-danger/60 hover:text-bosla-danger transition-colors cursor-pointer"
-                >
-                  <LogOut className="h-4 w-4" />
-                </button>
               </div>
             </div>
           </header>

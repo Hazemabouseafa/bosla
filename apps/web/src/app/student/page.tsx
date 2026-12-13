@@ -41,7 +41,6 @@ import {
   BentoKpiCard,
   BentoProgressRingCard,
   EventDatesCalendarCard,
-  MonthlyProgressSplineChart,
   TopPerformersCard,
 } from '@/components/dashboard/DashboardWidgets';
 import { BoslaCompassSvg } from '@/components/svg/BoslaCompassSvg';
@@ -302,13 +301,11 @@ export default function StudentDashboardPage() {
           : 'تابع دروسك، تقدم المسارات والدبلومات، واشتراكات العضوية والشهادات المعتمدة.'
       }
       navItems={navItems}
-      sidebarCtaLabel={isEn ? 'Browse All Courses' : 'استعراض كل الكورسات'}
-      sidebarCtaHref="/courses"
       searchPlaceholder={isEn ? 'Search course library...' : 'ابحث في مكتبة الكورسات...'}
       searchValue={libraryQuery}
       onSearchChange={(val) => {
         setLibraryQuery(val);
-        if (val.trim() && activeTab === 'overview') {
+        if (val.trim() && activeTab !== 'library') {
           setActiveTab('library');
         }
       }}
@@ -375,6 +372,11 @@ export default function StudentDashboardPage() {
         <div className="py-2">
           <SkeletonDashboardGrid />
         </div>
+      ) : !data ? (
+        <div role="alert" className="space-y-3 rounded-xl border border-bosla-line bg-bosla-surface p-5">
+          <p>{isEn ? "Your learning dashboard could not be loaded." : "تعذّر تحميل بيانات لوحة التعلّم."}</p>
+          <Button onClick={loadDashboard}>{isEn ? "Try again" : "إعادة المحاولة"}</Button>
+        </div>
       ) : (() => {
         const watchedIds = new Set((data?.continueWatching ?? []).map((c: any) => c.courseId));
         const mergedCourses = [
@@ -397,21 +399,6 @@ export default function StudentDashboardPage() {
                 data.diplomaProgress.length,
             )
           : 0;
-
-        const nowDate = new Date();
-        const monthsList = isEn
-          ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-          : ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-        const studentChartSeries = Array.from({ length: 8 }, (_, idx) => {
-          const offset = 7 - idx;
-          const d = new Date(nowDate.getFullYear(), nowDate.getMonth() - offset, 1);
-          const base = Math.max(12, Math.round((avgProgressPercent || 20) * (0.45 + idx * 0.08)));
-          return {
-            label: monthsList[d.getMonth()],
-            current: idx === 7 ? Math.max(base, avgProgressPercent || 25) : base + (idx % 2 === 0 ? 8 : 0),
-            previous: Math.max(8, Math.round(base * 0.7)),
-          };
-        });
 
         const studentCalendarEvents = [
           ...(data?.eventRegistrations ?? []).map((reg: any) => ({
@@ -519,35 +506,12 @@ export default function StudentDashboardPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              {resumeCourse ? (
-                <Link href={`/learn/${resumeCourse.slug}`}>
-                  <Button variant="primary" size="md">
-                    <PlayCircle className="h-4 w-4" />
-                    {t('learn.continueWatching')}
-                  </Button>
-                </Link>
-              ) : (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="md"
-                  onClick={() => setActiveTab('library')}
-                >
-                  <BookOpen className="h-4 w-4" />
-                  {isEn ? 'Open Course Library' : 'فتح مكتبة الكورسات'}
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                onClick={() => setActiveTab('tracks')}
-              >
-                <Layers className="h-4 w-4" />
-                {isEn ? 'Paths & Diplomas' : 'المسارات والدبلومات'}
-              </Button>
-            </div>
+            {resumeCourse && (
+              <Link href={`/learn/${resumeCourse.slug}`} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-bosla-primary px-4 font-semibold text-bosla-ctaInk">
+                <PlayCircle className="h-4 w-4" />
+                {t('learn.continueWatching')}
+              </Link>
+            )}
           </div>
         </section>
 
@@ -1137,17 +1101,6 @@ export default function StudentDashboardPage() {
                 </div>
               </Card>
             )}
-
-            {/* Smooth Spline Monthly Progress Chart */}
-            <MonthlyProgressSplineChart
-              title={isEn ? 'Monthly Lesson Completion (%)' : 'التقدم الشهري في الدروس (%)'}
-              currentLabel={isEn ? 'Current Progress' : 'الإنجاز الحالي'}
-              previousLabel={isEn ? 'Prior Benchmark' : 'المستهدف السابق'}
-              valueUnit="%"
-              seriesByFilter={{
-                [isEn ? 'Overall Progress' : 'التقدم الكلي']: studentChartSeries,
-              }}
-            />
 
             {/* Membership Card */}
             <Card className="p-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-[var(--bosla-border-strong)]">

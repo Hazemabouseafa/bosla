@@ -1222,34 +1222,29 @@ export class InstructorService {
       );
     }
 
-    const prevStatus = course.draftVersion.status;
-    await this.prisma.$transaction(async (tx) => {
-      await tx.courseVersion.update({
-        where: { id: course.draftVersion!.id },
-        data: {
-          status: 'SUBMITTED_FOR_REVIEW',
-          submittedAt: new Date(),
-        },
-      });
-
-      if (course.status !== 'PUBLISHED') {
-        await tx.course.update({
-          where: { id: course.id },
-          data: { status: 'SUBMITTED_FOR_REVIEW' },
-        });
-      }
-
-      await tx.editorialReviewLog.create({
+    const draftVersionId = course.draftVersion.id;
+    await this.prisma.$transaction([
+      this.prisma.courseVersion.update({
+        where: { id: draftVersionId },
+        data: { status: 'SUBMITTED_FOR_REVIEW', submittedAt: new Date() },
+      }),
+      ...(course.status !== 'PUBLISHED'
+        ? [this.prisma.course.update({
+            where: { id: course.id },
+            data: { status: 'SUBMITTED_FOR_REVIEW' },
+          })]
+        : []),
+      this.prisma.editorialReviewLog.create({
         data: {
           courseId: course.id,
-          courseVersionId: course.draftVersion!.id,
-          fromStatus: prevStatus,
+          courseVersionId: draftVersionId,
+          fromStatus: course.draftVersion.status,
           toStatus: 'SUBMITTED_FOR_REVIEW',
           actorId: instructorId,
           comment: 'تم إرسال الكورس من المدرب للمراجعة الإدارية والاعتماد.',
         },
-      });
-    });
+      }),
+    ]);
 
     await this.audit.log({
       actorId: instructorId,

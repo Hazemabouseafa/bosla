@@ -160,7 +160,7 @@ export function DashboardAccordionNav({
 
   // Restore saved open groups + auto-open active parent on mount / navigation change
   useEffect(() => {
-    let saved: string[] = [];
+    let saved: string[] | undefined;
     try {
       const raw = localStorage.getItem(storageKey);
       if (raw) {
@@ -168,13 +168,11 @@ export function DashboardAccordionNav({
         if (Array.isArray(parsed)) saved = parsed.filter((x) => typeof x === 'string');
       }
     } catch {
-      saved = [];
+      saved = undefined;
     }
 
     const merged = new Set<string>(
-      saved.length > 0
-        ? saved
-        : groupedStructure.groups.slice(0, 2).map((g) => g.id),
+      saved ?? groupedStructure.groups.slice(0, 2).map((g) => g.id),
     );
     for (const actId of activeGroupIds) {
       merged.add(actId);
@@ -298,10 +296,10 @@ export function DashboardAccordionNav({
         <div className="space-y-1">{groupedStructure.ungrouped.map(renderLeafItem)}</div>
       )}
 
-      {groupedStructure.groups.map((grp) => {
+      {groupedStructure.groups.map((grp, groupIndex) => {
         const isOpen = collapsed ? false : openGroups.includes(grp.id);
         const hasActiveChild = grp.items.some((c) => Boolean(c.active));
-        const panelId = `${baseId}-${grp.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+        const panelId = `${baseId}-${groupIndex}`;
 
         if (collapsed) {
           return (

@@ -1,3 +1,6 @@
+import { MockArabyBotGateway } from './mock-arabybot.helper';
+import { ARABYBOT_HTTP_TRANSPORT } from '../src/modules/whatsapp-otp/otp-provider.interface';
+import { vi } from 'vitest';
 import 'reflect-metadata';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -55,7 +58,13 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
   let ffprobePath = 'ffprobe';
   let dbPort = 54329;
 
+  const gateway = new MockArabyBotGateway();
   beforeAll(async () => {
+    vi.stubEnv('ARABYBOT_FORCE_ENV', 'true');
+    vi.stubEnv('ARABYBOT_ENABLED', 'true');
+    vi.stubEnv('ARABYBOT_PUBLIC_KEY', gateway.publicKey);
+    vi.stubEnv('ARABYBOT_SECRET_KEY', gateway.secretKey);
+    vi.stubEnv('ARABYBOT_HMAC_ENABLED', 'true');
     dbPort = await reserveIsolatedPort(54329);
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bosla-api-int-'));
     const pgDir = path.join(tmpDir, 'pg-data');
@@ -115,7 +124,7 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    }).overrideProvider(ARABYBOT_HTTP_TRANSPORT).useValue(gateway.transport).compile();
 
     app = moduleRef.createNestApplication();
     await configureApp(app);
@@ -124,6 +133,7 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
   }, 120000);
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     await teardownIsolatedTestEnv({ app, prisma, pg, tmpDir });
   }, 30000);
 
@@ -205,7 +215,7 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
     expect(second.body.user.id).toBe(first.body.user.id);
   });
 
-  it('enforces Option B Phone + Argon2id -> Mandatory WebAuthn Passkey Enrollment -> Active + Non-OTP Recovery + Multi-Passkey Reauth', async () => {
+  it('verifies phone registration, optional passkey enrollment, recovery and multi-passkey reauthentication', async () => {
     const agent = request.agent(app.getHttpServer());
     const auth = new TestPasskeyAuthenticator();
 
@@ -223,8 +233,8 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
       })
       .expect(409);
 
-    // Successful Option B registration -> ENROLLMENT_PENDING
-    const reg = await agent
+    // Complete the phone challenge before an active session is issued.
+    const pending = await agent
       .post('/api/v1/auth/register/phone')
       .send({
         fullName: 'د. كريم محمود',
@@ -237,14 +247,18 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
       })
       .expect(201);
 
-    expect(reg.body.requiresPasskeyEnrollment).toBe(true);
-    expect(reg.body.user.status).toBe('ENROLLMENT_PENDING');
+    const reg = await agent.post('/api/v1/auth/register/phone/verify-otp')
+      .send({
+        registrationToken: pending.body.registrationToken,
+        challengeToken: pending.body.challenge.challengeToken,
+        code: gateway.latestCodeForPhone('+201099887766'),
+      })
+      .expect(201);
+    expect(reg.body.requiresPasskeyEnrollment).toBe(false);
+    expect(reg.body.user.status).toBe('ACTIVE');
     expect(reg.body.user.phoneE164).toBe('+201099887766');
     const csrf1 = reg.body.csrfToken;
-
-    // ENROLLMENT_PENDING blocked from normal student APIs
-    const blockedRes = await agent.get('/api/v1/learning/dashboard').expect(403);
-    expect(blockedRes.body.code).toBe('PASSKEY_ENROLLMENT_REQUIRED');
+    await agent.get('/api/v1/learning/dashboard').expect(200);
 
     // Missing CSRF header rejected
     await agent.post('/api/v1/auth/passkeys/register/options').expect(403);
@@ -265,9 +279,8 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
       .expect(201);
 
     expect(verifyReg.body.verified).toBe(true);
-    expect(verifyReg.body.accountActivated).toBe(true);
-    expect(Array.isArray(verifyReg.body.recoveryCodes)).toBe(true);
-    expect(verifyReg.body.recoveryCodes).toHaveLength(10);
+    expect(verifyReg.body.accountActivated).toBe(false);
+    expect(verifyReg.body.recoveryCodes).toBeUndefined();
 
     // Replay same attestation fails (single-use challenge consumed)
     await agent
@@ -353,7 +366,7 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
       .send({ countryCode: '+20', phoneNumber: '01099887766' })
       .expect(201);
     expect(idRes.body.methods.passkey).toBe(true);
-    expect(idRes.body.methods.recoveryCode).toBe(true);
+    expect(idRes.body.methods.recoveryCode).toBe(false);
 
     // Method A: Passkey challenge + verify
     const recOpts = await http
@@ -371,33 +384,11 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
       .expect(201);
     expect(typeof recPasskeyRes.body.resetToken).toBe('string');
 
-    // Method B: Single-Use Recovery Code -> issues resetToken -> replay fails
-    const code1 = verifyReg.body.recoveryCodes[0] as string;
-    const recCodeRes = await http
-      .post('/api/v1/auth/recovery/code/verify')
-      .send({
-        countryCode: '+20',
-        phoneNumber: '01099887766',
-        recoveryCode: code1,
-      })
-      .expect(201);
-    expect(typeof recCodeRes.body.resetToken).toBe('string');
-
-    // Atomic single-use replay rejected
-    await http
-      .post('/api/v1/auth/recovery/code/verify')
-      .send({
-        countryCode: '+20',
-        phoneNumber: '01099887766',
-        recoveryCode: code1,
-      })
-      .expect(401);
-
     // Reset password using resetToken -> revokes ALL existing sessions
     await http
       .post('/api/v1/auth/recovery/reset-password')
       .send({
-        resetToken: recCodeRes.body.resetToken,
+        resetToken: recPasskeyRes.body.resetToken,
         newPassword: 'BoslaNewPass#2027',
         confirmPassword: 'BoslaNewPass#2027',
       })
@@ -1245,10 +1236,10 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
     expect(progAccount.totalPlatformShareCents).toBe(30000);
 
     const inst1Before = await prisma.instructorFinancialAccount.findUniqueOrThrow({
-      where: { instructorId: inst1.id },
+      where: { instructorId_currency: { instructorId: inst1.id, currency: 'EGP' } },
     });
     const inst2Account = await prisma.instructorFinancialAccount.findUniqueOrThrow({
-      where: { instructorId: inst2.id },
+      where: { instructorId_currency: { instructorId: inst2.id, currency: 'EGP' } },
     });
     expect(inst1Before.totalEarnedCents).toBeGreaterThanOrEqual(18000);
     expect(inst2Account.totalEarnedCents).toBeGreaterThanOrEqual(12000);

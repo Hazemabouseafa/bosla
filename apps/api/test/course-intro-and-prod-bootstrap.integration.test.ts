@@ -1,3 +1,6 @@
+import { MockArabyBotGateway } from './mock-arabybot.helper';
+import { ARABYBOT_HTTP_TRANSPORT } from '../src/modules/whatsapp-otp/otp-provider.interface';
+import { vi } from 'vitest';
 import { execFile } from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
@@ -92,7 +95,13 @@ describe('1. Clean Production Bootstrap, Demo Guards & Real Course E2E Lifecycle
   let app: INestApplication | null = null;
   let appPrisma: PrismaService | null = null;
 
+  const gateway = new MockArabyBotGateway();
   beforeAll(async () => {
+    vi.stubEnv('ARABYBOT_FORCE_ENV', 'true');
+    vi.stubEnv('ARABYBOT_ENABLED', 'true');
+    vi.stubEnv('ARABYBOT_PUBLIC_KEY', gateway.publicKey);
+    vi.stubEnv('ARABYBOT_SECRET_KEY', gateway.secretKey);
+    vi.stubEnv('ARABYBOT_HMAC_ENABLED', 'true');
     const dbPort = await reserveIsolatedPort(54397);
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bosla-prod-bootstrap-'));
     mediaDir = path.join(tmpDir, 'media');
@@ -125,6 +134,7 @@ describe('1. Clean Production Bootstrap, Demo Guards & Real Course E2E Lifecycle
   }, 120_000);
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     await directPrisma?.$disconnect().catch(() => {});
     await teardownIsolatedTestEnv({ app, prisma: appPrisma, pg, tmpDir });
   }, 60_000);
@@ -272,7 +282,7 @@ describe('1. Clean Production Bootstrap, Demo Guards & Real Course E2E Lifecycle
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    }).overrideProvider(ARABYBOT_HTTP_TRANSPORT).useValue(gateway.transport).compile();
     app = moduleRef.createNestApplication();
     await configureApp(app);
     await app.init();
@@ -292,7 +302,7 @@ describe('1. Clean Production Bootstrap, Demo Guards & Real Course E2E Lifecycle
     expect(ownerSession.user.role).toBe('SUPER_ADMIN');
 
     // Public /register/phone assigns STUDENT ONLY even if client tampers with role
-    const stuRegisterRes = await request(app.getHttpServer())
+    const challenge = await request(app.getHttpServer())
       .post('/api/v1/auth/register/phone')
       .send({
         fullName: 'متدرب إنتاجي أول',
@@ -305,6 +315,15 @@ describe('1. Clean Production Bootstrap, Demo Guards & Real Course E2E Lifecycle
         role: 'ADMIN',
       })
       .expect(201);
+    const stuRegisterRes = await request(app.getHttpServer())
+      .post('/api/v1/auth/register/phone/verify-otp')
+      .send({
+        registrationToken: challenge.body.registrationToken,
+        challengeToken: challenge.body.challenge.challengeToken,
+        code: gateway.latestCodeForPhone('+201122334455'),
+      })
+      .expect(201);
+
     expect(stuRegisterRes.body.user.role).toBe('STUDENT');
 
     // Activate student and have Owner create + publish a real course with intro video + lesson

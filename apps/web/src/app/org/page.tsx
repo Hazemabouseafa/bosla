@@ -264,8 +264,6 @@ export default function OrganizationPortalPage() {
           : 'إدارة المقاعد والتدريب الجماعي ومتابعة تقدم فرق العمل'
       }
       navItems={navItems}
-      sidebarCtaLabel={isEn ? 'Back to Academy' : 'العودة للأكاديمية'}
-      sidebarCtaHref="/"
     >
       <div className="space-y-6">
         {orgs.length > 1 && (
