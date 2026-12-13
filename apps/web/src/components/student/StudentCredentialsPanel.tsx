@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Award, FileText, Printer, Send, ShieldCheck, XCircle } from 'lucide-react';
@@ -349,8 +350,7 @@ export function StudentCredentialsPanel({
                 : 'الهدف المهني / ملاحظاتك للمدرب (10 أحرف فأكثر)'
             }
           >
-            <input
-              className={inputClassName}
+            <TextInput
               placeholder={
                 isEn
                   ? 'e.g. Applying for poultry farm supervision role...'

@@ -1,5 +1,6 @@
 'use client';
 
+import { IconButton } from '@/components/ui/primitives';
 import {
   BookOpen,
   Compass,
@@ -169,7 +170,7 @@ export function DashboardShell({
         />
       )}
 
-      <div className={`mx-auto flex min-h-dvh ${isAdminVariant ? 'max-w-[1720px]' : 'max-w-[1640px]'}`}>
+      <div className="bosla-workspace-container mx-auto flex min-h-dvh">
         {/* Dedicated Full-Height Academy Sidebar (Start edge / Right in RTL) */}
         <aside
           id="dashboard-sidebar-nav"
@@ -213,15 +214,15 @@ export function DashboardShell({
                     <PanelRightClose className="h-4 w-4" aria-hidden="true" />
                   )}
                 </button>
-                <button
+                <IconButton
                   ref={closeBtnRef}
                   type="button"
                   onClick={closeDrawer}
                   aria-label={t('dash.closeDrawer')}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-bosla-line bg-bosla-surface text-bosla-muted hover:border-bosla-borderActive hover:text-bosla-ink lg:hidden cursor-pointer"
+                  className="lg:hidden"
                 >
                   <X className="h-5 w-5" />
-                </button>
+                </IconButton>
               </div>
             </div>
 
@@ -306,29 +307,29 @@ export function DashboardShell({
         <div inert={mobileOpen} className="min-w-0 flex-1 flex flex-col">
           {/* Top Integrated Workspace Header */}
           <header
-            className="bosla-dash-header sticky top-0 z-30 border-b border-bosla-line bg-bosla-void/95 backdrop-blur-md px-4 py-3 sm:px-6 lg:px-8"
+            className="bosla-dash-header sticky top-0 z-30 border-b border-bosla-line bg-bosla-void/95 backdrop-blur-md bosla-layout-gutter py-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               {/* Page Context Title + Mobile Menu Trigger */}
               <div className="flex min-w-0 basis-56 grow items-center gap-3">
-                <button
+                <IconButton
                   ref={toggleBtnRef}
                   type="button"
                   onClick={() => setMobileOpen(true)}
                   aria-expanded={mobileOpen}
                   aria-controls="dashboard-sidebar-nav"
                   aria-label={t('dash.openDrawer')}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-bosla-line bg-bosla-surface text-bosla-ink hover:border-bosla-borderActive lg:hidden cursor-pointer"
+                  className="lg:hidden"
                 >
                   <Menu className="h-5 w-5" />
-                </button>
+                </IconButton>
                 <div className="min-w-0 flex-1">
                   {breadcrumbLabel && (
                     <p className="text-[11px] font-semibold text-bosla-tealText truncate">
                       {breadcrumbLabel}
                     </p>
                   )}
-                  <h1 className="text-base sm:text-xl font-bold text-bosla-ink truncate">
+                  <h1 className="bosla-title-workspace text-bosla-ink truncate">
                     {portalTitle}
                   </h1>
                   {portalSubtitle && (
@@ -383,7 +384,7 @@ export function DashboardShell({
           </header>
 
           {/* Main Dashboard Content Area */}
-          <main id="main-content" className="min-w-0 w-full flex-1 overflow-x-clip px-4 py-5 sm:px-6 lg:px-7">
+          <main id="main-content" className="min-w-0 w-full flex-1 overflow-x-clip bosla-layout-gutter py-5">
             {children}
           </main>
         </div>

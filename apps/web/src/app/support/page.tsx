@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, LifeBuoy, MessageSquare, Send, ShieldCheck, Star } from 'lucide-react';
@@ -305,8 +306,7 @@ export default function SupportPortalPage() {
                 </Field>
                 <div className="sm:col-span-2">
                   <Field label={isEn ? 'Ticket Subject' : 'موضوع التذكرة'}>
-                    <input
-                      className={inputClassName}
+                    <TextInput
                       required
                       value={subjectAr}
                       onChange={(e) => setSubjectAr(e.target.value)}

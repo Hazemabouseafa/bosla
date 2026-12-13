@@ -1,4 +1,5 @@
 'use client';
+import { TextInput } from '@/components/ui/FormControls';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
@@ -82,11 +83,11 @@ export function CompanyIntake({ mode }: { mode: 'consultation' | 'team' }) {
         <button type="button" onClick={() => setAuthStep(false)} className="underline">{isEn ? 'Edit details' : 'تعديل البيانات'}</button>
       </div>
     </div> : <form method="post" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-      <Field id="company" label={isEn ? 'Company name' : 'اسم الشركة'} required><input id="company" name="companyName" defaultValue={draft?.companyName} minLength={2} maxLength={150} required className={inputClassName} /></Field>
-      <Field id="representative" label={isEn ? 'Contact name' : 'اسم مسؤول التواصل'} required><input id="representative" name="fullName" defaultValue={draft?.fullName ?? user?.fullName ?? ''} minLength={2} maxLength={150} required className={inputClassName} /></Field>
-      <Field id="company-email" label={isEn ? 'Work email' : 'بريد العمل'} required><input id="company-email" name="email" defaultValue={draft?.email} type="email" maxLength={150} required className={inputClassName} /></Field>
-      <Field id="company-phone" label={isEn ? 'Contact phone' : 'رقم التواصل'} required><input id="company-phone" name="phoneNumber" defaultValue={draft?.phoneNumber} type="tel" dir="ltr" minLength={8} maxLength={25} required className={inputClassName} /></Field>
-      {team && <Field id="company-team-size" label={isEn ? 'Team size' : 'عدد أفراد الفريق'} required><input id="company-team-size" name="teamSize" defaultValue={draft?.teamSize} type="number" min={1} max={100000} required className={inputClassName} /></Field>}
+      <Field id="company" label={isEn ? 'Company name' : 'اسم الشركة'} required><TextInput id="company" name="companyName" defaultValue={draft?.companyName} minLength={2} maxLength={150} required  /></Field>
+      <Field id="representative" label={isEn ? 'Contact name' : 'اسم مسؤول التواصل'} required><TextInput id="representative" name="fullName" defaultValue={draft?.fullName ?? user?.fullName ?? ''} minLength={2} maxLength={150} required  /></Field>
+      <Field id="company-email" label={isEn ? 'Work email' : 'بريد العمل'} required><TextInput id="company-email" name="email" defaultValue={draft?.email} type="email" maxLength={150} required  /></Field>
+      <Field id="company-phone" label={isEn ? 'Contact phone' : 'رقم التواصل'} required><TextInput id="company-phone" name="phoneNumber" defaultValue={draft?.phoneNumber} type="tel" dir="ltr" minLength={8} maxLength={25} required  /></Field>
+      {team && <Field id="company-team-size" label={isEn ? 'Team size' : 'عدد أفراد الفريق'} required><TextInput id="company-team-size" name="teamSize" defaultValue={draft?.teamSize} type="number" min={1} max={100000} required  /></Field>}
       <div className="sm:col-span-2"><Field id="company-needs" label={isEn ? 'What do you need?' : 'إيه احتياج شركتك؟'} required>
         <textarea id="company-needs" name="notes" defaultValue={draft?.notes} maxLength={1000} rows={4} required className={inputClassName} />
       </Field></div>

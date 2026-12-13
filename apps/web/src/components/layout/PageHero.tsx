@@ -82,7 +82,7 @@ export function PageHero({
           <p className={`${instant ? '' : 'hero-seq-1 '}text-xs sm:text-sm font-semibold text-bosla-tealText`}>
             {renderedBadge}
           </p>
-          <h1 className={`${instant ? '' : 'hero-seq-2 '}text-3xl font-bold leading-[1.42] text-bosla-ink sm:text-4xl lg:text-5xl bosla-display-font`}>
+          <h1 className={`${instant ? '' : 'hero-seq-2 '}bosla-title-display bosla-display-font text-bosla-ink`}>
             {renderedTitle} {renderedHighlight}
           </h1>
           <p className={`${instant ? '' : 'hero-seq-3 '}text-base leading-[1.75] text-bosla-muted`}>

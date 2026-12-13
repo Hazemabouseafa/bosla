@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput, TextArea } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Award, CheckCircle2, FileText, RefreshCw, XCircle } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
@@ -11,8 +12,6 @@ import {
   Button,
   Card,
   Field,
-  inputClassName,
-  textareaClassName,
 } from '@/components/ui/primitives';
 
 const STATUS_META: Record<
@@ -269,8 +268,7 @@ export function InstructorRecommendationsPanel() {
                         isEn ? 'Letter title / role (optional)' : 'عنوان / صفة الخطاب (اختياري)'
                       }
                     >
-                      <input
-                        className={inputClassName}
+                      <TextInput
                         placeholder={
                           isEn
                             ? 'e.g. Professional Recommendation in Broiler House Management'
@@ -293,9 +291,8 @@ export function InstructorRecommendationsPanel() {
                       }
                       required
                     >
-                      <textarea
+                      <TextArea
                         rows={5}
-                        className={textareaClassName}
                         placeholder={
                           isEn
                             ? "Write your genuine professional evaluation and recommendation covering the trainee's performance, practical skills, and commitment..."
@@ -318,8 +315,7 @@ export function InstructorRecommendationsPanel() {
                             : 'سبب الرفض أو ملاحظات للمتدرب (مطلوب عند الرفض فقط)'
                         }
                       >
-                        <input
-                          className={inputClassName}
+                        <TextInput
                           placeholder={
                             isEn
                               ? 'State the reason clearly for the trainee...'

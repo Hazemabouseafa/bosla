@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -1178,9 +1179,8 @@ export function PublicExhibitionHome({ data }: { data: HomeBundle }) {
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field id="lead-name" label="الاسم الكامل" required>
-                      <input
+                      <TextInput
                         id="lead-name"
-                        className={inputClassName}
                         value={leadName}
                         onChange={(e) => setLeadName(e.target.value)}
                         placeholder="أحمد محمود"
@@ -1188,10 +1188,9 @@ export function PublicExhibitionHome({ data }: { data: HomeBundle }) {
                       />
                     </Field>
                     <Field id="lead-phone" label="رقم الهاتف (مصر / واتساب)" required>
-                      <input
+                      <TextInput
                         id="lead-phone"
                         dir="ltr"
-                        className={inputClassName}
                         value={leadPhone}
                         onChange={(e) => setLeadPhone(e.target.value)}
                         placeholder="01012345678"
@@ -1203,9 +1202,8 @@ export function PublicExhibitionHome({ data }: { data: HomeBundle }) {
                   {leadType === 'CORPORATE_B2B' && (
                     <div className="grid gap-4 sm:grid-cols-2">
                       <Field id="lead-company" label="اسم الشركة أو المزرعة" required>
-                        <input
+                        <TextInput
                           id="lead-company"
-                          className={inputClassName}
                           value={leadCompany}
                           onChange={(e) => setLeadCompany(e.target.value)}
                           placeholder="مجموعة النيل للدواجن"
@@ -1243,9 +1241,8 @@ export function PublicExhibitionHome({ data }: { data: HomeBundle }) {
                       </select>
                     </Field>
                     <Field id="lead-need" label="الهدف التدريبي">
-                      <input
+                      <TextInput
                         id="lead-need"
-                        className={inputClassName}
                         value={leadNeed}
                         onChange={(e) => setLeadNeed(e.target.value)}
                       />
@@ -1307,19 +1304,17 @@ export function PublicExhibitionHome({ data }: { data: HomeBundle }) {
         <form onSubmit={handleSponsorSubmit} className="space-y-4">
           {sponsorStatus && <AlertBanner tone="info">{sponsorStatus}</AlertBanner>}
           <Field id="sponsor-org" label="اسم الشركة / المؤسسة" required>
-            <input
+            <TextInput
               id="sponsor-org"
-              className={inputClassName}
               value={sponsorOrg}
               onChange={(e) => setSponsorOrg(e.target.value)}
               required
             />
           </Field>
           <Field id="sponsor-phone" label="رقم التواصل" required>
-            <input
+            <TextInput
               id="sponsor-phone"
               dir="ltr"
-              className={inputClassName}
               value={sponsorPhone}
               onChange={(e) => setSponsorPhone(e.target.value)}
               placeholder="01001234567"

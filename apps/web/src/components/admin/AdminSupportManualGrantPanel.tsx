@@ -1,5 +1,7 @@
 'use client';
 
+import { TextInput, TextArea } from '@/components/ui/FormControls';
+import { DataTable } from '@/components/ui/DataTable';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Award, CheckCircle2, RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
@@ -12,7 +14,6 @@ import {
   Card,
   Field,
   inputClassName,
-  textareaClassName,
 } from '@/components/ui/primitives';
 
 export function AdminSupportManualGrantPanel({
@@ -207,13 +208,12 @@ export function AdminSupportManualGrantPanel({
 
             <Field label={isEn ? 'Duration (Days) *' : 'مدة التفعيل بالأيام *'} required>
               <div className="flex gap-2">
-                <input
+                <TextInput
                   type="number"
                   min={1}
                   max={1095}
                   value={durationDays}
                   onChange={(e) => setDurationDays(e.target.value)}
-                  className={inputClassName}
                   required
                 />
                 <div className="flex gap-1">
@@ -240,7 +240,7 @@ export function AdminSupportManualGrantPanel({
             }
             required
           >
-            <textarea
+            <TextArea
               rows={2}
               value={reasonAr}
               onChange={(e) => setReasonAr(e.target.value)}
@@ -249,7 +249,6 @@ export function AdminSupportManualGrantPanel({
                   ? 'e.g. Support ticket compensation for TKT-2026-...'
                   : 'مثال: تعويض تفعيل باقة بعد مراجعة تذكرة الدعم رقم TKT-2026-...'
               }
-              className={textareaClassName}
               required
             />
           </Field>
@@ -280,7 +279,7 @@ export function AdminSupportManualGrantPanel({
           </p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-[#8CA2FF]/15">
-            <table className="w-full text-xs">
+            <DataTable className="text-xs">
               <thead>
                 <tr className="border-b border-[#8CA2FF]/15">
                   <th className="p-2.5">{isEn ? 'Student' : 'المتدرب'}</th>
@@ -315,7 +314,7 @@ export function AdminSupportManualGrantPanel({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
       </Card>

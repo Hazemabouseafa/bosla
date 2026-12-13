@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -391,9 +392,8 @@ export function InstructorCommunitiesPanel() {
       >
         <form onSubmit={handlePublishAnnouncement} className="space-y-4">
           <Field id="inst-ann-title" label="عنوان الإعلان" required>
-            <input
+            <TextInput
               id="inst-ann-title"
-              className={inputClassName}
               value={announceTitle}
               onChange={(e) => setAnnounceTitle(e.target.value)}
               placeholder="تحديث هام أو موعد لقاء مراجعة مباشر"

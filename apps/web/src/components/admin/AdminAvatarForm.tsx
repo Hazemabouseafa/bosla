@@ -1,11 +1,12 @@
 'use client';
+import { TextInput } from '@/components/ui/FormControls';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch, uploadCourseImage } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n } from '@/i18n/I18nProvider';
 import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
-import { AlertBanner, Button, Card, Field, inputClassName } from '@/components/ui/primitives';
+import { AlertBanner, Button, Card, Field } from '@/components/ui/primitives';
 
 export function AdminAvatarForm({ brand = false }: { brand?: boolean }) {
   const router = useRouter();
@@ -46,7 +47,7 @@ export function AdminAvatarForm({ brand = false }: { brand?: boolean }) {
     <form method="post" onSubmit={save} className="flex flex-wrap items-end gap-3">
       {brand ? <BoslaBrandLogo /> : user?.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-14 w-14 rounded-full object-cover" /> : null}
       <div className="min-w-48 flex-1"><Field id={id} label={isEn ? 'Choose an image' : 'اختار صورة'} required>
-        <input id={id} name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required className={inputClassName} />
+        <TextInput id={id} name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required  />
       </Field></div>
       <Button type="submit" disabled={busy || !user}>{isEn ? 'Save image' : 'حفظ الصورة'}</Button>
     </form>

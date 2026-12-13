@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -394,7 +395,7 @@ function RegisterContent() {
           error={fieldErrors.fullName}
           required
         >
-          <input
+          <TextInput
             id="reg-name"
             name="fullName"
             type="text"
@@ -408,7 +409,6 @@ function RegisterContent() {
               }
             }}
             placeholder={t('auth.fullNamePlaceholder')}
-            className={inputClassName}
             aria-invalid={Boolean(fieldErrors.fullName)}
             required
           />

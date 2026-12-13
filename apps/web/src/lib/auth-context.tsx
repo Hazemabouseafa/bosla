@@ -169,20 +169,14 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         {children}
         <div
           aria-live="polite"
-          className="fixed bottom-4 start-4 z-[60] flex flex-col gap-2 max-w-sm pointer-events-none"
+          className="bosla-toast-viewport pointer-events-none fixed bottom-4 start-4 end-4 z-[var(--z-toast)] flex max-w-sm flex-col gap-2"
         >
           {toasts.map((item) => (
             <div
               key={item.id}
               role="status"
               data-toast-tone={item.tone}
-              className={`bosla-toast pointer-events-auto rounded-2xl px-4 py-3 text-sm font-semibold shadow-xl border ${
-                item.tone === 'success'
-                  ? 'bosla-toast-success bg-emerald-950 text-emerald-50 border-emerald-700'
-                  : item.tone === 'error'
-                    ? 'bosla-toast-error bg-rose-950 text-rose-50 border-rose-700'
-                    : 'bosla-toast-info bg-[#0B1440] text-[#EEF0FF] border-[#5E22DC]/55'
-              }`}
+              className="bosla-toast pointer-events-auto px-4 py-3 text-sm font-semibold"
             >
               {item.text}
             </div>

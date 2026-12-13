@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingIcon } from '@/components/ui/LoadingIcon';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -88,7 +89,7 @@ export default function SellerReferralLandingPage() {
           {status === 'loading' && (
             <div className="space-y-3 py-6">
               <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#7C95FF]/20 text-[#8CA2FF]">
-                <Compass className="h-7 w-7 animate-spin" />
+                <LoadingIcon icon={Compass} className="h-7 w-7" />
               </div>
               <h1 className="text-xl font-extrabold text-[#EEF0FF]">
                 {isEn ? 'Verifying referral link...' : 'جاري توثيق رابط الإحالة...'}

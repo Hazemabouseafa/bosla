@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput, TextArea, SelectInput } from '@/components/ui/FormControls';
 import React, { useEffect, useState } from 'react';
 import { Briefcase, Eye, MapPin, Save } from 'lucide-react';
 import type { CareerEmploymentTypeValue, CareerWorkModeValue } from '@bosla/shared';
@@ -13,9 +14,6 @@ import {
   Card,
   Field,
   NativeModal,
-  inputClassName,
-  selectClassName,
-  textareaClassName,
 } from '@/components/ui/primitives';
 import {
   EMPLOYMENT_TYPE_OPTIONS,
@@ -333,77 +331,70 @@ export function AdminCareersJobModal({
               <div className="space-y-3 rounded-xl border border-bosla-line bg-bosla-deep/40 p-4">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field id="job-title-ar" label="المسمى الوظيفي (بالعربية)" required>
-                    <input
+                    <TextInput
                       id="job-title-ar"
                       data-testid="job-title-ar-input"
                       value={form.titleAr}
                       onChange={(e) => setForm({ ...form, titleAr: e.target.value })}
-                      className={inputClassName}
                       placeholder="مثال: طبيب بيطري استشاري"
                       required
                     />
                   </Field>
                   <Field id="job-dept-ar" label="القسم أو التخصص (AR)">
-                    <input
+                    <TextInput
                       id="job-dept-ar"
                       data-testid="job-dept-ar-input"
                       value={form.departmentAr}
                       onChange={(e) => setForm({ ...form, departmentAr: e.target.value })}
-                      className={inputClassName}
                       placeholder="الإنتاج الداجني / المحتوى العلمي"
                     />
                   </Field>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field id="job-loc-ar" label="الموقع (AR)">
-                    <input
+                    <TextInput
                       id="job-loc-ar"
                       value={form.locationAr}
                       onChange={(e) => setForm({ ...form, locationAr: e.target.value })}
-                      className={inputClassName}
                     />
                   </Field>
                   <Field id="job-exp-ar" label="الخبرة المطلوبة (AR)">
-                    <input
+                    <TextInput
                       id="job-exp-ar"
                       data-testid="job-exp-ar-input"
                       value={form.experienceRequiredAr}
                       onChange={(e) => setForm({ ...form, experienceRequiredAr: e.target.value })}
-                      className={inputClassName}
                       placeholder="3 - 5 سنوات خبرة ميدانية"
                     />
                   </Field>
                 </div>
                 <Field id="job-summary-ar" label="الوصف العام للوظيفة (AR)" required>
-                  <textarea
+                  <TextArea
                     id="job-summary-ar"
                     data-testid="job-summary-ar-input"
                     rows={3}
                     value={form.summaryAr}
                     onChange={(e) => setForm({ ...form, summaryAr: e.target.value })}
-                    className={textareaClassName}
                     required
                   />
                 </Field>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field id="job-resp-ar" label="المسؤوليات (AR)">
-                    <textarea
+                    <TextArea
                       id="job-resp-ar"
                       data-testid="job-resp-ar-input"
                       rows={3}
                       value={form.responsibilitiesAr}
                       onChange={(e) => setForm({ ...form, responsibilitiesAr: e.target.value })}
-                      className={textareaClassName}
                     />
                   </Field>
                   <Field id="job-req-ar" label="المتطلبات (AR)">
-                    <textarea
+                    <TextArea
                       id="job-req-ar"
                       data-testid="job-req-ar-input"
                       rows={3}
                       value={form.requirementsAr}
                       onChange={(e) => setForm({ ...form, requirementsAr: e.target.value })}
-                      className={textareaClassName}
                     />
                   </Field>
                 </div>
@@ -415,72 +406,65 @@ export function AdminCareersJobModal({
               >
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field id="job-title-en" label="Job Title (English)">
-                    <input
+                    <TextInput
                       id="job-title-en"
                       data-testid="job-title-en-input"
                       value={form.titleEn}
                       onChange={(e) => setForm({ ...form, titleEn: e.target.value })}
-                      className={inputClassName}
                       placeholder="e.g., Poultry Veterinary Advisor"
                     />
                   </Field>
                   <Field id="job-dept-en" label="Department / Track (EN)">
-                    <input
+                    <TextInput
                       id="job-dept-en"
                       data-testid="job-dept-en-input"
                       value={form.departmentEn}
                       onChange={(e) => setForm({ ...form, departmentEn: e.target.value })}
-                      className={inputClassName}
                       placeholder="Academic Content / Operations"
                     />
                   </Field>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field id="job-loc-en" label="Location (EN)">
-                    <input
+                    <TextInput
                       id="job-loc-en"
                       value={form.locationEn}
                       onChange={(e) => setForm({ ...form, locationEn: e.target.value })}
-                      className={inputClassName}
                     />
                   </Field>
                   <Field id="job-exp-en" label="Required Experience (EN)">
-                    <input
+                    <TextInput
                       id="job-exp-en"
                       value={form.experienceRequiredEn}
                       onChange={(e) => setForm({ ...form, experienceRequiredEn: e.target.value })}
-                      className={inputClassName}
                       placeholder="3+ years in commercial poultry operations"
                     />
                   </Field>
                 </div>
                 <Field id="job-summary-en" label="Role Summary (EN)">
-                  <textarea
+                  <TextArea
                     id="job-summary-en"
                     data-testid="job-summary-en-input"
                     rows={3}
                     value={form.summaryEn}
                     onChange={(e) => setForm({ ...form, summaryEn: e.target.value })}
-                    className={textareaClassName}
                   />
                 </Field>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field id="job-resp-en" label="Responsibilities (EN)">
-                    <textarea
+                    <TextArea
                       id="job-resp-en"
                       rows={3}
                       value={form.responsibilitiesEn}
                       onChange={(e) => setForm({ ...form, responsibilitiesEn: e.target.value })}
-                      className={textareaClassName}
                     />
                   </Field>
                   <Field id="job-req-en" label="Requirements (EN)">
-                    <textarea
+                    <TextArea
                       id="job-req-en"
                       rows={3}
                       value={form.requirementsEn}
                       onChange={(e) => setForm({ ...form, requirementsEn: e.target.value })}
-                      className={textareaClassName}
                     />
                   </Field>
                 </div>
@@ -490,24 +474,23 @@ export function AdminCareersJobModal({
             {/* Shared Operational & Compensation Settings */}
             <div className="grid gap-3 sm:grid-cols-3 rounded-xl border border-bosla-line p-4">
               <Field id="job-workmode" label={isEn ? 'Work Mode' : 'نظام العمل'}>
-                <select
+                <SelectInput
                   id="job-workmode"
                   data-testid="job-workmode-select"
                   value={form.workMode}
                   onChange={(e) =>
                     setForm({ ...form, workMode: e.target.value as CareerWorkModeValue })
                   }
-                  className={selectClassName}
                 >
                   {WORK_MODE_OPTIONS.map((o) => (
                     <option key={o.value} value={o.value}>
                       {isEn ? o.labelEn : o.labelAr}
                     </option>
                   ))}
-                </select>
+                </SelectInput>
               </Field>
               <Field id="job-emptype" label={isEn ? 'Employment Type' : 'نوع التوظيف'}>
-                <select
+                <SelectInput
                   id="job-emptype"
                   data-testid="job-emptype-select"
                   value={form.employmentTypeCode}
@@ -517,72 +500,66 @@ export function AdminCareersJobModal({
                       employmentTypeCode: e.target.value as CareerEmploymentTypeValue,
                     })
                   }
-                  className={selectClassName}
                 >
                   {EMPLOYMENT_TYPE_OPTIONS.map((o) => (
                     <option key={o.value} value={o.value}>
                       {isEn ? o.labelEn : o.labelAr}
                     </option>
                   ))}
-                </select>
+                </SelectInput>
               </Field>
               <Field id="job-deadline" label={isEn ? 'Deadline (Optional)' : 'الموعد النهائي (اختياري)'}>
-                <input
+                <TextInput
                   id="job-deadline"
                   data-testid="job-deadline-input"
                   type="datetime-local"
                   dir="ltr"
                   value={form.applicationDeadline}
                   onChange={(e) => setForm({ ...form, applicationDeadline: e.target.value })}
-                  className={inputClassName}
                 />
               </Field>
 
               <Field id="job-salary-min" label={isEn ? 'Salary Min (Optional)' : 'الحد الأدنى للراتب'}>
-                <input
+                <TextInput
                   id="job-salary-min"
                   type="number"
                   min={0}
                   dir="ltr"
                   value={form.salaryMin}
                   onChange={(e) => setForm({ ...form, salaryMin: e.target.value })}
-                  className={inputClassName}
                 />
               </Field>
               <Field id="job-salary-max" label={isEn ? 'Salary Max (Optional)' : 'الحد الأقصى للراتب'}>
-                <input
+                <TextInput
                   id="job-salary-max"
                   type="number"
                   min={0}
                   dir="ltr"
                   value={form.salaryMax}
                   onChange={(e) => setForm({ ...form, salaryMax: e.target.value })}
-                  className={inputClassName}
                 />
               </Field>
               <Field id="job-currency" label={isEn ? 'Currency' : 'العملة'}>
-                <input
+                <TextInput
                   id="job-currency"
                   dir="ltr"
                   maxLength={10}
                   value={form.salaryCurrency}
                   onChange={(e) => setForm({ ...form, salaryCurrency: e.target.value })}
-                  className={inputClassName}
                 />
               </Field>
 
               <Field id="job-slug" label={isEn ? 'Permanent Slug (Optional)' : 'الرابط الثابت (Slug اختياري)'}>
-                <input
+                <TextInput
                   id="job-slug"
                   dir="ltr"
                   value={form.slug}
                   onChange={(e) => setForm({ ...form, slug: e.target.value })}
                   placeholder="poultry-vet-advisor"
-                  className={inputClassName}
                 />
               </Field>
               <Field id="job-headcount" label={isEn ? 'Headcount' : 'سعة التوظيف'}>
-                <input
+                <TextInput
                   id="job-headcount"
                   type="number"
                   min={1}
@@ -590,7 +567,6 @@ export function AdminCareersJobModal({
                   dir="ltr"
                   value={form.headcount}
                   onChange={(e) => setForm({ ...form, headcount: e.target.value })}
-                  className={inputClassName}
                 />
               </Field>
               <div className="flex items-end pb-2">

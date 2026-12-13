@@ -1,5 +1,6 @@
 'use client';
 
+import { SelectInput, TextArea } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Download,
@@ -23,8 +24,6 @@ import {
   Card,
   Field,
   NativeModal,
-  selectClassName,
-  textareaClassName,
 } from '@/components/ui/primitives';
 import { APPLICATION_STATUS_META, formatFileSizeLabel } from './careers-ui-meta';
 
@@ -294,12 +293,11 @@ export function AdminCareersApplicationModal({
           <form onSubmit={handleUpdateStatus} className="rounded-xl border border-bosla-line p-4 space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field id="app-status-select" label={isEn ? 'Update Status' : 'تحديث حالة الطلب'}>
-                <select
+                <SelectInput
                   id="app-status-select"
                   data-testid="admin-app-status-select"
                   value={nextStatus}
                   onChange={(e) => setNextStatus(e.target.value as JobApplicationStatusValue)}
-                  className={selectClassName}
                 >
                   {JOB_APPLICATION_STATUSES.map((st) => {
                     const meta = APPLICATION_STATUS_META[st];
@@ -309,7 +307,7 @@ export function AdminCareersApplicationModal({
                       </option>
                     );
                   })}
-                </select>
+                </SelectInput>
               </Field>
               <Field
                 id="app-status-note"
@@ -353,12 +351,11 @@ export function AdminCareersApplicationModal({
               <Badge tone="neutral">{detail.notes?.length || 0}</Badge>
             </h4>
             <form onSubmit={handleAddNote} className="space-y-2">
-              <textarea
+              <TextArea
                 rows={2}
                 data-testid="admin-app-note-input"
                 value={newNote}
                 onChange={(e) => setNewNote(e.target.value)}
-                className={textareaClassName}
                 placeholder={isEn ? 'Write internal feedback...' : 'أضف ملاحظة تقييم داخلية...'}
               />
               <Button

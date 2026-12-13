@@ -1,12 +1,16 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Info, X } from 'lucide-react';
+import { useModalDialog } from './useModalDialog';
 import { useI18n } from '@/i18n/I18nProvider';
 
 export function Button({
   variant = 'primary',
   size = 'md',
+  loading = false,
+  disabled,
+  'aria-busy': ariaBusy,
   className = '',
   children,
   ...props
@@ -22,6 +26,7 @@ export function Button({
     | 'danger'
     | 'ghost';
   size?: 'sm' | 'md' | 'lg';
+  loading?: boolean;
 }) {
   const hasCustomSurface = /(?:^|\s)!?(?:bg-|text-|!text-)/.test(className);
   const variants: Record<string, string> = {
@@ -29,14 +34,14 @@ export function Button({
       'bg-bosla-primary text-bosla-ctaInk font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_20px_-8px_rgba(94,34,220,0.35)] hover:bg-bosla-primaryHover active:scale-[0.97] disabled:opacity-50',
     secondary: hasCustomSurface
       ? 'border border-bosla-line font-semibold active:scale-[0.97] disabled:opacity-50'
-      : 'border border-bosla-line bg-bosla-surface text-bosla-ink font-semibold shadow-[inset_0_1px_0_rgba(238,240,255,0.07)] hover:border-bosla-borderActive hover:bg-bosla-surfaceHover active:scale-[0.97] disabled:opacity-50',
+      : 'border border-bosla-controlBorder bg-bosla-secondary text-bosla-secondaryInk font-semibold shadow-[inset_0_1px_0_rgba(238,240,255,0.07)] hover:border-bosla-borderActive hover:bg-bosla-surfaceHover active:scale-[0.97] disabled:opacity-50',
     navy: 'border border-bosla-line bg-bosla-deep text-bosla-ink font-semibold hover:border-bosla-borderActive hover:bg-bosla-surfaceHover active:scale-[0.97] disabled:opacity-50',
     gold: 'border border-bosla-warning/45 bg-bosla-warning/15 text-bosla-warning font-semibold hover:bg-bosla-warning/25 active:scale-[0.97] disabled:opacity-50',
     success:
-      'bg-bosla-success text-bosla-ctaInk font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] hover:opacity-90 active:scale-[0.97] disabled:opacity-50',
+      'bg-bosla-success text-bosla-onSuccess font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] hover:opacity-90 active:scale-[0.97] disabled:opacity-50',
     outline: hasCustomSurface
       ? 'border border-bosla-line font-semibold active:scale-[0.97] disabled:opacity-50'
-      : 'border border-bosla-line bg-bosla-surface text-bosla-ink font-semibold hover:border-bosla-borderActive hover:bg-bosla-surfaceHover active:scale-[0.97] disabled:opacity-50',
+      : 'border border-bosla-controlBorder bg-bosla-secondary text-bosla-secondaryInk font-semibold hover:border-bosla-borderActive hover:bg-bosla-surfaceHover active:scale-[0.97] disabled:opacity-50',
     glass:
       'border border-bosla-line bg-bosla-surface/80 text-bosla-ink font-semibold hover:border-bosla-borderActive hover:bg-bosla-surfaceHover active:scale-[0.97] disabled:opacity-50',
     danger:
@@ -52,10 +57,44 @@ export function Button({
   return (
     <button
       {...props}
-      className={`bosla-ui-btn-${variant} inline-flex items-center justify-center gap-2 rounded-lg transition-[color,background-color,border-color,transform,box-shadow] duration-150 ease-crisp focus-visible:outline-none cursor-pointer disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
+      disabled={Boolean(disabled || loading)}
+      aria-busy={ariaBusy ?? (loading || undefined)}
+      className={`bosla-ui-btn-${variant} inline-flex items-center justify-center gap-2 rounded-lg transition-[color,background-color,border-color,transform,box-shadow] duration-150 ease-crisp motion-reduce:transition-none cursor-pointer disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
     >
       {children}
     </button>
+  );
+}
+
+export const IconButton = React.forwardRef<
+  HTMLButtonElement,
+  React.ComponentPropsWithoutRef<'button'>
+>(function IconButton({ className = '', type = 'button', ...props }, ref) {
+  return (
+    <button
+      {...props}
+      ref={ref}
+      type={type}
+      className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-bosla-line bg-bosla-surface text-bosla-ink transition-colors hover:border-bosla-borderActive focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bosla-borderActive cursor-pointer disabled:cursor-not-allowed ${className}`}
+    />
+  );
+});
+
+const statusIconTones = {
+  info: 'border-bosla-primary/35 bg-bosla-primary/15 text-bosla-tealText',
+  warning: 'border-bosla-warning/35 bg-bosla-warning/15 text-bosla-warning',
+  success: 'border-bosla-success/35 bg-bosla-success/15 text-bosla-success',
+  danger: 'border-bosla-danger/35 bg-bosla-danger/15 text-bosla-danger',
+} as const;
+
+export function StatusIcon({ tone, children }: {
+  tone: keyof typeof statusIconTones;
+  children: React.ReactNode;
+}) {
+  return (
+    <span aria-hidden="true" className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border ${statusIconTones[tone]}`}>
+      {children}
+    </span>
   );
 }
 
@@ -186,7 +225,7 @@ export function Field({
 }
 
 export const inputClassName =
-  'w-full min-h-[44px] rounded-xl border border-bosla-line bg-bosla-surface px-3.5 py-2.5 text-sm sm:text-base text-bosla-ink placeholder:text-bosla-muted/70 transition-colors duration-150 focus:border-bosla-borderActive focus:ring-2 focus:ring-bosla-primary/25 focus:outline-none';
+  'w-full min-h-[44px] rounded-xl border border-bosla-controlBorder bg-bosla-surface px-3.5 py-2.5 text-sm sm:text-base text-bosla-ink placeholder:text-bosla-muted transition-colors duration-150 focus:border-bosla-borderActive focus:ring-2 focus:ring-bosla-primary/25 focus:outline-none';
 
 export const textareaClassName = `${inputClassName} min-h-[96px] resize-y`;
 
@@ -299,18 +338,8 @@ export function NativeModal({
   children: React.ReactNode;
 }) {
   const { t } = useI18n();
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModalDialog(open);
   const headingId = React.useId();
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) {
-      dialog.showModal();
-    } else if (!open && dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
 
   if (!open) return null;
 
@@ -323,20 +352,15 @@ export function NativeModal({
       }}
       {...({ closedby: 'any' } as any)}
       aria-labelledby={headingId}
-      className="bosla-dash-dialog w-[min(94vw,760px)] overflow-hidden rounded-2xl border border-bosla-line bosla-liquid-glass p-0 text-bosla-ink shadow-2xl"
+      className="bosla-dash-dialog w-[min(94vw,760px)] overflow-hidden rounded-2xl border border-bosla-line bosla-liquid-glass bosla-overlay-elevation p-0 text-bosla-ink"
     >
       <div className="flex items-center justify-between border-b border-bosla-line bg-bosla-deep px-6 py-4 text-bosla-ink">
-        <h2 id={headingId} className="text-lg font-semibold text-bosla-ink">
+        <h2 id={headingId} className="bosla-title-dialog text-bosla-ink">
           {title}
         </h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t('a11y.closeModal')}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-bosla-line bg-bosla-surface text-bosla-muted transition-colors hover:border-bosla-borderActive hover:text-bosla-ink cursor-pointer"
-        >
-          <X className="h-5 w-5" />
-        </button>
+        <IconButton onClick={onClose} aria-label={t('a11y.closeModal')}>
+          <X className="h-5 w-5" aria-hidden="true" />
+        </IconButton>
       </div>
       <div className="p-6 max-h-[82dvh] overflow-y-auto text-bosla-ink">{children}</div>
     </dialog>
@@ -378,8 +402,12 @@ export function EmptyState({
 
 export const EmptyStateCard = EmptyState;
 
+export function EmptyNotice({ children }: { children: React.ReactNode }) {
+  return <Card className="p-6 text-sm text-bosla-muted">{children}</Card>;
+}
+
 export const selectClassName =
-  'min-h-[44px] w-full rounded-xl border border-bosla-line bg-bosla-surface px-3.5 py-2.5 text-sm text-bosla-ink focus:border-bosla-borderActive focus:outline-none disabled:opacity-55';
+  'min-h-[44px] w-full rounded-xl border border-bosla-controlBorder bg-bosla-surface px-3.5 py-2.5 text-sm text-bosla-ink focus:border-bosla-borderActive focus:outline-none disabled:opacity-55';
 
 export function StatCard({
   label,

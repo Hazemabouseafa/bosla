@@ -17,7 +17,7 @@ import {
   Sparkles,
   User as UserIcon,
 } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { ApiError, apiFetch } from '@/lib/api';
 import { getCourseStatusMeta, getDifficultyLabel } from '@/lib/labels';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
@@ -50,6 +50,7 @@ export default function InstructorDashboardPage() {
   const [courses, setCourses] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const hasLoadedRef = useRef(false);
   const [showNewCourseWizard, setShowNewCourseWizard] = useState(false);
   const [section, setSection] = useState<
@@ -76,6 +77,7 @@ export default function InstructorDashboardPage() {
     if (!hasLoadedRef.current) {
       setLoading(true);
     }
+    setLoadError(null);
     try {
       const [cRes, catsRes] = await Promise.all([
         apiFetch<any[]>('/instructor/courses'),
@@ -84,14 +86,13 @@ export default function InstructorDashboardPage() {
       setCourses(cRes ?? []);
       setCategories(catsRes ?? []);
       hasLoadedRef.current = true;
-    } catch (err: any) {
-      pushToast(
-        formatApiError(
-          err,
-          isEn ? 'Unable to load instructor dashboard data' : 'تعذر تحميل بيانات لوحة المدرب',
-        ),
-        'error',
+    } catch (err) {
+      const message = formatApiError(
+        err instanceof ApiError ? err.code : undefined,
+        isEn ? 'Unable to load instructor dashboard data' : 'تعذر تحميل بيانات لوحة المدرب',
       );
+      if (hasLoadedRef.current) pushToast(message, 'error');
+      else setLoadError(message);
     } finally {
       setLoading(false);
     }
@@ -111,7 +112,7 @@ export default function InstructorDashboardPage() {
     void loadData();
   }, [user, authLoading, loadData, router]);
 
-  if (authLoading || loading) {
+  if (authLoading || (user && loading)) {
     return (
       <InstructorShell>
         <SkeletonDashboardGrid />
@@ -126,11 +127,24 @@ export default function InstructorDashboardPage() {
           tone="warning"
           title={isEn ? 'Please sign in with an instructor account' : 'يرجى تسجيل الدخول بحساب مدرب'}
         >
-          <Link href="/login">
+          <Link href="/login?next=%2Finstructor">
             <Button variant="primary" size="sm" className="mt-2">
               {isEn ? 'Sign In' : 'تسجيل الدخول'}
             </Button>
           </Link>
+        </AlertBanner>
+      </InstructorShell>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <InstructorShell>
+        <AlertBanner tone="danger">
+          <p>{loadError}</p>
+          <Button type="button" variant="outline" className="mt-3" onClick={() => void loadData()}>
+            {isEn ? 'Try again' : 'إعادة المحاولة'}
+          </Button>
         </AlertBanner>
       </InstructorShell>
     );

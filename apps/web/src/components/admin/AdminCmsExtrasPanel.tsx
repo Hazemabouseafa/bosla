@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput, TextArea } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -21,8 +22,6 @@ import {
   Button,
   Card,
   Field,
-  inputClassName,
-  textareaClassName,
 } from '@/components/ui/primitives';
 
 export function AdminCmsExtrasPanel() {
@@ -208,7 +207,7 @@ export function AdminCmsExtrasPanel() {
 
         <form onSubmit={handleSaveCareer} className="grid gap-3 md:grid-cols-3 rounded-xl border border-[#8CA2FF]/15 bg-[#0B1440] p-4">
           <Field label={isEn ? 'Job Title *' : 'المسمى الوظيفي *'} required>
-            <input
+            <TextInput
               value={careerForm.titleAr}
               onChange={(e) => setCareerForm({ ...careerForm, titleAr: e.target.value })}
               placeholder={
@@ -216,29 +215,26 @@ export function AdminCmsExtrasPanel() {
                   ? 'Poultry Production Specialist / Instructional Designer'
                   : 'أخصائي إنتاج داجني / مصمم تعليمي'
               }
-              className={inputClassName}
               required
             />
           </Field>
           <Field label={isEn ? 'Department' : 'القسم'}>
-            <input
+            <TextInput
               value={careerForm.departmentAr}
               onChange={(e) => setCareerForm({ ...careerForm, departmentAr: e.target.value })}
               placeholder={isEn ? 'Academic Content / Operations' : 'المحتوى العلمي / العمليات'}
-              className={inputClassName}
             />
           </Field>
           <Field label={isEn ? 'Location & Work Mode' : 'الموقع ونمط العمل'}>
-            <input
+            <TextInput
               value={careerForm.locationAr}
               onChange={(e) => setCareerForm({ ...careerForm, locationAr: e.target.value })}
               placeholder={isEn ? 'Cairo / Remote' : 'القاهرة / عن بُعد'}
-              className={inputClassName}
             />
           </Field>
           <div className="md:col-span-3">
             <Field label={isEn ? 'Role Description & Responsibilities *' : 'وصف الدور والمهام *'} required>
-              <textarea
+              <TextArea
                 rows={3}
                 value={careerForm.summaryAr}
                 onChange={(e) => setCareerForm({ ...careerForm, summaryAr: e.target.value })}
@@ -247,28 +243,25 @@ export function AdminCmsExtrasPanel() {
                     ? 'Clear summary of responsibilities and required experience...'
                     : 'ملخص واضح للمهام والخبرة المطلوبة...'
                 }
-                className={textareaClassName}
                 required
               />
             </Field>
           </div>
           <Field label={isEn ? 'External Application URL (optional)' : 'رابط التقديم الخارجي (اختياري)'}>
-            <input
+            <TextInput
               dir="ltr"
               value={careerForm.applyUrl}
               onChange={(e) => setCareerForm({ ...careerForm, applyUrl: e.target.value })}
               placeholder="https://forms..."
-              className={inputClassName}
             />
           </Field>
           <Field label={isEn ? 'Or Direct Application Email (optional)' : 'أو بريد التقديم المباشر (اختياري)'}>
-            <input
+            <TextInput
               dir="ltr"
               type="email"
               value={careerForm.applyEmail}
               onChange={(e) => setCareerForm({ ...careerForm, applyEmail: e.target.value })}
               placeholder="careers@example.com"
-              className={inputClassName}
             />
           </Field>
           <div className="flex items-end gap-3">

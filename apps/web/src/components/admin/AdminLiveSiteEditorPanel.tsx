@@ -1,12 +1,13 @@
 'use client';
 
+import { TextInput, TextArea, SelectInput } from '@/components/ui/FormControls';
+import { LoadingIcon } from '@/components/ui/LoadingIcon';
 import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   History,
   Layout,
-  Loader2,
   Monitor,
   Plus,
   RefreshCw,
@@ -39,7 +40,6 @@ import {
   Card,
   Field,
   inputClassName,
-  selectClassName,
   textareaClassName,
 } from '@/components/ui/primitives';
 
@@ -327,7 +327,7 @@ export function AdminLiveSiteEditorPanel({
   if (loading || !draftConfig) {
     return (
       <Card className="p-8 text-center">
-        <Loader2 className="mx-auto h-7 w-7 animate-spin text-indigo-400" />
+        <LoadingIcon className="mx-auto h-7 w-7 text-indigo-400" />
         <p className="mt-2 text-sm font-semibold text-slate-300">
           جارٍ تحميل محرر واجهة الموقع المباشر (Live Editor)...
         </p>
@@ -518,7 +518,7 @@ export function AdminLiveSiteEditorPanel({
               onClick={() => void handleSaveDraft()}
             >
               {savingDraft ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <LoadingIcon className="h-4 w-4" />
               ) : (
                 <Save className="h-4 w-4" />
               )}
@@ -534,7 +534,7 @@ export function AdminLiveSiteEditorPanel({
               onClick={() => void handlePublish()}
             >
               {publishing ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <LoadingIcon className="h-4 w-4" />
               ) : (
                 <Sparkles className="h-4 w-4" />
               )}
@@ -596,7 +596,7 @@ export function AdminLiveSiteEditorPanel({
                   {contentLocale.toUpperCase()})
                 </h3>
                 <Field label={contentLocale === 'en' ? 'Hero Badge (EN)' : 'الشارة العلوية (Badge)'}>
-                  <input
+                  <TextInput
                     dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
                     data-testid="live-editor-hero-badge"
                     value={
@@ -615,11 +615,10 @@ export function AdminLiveSiteEditorPanel({
                         },
                       })
                     }
-                    className={inputClassName}
                   />
                 </Field>
                 <Field label={contentLocale === 'en' ? 'Hero Headline (EN)' : 'العنوان الرئيسي في الـ Hero'}>
-                  <input
+                  <TextInput
                     dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
                     data-testid="live-editor-hero-title"
                     value={
@@ -638,11 +637,10 @@ export function AdminLiveSiteEditorPanel({
                         },
                       })
                     }
-                    className={inputClassName}
                   />
                 </Field>
                 <Field label={contentLocale === 'en' ? 'Hero Subtitle (EN)' : 'الوصف الفرعي في الـ Hero'}>
-                  <textarea
+                  <TextArea
                     rows={3}
                     dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
                     data-testid="live-editor-hero-subtitle"
@@ -662,13 +660,12 @@ export function AdminLiveSiteEditorPanel({
                         },
                       })
                     }
-                    className={textareaClassName}
                   />
                 </Field>
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="نص الزر الرئيسي">
-                    <input
+                    <TextInput
                       value={draftConfig.hero?.primaryCtaLabelAr ?? ''}
                       onChange={(e) =>
                         setDraftConfig({
@@ -679,11 +676,10 @@ export function AdminLiveSiteEditorPanel({
                           },
                         })
                       }
-                      className={inputClassName}
                     />
                   </Field>
                   <Field label="رابط الزر الرئيسي">
-                    <input
+                    <TextInput
                       dir="ltr"
                       value={draftConfig.hero?.primaryCtaHref ?? ''}
                       onChange={(e) =>
@@ -695,11 +691,10 @@ export function AdminLiveSiteEditorPanel({
                           },
                         })
                       }
-                      className={inputClassName}
                     />
                   </Field>
                   <Field label="نص الزر الثانوي">
-                    <input
+                    <TextInput
                       value={draftConfig.hero?.secondaryCtaLabelAr ?? ''}
                       onChange={(e) =>
                         setDraftConfig({
@@ -710,11 +705,10 @@ export function AdminLiveSiteEditorPanel({
                           },
                         })
                       }
-                      className={inputClassName}
                     />
                   </Field>
                   <Field label="رابط الزر الثانوي">
-                    <input
+                    <TextInput
                       dir="ltr"
                       value={draftConfig.hero?.secondaryCtaHref ?? ''}
                       onChange={(e) =>
@@ -726,7 +720,6 @@ export function AdminLiveSiteEditorPanel({
                           },
                         })
                       }
-                      className={inputClassName}
                     />
                   </Field>
                 </div>
@@ -914,7 +907,7 @@ export function AdminLiveSiteEditorPanel({
                   </label>
                 </div>
                 <Field label="عنوان القسم">
-                  <input
+                  <TextInput
                     value={draftConfig.trainers?.titleAr ?? ''}
                     onChange={(e) =>
                       setDraftConfig({
@@ -922,11 +915,10 @@ export function AdminLiveSiteEditorPanel({
                         trainers: { ...draftConfig.trainers, titleAr: e.target.value },
                       })
                     }
-                    className={inputClassName}
                   />
                 </Field>
                 <Field label="الوصف الفرعي">
-                  <input
+                  <TextInput
                     value={draftConfig.trainers?.subtitleAr ?? ''}
                     onChange={(e) =>
                       setDraftConfig({
@@ -934,7 +926,6 @@ export function AdminLiveSiteEditorPanel({
                         trainers: { ...draftConfig.trainers, subtitleAr: e.target.value },
                       })
                     }
-                    className={inputClassName}
                   />
                 </Field>
                 <Field label={`سرعة التمرير التلقائي (${draftConfig.trainers?.autoSpeedSeconds ?? 32} ثانية للدورة)`}>
@@ -984,7 +975,7 @@ export function AdminLiveSiteEditorPanel({
                   </label>
                 </div>
                 <Field label="عنوان القسم">
-                  <input
+                  <TextInput
                     value={draftConfig.testimonials?.titleAr ?? ''}
                     onChange={(e) =>
                       setDraftConfig({
@@ -992,11 +983,10 @@ export function AdminLiveSiteEditorPanel({
                         testimonials: { ...draftConfig.testimonials, titleAr: e.target.value },
                       })
                     }
-                    className={inputClassName}
                   />
                 </Field>
                 <Field label="الوصف المختصر">
-                  <input
+                  <TextInput
                     value={draftConfig.testimonials?.subtitleAr ?? ''}
                     onChange={(e) =>
                       setDraftConfig({
@@ -1004,7 +994,6 @@ export function AdminLiveSiteEditorPanel({
                         testimonials: { ...draftConfig.testimonials, subtitleAr: e.target.value },
                       })
                     }
-                    className={inputClassName}
                   />
                 </Field>
                 <AlertBanner tone="info" title="آراء حقيقية فقط">
@@ -1017,7 +1006,7 @@ export function AdminLiveSiteEditorPanel({
             {activeArea === 'careers' && (
               <div className="space-y-4" data-testid="live-editor-panel-careers">
                 <Field label="عنوان صفحة الوظائف">
-                  <input
+                  <TextInput
                     value={draftConfig.careers?.titleAr ?? ''}
                     onChange={(e) =>
                       setDraftConfig({
@@ -1025,11 +1014,10 @@ export function AdminLiveSiteEditorPanel({
                         careers: { ...draftConfig.careers, titleAr: e.target.value },
                       })
                     }
-                    className={inputClassName}
                   />
                 </Field>
                 <Field label="عنوان رابط الوظائف بالقائمة">
-                  <input
+                  <TextInput
                     value={draftConfig.careers?.navLabelAr ?? 'الوظائف'}
                     onChange={(e) =>
                       setDraftConfig({
@@ -1037,11 +1025,10 @@ export function AdminLiveSiteEditorPanel({
                         careers: { ...draftConfig.careers, navLabelAr: e.target.value },
                       })
                     }
-                    className={inputClassName}
                   />
                 </Field>
                 <Field label="الوصف التعريفي">
-                  <textarea
+                  <TextArea
                     rows={2}
                     value={draftConfig.careers?.subtitleAr ?? ''}
                     onChange={(e) =>
@@ -1050,7 +1037,6 @@ export function AdminLiveSiteEditorPanel({
                         careers: { ...draftConfig.careers, subtitleAr: e.target.value },
                       })
                     }
-                    className={textareaClassName}
                   />
                 </Field>
               </div>
@@ -1070,7 +1056,7 @@ export function AdminLiveSiteEditorPanel({
                   { key: 'xUrl', label: 'منصة X' },
                 ].map((s) => (
                   <Field key={s.key} label={s.label}>
-                    <input
+                    <TextInput
                       dir="ltr"
                       placeholder="https://..."
                       value={draftConfig.social?.[s.key] ?? ''}
@@ -1080,7 +1066,6 @@ export function AdminLiveSiteEditorPanel({
                           social: { ...draftConfig.social, [s.key]: e.target.value },
                         })
                       }
-                      className={inputClassName}
                     />
                   </Field>
                 ))}
@@ -1182,7 +1167,7 @@ export function AdminLiveSiteEditorPanel({
                 </label>
 
                 <Field label={contentLocale === 'en' ? 'Announcement Text (EN)' : 'نص شريط الإعلان العلوي (AR)'}>
-                  <input
+                  <TextInput
                     dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
                     value={
                       contentLocale === 'en'
@@ -1200,13 +1185,12 @@ export function AdminLiveSiteEditorPanel({
                         },
                       })
                     }
-                    className={inputClassName}
                   />
                 </Field>
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="نص زر الإجراء في الهيدر">
-                    <input
+                    <TextInput
                       value={draftConfig.header?.ctaLabelAr ?? ''}
                       onChange={(e) =>
                         setDraftConfig({
@@ -1214,11 +1198,10 @@ export function AdminLiveSiteEditorPanel({
                           header: { ...draftConfig.header, ctaLabelAr: e.target.value },
                         })
                       }
-                      className={inputClassName}
                     />
                   </Field>
                   <Field label="رابط زر الهيدر">
-                    <input
+                    <TextInput
                       dir="ltr"
                       value={draftConfig.header?.ctaHref ?? ''}
                       onChange={(e) =>
@@ -1227,7 +1210,6 @@ export function AdminLiveSiteEditorPanel({
                           header: { ...draftConfig.header, ctaHref: e.target.value },
                         })
                       }
-                      className={inputClassName}
                     />
                   </Field>
                 </div>
@@ -1310,7 +1292,7 @@ export function AdminLiveSiteEditorPanel({
                 )}
 
                 <Field label={contentLocale === 'en' ? 'Pricing Heading (EN)' : 'عنوان قسم الأسعار'}>
-                  <input
+                  <TextInput
                     dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
                     data-testid="live-editor-pricing-title"
                     value={
@@ -1329,12 +1311,11 @@ export function AdminLiveSiteEditorPanel({
                         },
                       })
                     }
-                    className={inputClassName}
                   />
                 </Field>
 
                 <Field label={contentLocale === 'en' ? 'Pricing Subtitle (EN)' : 'الوصف الفرعي لقسم الأسعار'}>
-                  <input
+                  <TextInput
                     dir={contentLocale === 'en' ? 'ltr' : 'rtl'}
                     value={
                       contentLocale === 'en'
@@ -1352,13 +1333,12 @@ export function AdminLiveSiteEditorPanel({
                         },
                       })
                     }
-                    className={inputClassName}
                   />
                 </Field>
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="الباقة المميزة (Featured Plan)">
-                    <select
+                    <SelectInput
                       data-testid="live-editor-featured-plan-select"
                       value={draftConfig.pricing?.featuredPlanId ?? ''}
                       onChange={(e) =>
@@ -1370,7 +1350,6 @@ export function AdminLiveSiteEditorPanel({
                           },
                         })
                       }
-                      className={selectClassName}
                     >
                       <option value="">— تلقائي (الباقة السنوية) —</option>
                       {availablePlans.map((p) => (
@@ -1378,11 +1357,11 @@ export function AdminLiveSiteEditorPanel({
                           {p.nameAr} ({formatEgp(p.priceCents)})
                         </option>
                       ))}
-                    </select>
+                    </SelectInput>
                   </Field>
 
                   <Field label="نص شارة الباقة المميزة">
-                    <input
+                    <TextInput
                       value={draftConfig.pricing?.featuredBadgeAr ?? 'الأكثر اختياراً'}
                       onChange={(e) =>
                         setDraftConfig({
@@ -1393,7 +1372,6 @@ export function AdminLiveSiteEditorPanel({
                           },
                         })
                       }
-                      className={inputClassName}
                     />
                   </Field>
                 </div>
@@ -1455,7 +1433,7 @@ export function AdminLiveSiteEditorPanel({
                 {!Array.isArray(draftConfig.partners) ? (
                   <div className="space-y-3">
                     <Field label="عنوان قسم الشركاء">
-                      <input
+                      <TextInput
                         value={draftConfig.partners?.titleAr ?? 'شركاؤنا في التدريب وقطاع الأعمال'}
                         onChange={(e) =>
                           setDraftConfig({
@@ -1463,11 +1441,10 @@ export function AdminLiveSiteEditorPanel({
                             partners: { ...draftConfig.partners, titleAr: e.target.value },
                           })
                         }
-                        className={inputClassName}
                       />
                     </Field>
                     <Field label="الوصف المختصر">
-                      <input
+                      <TextInput
                         value={draftConfig.partners?.subtitleAr ?? ''}
                         onChange={(e) =>
                           setDraftConfig({
@@ -1475,12 +1452,11 @@ export function AdminLiveSiteEditorPanel({
                             partners: { ...draftConfig.partners, subtitleAr: e.target.value },
                           })
                         }
-                        className={inputClassName}
                       />
                     </Field>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <Field label="نص زر الانضمام كشريك">
-                        <input
+                        <TextInput
                           value={draftConfig.partners?.ctaLabelAr ?? 'انضم كشريك نجاح'}
                           onChange={(e) =>
                             setDraftConfig({
@@ -1488,11 +1464,10 @@ export function AdminLiveSiteEditorPanel({
                               partners: { ...draftConfig.partners, ctaLabelAr: e.target.value },
                             })
                           }
-                          className={inputClassName}
                         />
                       </Field>
                       <Field label="وجهة الزر (Href)">
-                        <input
+                        <TextInput
                           dir="ltr"
                           value={draftConfig.partners?.ctaHref ?? '/partner-apply'}
                           onChange={(e) =>
@@ -1501,7 +1476,6 @@ export function AdminLiveSiteEditorPanel({
                               partners: { ...draftConfig.partners, ctaHref: e.target.value },
                             })
                           }
-                          className={inputClassName}
                         />
                       </Field>
                     </div>
@@ -1608,7 +1582,7 @@ export function AdminLiveSiteEditorPanel({
                   تعديل بيانات التواصل المباشر
                 </h3>
                 <Field label="البريد الإلكتروني الرسمي">
-                  <input
+                  <TextInput
                     dir="ltr"
                     value={draftConfig.contact?.email ?? ''}
                     onChange={(e) =>
@@ -1617,11 +1591,10 @@ export function AdminLiveSiteEditorPanel({
                         contact: { ...draftConfig.contact, email: e.target.value },
                       })
                     }
-                    className={inputClassName}
                   />
                 </Field>
                 <Field label="رقم الهاتف">
-                  <input
+                  <TextInput
                     dir="ltr"
                     value={draftConfig.contact?.phone ?? ''}
                     onChange={(e) =>
@@ -1630,11 +1603,10 @@ export function AdminLiveSiteEditorPanel({
                         contact: { ...draftConfig.contact, phone: e.target.value },
                       })
                     }
-                    className={inputClassName}
                   />
                 </Field>
                 <Field label="رقم واتساب">
-                  <input
+                  <TextInput
                     dir="ltr"
                     value={draftConfig.contact?.whatsapp ?? ''}
                     onChange={(e) =>
@@ -1643,11 +1615,10 @@ export function AdminLiveSiteEditorPanel({
                         contact: { ...draftConfig.contact, whatsapp: e.target.value },
                       })
                     }
-                    className={inputClassName}
                   />
                 </Field>
                 <Field label="العنوان الجغرافي بالعربية">
-                  <input
+                  <TextInput
                     value={draftConfig.contact?.addressAr ?? ''}
                     onChange={(e) =>
                       setDraftConfig({
@@ -1655,7 +1626,6 @@ export function AdminLiveSiteEditorPanel({
                         contact: { ...draftConfig.contact, addressAr: e.target.value },
                       })
                     }
-                    className={inputClassName}
                   />
                 </Field>
               </div>
@@ -1668,7 +1638,7 @@ export function AdminLiveSiteEditorPanel({
                   إعدادات الفوتر وروابط التحقق والوظائف
                 </h3>
                 <Field label="النص التعريفي في الفوتر (Tagline)">
-                  <textarea
+                  <TextArea
                     rows={2}
                     value={draftConfig.footer?.taglineAr ?? ''}
                     onChange={(e) =>
@@ -1677,11 +1647,10 @@ export function AdminLiveSiteEditorPanel({
                         footer: { ...draftConfig.footer, taglineAr: e.target.value },
                       })
                     }
-                    className={textareaClassName}
                   />
                 </Field>
                 <Field label="نص حقوق الملكية (Copyright)">
-                  <input
+                  <TextInput
                     value={draftConfig.footer?.copyrightAr ?? draftConfig.footer?.copyrightTextAr ?? ''}
                     onChange={(e) =>
                       setDraftConfig({
@@ -1693,12 +1662,11 @@ export function AdminLiveSiteEditorPanel({
                         },
                       })
                     }
-                    className={inputClassName}
                   />
                 </Field>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="عنوان رابط التحقق من الشهادات">
-                    <input
+                    <TextInput
                       value={draftConfig.footer?.verifyLabelAr ?? 'التحقق من الشهادات والتوصيات'}
                       onChange={(e) =>
                         setDraftConfig({
@@ -1706,11 +1674,10 @@ export function AdminLiveSiteEditorPanel({
                           footer: { ...draftConfig.footer, verifyLabelAr: e.target.value },
                         })
                       }
-                      className={inputClassName}
                     />
                   </Field>
                   <Field label="عنوان رابط الوظائف بالفوتر">
-                    <input
+                    <TextInput
                       value={draftConfig.footer?.careersLabelAr ?? 'الوظائف والانضمام إلينا'}
                       onChange={(e) =>
                         setDraftConfig({
@@ -1718,7 +1685,6 @@ export function AdminLiveSiteEditorPanel({
                           footer: { ...draftConfig.footer, careersLabelAr: e.target.value },
                         })
                       }
-                      className={inputClassName}
                     />
                   </Field>
                 </div>
@@ -1775,12 +1741,11 @@ export function AdminLiveSiteEditorPanel({
             {/* Optional Publish Summary Note */}
             <div className="border-t border-slate-800 pt-3">
               <Field label="ملاحظة التعديل / الإصدار (تُحفظ في سجل التدقيق Audit Log)">
-                <input
+                <TextInput
                   data-testid="live-editor-summary-input"
                   value={publishSummary}
                   onChange={(e) => setPublishSummary(e.target.value)}
                   placeholder="مثال: تحديث عنوان الـ Hero وإبراز الباقة السنوية"
-                  className={inputClassName}
                 />
               </Field>
             </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -25,7 +26,6 @@ import {
   Card,
   Field,
   NativeModal,
-  inputClassName,
   textareaClassName,
 } from '@/components/ui/primitives';
 
@@ -402,9 +402,8 @@ export default function InstructorVideosPage() {
             <form onSubmit={handleSaveManualVtt} className="space-y-3 border-t border-bosla-line pt-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label={isEn ? 'Language Code (e.g. ar or en)' : 'رمز اللغة (مثل ar أو en)'} required>
-                  <input
+                  <TextInput
                     dir="ltr"
-                    className={inputClassName}
                     value={langCode}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -416,8 +415,7 @@ export default function InstructorVideosPage() {
                   />
                 </Field>
                 <Field label={isEn ? 'Display Label for Learners' : 'اسم اللغة الظاهر للمتدرب'} required>
-                  <input
-                    className={inputClassName}
+                  <TextInput
                     value={labelAr}
                     onChange={(e) => setLabelAr(e.target.value)}
                     required

@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -661,9 +662,8 @@ export function CourseCommunityPanel({
           )}
 
           <Field id="cc-title" label={isEn ? 'Title' : 'العنوان'} required>
-            <input
+            <TextInput
               id="cc-title"
-              className={inputClassName}
               placeholder={
                 isEn
                   ? 'Write a clear title for your discussion or question'

@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput, TextArea } from '@/components/ui/FormControls';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -26,7 +27,6 @@ import {
   Card,
   Field,
   inputClassName,
-  textareaClassName,
 } from '@/components/ui/primitives';
 import {
   PaymentGatewaySelector,
@@ -471,13 +471,12 @@ export function EventDetailClient({ initialEvent }: { initialEvent: EventDetailD
                     label={isEn ? 'Full Name for Attendance Certificate' : 'الاسم الكامل على شهادة الحضور'}
                     required
                   >
-                    <input
+                    <TextInput
                       id="event-attendee-name"
                       name="attendeeNameAr"
                       type="text"
                       required
                       autoComplete="name"
-                      className={inputClassName}
                       value={attendeeNameAr}
                       onChange={(e) => setAttendeeNameAr(e.target.value)}
                       placeholder={isEn ? 'e.g. Dr. Karim Tarek' : 'مثال: د. كريم طارق'}
@@ -488,13 +487,12 @@ export function EventDetailClient({ initialEvent }: { initialEvent: EventDetailD
                     id="event-attendee-phone"
                     label={isEn ? 'Contact Phone Before Event Date' : 'رقم الهاتف للتواصل قبل الموعد'}
                   >
-                    <input
+                    <TextInput
                       id="event-attendee-phone"
                       name="attendeePhone"
                       type="tel"
                       dir="ltr"
                       autoComplete="tel"
-                      className={inputClassName}
                       value={attendeePhone}
                       onChange={(e) => setAttendeePhone(e.target.value)}
                       placeholder="01001234567"
@@ -505,11 +503,10 @@ export function EventDetailClient({ initialEvent }: { initialEvent: EventDetailD
                     id="event-notes"
                     label={isEn ? 'Additional Notes (Optional)' : 'ملاحظات إضافية (اختياري)'}
                   >
-                    <textarea
+                    <TextArea
                       id="event-notes"
                       name="notes"
                       rows={2}
-                      className={textareaClassName}
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                       placeholder={

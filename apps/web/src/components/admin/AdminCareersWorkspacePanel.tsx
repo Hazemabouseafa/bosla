@@ -1,5 +1,7 @@
 'use client';
 
+import { TextInput, SelectInput } from '@/components/ui/FormControls';
+import { DataTable } from '@/components/ui/DataTable';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -37,8 +39,6 @@ import {
   EmptyState,
   Field,
   StatCard,
-  inputClassName,
-  selectClassName,
 } from '@/components/ui/primitives';
 import { AdminCareersApplicationModal } from './AdminCareersApplicationModal';
 import { AdminCareersJobModal } from './AdminCareersJobModal';
@@ -399,7 +399,7 @@ export function AdminCareersWorkspacePanel() {
                 id="policy-admin-email"
                 label={isEn ? 'Admin Alert Recipient Email' : 'البريد الإداري لإشعارات التوظيف'}
               >
-                <input
+                <TextInput
                   id="policy-admin-email"
                   type="email"
                   dir="ltr"
@@ -407,12 +407,11 @@ export function AdminCareersWorkspacePanel() {
                   value={policyEmail}
                   onChange={(e) => setPolicyEmail(e.target.value)}
                   placeholder="hr@example.com"
-                  className={inputClassName}
                 />
               </Field>
             </div>
             <Field id="policy-retention" label={isEn ? 'Retention (Days)' : 'مدة الاحتفاظ (أيام)'}>
-              <input
+              <TextInput
                 id="policy-retention"
                 type="number"
                 min={30}
@@ -420,11 +419,10 @@ export function AdminCareersWorkspacePanel() {
                 dir="ltr"
                 value={policyRetentionDays}
                 onChange={(e) => setPolicyRetentionDays(e.target.value)}
-                className={inputClassName}
               />
             </Field>
             <Field id="policy-cv-mb" label={isEn ? 'Max CV Size (MB)' : 'أقصى حجم للسيرة (MB)'}>
-              <input
+              <TextInput
                 id="policy-cv-mb"
                 type="number"
                 min={1}
@@ -432,7 +430,6 @@ export function AdminCareersWorkspacePanel() {
                 dir="ltr"
                 value={policyMaxMb}
                 onChange={(e) => setPolicyMaxMb(e.target.value)}
-                className={inputClassName}
               />
             </Field>
             <div className="sm:col-span-4 flex justify-end gap-2">
@@ -722,24 +719,22 @@ export function AdminCareersWorkspacePanel() {
               >
                 <div className="md:col-span-2">
                   <Field id="apps-q" label={isEn ? 'Search (Name, Email, Ref)' : 'بحث (الاسم / البريد / المرجع)'}>
-                    <input
+                    <TextInput
                       id="apps-q"
                       type="search"
                       data-testid="apps-filter-search"
                       value={q}
                       onChange={(e) => setQ(e.target.value)}
                       placeholder="JOB-... / @..."
-                      className={inputClassName}
                     />
                   </Field>
                 </div>
                 <Field id="apps-job" label={isEn ? 'Vacancy' : 'الوظيفة'}>
-                  <select
+                  <SelectInput
                     id="apps-job"
                     data-testid="apps-filter-job"
                     value={filterJobId}
                     onChange={(e) => setFilterJobId(e.target.value)}
-                    className={selectClassName}
                   >
                     <option value="">{isEn ? 'All Vacancies' : 'كل الوظائف'}</option>
                     {jobs.map((j) => (
@@ -748,15 +743,14 @@ export function AdminCareersWorkspacePanel() {
                           (j.isArchived ? (isEn ? ' [Archived]' : ' [مؤرشفة]') : '')}
                       </option>
                     ))}
-                  </select>
+                  </SelectInput>
                 </Field>
                 <Field id="apps-status" label={isEn ? 'Status' : 'الحالة'}>
-                  <select
+                  <SelectInput
                     id="apps-status"
                     data-testid="apps-filter-status"
                     value={filterStatus}
                     onChange={(e) => setFilterStatus(e.target.value)}
-                    className={selectClassName}
                   >
                     <option value="">{isEn ? 'All Statuses' : 'كل الحالات'}</option>
                     {JOB_APPLICATION_STATUSES.map((st) => {
@@ -767,26 +761,24 @@ export function AdminCareersWorkspacePanel() {
                         </option>
                       );
                     })}
-                  </select>
+                  </SelectInput>
                 </Field>
                 <Field id="apps-from" label={isEn ? 'From Date' : 'من تاريخ'}>
-                  <input
+                  <TextInput
                     id="apps-from"
                     type="date"
                     dir="ltr"
                     value={fromDate}
                     onChange={(e) => setFromDate(e.target.value)}
-                    className={inputClassName}
                   />
                 </Field>
                 <Field id="apps-to" label={isEn ? 'To Date' : 'إلى تاريخ'}>
-                  <input
+                  <TextInput
                     id="apps-to"
                     type="date"
                     dir="ltr"
                     value={toDate}
                     onChange={(e) => setToDate(e.target.value)}
-                    className={inputClassName}
                   />
                 </Field>
 
@@ -844,7 +836,7 @@ export function AdminCareersWorkspacePanel() {
                 aria-labelledby="careers-apps-table-caption"
                 className="overflow-x-auto"
               >
-                <table className="w-full text-sm border-collapse">
+                <DataTable className="text-sm border-collapse">
                   <caption id="careers-apps-table-caption" className="visually-hidden">
                     {isEn ? 'Job Applications Table' : 'جدول طلبات التوظيف المستلمة'}
                   </caption>
@@ -932,7 +924,7 @@ export function AdminCareersWorkspacePanel() {
                       );
                     })}
                   </tbody>
-                </table>
+                </DataTable>
               </div>
             </Card>
           )}

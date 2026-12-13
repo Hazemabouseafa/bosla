@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import { TextInput } from '@/components/ui/FormControls';
+import { DataTable } from '@/components/ui/DataTable';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Award,
@@ -25,8 +27,16 @@ export default function OrganizationPortalPage() {
   useI18nScopes(['dashboard']);
 
   const [orgs, setOrgs] = useState<any[]>([]);
+  const [orgListState, setOrgListState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [selectedOrgId, setSelectedOrgId] = useState<string>('');
-  const [dashboard, setDashboard] = useState<any>(null);
+  const [dashboardResult, setDashboardResult] = useState<{
+    orgId: string;
+    data?: any;
+    error?: string;
+  } | null>(null);
+  const latestDashboardRequest = useRef(0);
+  const dashboard = dashboardResult?.orgId === selectedOrgId ? dashboardResult.data : undefined;
+  const dashboardError = dashboardResult?.orgId === selectedOrgId ? dashboardResult.error : undefined;
   const [courses, setCourses] = useState<any[]>([]);
   const [tab, setTab] = useState<'overview' | 'members' | 'cohorts' | 'contracts'>('overview');
   const [bulkCourseId, setBulkCourseId] = useState('');
@@ -38,39 +48,41 @@ export default function OrganizationPortalPage() {
 
   const loadOrgs = useCallback(async () => {
     if (!user) return;
-    try {
-      const [orgList, cat] = await Promise.all([
-        apiFetch<any[]>('/organizations'),
-        apiFetch<any>('/catalog/courses?limit=30'),
-      ]);
-      const list = Array.isArray(orgList) ? orgList : [];
-      setOrgs(list);
-      if (list.length > 0 && !selectedOrgId) {
-        setSelectedOrgId(list[0].id);
-      }
-      setCourses(Array.isArray(cat?.items) ? cat.items : Array.isArray(cat) ? cat : []);
-    } catch {
-      setOrgs([]);
+    setOrgListState('loading');
+    const [orgsResult, catalogResult] = await Promise.allSettled([
+      apiFetch<any[]>('/organizations'),
+      apiFetch<any>('/catalog/courses?limit=30'),
+    ]);
+    if (orgsResult.status === 'rejected') {
+      setOrgListState('error');
+      return;
     }
-  }, [user, selectedOrgId]);
+    const list = Array.isArray(orgsResult.value) ? orgsResult.value : [];
+    const catalog = catalogResult.status === 'fulfilled' ? catalogResult.value : null;
+    setOrgs(list);
+    setSelectedOrgId((previous) =>
+      list.some((organization) => organization.id === previous) ? previous : list[0]?.id ?? '',
+    );
+    setCourses(Array.isArray(catalog?.items) ? catalog.items : Array.isArray(catalog) ? catalog : []);
+    setOrgListState('ready');
+  }, [user]);
 
   const loadDashboard = useCallback(
     async (orgId: string) => {
       if (!orgId) return;
+      const request = ++latestDashboardRequest.current;
       try {
         const res = await apiFetch<any>(`/organizations/${encodeURIComponent(orgId)}/dashboard`);
-        setDashboard(res);
-      } catch (err: any) {
-        pushToast(
-          formatApiError(
-            err,
-            isEn ? 'Unable to load organization dashboard' : 'تعذر تحميل لوحة المؤسسة',
-          ),
-          'error',
-        );
+        if (request === latestDashboardRequest.current) setDashboardResult({ orgId, data: res });
+      } catch {
+        if (request !== latestDashboardRequest.current) return;
+        setDashboardResult({
+          orgId,
+          error: isEn ? 'Unable to load organization dashboard.' : 'تعذّر تحميل لوحة المؤسسة.',
+        });
       }
     },
-    [pushToast, isEn, formatApiError],
+    [isEn],
   );
 
   useEffect(() => {
@@ -172,16 +184,37 @@ export default function OrganizationPortalPage() {
     }
   };
 
-  if (!loading && (!user || orgs.length === 0)) {
+  if (loading || (user && orgListState !== 'ready')) {
+    return (
+      <PublicPageLayout>
+        <section className="mx-auto max-w-xl space-y-4 px-4 py-16">
+          {user && orgListState === 'error' ? (
+            <AlertBanner tone="danger">
+              <p>{isEn ? 'Unable to load your organizations.' : 'تعذّر تحميل المؤسسات المرتبطة بحسابك.'}</p>
+              <Button type="button" variant="outline" className="mt-3" onClick={() => void loadOrgs()}>
+                {isEn ? 'Try again' : 'إعادة المحاولة'}
+              </Button>
+            </AlertBanner>
+          ) : (
+            <p role="status" className="text-bosla-muted">
+              {isEn ? 'Loading your organizations…' : 'جاري تحميل المؤسسات المرتبطة بحسابك…'}
+            </p>
+          )}
+        </section>
+      </PublicPageLayout>
+    );
+  }
+
+  if (!user || orgs.length === 0) {
     return (
       <PublicPageLayout>
         <section className="mx-auto max-w-xl px-4 py-16">
           <Card className="p-8 text-center space-y-4">
             <Building2 className="mx-auto h-10 w-10 text-[#8CA2FF]" />
-            <h1 className="text-2xl font-extrabold text-[#EEF0FF]">
+            <h1 className="text-2xl font-extrabold text-bosla-ink">
               {isEn ? 'Corporate & Enterprise Portal (B2B)' : 'بوابة الشركات والمؤسسات (B2B)'}
             </h1>
-            <p className="text-sm text-[#A9B1E0]">
+            <p className="text-sm text-bosla-muted">
               {!user
                 ? isEn
                   ? 'Sign in as an organization administrator to manage seats, cohorts, and training impact reports.'
@@ -192,7 +225,7 @@ export default function OrganizationPortalPage() {
             </p>
             <div className="flex justify-center gap-3">
               {!user ? (
-                <Link href="/login">
+                <Link href="/login?next=%2Forg">
                   <Button variant="primary">{isEn ? 'Sign In' : 'تسجيل الدخول'}</Button>
                 </Link>
               ) : (
@@ -274,7 +307,17 @@ export default function OrganizationPortalPage() {
             <select
               className={inputClassName}
               value={selectedOrgId}
-              onChange={(e) => setSelectedOrgId(e.target.value)}
+              disabled={busy}
+              aria-label={isEn ? 'Organization' : 'المؤسسة'}
+              onChange={(e) => {
+                latestDashboardRequest.current += 1;
+                setDashboardResult(null);
+                setSelectedMemberIds([]);
+                setBulkCohortId('');
+                setNewMemberUserId('');
+                setNewMemberDept('');
+                setSelectedOrgId(e.target.value);
+              }}
             >
               {orgs.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -285,7 +328,21 @@ export default function OrganizationPortalPage() {
           </Card>
         )}
 
-        {tab === 'overview' && (
+        {dashboardError && (
+          <AlertBanner tone="danger">
+            <p>{dashboardError}</p>
+            <Button type="button" variant="outline" className="mt-3" onClick={() => void loadDashboard(selectedOrgId)}>
+              {isEn ? 'Try again' : 'إعادة المحاولة'}
+            </Button>
+          </AlertBanner>
+        )}
+        {!dashboard && !dashboardError && (
+          <p role="status" className="text-bosla-muted">
+            {isEn ? 'Loading organization dashboard…' : 'جاري تحميل لوحة المؤسسة…'}
+          </p>
+        )}
+
+        {dashboard && tab === 'overview' && (
           <div className="space-y-6">
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <BentoKpiCard
@@ -336,7 +393,7 @@ export default function OrganizationPortalPage() {
           </div>
         )}
 
-        {tab === 'members' && (
+        {dashboard && tab === 'members' && (
           <div className="space-y-6">
             <Card className="p-5 space-y-4">
               <h3 className="text-base font-extrabold text-bosla-ink flex items-center gap-2">
@@ -351,9 +408,8 @@ export default function OrganizationPortalPage() {
                       : 'البريد الإلكتروني أو رقم الهاتف أو معرف المتدرب'
                   }
                 >
-                  <input
+                  <TextInput
                     dir="ltr"
-                    className={inputClassName}
                     required
                     value={newMemberUserId}
                     onChange={(e) => setNewMemberUserId(e.target.value)}
@@ -361,8 +417,7 @@ export default function OrganizationPortalPage() {
                   />
                 </Field>
                 <Field label={isEn ? 'Department / Team' : 'القسم / الإدارة'}>
-                  <input
-                    className={inputClassName}
+                  <TextInput
                     value={newMemberDept}
                     onChange={(e) => setNewMemberDept(e.target.value)}
                     placeholder={isEn ? 'Operations / QA' : 'الإنتاج / الجودة'}
@@ -424,7 +479,7 @@ export default function OrganizationPortalPage() {
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-sm text-start">
+                <DataTable className="text-sm text-start">
                   <thead className="border-b border-bosla-line text-xs text-bosla-muted">
                     <tr>
                       <th className="py-2 px-3">{isEn ? 'Select' : 'اختيار'}</th>
@@ -492,13 +547,13 @@ export default function OrganizationPortalPage() {
                       );
                     })}
                   </tbody>
-                </table>
+                </DataTable>
               </div>
             </Card>
           </div>
         )}
 
-        {tab === 'cohorts' && (
+        {dashboard && tab === 'cohorts' && (
           <div className="grid gap-4 md:grid-cols-2">
             {(org?.cohorts || []).map((co: any) => (
               <Card key={co.id} className="p-5 space-y-2">
@@ -530,7 +585,7 @@ export default function OrganizationPortalPage() {
           </div>
         )}
 
-        {tab === 'contracts' && (
+        {dashboard && tab === 'contracts' && (
           <div className="space-y-3">
             {(org?.contracts || []).map((ct: any) => (
               <Card key={ct.id} className="p-5 flex flex-wrap justify-between items-center gap-3">

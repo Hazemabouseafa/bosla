@@ -1,5 +1,7 @@
 'use client';
 
+import { StatusIcon } from '@/components/ui/primitives';
+import { TextInput, TextArea } from '@/components/ui/FormControls';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -36,7 +38,6 @@ import {
   Card,
   Field,
   inputClassName,
-  textareaClassName,
 } from '@/components/ui/primitives';
 
 function toLocalDateTimeInput(value?: string | Date | null): string {
@@ -342,9 +343,8 @@ export function AdminOfflineEventsPanel({
 
           <div className="grid gap-4 md:grid-cols-2">
             <Field id="ev-title" label={isEn ? 'Offline Event / Course Title' : 'عنوان الفعالية / الكورس الأوفلاين'} required>
-              <input
+              <TextInput
                 id="ev-title"
-                className={inputClassName}
                 required
                 value={titleAr}
                 onChange={(e) => {
@@ -359,10 +359,9 @@ export function AdminOfflineEventsPanel({
             </Field>
 
             <Field id="ev-slug" label={isEn ? 'URL Slug (English)' : 'الرابط المختصر (Slug بالإنجليزية)'} required>
-              <input
+              <TextInput
                 id="ev-slug"
                 dir="ltr"
-                className={inputClassName}
                 required
                 value={slug}
                 onChange={(e) => {
@@ -376,9 +375,8 @@ export function AdminOfflineEventsPanel({
 
           <div className="grid gap-4 md:grid-cols-2">
             <Field id="ev-subtitle" label={isEn ? 'Short Subtitle (optional)' : 'عنوان فرعي مختصر (اختياري)'}>
-              <input
+              <TextInput
                 id="ev-subtitle"
-                className={inputClassName}
                 value={subtitleAr}
                 onChange={(e) => setSubtitleAr(e.target.value)}
                 placeholder={isEn ? 'Hands-on farm workshop + accredited attendance certificate' : 'ورشة تطبيقية داخل المزرعة + شهادة حضور معتمدة'}
@@ -386,9 +384,8 @@ export function AdminOfflineEventsPanel({
             </Field>
 
             <Field id="ev-category" label={isEn ? 'Event Category' : 'نوع الفعالية'}>
-              <input
+              <TextInput
                 id="ev-category"
-                className={inputClassName}
                 value={categoryLabelAr}
                 onChange={(e) => setCategoryLabelAr(e.target.value)}
                 placeholder={isEn ? 'Field Training / Lab Workshop / Forum' : 'تدريب ميداني / ورشة معملية / ملتقى'}
@@ -398,12 +395,11 @@ export function AdminOfflineEventsPanel({
 
           <div className="grid gap-4 sm:grid-cols-3">
             <Field id="ev-price-egp" label={isEn ? 'Standalone Ticket Price (EGP)' : 'سعر التذكرة المستقل (بالجنيه المصري)'} required>
-              <input
+              <TextInput
                 id="ev-price-egp"
                 dir="ltr"
                 type="number"
                 min={0}
-                className={inputClassName}
                 required
                 value={priceEgp}
                 onChange={(e) => setPriceEgp(e.target.value)}
@@ -411,12 +407,11 @@ export function AdminOfflineEventsPanel({
             </Field>
 
             <Field id="ev-compare-egp" label={isEn ? 'Compare-at Price (optional)' : 'السعر قبل الخصم (اختياري)'}>
-              <input
+              <TextInput
                 id="ev-compare-egp"
                 dir="ltr"
                 type="number"
                 min={0}
-                className={inputClassName}
                 value={compareAtEgp}
                 onChange={(e) => setCompareAtEgp(e.target.value)}
                 placeholder={isEn ? 'e.g., 1500' : 'مثال: 1500'}
@@ -424,12 +419,11 @@ export function AdminOfflineEventsPanel({
             </Field>
 
             <Field id="ev-capacity" label={isEn ? 'Seat Capacity' : 'السعة الاستيعابية (عدد المقاعد)'} required>
-              <input
+              <TextInput
                 id="ev-capacity"
                 dir="ltr"
                 type="number"
                 min={1}
-                className={inputClassName}
                 required
                 value={capacity}
                 onChange={(e) => setCapacity(e.target.value)}
@@ -439,9 +433,8 @@ export function AdminOfflineEventsPanel({
 
           <div className="grid gap-4 sm:grid-cols-3">
             <Field id="ev-city" label={isEn ? 'City / Governorate' : 'المدينة / المحافظة'} required>
-              <input
+              <TextInput
                 id="ev-city"
-                className={inputClassName}
                 required
                 value={cityAr}
                 onChange={(e) => setCityAr(e.target.value)}
@@ -450,9 +443,8 @@ export function AdminOfflineEventsPanel({
             </Field>
 
             <Field id="ev-venue" label={isEn ? 'Venue / Hall / Farm Name' : 'اسم المكان / القاعة / المزرعة'} required>
-              <input
+              <TextInput
                 id="ev-venue"
-                className={inputClassName}
                 required
                 value={venueNameAr}
                 onChange={(e) => setVenueNameAr(e.target.value)}
@@ -461,9 +453,8 @@ export function AdminOfflineEventsPanel({
             </Field>
 
             <Field id="ev-address" label={isEn ? 'Detailed Address' : 'العنوان التفصيلي'} required>
-              <input
+              <TextInput
                 id="ev-address"
-                className={inputClassName}
                 required
                 value={venueAddressAr}
                 onChange={(e) => setVenueAddressAr(e.target.value)}
@@ -474,11 +465,10 @@ export function AdminOfflineEventsPanel({
 
           <div className="grid gap-4 sm:grid-cols-3">
             <Field id="ev-starts-at" label={isEn ? 'Start Date & Time' : 'تاريخ ووقت البدء'} required>
-              <input
+              <TextInput
                 id="ev-starts-at"
                 dir="ltr"
                 type="datetime-local"
-                className={inputClassName}
                 required
                 value={startsAt}
                 onChange={(e) => setStartsAt(e.target.value)}
@@ -486,11 +476,10 @@ export function AdminOfflineEventsPanel({
             </Field>
 
             <Field id="ev-ends-at" label={isEn ? 'End Date & Time (optional)' : 'وقت الانتهاء (اختياري)'}>
-              <input
+              <TextInput
                 id="ev-ends-at"
                 dir="ltr"
                 type="datetime-local"
-                className={inputClassName}
                 value={endsAt}
                 onChange={(e) => setEndsAt(e.target.value)}
               />
@@ -513,9 +502,8 @@ export function AdminOfflineEventsPanel({
 
           <div className="grid gap-4 sm:grid-cols-3">
             <Field id="ev-speaker" label={isEn ? 'Lead Speaker Name' : 'اسم المحاضر الرئيسي'}>
-              <input
+              <TextInput
                 id="ev-speaker"
-                className={inputClassName}
                 value={speakerNameAr}
                 onChange={(e) => setSpeakerNameAr(e.target.value)}
                 placeholder={isEn ? 'e.g., Dr. Ahmed Fawzy El-Sharkawy' : 'مثال: د. أحمد فوزي الشرقاوي'}
@@ -539,11 +527,10 @@ export function AdminOfflineEventsPanel({
             </Field>
 
             <Field id="ev-map-url" label={isEn ? 'Google Maps Link (optional)' : 'رابط خرائط Google (اختياري)'}>
-              <input
+              <TextInput
                 id="ev-map-url"
                 dir="ltr"
                 type="url"
-                className={inputClassName}
                 value={mapUrl}
                 onChange={(e) => setMapUrl(e.target.value)}
                 placeholder="https://maps.google.com/..."
@@ -552,10 +539,9 @@ export function AdminOfflineEventsPanel({
           </div>
 
           <Field id="ev-description" label={isEn ? 'Full Description & Training Agenda' : 'الوصف الكامل والبرنامج التدريبي'} required>
-            <textarea
+            <TextArea
               id="ev-description"
               rows={4}
-              className={textareaClassName}
               required
               value={descriptionAr}
               onChange={(e) => setDescriptionAr(e.target.value)}
@@ -568,10 +554,9 @@ export function AdminOfflineEventsPanel({
           </Field>
 
           <Field id="ev-highlights" label={isEn ? 'Hands-on Highlights (one point per line)' : 'محاور التطبيق العملي (نقطة واحدة في كل سطر)'}>
-            <textarea
+            <TextArea
               id="ev-highlights"
               rows={3}
-              className={textareaClassName}
               value={highlightsText}
               onChange={(e) => setHighlightsText(e.target.value)}
               placeholder={
@@ -775,9 +760,9 @@ export function AdminOfflineEventsPanel({
       {/* Summary KPIs */}
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="p-4 flex items-center gap-3">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#8CA2FF]/30 bg-[#7C95FF]/15 text-[#8CA2FF]">
+          <StatusIcon tone="info">
             <Calendar className="h-5 w-5" />
-          </span>
+          </StatusIcon>
           <div>
             <p className="text-xs font-bold text-[#A9B1E0]">
               {isEn ? 'Published Events for Booking' : 'الفعاليات المنشورة للحجز'}
@@ -786,9 +771,9 @@ export function AdminOfflineEventsPanel({
           </div>
         </Card>
         <Card className="p-4 flex items-center gap-3">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#F5B94A]/30 bg-[#F5B94A]/15 text-[#F5B94A]">
+          <StatusIcon tone="warning">
             <Ticket className="h-5 w-5" />
-          </span>
+          </StatusIcon>
           <div>
             <p className="text-xs font-bold text-[#A9B1E0]">
               {isEn ? 'Booked & Confirmed Seats' : 'المقاعد المحجوزة والمؤكدة'}
@@ -797,9 +782,9 @@ export function AdminOfflineEventsPanel({
           </div>
         </Card>
         <Card className="p-4 flex items-center gap-3">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#77E2B5]/30 bg-[#77E2B5]/15 text-[#77E2B5]">
+          <StatusIcon tone="success">
             <CreditCard className="h-5 w-5" />
-          </span>
+          </StatusIcon>
           <div>
             <p className="text-xs font-bold text-[#A9B1E0]">
               {isEn ? 'Online Event Revenue' : 'إيرادات الفعاليات الإلكترونية'}

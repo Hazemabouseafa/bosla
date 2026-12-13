@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { useEffect, useState } from 'react';
 import { CreditCard, FileEdit } from 'lucide-react';
 import { slugifyTitle } from '@bosla/shared';
@@ -154,9 +155,8 @@ export function AdminMembershipPlanModal({
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field id="pl-name" label={isEn ? 'Plan Name (AR)' : 'اسم الباقة'} required>
-            <input
+            <TextInput
               id="pl-name"
-              className={inputClassName}
               value={nameAr}
               onChange={(e) => {
                 const v = e.target.value;
@@ -183,30 +183,27 @@ export function AdminMembershipPlanModal({
 
         <div className="grid gap-3 sm:grid-cols-3">
           <Field id="pl-price" label={isEn ? 'Price (EGP)' : 'السعر بالجنيه المصري'} required>
-            <input
+            <TextInput
               id="pl-price"
               type="number"
               min={0}
-              className={inputClassName}
               value={priceEgp}
               onChange={(e) => setPriceEgp(Number(e.target.value))}
               required
             />
           </Field>
           <Field id="pl-compare" label={isEn ? 'Compare-at Price (Optional)' : 'السعر قبل الخصم (اختياري)'}>
-            <input
+            <TextInput
               id="pl-compare"
               type="number"
               min={0}
-              className={inputClassName}
               value={compareAtPriceEgp}
               onChange={(e) => setCompareAtPriceEgp(e.target.value)}
             />
           </Field>
           <Field id="pl-badge" label={isEn ? 'Highlight Badge (Optional)' : 'شارة تمييز (اختياري)'}>
-            <input
+            <TextInput
               id="pl-badge"
-              className={inputClassName}
               value={discountLabelAr}
               onChange={(e) => setDiscountLabelAr(e.target.value)}
               placeholder={isEn ? 'Best Value' : 'الأكثر توفيراً'}
@@ -216,10 +213,9 @@ export function AdminMembershipPlanModal({
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Field id="pl-slug" label={isEn ? 'URL Slug' : 'الرابط المختصر'} required>
-            <input
+            <TextInput
               id="pl-slug"
               dir="ltr"
-              className={inputClassName}
               value={slug}
               onChange={(e) => {
                 setSlugManual(true);
@@ -459,18 +455,16 @@ export function AdminCmsPageModal({
       {page && (
         <form onSubmit={handleSave} className="space-y-4">
           <Field id="pg-title" label={isEn ? 'Main Page Title' : 'عنوان الصفحة الرئيسي'} required>
-            <input
+            <TextInput
               id="pg-title"
-              className={inputClassName}
               value={titleAr}
               onChange={(e) => setTitleAr(e.target.value)}
               required
             />
           </Field>
           <Field id="pg-seo-t" label={isEn ? 'SEO Meta Title' : 'عنوان الظهور في محركات البحث'}>
-            <input
+            <TextInput
               id="pg-seo-t"
-              className={inputClassName}
               value={seoTitleAr}
               onChange={(e) => setSeoTitleAr(e.target.value)}
             />

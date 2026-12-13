@@ -1,5 +1,6 @@
 'use client';
 
+import { DataTable, DataTableEmptyRow } from '@/components/ui/DataTable';
 import React from 'react';
 import Link from 'next/link';
 import {
@@ -8,7 +9,6 @@ import {
   BookOpen,
   BookPlus,
   CreditCard,
-  Eye,
   HardDrive,
   UserPlus,
   Users,
@@ -17,7 +17,6 @@ import {
 import { getCourseStatusMeta, getVideoStatusMeta } from '@/lib/labels';
 import { useI18n } from '@/i18n/I18nProvider';
 import {
-  ActivityGaugeCard,
   EventDatesCalendarCard,
   MonthlyProgressSplineChart,
   TopPerformersCard,
@@ -69,18 +68,6 @@ export function AdminOverviewLedger({
     videoStatusEntries.reduce((sum, [, count]) => sum + Number(count || 0), 0),
   );
   const readyVideosCount = Number(overview?.infrastructure?.videoStatusCounts?.READY ?? 0);
-  const videoReadyPercent = Math.round((readyVideosCount / totalVideoAssets) * 100);
-  const certRatioPercent = Math.min(
-    100,
-    Math.max(
-      12,
-      Math.round((Number(overview.certificatesIssued ?? 0) / Math.max(1, studentCount)) * 100),
-    ),
-  );
-  const overallPlatformHealth = Math.round(
-    (publishedPercent + (readyVideosCount > 0 ? videoReadyPercent : 100) + certRatioPercent) / 3,
-  );
-
   const paidByMonth = new Map<number, number>();
   for (const tx of paymentsData?.transactions ?? []) {
     if (tx.status !== 'PAID' || tx.currency !== 'EGP') continue;
@@ -115,6 +102,56 @@ export function AdminOverviewLedger({
 
   return (
     <div className="space-y-5">
+      <h2 className='text-lg font-bold text-bosla-ink'>{isEn ? 'Daily tasks' : 'المهام اليومية'}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="primary" size="sm" onClick={onOpenCreateCourse}>
+            <BookPlus className="h-4 w-4" />
+            {isEn ? 'Create Course' : 'إضافة كورس جديد'}
+          </Button>
+          <Button variant="outline" size="sm" onClick={onOpenCreateInstructor}>
+            <UserPlus className="h-4 w-4" />
+            {isEn ? 'Add Instructor' : 'إضافة مدرب'}
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => onSelectTab('finance')}>
+            <Wallet className="h-4 w-4" />
+            {isEn ? 'Payments & commissions' : 'المدفوعات والعمولات'}
+          </Button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {queueCount > 0 && (
+            <button
+              type="button"
+              onClick={() => onSelectTab('editorial')}
+              className="inline-flex min-h-[36px] items-center gap-2 rounded-lg border border-[#F5B94A]/40 bg-[#F5B94A]/10 px-3 text-xs font-semibold text-[var(--bosla-status-warning)] transition-colors hover:bg-[#F5B94A]/20 cursor-pointer tabular-nums"
+            >
+              <AlertCircle className="h-3.5 w-3.5" />
+              <span>
+                {isEn
+                  ? `Review Queue: ${formatNumber(queueCount)} pending approval`
+                  : `كورسات للمراجعة: ${formatNumber(queueCount)} بانتظار الاعتماد`}
+              </span>
+            </button>
+          )}
+          {Number(overview?.queues?.pendingInstructorApplications ?? 0) > 0 && (
+            <button
+              type="button"
+              data-testid="overview-pending-instructor-apps-btn"
+              onClick={() => onSelectTab('instructor_applications')}
+              className="inline-flex min-h-[36px] items-center gap-2 rounded-lg border border-bosla-teal/40 bg-bosla-teal/10 px-3 text-xs font-semibold text-bosla-tealText transition-colors hover:bg-bosla-teal/20 cursor-pointer tabular-nums"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              <span>
+                {isEn
+                  ? `Instructor Applications: ${formatNumber(overview.queues.pendingInstructorApplications)} pending`
+                  : `طلبات المدربين: ${formatNumber(overview.queues.pendingInstructorApplications)} بانتظار المراجعة`}
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Unified Hairline Architectural Operational Pulse Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 overflow-hidden rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)]">
         <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b xl:border-b-0 sm:border-e border-bosla-line">
@@ -193,65 +230,8 @@ export function AdminOverviewLedger({
         </div>
       </div>
 
-      {/* Compact Control Toolbar + Conditional Editorial Review Signal */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-bosla-muted me-1">
-            {isEn ? 'Quick Tools:' : 'أدوات تنفيذية:'}
-          </span>
-          <Button variant="primary" size="sm" onClick={onOpenCreateCourse}>
-            <BookPlus className="h-4 w-4" />
-            {isEn ? 'Create Course' : 'إضافة كورس جديد'}
-          </Button>
-          <Button variant="outline" size="sm" onClick={onOpenCreateInstructor}>
-            <UserPlus className="h-4 w-4" />
-            {isEn ? 'Add Instructor' : 'إضافة مدرب'}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => onSelectTab('finance')}>
-            <Wallet className="h-4 w-4" />
-            {isEn ? 'Finance & Revenue Splits' : 'المالية والنسب'}
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => onSelectTab('sections')}>
-            <Eye className="h-4 w-4" />
-            {isEn ? 'Website Sections' : 'أقسام الموقع'}
-          </Button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {queueCount > 0 && (
-            <button
-              type="button"
-              onClick={() => onSelectTab('editorial')}
-              className="inline-flex min-h-[36px] items-center gap-2 rounded-lg border border-[#F5B94A]/40 bg-[#F5B94A]/10 px-3 text-xs font-semibold text-[var(--bosla-status-warning)] transition-colors hover:bg-[#F5B94A]/20 cursor-pointer tabular-nums"
-            >
-              <AlertCircle className="h-3.5 w-3.5" />
-              <span>
-                {isEn
-                  ? `Review Queue: ${formatNumber(queueCount)} pending approval`
-                  : `طابور المراجعة: ${formatNumber(queueCount)} بانتظار الاعتماد`}
-              </span>
-            </button>
-          )}
-          {Number(overview?.queues?.pendingInstructorApplications ?? 0) > 0 && (
-            <button
-              type="button"
-              data-testid="overview-pending-instructor-apps-btn"
-              onClick={() => onSelectTab('instructor_applications')}
-              className="inline-flex min-h-[36px] items-center gap-2 rounded-lg border border-bosla-teal/40 bg-bosla-teal/10 px-3 text-xs font-semibold text-bosla-tealText transition-colors hover:bg-bosla-teal/20 cursor-pointer tabular-nums"
-            >
-              <UserPlus className="h-3.5 w-3.5" />
-              <span>
-                {isEn
-                  ? `Instructor Applications: ${formatNumber(overview.queues.pendingInstructorApplications)} pending`
-                  : `طلبات المدربين: ${formatNumber(overview.queues.pendingInstructorApplications)} بانتظار المراجعة`}
-              </span>
-            </button>
-          )}
-        </div>
-      </div>
-
       {/* Main Ledger Split: Courses Table + Trends vs Insights Rail */}
-      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_300px] items-start">
+      <div className="grid min-w-0 gap-5">
         <div className="min-w-0 w-full space-y-5">
           {/* Active Courses & Publishing Ledger Table */}
           <div className="min-w-0 w-full overflow-hidden rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)]">
@@ -274,7 +254,7 @@ export function AdminOverviewLedger({
             </div>
 
             <div className="w-full overflow-x-auto">
-              <table className="w-full min-w-[540px] lg:min-w-0 text-start text-xs sm:text-sm">
+              <DataTable className="min-w-[540px] lg:min-w-0 text-start text-xs sm:text-sm">
                 <thead>
                   <tr>
                     <th className="py-2.5 px-3 text-start">
@@ -287,11 +267,9 @@ export function AdminOverviewLedger({
                 </thead>
                 <tbody>
                   {pageSlice.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="py-8 text-center text-bosla-muted">
+                    <DataTableEmptyRow colSpan={4}>
                         {isEn ? 'No courses registered yet.' : 'لا توجد كورسات مسجلة بعد.'}
-                      </td>
-                    </tr>
+                    </DataTableEmptyRow>
                   ) : (
                     pageSlice.map((c) => {
                       const st = getCourseStatusMeta(c.status, locale);
@@ -356,7 +334,7 @@ export function AdminOverviewLedger({
                     })
                   )}
                 </tbody>
-              </table>
+              </DataTable>
             </div>
 
             {totalPages > 1 && (
@@ -415,33 +393,11 @@ export function AdminOverviewLedger({
           )}
         </div>
 
-        {/* End Control Rail */}
-        <div className="min-w-0 w-full space-y-5">
-          <ActivityGaugeCard
-            title={isEn ? 'Platform Readiness & Activity Score' : 'مؤشر جاهزية ونشاط المنصة'}
-            centerValue={`${formatNumber(overallPlatformHealth)}%`}
-            segments={[
-              {
-                label: isEn ? 'Published Courses' : 'نشر الكورسات',
-                percent: publishedPercent,
-                color: '#7C95FF',
-                dotClass: 'bg-[#7C95FF]',
-              },
-              {
-                label: isEn ? 'HLS Streaming' : 'البث والفيديو',
-                percent: readyVideosCount > 0 ? videoReadyPercent : 100,
-                color: '#F5B94A',
-                dotClass: 'bg-[#F5B94A]',
-              },
-              {
-                label: isEn ? 'Certificates' : 'الشهادات',
-                percent: certRatioPercent,
-                color: '#77E2B5',
-                dotClass: 'bg-[#77E2B5]',
-              },
-            ]}
-          />
-
+        <details className="rounded-xl border border-bosla-line bg-bosla-surface">
+          <summary className="cursor-pointer px-4 py-3 font-semibold text-bosla-ink">
+            {isEn ? 'Events and popular courses' : 'الفعاليات والكورسات الأكثر تسجيلًا'}
+          </summary>
+          <div className="grid min-w-0 gap-5 border-t border-bosla-line p-4 lg:grid-cols-2">
           <EventDatesCalendarCard
             title={isEn ? 'Offline Event Dates' : 'مواعيد الفعاليات الأوفلاين'}
             events={offlineEvents}
@@ -462,7 +418,8 @@ export function AdminOverviewLedger({
               };
             })}
           />
-        </div>
+          </div>
+        </details>
       </div>
     </div>
   );

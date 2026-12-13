@@ -1,5 +1,6 @@
 'use client';
 
+import { DataTable } from '@/components/ui/DataTable';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Award, Ban, RefreshCw } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
@@ -83,7 +84,7 @@ export function AdminRecommendationsPanel() {
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-[#8CA2FF]/15">
-          <table className="w-full text-xs">
+          <DataTable className="text-xs">
             <thead>
               <tr className="border-b border-[#8CA2FF]/15">
                 <th className="p-2.5">{isEn ? 'Code' : 'الرمز'}</th>
@@ -130,7 +131,7 @@ export function AdminRecommendationsPanel() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         </div>
       )}
     </Card>

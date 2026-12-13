@@ -1,5 +1,7 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
+import { DataTable, DataTableEmptyRow } from '@/components/ui/DataTable';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -801,7 +803,7 @@ export function AdminControlCenterWorkspace({
   return (
     <DashboardShell
       variant="admin"
-      portalBadge={isFullAdmin ? (isEn ? 'Operations & Admin Portal' : 'بوابة الإدارة والتشغيل') : roleDash.portalBadgeAr}
+      portalBadge={isFullAdmin ? (isEn ? 'Administration' : 'الإدارة') : roleDash.portalBadgeAr}
       breadcrumbLabel={dynamicBreadcrumb}
       portalTitle={dynamicTitle}
       portalSubtitle={
@@ -827,6 +829,7 @@ export function AdminControlCenterWorkspace({
               <Command className="h-3.5 w-3.5 text-[var(--bosla-accent)]" />
               <span className="hidden md:inline">{t('dash.commandPalette')}</span>
             </Button>
+            {(activeSection !== 'overview' || !overview) && (
             <Button
               variant="primary"
               size="sm"
@@ -840,6 +843,7 @@ export function AdminControlCenterWorkspace({
               </span>
               <span className="sm:hidden">{isEn ? 'Course' : 'كورس'}</span>
             </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -1042,8 +1046,7 @@ export function AdminControlCenterWorkspace({
                         </div>
 
                         <div className="grid gap-3 md:grid-cols-2">
-                          <input
-                            className={inputClassName}
+                          <TextInput
                             placeholder={
                               isEn
                                 ? 'Admin review feedback (required for requesting changes or rejection)'
@@ -1483,7 +1486,7 @@ export function AdminControlCenterWorkspace({
 
             <Card className="overflow-hidden p-0 border-bosla-line bg-[var(--bosla-surface-card)]">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[780px] text-start text-sm">
+                <DataTable className="min-w-[780px] text-start text-sm">
                   <thead>
                     <tr className="text-bosla-muted">
                       <th className="py-3.5 px-4 text-start">{isEn ? 'Name' : 'الاسم'}</th>
@@ -1495,13 +1498,11 @@ export function AdminControlCenterWorkspace({
                   </thead>
                   <tbody>
                     {filteredUsers.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="py-10 text-center text-sm text-bosla-muted">
+                      <DataTableEmptyRow colSpan={5} className="py-10 text-sm">
                           {isEn
                             ? 'No accounts match your search and filter criteria.'
                             : 'لا توجد حسابات مطابقة لمعايير البحث والتصفية الحالية.'}
-                        </td>
-                      </tr>
+                      </DataTableEmptyRow>
                     ) : (
                       filteredUsers.map((u) => {
                       const uMeta = getUserStatusMeta(u.status, locale);
@@ -1597,7 +1598,7 @@ export function AdminControlCenterWorkspace({
                     })
                     )}
                   </tbody>
-                </table>
+                </DataTable>
               </div>
             </Card>
           </div>
@@ -2722,9 +2723,8 @@ export function AdminControlCenterWorkspace({
         >
           <form onSubmit={handleCreateInstructor} className="space-y-4">
             <Field id="ai-name" label={isEn ? 'Full Name' : 'الاسم الكامل'} required>
-              <input
+              <TextInput
                 id="ai-name"
-                className={inputClassName}
                 value={instName}
                 onChange={(e) => setInstName(e.target.value)}
                 required
@@ -2732,10 +2732,9 @@ export function AdminControlCenterWorkspace({
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field id="ai-phone" label={isEn ? 'Mobile Phone' : 'رقم الهاتف المحمول'} required>
-                <input
+                <TextInput
                   id="ai-phone"
                   dir="ltr"
-                  className={inputClassName}
                   value={instPhone}
                   onChange={(e) => setInstPhone(e.target.value)}
                   placeholder="01012345678"
@@ -2743,20 +2742,18 @@ export function AdminControlCenterWorkspace({
                 />
               </Field>
               <Field id="ai-email" label={isEn ? 'Email (optional)' : 'البريد الإلكتروني (اختياري)'}>
-                <input
+                <TextInput
                   id="ai-email"
                   type="email"
                   dir="ltr"
-                  className={inputClassName}
                   value={instEmail}
                   onChange={(e) => setInstEmail(e.target.value)}
                 />
               </Field>
             </div>
             <Field id="ai-head" label={isEn ? 'Specialty / Headline' : 'التخصص / المسمى الوظيفي'}>
-              <input
+              <TextInput
                 id="ai-head"
-                className={inputClassName}
                 value={instHeadline}
                 onChange={(e) => setInstHeadline(e.target.value)}
               />

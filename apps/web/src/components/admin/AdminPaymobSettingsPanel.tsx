@@ -1,12 +1,12 @@
 'use client';
 
+import { LoadingIcon } from '@/components/ui/LoadingIcon';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
   Copy,
   HelpCircle,
   KeyRound,
-  Loader2,
   Lock,
   RefreshCw,
   Save,
@@ -281,7 +281,7 @@ export function AdminPaymobSettingsPanel() {
   if (loading) {
     return (
       <Card className="p-8 text-center">
-        <Loader2 className="mx-auto h-7 w-7 animate-spin text-indigo-400" />
+        <LoadingIcon className="mx-auto h-7 w-7 text-indigo-400" />
         <p className="mt-2 text-sm font-semibold text-slate-300">
           {isEn
             ? 'Loading encrypted Paymob payment gateway settings...'
@@ -424,7 +424,7 @@ export function AdminPaymobSettingsPanel() {
             onClick={() => void handleVerifyReadiness()}
           >
             {verifying ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <LoadingIcon className="h-4 w-4" />
             ) : (
               <RefreshCw className="h-4 w-4" />
             )}
@@ -724,7 +724,7 @@ export function AdminPaymobSettingsPanel() {
               >
                 {saving ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <LoadingIcon className="h-4 w-4" />
                     {isEn ? 'Encrypting & saving settings...' : 'جارٍ تشفير وحفظ الإعدادات...'}
                   </>
                 ) : (

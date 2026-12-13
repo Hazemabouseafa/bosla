@@ -1,10 +1,11 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { useRef, useState } from 'react';
 import { Check, Image as ImageIcon, Loader2, UploadCloud } from 'lucide-react';
 import { uploadCourseImage } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
-import { Field, inputClassName } from '@/components/ui/primitives';
+import { Field } from '@/components/ui/primitives';
 
 export interface ImagePresetOption {
   label: string;
@@ -193,10 +194,9 @@ export function ImageUploadField({
 
       {/* Optional direct URL input */}
       <Field id={urlInputId} label="أو أدخل رابط الصورة يدوياً (اختياري)">
-        <input
+        <TextInput
           id={urlInputId}
           dir="ltr"
-          className={inputClassName}
           value={value}
           onChange={(e) => {
             onChange(e.target.value);

@@ -1,25 +1,31 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import { TextInput } from '@/components/ui/FormControls';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Award, CheckCircle2, Download, FileCheck2, Search, ShieldAlert } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { ApiError, apiFetch } from '@/lib/api';
 import { useI18n } from '@/i18n/I18nProvider';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { PageHero } from '@/components/layout/PageHero';
-import { AlertBanner, Badge, Button, Card, Field, inputClassName } from '@/components/ui/primitives';
+import { AlertBanner, Badge, Button, Card, Field } from '@/components/ui/primitives';
 
 export default function VerifyCertificatePage() {
-  const { locale, isEn, pick, formatDate, formatApiError } = useI18n();
+  const { locale, isEn, pick, formatDate } = useI18n();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const requestVersion = useRef(0);
 
   const performLookup = useCallback(
     async (rawCode: string) => {
       const trimmed = rawCode.trim();
-      if (!trimmed) return;
+      if (!trimmed) {
+        setError(isEn ? 'Enter a verification code.' : 'أدخل رمز التحقق.');
+        return;
+      }
+      const version = ++requestVersion.current;
       setError(null);
       setResult(null);
       setBusy(true);
@@ -27,22 +33,20 @@ export default function VerifyCertificatePage() {
         const data = await apiFetch<any>(
           `/learning/credentials/verify/${encodeURIComponent(trimmed)}`,
         );
-        setResult(data);
-      } catch (err: any) {
+        if (version === requestVersion.current) setResult(data);
+      } catch (err) {
+        if (version !== requestVersion.current) return;
+        const notFound = err instanceof ApiError && err.status === 404;
         setError(
-          formatApiError(
-            err?.code,
-            err?.message ||
-              (isEn
-                ? 'No registered certificate or recommendation letter was found matching this code.'
-                : 'لم يتم العثور على شهادة أو خطاب توصية مسجّل بهذا الرمز.'),
-          ),
+          notFound
+            ? (isEn ? 'No document matches this code.' : 'لم يتم العثور على وثيقة بهذا الرمز.')
+            : (isEn ? 'Verification is unavailable. Try again.' : 'تعذّر التحقق حاليًا. حاول مرة أخرى.'),
         );
       } finally {
-        setBusy(false);
+        if (version === requestVersion.current) setBusy(false);
       }
     },
-    [formatApiError, isEn],
+    [isEn],
   );
 
   useEffect(() => {
@@ -54,6 +58,8 @@ export default function VerifyCertificatePage() {
       void performLookup(initialCode.trim());
     }
   }, [performLookup]);
+
+  useEffect(() => () => { requestVersion.current += 1; }, []);
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,16 +139,21 @@ export default function VerifyCertificatePage() {
               required
             >
               <div className="flex flex-col gap-3 sm:flex-row">
-                <input
+                <TextInput
                   id="cert-code"
                   dir="ltr"
-                  className={inputClassName}
                   value={code}
-                  onChange={(e) => setCode(e.target.value)}
+                  onChange={(e) => {
+                    requestVersion.current += 1;
+                    setCode(e.target.value);
+                    setBusy(false);
+                    setResult(null);
+                    setError(null);
+                  }}
                   placeholder={isEn ? 'BOSLA-2026-XXXX or BOSLA-REC-XXXX' : 'BOSLA-2026-XXXX أو BOSLA-REC-XXXX'}
                   required
                 />
-                <Button type="submit" variant="primary" disabled={busy} className="shrink-0">
+                <Button type="submit" variant="primary" loading={busy} className="shrink-0">
                   <Search className="h-4 w-4" />
                   {busy
                     ? isEn
@@ -164,13 +175,13 @@ export default function VerifyCertificatePage() {
 
           {result && (
             <div
-              className={`mt-6 rounded-2xl border bg-[#0B1440] p-6 space-y-4 ${
-                isRevoked ? 'border-[#FF9CAA]/55' : 'border-[#77E2B5]/45'
+              className={`mt-6 rounded-2xl border bg-bosla-deep p-6 space-y-4 ${
+                isRevoked ? 'border-bosla-danger/55' : 'border-bosla-success/45'
               }`}
             >
               {isRevoked ? (
-                <div className="flex flex-wrap items-center gap-2 text-[#FF9CAA] font-extrabold">
-                  <ShieldAlert className="h-5 w-5 text-[#FF9CAA]" />
+                <div className="flex flex-wrap items-center gap-2 text-bosla-danger font-extrabold">
+                  <ShieldAlert className="h-5 w-5 text-bosla-danger" />
                   <span>
                     {isRecommendation
                       ? isEn
@@ -189,11 +200,11 @@ export default function VerifyCertificatePage() {
                   )}
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center gap-2 text-[#77E2B5] font-extrabold">
+                <div className="flex flex-wrap items-center gap-2 text-bosla-success font-extrabold">
                   {isRecommendation ? (
-                    <FileCheck2 className="h-5 w-5 text-[#77E2B5]" />
+                    <FileCheck2 className="h-5 w-5 text-bosla-success" />
                   ) : (
-                    <CheckCircle2 className="h-5 w-5 text-[#77E2B5]" />
+                    <CheckCircle2 className="h-5 w-5 text-bosla-success" />
                   )}
                   <span>
                     {isRecommendation
@@ -212,7 +223,7 @@ export default function VerifyCertificatePage() {
 
               <div className="grid gap-3 sm:grid-cols-2 text-sm pt-1">
                 <div>
-                  <p className="text-xs text-[#A9B1E0]">
+                  <p className="text-xs text-bosla-muted">
                     {isRecommendation
                       ? isEn
                         ? 'Recommended Trainee'
@@ -221,28 +232,28 @@ export default function VerifyCertificatePage() {
                         ? 'Certificate Holder'
                         : 'اسم الحاصل على الشهادة'}
                   </p>
-                  <p className="font-extrabold text-[#EEF0FF]">
+                  <p className="font-extrabold text-bosla-ink">
                     {holderName}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#A9B1E0]">
+                  <p className="text-xs text-bosla-muted">
                     {isEn ? 'Reference Code' : 'الرمز المرجعي'}
                   </p>
-                  <p dir="ltr" className="font-mono font-bold text-[#8CA2FF] text-end sm:text-start">
+                  <p dir="ltr" className="font-mono font-bold text-bosla-tealText text-end sm:text-start">
                     {resolvedCode}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#A9B1E0]">
+                  <p className="text-xs text-bosla-muted">
                     {isEn ? 'Program / Course' : 'البرنامج / الكورس'}
                   </p>
-                  <p className="font-bold text-[#EEF0FF]">
+                  <p className="font-bold text-bosla-ink">
                     {programTitle}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#A9B1E0]">
+                  <p className="text-xs text-bosla-muted">
                     {isRecommendation
                       ? isEn
                         ? 'Endorsement Date & Instructor'
@@ -251,7 +262,7 @@ export default function VerifyCertificatePage() {
                         ? 'Issue Date'
                         : 'تاريخ الإصدار'}
                   </p>
-                  <p className="font-semibold tabular-nums text-[#EEF0FF]">
+                  <p className="font-semibold tabular-nums text-bosla-ink">
                     {isRecommendation ? (
                       <>
                         {instructorName ? `${instructorName} • ` : ''}
@@ -265,7 +276,7 @@ export default function VerifyCertificatePage() {
               </div>
 
               {!isRecommendation && !isRevoked && accBodyName && (
-                <div className="rounded-xl border border-[#C084FC]/35 bg-[#6B21A8]/15 p-3 text-xs text-[#EEF0FF]">
+                <div className="rounded-xl border border-bosla-purple/35 bg-bosla-purple/15 p-3 text-xs text-bosla-ink">
                   {isEn ? 'Accrediting Body: ' : 'الجهة المانحة للاعتماد: '}
                   <strong>{accBodyName}</strong>
                   {accBodyCode ? ` (${accBodyCode})` : ''}

@@ -1,5 +1,6 @@
 'use client';
 
+import { TextArea, TextInput } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -39,7 +40,6 @@ import {
   Field,
   SkeletonDashboardGrid,
   inputClassName,
-  textareaClassName,
 } from '@/components/ui/primitives';
 
 export default function CoursePlayerPage() {
@@ -1214,10 +1214,9 @@ export default function CoursePlayerPage() {
                                         : 'ملخص التطبيق العملي أو ملاحظات الطلب (اختياري)'
                                     }
                                   >
-                                    <textarea
+                                    <TextArea
                                       id="comp-notes"
                                       rows={2}
-                                      className={textareaClassName}
                                       value={compNotes}
                                       onChange={(e) => setCompNotes(e.target.value)}
                                       placeholder={
@@ -1235,10 +1234,9 @@ export default function CoursePlayerPage() {
                                         : 'رابط ملف أو شاهد تطبيقي (اختياري)'
                                     }
                                   >
-                                    <input
+                                    <TextInput
                                       id="comp-evidence"
                                       dir="ltr"
-                                      className={inputClassName}
                                       value={compEvidenceUrl}
                                       onChange={(e) => setCompEvidenceUrl(e.target.value)}
                                       placeholder="https://..."

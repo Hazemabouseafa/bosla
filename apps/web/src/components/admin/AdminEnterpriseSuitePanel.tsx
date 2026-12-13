@@ -1,5 +1,7 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
+import { DataTable } from '@/components/ui/DataTable';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -720,7 +722,7 @@ export function AdminEnterpriseSuitePanel({
                 ? 'Super Admins can assign a primary role and additional roles to any user (e.g., Customer Support, Finance Officer, Affiliate Seller, Academy Manager, Training Coordinator).'
                 : 'يمكن للمدير الأعلى تعيين الدور الأساسي وإضافة أدوار إضافية لأي مستخدم (مثل: خدمة العملاء، المسؤول المالي، البائع المعتمد، مدير الأكاديمية، منسق التدريب).'}
             </p>
-            <table className="w-full text-sm text-start">
+            <DataTable className="text-sm text-start">
               <thead className="border-b border-[#22307A] text-xs text-[#A9B1E0]">
                 <tr>
                   <th className="py-2 px-3">{isEn ? 'Name' : 'الاسم'}</th>
@@ -828,7 +830,7 @@ export function AdminEnterpriseSuitePanel({
                   );
                 })}
               </tbody>
-            </table>
+            </DataTable>
           </Card>
 
           <Card className="p-5 space-y-3 overflow-x-auto">
@@ -868,7 +870,7 @@ export function AdminEnterpriseSuitePanel({
                 </Button>
               </Link>
             </div>
-            <table className="w-full text-sm text-start">
+            <DataTable className="text-sm text-start">
               <thead className="border-b border-[#22307A] text-xs text-[#A9B1E0]">
                 <tr>
                   <th className="py-2 px-3">{isEn ? 'Seller' : 'البائع'}</th>
@@ -946,7 +948,7 @@ export function AdminEnterpriseSuitePanel({
                   );
                 })}
               </tbody>
-            </table>
+            </DataTable>
           </Card>
           )}
 
@@ -979,10 +981,10 @@ export function AdminEnterpriseSuitePanel({
                 </select>
               </Field>
               <Field label={isEn ? 'Fixed Amount (EGP)' : 'المبلغ الثابت (ج.م)'}>
-                <input type="number" step="0.01" min="0" className={inputClassName} required value={ruleForm.fixedAmountEgp} onChange={(e) => setRuleForm({ ...ruleForm, fixedAmountEgp: e.target.value })} />
+                <TextInput type="number" step="0.01" min="0"  required value={ruleForm.fixedAmountEgp} onChange={(e) => setRuleForm({ ...ruleForm, fixedAmountEgp: e.target.value })} />
               </Field>
               <Field label={isEn ? 'Commission Cap (%)' : 'سقف العمولة (%)'}>
-                <input type="number" min="1" max="100" className={inputClassName} required value={ruleForm.capPercent} onChange={(e) => setRuleForm({ ...ruleForm, capPercent: e.target.value })} />
+                <TextInput type="number" min="1" max="100"  required value={ruleForm.capPercent} onChange={(e) => setRuleForm({ ...ruleForm, capPercent: e.target.value })} />
               </Field>
               <Button type="submit" variant="primary" disabled={busy}>{isEn ? 'Add Rule' : 'إضافة القاعدة'}</Button>
             </form>
@@ -1031,7 +1033,7 @@ export function AdminEnterpriseSuitePanel({
                 </Button>
               )}
             </div>
-            <table className="w-full text-sm text-start">
+            <DataTable className="text-sm text-start">
               <thead className="border-b border-[#22307A] text-xs text-[#A9B1E0]">
                 <tr>
                   <th className="py-2 px-3">{isEn ? 'Order' : 'الطلب'}</th>
@@ -1063,7 +1065,7 @@ export function AdminEnterpriseSuitePanel({
                   );
                 })}
               </tbody>
-            </table>
+            </DataTable>
           </Card>
           )}
         </div>
@@ -1204,13 +1206,13 @@ export function AdminEnterpriseSuitePanel({
                   </select>
                 </Field>
                 <Field label={isEn ? 'Year' : 'السنة'}>
-                  <input type="number" className={inputClassName} value={settleForm.periodYear} onChange={(e) => setSettleForm({ ...settleForm, periodYear: e.target.value })} />
+                  <TextInput type="number"  value={settleForm.periodYear} onChange={(e) => setSettleForm({ ...settleForm, periodYear: e.target.value })} />
                 </Field>
                 <Field label={isEn ? 'Month' : 'الشهر'}>
-                  <input type="number" min="1" max="12" className={inputClassName} value={settleForm.periodMonth} onChange={(e) => setSettleForm({ ...settleForm, periodMonth: e.target.value })} />
+                  <TextInput type="number" min="1" max="12"  value={settleForm.periodMonth} onChange={(e) => setSettleForm({ ...settleForm, periodMonth: e.target.value })} />
                 </Field>
                 <Field label={isEn ? 'Minimum Payout (EGP)' : 'الحد الأدنى (ج.م)'}>
-                  <input type="number" className={inputClassName} value={settleForm.minPayoutEgp} onChange={(e) => setSettleForm({ ...settleForm, minPayoutEgp: e.target.value })} />
+                  <TextInput type="number"  value={settleForm.minPayoutEgp} onChange={(e) => setSettleForm({ ...settleForm, minPayoutEgp: e.target.value })} />
                 </Field>
                 <Button type="submit" variant="primary" disabled={busy}>
                   {isEn ? 'Create Settlement (Maker)' : 'إنشاء تسوية (Maker)'}
@@ -1219,7 +1221,7 @@ export function AdminEnterpriseSuitePanel({
             )}
 
             <div className="overflow-x-auto">
-              <table className="w-full text-sm text-start">
+              <DataTable className="text-sm text-start">
                 <thead className="border-b border-[#22307A] text-xs text-[#A9B1E0]">
                   <tr>
                     <th className="py-2 px-3">{isEn ? 'Settlement #' : 'رقم التسوية'}</th>
@@ -1278,7 +1280,7 @@ export function AdminEnterpriseSuitePanel({
                     );
                   })}
                 </tbody>
-              </table>
+              </DataTable>
             </div>
           </Card>
           )}
@@ -1290,7 +1292,7 @@ export function AdminEnterpriseSuitePanel({
                 ? `Store Orders, Manual Payments & Refunds (${formatNumber(orders.length)})`
                 : `طلبات المتجر والمدفوعات اليدوية والاسترداد (${orders.length})`}
             </h3>
-            <table className="w-full text-sm text-start">
+            <DataTable className="text-sm text-start">
               <thead className="border-b border-[#22307A] text-xs text-[#A9B1E0]">
                 <tr>
                   <th className="py-2 px-3">{isEn ? 'Order #' : 'رقم الطلب'}</th>
@@ -1336,7 +1338,7 @@ export function AdminEnterpriseSuitePanel({
                   );
                 })}
               </tbody>
-            </table>
+            </DataTable>
           </Card>
 
           {/* Expenses */}
@@ -1367,9 +1369,9 @@ export function AdminEnterpriseSuitePanel({
                 }}
                 className="grid gap-3 sm:grid-cols-4 items-end"
               >
-                <Field label={isEn ? 'Category' : 'البند'}><input className={inputClassName} required value={expenseForm.categoryAr} onChange={(e) => setExpenseForm({ ...expenseForm, categoryAr: e.target.value })} /></Field>
-                <Field label={isEn ? 'Description' : 'الوصف'}><input className={inputClassName} required value={expenseForm.descriptionAr} onChange={(e) => setExpenseForm({ ...expenseForm, descriptionAr: e.target.value })} /></Field>
-                <Field label={isEn ? 'Amount (EGP)' : 'المبلغ (ج.م)'}><input type="number" step="0.01" className={inputClassName} required value={expenseForm.amountEgp} onChange={(e) => setExpenseForm({ ...expenseForm, amountEgp: e.target.value })} /></Field>
+                <Field label={isEn ? 'Category' : 'البند'}><TextInput  required value={expenseForm.categoryAr} onChange={(e) => setExpenseForm({ ...expenseForm, categoryAr: e.target.value })} /></Field>
+                <Field label={isEn ? 'Description' : 'الوصف'}><TextInput  required value={expenseForm.descriptionAr} onChange={(e) => setExpenseForm({ ...expenseForm, descriptionAr: e.target.value })} /></Field>
+                <Field label={isEn ? 'Amount (EGP)' : 'المبلغ (ج.م)'}><TextInput type="number" step="0.01"  required value={expenseForm.amountEgp} onChange={(e) => setExpenseForm({ ...expenseForm, amountEgp: e.target.value })} /></Field>
                 <Button type="submit" variant="primary" disabled={busy}>{isEn ? 'Save Expense' : 'حفظ المصروف'}</Button>
               </form>
               {expenses.length > 0 && (
@@ -1432,15 +1434,15 @@ export function AdminEnterpriseSuitePanel({
               }}
               className="grid gap-3 sm:grid-cols-5 items-end"
             >
-              <Field label={isEn ? 'Organization Name' : 'اسم المؤسسة'}><input className={inputClassName} required value={orgForm.nameAr} onChange={(e) => setOrgForm({ ...orgForm, nameAr: e.target.value })} /></Field>
+              <Field label={isEn ? 'Organization Name' : 'اسم المؤسسة'}><TextInput  required value={orgForm.nameAr} onChange={(e) => setOrgForm({ ...orgForm, nameAr: e.target.value })} /></Field>
               <Field label={isEn ? 'Type' : 'النوع'}>
                 <select className={inputClassName} value={orgForm.type} onChange={(e) => setOrgForm({ ...orgForm, type: e.target.value })}>
                   <option value="COMPANY">{isEn ? 'Company' : 'شركة'}</option>
                   <option value="UNIVERSITY">{isEn ? 'University / Academic Institution' : 'جامعة / جهة أكاديمية'}</option>
                 </select>
               </Field>
-              <Field label={isEn ? 'Contact Person' : 'مسؤول التواصل'}><input className={inputClassName} required value={orgForm.contactNameAr} onChange={(e) => setOrgForm({ ...orgForm, contactNameAr: e.target.value })} /></Field>
-              <Field label={isEn ? 'Phone' : 'الهاتف'}><input dir="ltr" className={inputClassName} required value={orgForm.contactPhone} onChange={(e) => setOrgForm({ ...orgForm, contactPhone: e.target.value })} /></Field>
+              <Field label={isEn ? 'Contact Person' : 'مسؤول التواصل'}><TextInput  required value={orgForm.contactNameAr} onChange={(e) => setOrgForm({ ...orgForm, contactNameAr: e.target.value })} /></Field>
+              <Field label={isEn ? 'Phone' : 'الهاتف'}><TextInput dir="ltr"  required value={orgForm.contactPhone} onChange={(e) => setOrgForm({ ...orgForm, contactPhone: e.target.value })} /></Field>
               <Button type="submit" variant="primary" disabled={busy}>{isEn ? 'Add Organization' : 'إضافة مؤسسة'}</Button>
             </form>
           )}
@@ -1506,9 +1508,9 @@ export function AdminEnterpriseSuitePanel({
                   ))}
                 </select>
               </Field>
-              <Field label={isEn ? 'Session Title' : 'عنوان الجلسة'}><input className={inputClassName} required value={sessionForm.titleAr} onChange={(e) => setSessionForm({ ...sessionForm, titleAr: e.target.value })} /></Field>
-              <Field label={isEn ? 'Starts At' : 'البداية'}><input type="datetime-local" className={inputClassName} required value={sessionForm.startsAt} onChange={(e) => setSessionForm({ ...sessionForm, startsAt: e.target.value })} /></Field>
-              <Field label={isEn ? 'Ends At' : 'النهاية'}><input type="datetime-local" className={inputClassName} required value={sessionForm.endsAt} onChange={(e) => setSessionForm({ ...sessionForm, endsAt: e.target.value })} /></Field>
+              <Field label={isEn ? 'Session Title' : 'عنوان الجلسة'}><TextInput  required value={sessionForm.titleAr} onChange={(e) => setSessionForm({ ...sessionForm, titleAr: e.target.value })} /></Field>
+              <Field label={isEn ? 'Starts At' : 'البداية'}><TextInput type="datetime-local"  required value={sessionForm.startsAt} onChange={(e) => setSessionForm({ ...sessionForm, startsAt: e.target.value })} /></Field>
+              <Field label={isEn ? 'Ends At' : 'النهاية'}><TextInput type="datetime-local"  required value={sessionForm.endsAt} onChange={(e) => setSessionForm({ ...sessionForm, endsAt: e.target.value })} /></Field>
               <Button type="submit" variant="primary" disabled={busy}>{isEn ? 'Schedule Session' : 'جدولة الجلسة'}</Button>
             </form>
             <div className="space-y-2">
@@ -1557,7 +1559,7 @@ export function AdminEnterpriseSuitePanel({
                 </select>
               </Field>
               <div className="sm:col-span-2">
-                <Field label={isEn ? 'Question Prompt' : 'نص السؤال'}><input className={inputClassName} required value={qbForm.promptAr} onChange={(e) => setQbForm({ ...qbForm, promptAr: e.target.value })} /></Field>
+                <Field label={isEn ? 'Question Prompt' : 'نص السؤال'}><TextInput  required value={qbForm.promptAr} onChange={(e) => setQbForm({ ...qbForm, promptAr: e.target.value })} /></Field>
               </div>
               <Button type="submit" variant="primary" disabled={busy}>{isEn ? 'Add to Bank' : 'إضافة للبنك'}</Button>
             </form>

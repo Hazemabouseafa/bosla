@@ -1,5 +1,7 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
+import { DataTable } from '@/components/ui/DataTable';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
@@ -19,7 +21,6 @@ import {
   Button,
   Card,
   Field,
-  inputClassName,
 } from '@/components/ui/primitives';
 
 export function AdminGoogleAndMailSettingsPanel({
@@ -296,12 +297,11 @@ export function AdminGoogleAndMailSettingsPanel({
 
             <div className="grid gap-4 md:grid-cols-2">
               <Field label="Google Client ID">
-                <input
+                <TextInput
                   dir="ltr"
                   value={googleClientId}
                   onChange={(e) => setGoogleClientId(e.target.value)}
                   placeholder="xxxxx.apps.googleusercontent.com"
-                  className={inputClassName}
                 />
               </Field>
 
@@ -316,7 +316,7 @@ export function AdminGoogleAndMailSettingsPanel({
                 }
               >
                 <div className="flex gap-2">
-                  <input
+                  <TextInput
                     dir="ltr"
                     type={replacingGoogleSecret ? 'text' : 'password'}
                     value={googleClientSecret}
@@ -325,7 +325,6 @@ export function AdminGoogleAndMailSettingsPanel({
                       setGoogleClientSecret(e.target.value);
                     }}
                     placeholder="GOCSPX-..."
-                    className={inputClassName}
                     readOnly={!replacingGoogleSecret && Boolean(googleSecretMasked)}
                   />
                   {!replacingGoogleSecret && googleSecretMasked && (
@@ -436,54 +435,49 @@ export function AdminGoogleAndMailSettingsPanel({
 
             <div className="grid gap-4 md:grid-cols-3">
               <Field label={isEn ? 'SMTP Host' : 'خادم SMTP (Host)'}>
-                <input
+                <TextInput
                   dir="ltr"
                   value={smtpHost}
                   onChange={(e) => setSmtpHost(e.target.value)}
                   placeholder="smtp.hostinger.com"
-                  className={inputClassName}
                 />
               </Field>
               <Field label={isEn ? 'Port' : 'المنفذ (Port)'}>
-                <input
+                <TextInput
                   dir="ltr"
                   type="number"
                   value={smtpPort}
                   onChange={(e) => setSmtpPort(e.target.value)}
                   placeholder="587"
-                  className={inputClassName}
                 />
               </Field>
               <Field label={isEn ? 'From Name' : 'اسم المُرسِل (From Name)'}>
-                <input
+                <TextInput
                   value={fromName}
                   onChange={(e) => setFromName(e.target.value)}
                   placeholder="BOSLA Academy"
-                  className={inputClassName}
                 />
               </Field>
               <Field label={isEn ? 'From Email' : 'بريد المُرسِل (From Email)'}>
-                <input
+                <TextInput
                   dir="ltr"
                   type="email"
                   value={fromEmail}
                   onChange={(e) => setFromEmail(e.target.value)}
                   placeholder="noreply@example.com"
-                  className={inputClassName}
                 />
               </Field>
               <Field label={isEn ? 'SMTP Username' : 'اسم المستخدم (SMTP User)'}>
-                <input
+                <TextInput
                   dir="ltr"
                   value={smtpUser}
                   onChange={(e) => setSmtpUser(e.target.value)}
                   placeholder="noreply@example.com"
-                  className={inputClassName}
                 />
               </Field>
               <Field label={isEn ? 'Password (Encrypted)' : 'كلمة المرور (مشفرة)'}>
                 <div className="flex gap-2">
-                  <input
+                  <TextInput
                     dir="ltr"
                     type={replacingSmtpPass ? 'text' : 'password'}
                     value={smtpPass}
@@ -492,7 +486,6 @@ export function AdminGoogleAndMailSettingsPanel({
                       setSmtpPass(e.target.value);
                     }}
                     placeholder="••••••••"
-                    className={inputClassName}
                     readOnly={!replacingSmtpPass && Boolean(smtpPassMasked)}
                   />
                   {!replacingSmtpPass && smtpPassMasked && (
@@ -537,13 +530,12 @@ export function AdminGoogleAndMailSettingsPanel({
                     : 'اختبار الإرسال الفعلي (أرسل رسالة اختبار الآن)'
                 }
               >
-                <input
+                <TextInput
                   dir="ltr"
                   type="email"
                   value={testEmail}
                   onChange={(e) => setTestEmail(e.target.value)}
                   placeholder="admin-test@example.com"
-                  className={inputClassName}
                   required
                 />
               </Field>
@@ -581,7 +573,7 @@ export function AdminGoogleAndMailSettingsPanel({
               </p>
             ) : (
               <div className="overflow-x-auto rounded-xl border border-[#8CA2FF]/15">
-                <table className="w-full text-xs">
+                <DataTable className="text-xs">
                   <thead>
                     <tr className="border-b border-[#8CA2FF]/15">
                       <th className="p-2.5">{isEn ? 'Recipient' : 'المستلم'}</th>
@@ -633,7 +625,7 @@ export function AdminGoogleAndMailSettingsPanel({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </DataTable>
               </div>
             )}
           </div>

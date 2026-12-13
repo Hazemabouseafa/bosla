@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Award,
@@ -503,8 +504,7 @@ export function AdminFinanceProgramsPanel({
                           </option>
                         ))}
                       </select>
-                      <input
-                        className={inputClassName}
+                      <TextInput
                         placeholder={isEn ? 'Role (Co-Instructor)' : 'الدور (مدرب مشارك)'}
                         value={row.roleTitleAr}
                         onChange={(e) =>
@@ -742,29 +742,26 @@ export function AdminFinanceProgramsPanel({
                 label={isEn ? 'Amount in Egyptian Pounds (EGP)' : 'المبلغ بالجنيه المصري (ج.م)'}
                 required
               >
-                <input
+                <TextInput
                   id="po-amt"
                   type="number"
                   min={1}
                   dir="ltr"
-                  className={inputClassName}
                   value={payoutAmountEgp}
                   onChange={(e) => setPayoutAmountEgp(e.target.value)}
                   required
                 />
               </Field>
               <Field id="po-method" label={isEn ? 'Payment Method' : 'وسيلة الصرف'}>
-                <input
+                <TextInput
                   id="po-method"
-                  className={inputClassName}
                   value={payoutMethod}
                   onChange={(e) => setPayoutMethod(e.target.value)}
                 />
               </Field>
               <Field id="po-notes" label={isEn ? 'Ledger Notes' : 'ملاحظات القيد المالي'}>
-                <input
+                <TextInput
                   id="po-notes"
-                  className={inputClassName}
                   value={payoutNotes}
                   onChange={(e) => setPayoutNotes(e.target.value)}
                   placeholder={isEn ? 'e.g. Q4 revenue settlement' : 'مثال: تسوية عوائد الربع الحالي'}

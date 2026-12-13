@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
 
 
@@ -359,9 +360,8 @@ export function LessonQaSection({
           </div>
 
           <Field id="lesson-q-title" label={isEn ? 'Question Title' : 'عنوان السؤال'} required>
-            <input
+            <TextInput
               id="lesson-q-title"
-              className={inputClassName}
               placeholder={
                 isEn
                   ? 'e.g. What is the ideal brooding ventilation temperature during week 1?'

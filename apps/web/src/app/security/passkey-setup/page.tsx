@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -20,7 +21,6 @@ import {
   Button,
   Field,
   SkeletonBlock,
-  inputClassName,
 } from '@/components/ui/primitives';
 
 function PasskeySetupContent() {
@@ -219,9 +219,8 @@ function PasskeySetupContent() {
                     isEn ? 'Device Name (to recognize it in settings)' : 'اسم الجهاز لتمييزه في الإعدادات'
                   }
                 >
-                  <input
+                  <TextInput
                     id="pk-name"
-                    className={inputClassName}
                     value={friendlyName}
                     onChange={(e) => setFriendlyName(e.target.value)}
                     placeholder={isEn ? 'e.g. Work Laptop or My Phone' : 'مثال: لابتوب العمل أو هاتفي'}

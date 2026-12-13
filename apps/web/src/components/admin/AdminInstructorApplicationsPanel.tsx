@@ -1,5 +1,6 @@
 'use client';
 
+import { DataTable } from '@/components/ui/DataTable';
 import React, { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -513,7 +514,7 @@ function AdminInstructorApplicationsPanelInner({
             aria-labelledby={tableHeadingId}
             className="hidden md:block overflow-x-auto rounded-2xl border border-bosla-line bg-bosla-surface focus-visible:outline-2 focus-visible:outline-bosla-teal"
           >
-            <table className="w-full min-w-[780px] text-start text-sm">
+            <DataTable className="min-w-[780px] text-start text-sm">
               <thead className="border-b border-bosla-line bg-bosla-deep text-xs font-bold text-bosla-muted">
                 <tr>
                   <th className="px-4 py-3 text-start">{isEn ? 'Applicant' : 'المتقدم'}</th>
@@ -600,7 +601,7 @@ function AdminInstructorApplicationsPanelInner({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
 
           {/* Mobile Responsive Cards (no horizontal scroll at 390px) */}

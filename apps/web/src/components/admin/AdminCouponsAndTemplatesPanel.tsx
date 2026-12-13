@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Award, Plus, RefreshCw, ShieldCheck, Ticket, Upload } from 'lucide-react';
 import { API_BASE_URL, apiFetch, ensureCsrfToken } from '@/lib/api';
@@ -363,12 +364,11 @@ export function AdminCouponsAndTemplatesPanel({
           className="grid gap-3 rounded-xl border border-bosla-line bg-bosla-surfaceAlt/40 p-4 md:grid-cols-4"
         >
           <Field label={isEn ? 'Coupon Code' : 'كود الكوبون'}>
-            <input
+            <TextInput
               dir="ltr"
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               placeholder="BOSLA25"
-              className={inputClassName}
               required
             />
           </Field>
@@ -395,25 +395,23 @@ export function AdminCouponsAndTemplatesPanel({
                   : 'قيمة الخصم (ج.م)'
             }
           >
-            <input
+            <TextInput
               type="number"
               min={1}
               max={discountType === 'PERCENT' ? 100 : 100000}
               value={discountValue}
               onChange={(e) => setDiscountValue(e.target.value)}
-              className={inputClassName}
               required
             />
           </Field>
 
           <Field label={isEn ? 'Max Discount Cap (EGP - optional)' : 'الحد الأقصى للخصم (ج.م - اختياري)'}>
-            <input
+            <TextInput
               type="number"
               min={1}
               value={maxDiscountAmount}
               onChange={(e) => setMaxDiscountAmount(e.target.value)}
               placeholder={isEn ? 'No cap' : 'بدون سقف'}
-              className={inputClassName}
             />
           </Field>
 
@@ -465,43 +463,39 @@ export function AdminCouponsAndTemplatesPanel({
           )}
 
           <Field label={isEn ? 'Minimum Order Amount (EGP)' : 'الحد الأدنى للطلب (ج.م)'}>
-            <input
+            <TextInput
               type="number"
               min={0}
               value={minOrderAmount}
               onChange={(e) => setMinOrderAmount(e.target.value)}
-              className={inputClassName}
             />
           </Field>
 
           <Field label={isEn ? 'Total Usage Limit (optional)' : 'إجمالي مرات الاستخدام (اختياري)'}>
-            <input
+            <TextInput
               type="number"
               min={1}
               value={usageLimit}
               onChange={(e) => setUsageLimit(e.target.value)}
               placeholder={isEn ? 'Unlimited' : 'غير محدود'}
-              className={inputClassName}
             />
           </Field>
 
           <Field label={isEn ? 'Per-Learner Usage Limit' : 'حد الاستخدام لكل متعلم'}>
-            <input
+            <TextInput
               type="number"
               min={1}
               value={perUserLimit}
               onChange={(e) => setPerUserLimit(e.target.value)}
-              className={inputClassName}
               required
             />
           </Field>
 
           <Field label={isEn ? 'Expiration Date (optional)' : 'تاريخ انتهاء الصلاحية (اختياري)'}>
-            <input
+            <TextInput
               type="datetime-local"
               value={validTo}
               onChange={(e) => setValidTo(e.target.value)}
-              className={inputClassName}
             />
           </Field>
 
@@ -619,10 +613,9 @@ export function AdminCouponsAndTemplatesPanel({
           className="grid gap-3 rounded-xl border border-bosla-line bg-bosla-surfaceAlt/40 p-4 md:grid-cols-3"
         >
           <Field label={isEn ? 'Template Name (Arabic)' : 'اسم القالب (عربي)'}>
-            <input
+            <TextInput
               value={tplNameAr}
               onChange={(e) => setTplNameAr(e.target.value)}
-              className={inputClassName}
               required
             />
           </Field>
@@ -652,19 +645,17 @@ export function AdminCouponsAndTemplatesPanel({
           </Field>
 
           <Field label={isEn ? 'Issuing Organization (Arabic)' : 'الجهة المُصدِرة (عربي)'}>
-            <input
+            <TextInput
               value={tplIssuerNameAr}
               onChange={(e) => setTplIssuerNameAr(e.target.value)}
-              className={inputClassName}
               required
             />
           </Field>
 
           <Field label={isEn ? 'Signatory Title' : 'المسمى الوظيفي للمُوقِّع'}>
-            <input
+            <TextInput
               value={tplIssuerTitleAr}
               onChange={(e) => setTplIssuerTitleAr(e.target.value)}
-              className={inputClassName}
               required
             />
           </Field>
@@ -691,7 +682,7 @@ export function AdminCouponsAndTemplatesPanel({
                     : 'اسم الجهة المعتمدة الرسمية (إلزامي عند التفعيل)'
                 }
               >
-                <input
+                <TextInput
                   value={tplAccreditingBodyNameAr}
                   onChange={(e) => setTplAccreditingBodyNameAr(e.target.value)}
                   placeholder={
@@ -699,7 +690,6 @@ export function AdminCouponsAndTemplatesPanel({
                       ? 'e.g. General Syndicate of Veterinarians / Accrediting Body'
                       : 'مثال: النقابة العامة للأطباء البيطريين / جهة الاعتماد'
                   }
-                  className={inputClassName}
                 />
               </Field>
 
@@ -710,12 +700,11 @@ export function AdminCouponsAndTemplatesPanel({
                     : 'كود الجهة المعتمدة (اختياري)'
                 }
               >
-                <input
+                <TextInput
                   dir="ltr"
                   value={tplAccreditingBodyCode}
                   onChange={(e) => setTplAccreditingBodyCode(e.target.value)}
                   placeholder="ACC-BODY-CODE"
-                  className={inputClassName}
                 />
               </Field>
 
@@ -726,12 +715,11 @@ export function AdminCouponsAndTemplatesPanel({
                     : 'رقم/مرجع التفويض والاعتماد الرسمي (إلزامي عند التفعيل)'
                 }
               >
-                <input
+                <TextInput
                   dir="ltr"
                   value={tplAuthorizationRef}
                   onChange={(e) => setTplAuthorizationRef(e.target.value)}
                   placeholder="AUTH-REF-2026"
-                  className={inputClassName}
                 />
               </Field>
             </>

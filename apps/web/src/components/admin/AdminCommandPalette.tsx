@@ -1,5 +1,6 @@
 'use client';
 
+import { useModalDialog } from '@/components/ui/useModalDialog';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -44,7 +45,7 @@ export function AdminCommandPalette({
   items: CommandItem[];
 }) {
   const { isEn, isRtl } = useI18n();
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModalDialog(open);
   const inputRef = useRef<HTMLInputElement>(null);
   const pressedOutsideRef = useRef(false);
   const [query, setQuery] = useState('');
@@ -68,18 +69,11 @@ export function AdminCommandPalette({
   }, [query, open]);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open) {
-      setQuery('');
-      setActiveIdx(0);
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-      requestAnimationFrame(() => inputRef.current?.focus());
-    } else if (dialog.open) {
-      dialog.close();
-    }
+    if (!open) return;
+    setQuery('');
+    setActiveIdx(0);
+    const frame = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
   }, [open]);
 
   const isPointerOutside = (e: React.PointerEvent<HTMLDialogElement>) => {
@@ -118,7 +112,7 @@ export function AdminCommandPalette({
       }}
       {...({ closedby: 'any' } as any)}
       aria-label={isEn ? 'Command Palette & Quick Search' : 'لوحة الأوامر والوصول السريع'}
-      className="bosla-dash-dialog bosla-admin-scope w-[min(94vw,680px)] overflow-hidden rounded-xl border border-bosla-line bg-bosla-surface p-0 text-bosla-ink shadow-2xl"
+      className="bosla-dash-dialog bosla-admin-scope w-[min(94vw,680px)] overflow-hidden rounded-xl border border-bosla-line bg-bosla-surface p-0 text-bosla-ink bosla-overlay-elevation"
     >
       <div className="flex items-center gap-3 border-b border-bosla-line bg-bosla-deep px-4 py-3">
         <Search className="h-5 w-5 shrink-0 text-bosla-tealText" />

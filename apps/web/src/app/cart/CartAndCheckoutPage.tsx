@@ -1,5 +1,7 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
+import { DataTable } from '@/components/ui/DataTable';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -68,6 +70,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
   const [preview, setPreview] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [cartLoadError, setCartLoadError] = useState('');
   const [selectedInvoice, setSelectedInvoice] = useState<any>(null);
   const {
     gateways: activeGateways,
@@ -118,13 +121,14 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
         apiFetch<any[]>('/commerce/wishlist').catch(() => []),
       ]);
       setCart(c);
+      setCartLoadError('');
       setOrders(Array.isArray(myOrders) ? myOrders : []);
       setWishlist(Array.isArray(myWish) ? myWish : []);
       if (c?.prefilledSellerCode && !sellerCode && !clearPrefill) {
         setSellerCode(c.prefilledSellerCode);
       }
     } catch (err: any) {
-      setErrorMsg(
+      setCartLoadError(
         formatApiError(err?.code, err?.message || (isEn ? 'Failed to load cart data' : 'تعذر تحميل بيانات السلة')),
       );
     }
@@ -326,16 +330,20 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
       />
 
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 space-y-8">
-        {!loading && !user ? (
+        {loading ? (
+          <p role="status" className="text-bosla-muted">
+            {isEn ? 'Loading your cart…' : 'جاري تحميل السلة…'}
+          </p>
+        ) : !user ? (
           <div className="space-y-6">
             <Card className="p-8 text-center space-y-4">
-              <ShoppingCart className="mx-auto h-10 w-10 text-[#8CA2FF]" />
-              <h2 className="text-xl font-extrabold text-[#EEF0FF]">
+              <ShoppingCart className="mx-auto h-10 w-10 text-bosla-tealText" />
+              <h2 className="text-xl font-extrabold text-bosla-ink">
                 {isEn
                   ? 'Guest Cart & Saved Wishlist Before Sign-In'
                   : 'السلة وقائمة المحفوظات قبل تسجيل الدخول'}
               </h2>
-              <p className="text-sm text-[#A9B1E0]">
+              <p className="text-sm text-bosla-muted">
                 {isEn
                   ? 'Your selections are saved locally and automatically transferred to your account as soon as you sign in or register.'
                   : 'يتم حفظ اختياراتك محلياً ونقلها تلقائياً إلى حسابك فور تسجيل الدخول أو التسجيل لإتمام السداد الإلكتروني.'}
@@ -346,7 +354,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                     {isEn ? 'Sign In to Complete Checkout' : 'تسجيل الدخول لإتمام الشراء'}
                   </Button>
                 </Link>
-                <Link href="/register">
+                <Link href={'/register?next=' + encodeURIComponent('/cart?market=' + market)}>
                   <Button variant="outline">
                     {isEn ? 'Create New Account' : 'إنشاء حساب جديد'}
                   </Button>
@@ -356,14 +364,14 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
 
             <div className="grid gap-6 md:grid-cols-2">
               <Card className="p-6 space-y-4">
-                <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
-                  <ShoppingCart className="h-4 w-4 text-[#8CA2FF]" />
+                <h3 className="text-base font-extrabold text-bosla-ink flex items-center gap-2">
+                  <ShoppingCart className="h-4 w-4 text-bosla-tealText" />
                   {isEn
                     ? `Temporary Cart (${formatNumber(guestCart.length)})`
                     : `سلتك المؤقتة (${formatNumber(guestCart.length)})`}
                 </h3>
                 {guestCart.length === 0 ? (
-                  <p className="text-xs text-[#A9B1E0]">
+                  <p className="text-xs text-bosla-muted">
                     {isEn
                       ? 'You have not added any courses to your temporary cart yet.'
                       : 'لم تضف دورات إلى السلة المؤقتة بعد.'}
@@ -373,14 +381,14 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                     {guestCart.map((gc) => (
                       <div
                         key={`${gc.targetType}:${gc.targetId}`}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-xs"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-bosla-line bg-bosla-deep p-3 text-xs"
                       >
                         <div className="min-w-0">
-                          <p className="font-bold text-[#EEF0FF] truncate">
+                          <p className="font-bold text-bosla-ink truncate">
                             {resolveLocalizedField(gc.titleAr, (gc as any).titleEn, locale).value || gc.slug}
                           </p>
                           {typeof gc.priceCents === 'number' && (
-                            <p className="text-[#8CA2FF] tabular-nums">
+                            <p className="text-bosla-tealText tabular-nums">
                               {usd ? (isEn ? 'USD price confirmed after signing in' : 'يتأكد السعر بالدولار بعد تسجيل الدخول') : formatMoney(gc.priceCents)}
                             </p>
                           )}
@@ -402,14 +410,14 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
               </Card>
 
               <Card id="wishlist" className="p-6 space-y-4">
-                <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
+                <h3 className="text-base font-extrabold text-bosla-ink flex items-center gap-2">
                   <Bookmark className="h-4 w-4 text-[#F5B94A]" />
                   {isEn
                     ? `Temporary Wishlist (${formatNumber(guestWishlist.length)})`
                     : `قائمة الرغبات المؤقتة (${formatNumber(guestWishlist.length)})`}
                 </h3>
                 {guestWishlist.length === 0 ? (
-                  <p className="text-xs text-[#A9B1E0]">
+                  <p className="text-xs text-bosla-muted">
                     {isEn
                       ? 'You have not saved any courses or learning paths yet.'
                       : 'لم تحفظ أي كورسات أو مسارات في المفضلة بعد.'}
@@ -419,9 +427,9 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                     {guestWishlist.map((gw) => (
                       <div
                         key={`${gw.targetType}:${gw.targetId}`}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-xs"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-bosla-line bg-bosla-deep p-3 text-xs"
                       >
-                        <span className="font-bold text-[#EEF0FF] truncate">
+                        <span className="font-bold text-bosla-ink truncate">
                           {resolveLocalizedField(gw.titleAr, (gw as any).titleEn, locale).value || gw.slug}
                         </span>
                         <div className="flex items-center gap-1.5">
@@ -459,8 +467,25 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
               </Card>
             </div>
           </div>
+        ) : !cart ? (
+          cartLoadError ? (
+            <AlertBanner tone="danger">
+              <p>{cartLoadError}</p>
+              <Button type="button" variant="outline" className="mt-3" onClick={() => {
+                setCartLoadError('');
+                void loadAll();
+              }}>
+                {isEn ? 'Try again' : 'إعادة المحاولة'}
+              </Button>
+            </AlertBanner>
+          ) : (
+            <p role="status" className="text-bosla-muted">
+              {isEn ? 'Loading your cart…' : 'جاري تحميل السلة…'}
+            </p>
+          )
         ) : (
           <>
+            {cartLoadError && <AlertBanner tone="danger">{cartLoadError}</AlertBanner>}
             {errorMsg && (
               <AlertBanner tone="danger" title={isEn ? 'Notice' : 'تنبيه'}>
                 {errorMsg}
@@ -472,8 +497,8 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
               <div className="lg:col-span-2 space-y-6">
                 <Card className="p-6 space-y-4">
                   <div className="flex items-center justify-between gap-3">
-                    <h2 className="text-lg font-extrabold text-[#EEF0FF] flex items-center gap-2">
-                      <ShoppingCart className="h-5 w-5 text-[#8CA2FF]" />
+                    <h2 className="text-lg font-extrabold text-bosla-ink flex items-center gap-2">
+                      <ShoppingCart className="h-5 w-5 text-bosla-tealText" />
                       {isEn
                         ? `Courses in Your Cart (${formatNumber(cart?.itemCount ?? 0)})`
                         : `الكورسات في سلتك (${formatNumber(cart?.itemCount ?? 0)})`}
@@ -486,11 +511,11 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                   </div>
 
                   {!cart?.items?.length ? (
-                    <div className="rounded-2xl border border-dashed border-[#22307A] p-6 text-center space-y-2">
-                      <p className="text-sm font-bold text-[#EEF0FF]">
+                    <div className="rounded-2xl border border-dashed border-bosla-line p-6 text-center space-y-2">
+                      <p className="text-sm font-bold text-bosla-ink">
                         {isEn ? 'Your cart is currently empty' : 'السلة فارغة حالياً'}
                       </p>
-                      <p className="text-xs text-[#A9B1E0]">
+                      <p className="text-xs text-bosla-muted">
                         {isEn
                           ? 'Add courses from the quick list below or from the courses catalog.'
                           : 'يمكنك إضافة الكورسات من القائمة أدناه أو من صفحة الكورسات.'}
@@ -501,19 +526,19 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                       {cart.items.map((item: any, idx: number) => (
                         <div
                           key={item.courseId}
-                          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#22307A] bg-[#0B1440] p-4"
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-bosla-line bg-bosla-deep p-4"
                         >
                           <div className="min-w-0 space-y-1">
-                            <p className="text-xs font-bold text-[#8CA2FF]">
+                            <p className="text-xs font-bold text-bosla-tealText">
                               {isEn ? `Item #${formatNumber(idx + 1)}` : `بند #${formatNumber(idx + 1)}`}
                             </p>
                             <Link
                               href={`/courses/${item.slug}`}
-                              className="text-sm font-extrabold text-[#EEF0FF] hover:text-[#8CA2FF]"
+                              className="text-sm font-extrabold text-bosla-ink hover:text-bosla-tealText"
                             >
                               {pick(item, 'title').text || item.titleAr}
                             </Link>
-                            <div className="flex items-center gap-2 text-xs text-[#A9B1E0]">
+                            <div className="flex items-center gap-2 text-xs text-bosla-muted">
                               <Badge tone="info">
                                 {item.deliveryMode === 'OFFLINE'
                                   ? isEn
@@ -527,7 +552,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                                       ? 'Online'
                                       : 'أونلاين'}
                               </Badge>
-                              <span className="font-semibold tabular-nums text-[#EEF0FF]">
+                              <span className="font-semibold tabular-nums text-bosla-ink">
                                 {item.priceCents == null ? (isEn ? 'USD price unavailable' : 'السعر بالدولار غير متاح') : formatMoney(item.priceCents)}
                               </span>
                             </div>
@@ -549,14 +574,14 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
 
                 {/* Saved Wishlist */}
                 <Card id="wishlist" className="p-6 space-y-4">
-                  <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
+                  <h3 className="text-base font-extrabold text-bosla-ink flex items-center gap-2">
                     <Bookmark className="h-4 w-4 text-[#F5B94A]" />
                     {isEn
                       ? `Wishlist & Saved Items (${formatNumber(wishlist.length)})`
                       : `قائمة الرغبات والمحفوظات (${formatNumber(wishlist.length)})`}
                   </h3>
                   {wishlist.length === 0 ? (
-                    <p className="text-xs text-[#A9B1E0]">
+                    <p className="text-xs text-bosla-muted">
                       {isEn
                         ? 'Save any course, learning path, or diploma to your wishlist for quick access later.'
                         : 'احفظ أي كورس أو مسار أو دبلومة في المفضلة للوصول السريع لاحقاً.'}
@@ -579,9 +604,9 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                         return (
                           <div
                             key={item.id}
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-xs"
+                            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line bg-bosla-deep p-3 text-xs"
                           >
-                            <Link href={slugHref} className="font-bold text-[#EEF0FF] hover:text-[#8CA2FF] truncate">
+                            <Link href={slugHref} className="font-bold text-bosla-ink hover:text-bosla-tealText truncate">
                               {title}
                             </Link>
                             <div className="flex items-center gap-2">
@@ -614,7 +639,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                 {/* Quick add available courses */}
                 {catalogCourses.length > 0 && (
                   <Card className="p-6 space-y-4">
-                    <h3 className="text-base font-extrabold text-[#EEF0FF]">
+                    <h3 className="text-base font-extrabold text-bosla-ink">
                       {isEn ? 'Add More Courses to Your Order' : 'أضف كورسات أخرى لطلبك'}
                     </h3>
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -630,13 +655,13 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                           return (
                             <div
                               key={c.id}
-                              className="flex items-center justify-between gap-3 rounded-xl border border-[#22307A] bg-[#0B1440] p-3"
+                              className="flex items-center justify-between gap-3 rounded-xl border border-bosla-line bg-bosla-deep p-3"
                             >
                               <div className="min-w-0">
-                                <p className="text-sm font-bold text-[#EEF0FF] truncate">
+                                <p className="text-sm font-bold text-bosla-ink truncate">
                                   {cTitle}
                                 </p>
-                                <p className="text-xs font-semibold tabular-nums text-[#8CA2FF]">
+                                <p className="text-xs font-semibold tabular-nums text-bosla-tealText">
                                   {usd ? (c.internationalPriceCents ? formatMoney(c.internationalPriceCents) : '—') : formatEgp(c.priceCents ?? 45000)}
                                 </p>
                               </div>
@@ -660,17 +685,16 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
               {/* Checkout Summary Sidebar */}
               <div className="space-y-4">
                 <Card className="p-6 space-y-4 border border-[#34469E]">
-                  <h2 className="text-lg font-extrabold text-[#EEF0FF] flex items-center gap-2">
-                    <CreditCard className="h-5 w-5 text-[#8CA2FF]" />
+                  <h2 className="text-lg font-extrabold text-bosla-ink flex items-center gap-2">
+                    <CreditCard className="h-5 w-5 text-bosla-tealText" />
                     {isEn ? 'Order Summary & Payment' : 'ملخص الطلب والسداد'}
                   </h2>
 
                   {!usd && <><Field label={isEn ? 'Discount Coupon (Optional)' : 'كوبون خصم (اختياري)'}>
                     <div className="flex items-center gap-2">
-                      <Tag className="h-4 w-4 text-[#A9B1E0] shrink-0" />
-                      <input
+                      <Tag className="h-4 w-4 text-bosla-muted shrink-0" />
+                      <TextInput
                         dir="ltr"
-                        className={inputClassName}
                         placeholder="WELCOME10"
                         value={couponCode}
                         onChange={(e) => setCouponCode(e.target.value)}
@@ -681,10 +705,9 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                   <Field label={isEn ? 'Seller / Referral Code (Optional)' : 'كود البائع / الإحالة (اختياري)'}>
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">
-                        <UserCheck className="h-4 w-4 text-[#A9B1E0] shrink-0" />
-                        <input
+                        <UserCheck className="h-4 w-4 text-bosla-muted shrink-0" />
+                        <TextInput
                           dir="ltr"
-                          className={inputClassName}
                           placeholder="BOSLA2026"
                           value={sellerCode}
                           onChange={(e) => {
@@ -696,7 +719,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                       {sellerCode && (
                         <button
                           type="button"
-                          className="text-xs font-bold text-[#A9B1E0] hover:text-[#EEF0FF] underline"
+                          className="text-xs font-bold text-bosla-muted hover:text-bosla-ink underline"
                           onClick={() => {
                             setSellerCode('');
                             setClearPrefill(true);
@@ -768,10 +791,10 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                     {isEn ? 'Calculate Total & Verify Codes' : 'احتساب السعر والتحقق من الأكواد'}
                   </Button>
 
-                  <div className="rounded-2xl border border-[#22307A] bg-[#0B1440] p-4 space-y-2 text-sm">
-                    <div className="flex justify-between text-[#A9B1E0]">
+                  <div className="rounded-2xl border border-bosla-line bg-bosla-deep p-4 space-y-2 text-sm">
+                    <div className="flex justify-between text-bosla-muted">
                       <span>{isEn ? 'Subtotal' : 'المجموع الفرعي'}</span>
-                      <span className="font-semibold tabular-nums text-[#EEF0FF]">
+                      <span className="font-semibold tabular-nums text-bosla-ink">
                         {formatMoney(Math.round(Number(preview?.subtotalEgp ?? (cart?.subtotalCents ?? 0) / 100) * 100))}
                       </span>
                     </div>
@@ -786,12 +809,12 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                       </div>
                     )}
                     {preview?.sellerCode && (
-                      <div className="flex justify-between text-[#8CA2FF] text-xs">
+                      <div className="flex justify-between text-bosla-tealText text-xs">
                         <span>{isEn ? 'Applied Seller Code' : 'كود البائع المطبّق'}</span>
                         <span dir="ltr" className="font-mono font-bold">{preview.sellerCode}</span>
                       </div>
                     )}
-                    <div className="flex justify-between border-t border-[#22307A] pt-2 text-base font-semibold text-[#EEF0FF]">
+                    <div className="flex justify-between border-t border-bosla-line pt-2 text-base font-semibold text-bosla-ink">
                       <span>{isEn ? 'Final Total' : 'الإجمالي النهائي'}</span>
                       <span className="tabular-nums">
                         {formatMoney(preview?.totalCents ?? cart?.subtotalCents ?? 0)}
@@ -813,21 +836,21 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
 
             {/* Order History & Invoices */}
             <Card className="p-6 space-y-4">
-              <h2 className="text-lg font-extrabold text-[#EEF0FF] flex items-center gap-2">
-                <Receipt className="h-5 w-5 text-[#8CA2FF]" />
+              <h2 className="text-lg font-extrabold text-bosla-ink flex items-center gap-2">
+                <Receipt className="h-5 w-5 text-bosla-tealText" />
                 {isEn
                   ? `My Orders & Receipts (${formatNumber(orders.length)})`
                   : `سجل طلباتي وفواتيري (${formatNumber(orders.length)})`}
               </h2>
 
               {orders.length === 0 ? (
-                <p className="text-sm text-[#A9B1E0]">
+                <p className="text-sm text-bosla-muted">
                   {isEn ? 'No orders found yet.' : 'لا توجد طلبات مسجلة حتى الآن.'}
                 </p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm text-start">
-                    <thead className="border-b border-[#22307A] text-xs text-[#A9B1E0]">
+                  <DataTable className="text-sm text-start">
+                    <thead className="border-b border-bosla-line text-xs text-bosla-muted">
                       <tr>
                         <th className="py-2 px-3">{isEn ? 'Order #' : 'رقم الطلب'}</th>
                         <th className="py-2 px-3">{isEn ? 'Items' : 'البنود'}</th>
@@ -842,10 +865,10 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                         const meta = getOrderStatusMeta(ord.status, locale);
                         return (
                           <tr key={ord.id}>
-                            <td dir="ltr" className="py-3 px-3 font-mono font-bold text-[#8CA2FF]">
+                            <td dir="ltr" className="py-3 px-3 font-mono font-bold text-bosla-tealText">
                               {ord.orderNumber}
                             </td>
-                            <td className="py-3 px-3 text-[#EEF0FF]">
+                            <td className="py-3 px-3 text-bosla-ink">
                               {(ord.items || [])
                                 .map((it: any) =>
                                   resolveLocalizedField(
@@ -856,7 +879,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                                 )
                                 .join(' + ')}
                             </td>
-                            <td className="py-3 px-3 font-semibold tabular-nums text-[#EEF0FF]">
+                            <td className="py-3 px-3 font-semibold tabular-nums text-bosla-ink">
                               {formatMoney(Math.round(Number(ord.totalAmount) * 100), ord.currency || "EGP")}
                             </td>
                             <td className="py-3 px-3 font-semibold tabular-nums text-emerald-300">
@@ -888,7 +911,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                         );
                       })}
                     </tbody>
-                  </table>
+                  </DataTable>
                 </div>
               )}
             </Card>
@@ -910,9 +933,9 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
         }
       >
         {selectedInvoice && (
-          <div className="space-y-4 text-sm text-[#EEF0FF]">
-            <div className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4 space-y-1">
-              <p className="font-extrabold text-[#8CA2FF]">
+          <div className="space-y-4 text-sm text-bosla-ink">
+            <div className="rounded-xl border border-bosla-line bg-bosla-deep p-4 space-y-1">
+              <p className="font-extrabold text-bosla-tealText">
                 {resolveLocalizedField(
                   selectedInvoice.issuerAr,
                   selectedInvoice.issuerEn,
@@ -934,7 +957,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
             </div>
             <div className="space-y-2">
               {selectedInvoice.items?.map((item: any) => (
-                <div key={item.id} className="flex justify-between rounded-lg border border-[#22307A] p-3">
+                <div key={item.id} className="flex justify-between rounded-lg border border-bosla-line p-3">
                   <span>{pick(item, 'title').text || item.titleAr}</span>
                   <span className="font-semibold tabular-nums">
                     {formatMoney(Math.round(Number(item.finalPriceEgp) * 100), selectedInvoice.currency || "EGP")}
@@ -942,7 +965,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                 </div>
               ))}
             </div>
-            <div className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4 space-y-1 tabular-nums">
+            <div className="rounded-xl border border-bosla-line bg-bosla-deep p-4 space-y-1 tabular-nums">
               <div className="flex justify-between">
                 <span>{isEn ? 'Total' : 'الإجمالي'}</span>
                 <span className="font-semibold">

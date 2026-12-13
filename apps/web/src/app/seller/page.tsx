@@ -1,5 +1,8 @@
 'use client';
 
+import { EmptyNotice } from '@/components/ui/primitives';
+import { TextInput } from '@/components/ui/FormControls';
+import { DataTable } from '@/components/ui/DataTable';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -15,7 +18,7 @@ import {
   ShoppingBag,
   Wallet,
 } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { ApiError, apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import {
@@ -55,6 +58,7 @@ export default function SellerPortalPage() {
   const [data, setData] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [portalError, setPortalError] = useState<string | null>(null);
   const [selectedPayout, setSelectedPayout] = useState<any>(null);
 
   const [form, setForm] = useState({
@@ -74,6 +78,7 @@ export default function SellerPortalPage() {
     if (!user) return;
     try {
       const res = await apiFetch<any>('/sellers/portal');
+      setPortalError(null);
       setData(res);
       if (!res?.hasSellerProfile) {
         setForm((prev) => ({
@@ -83,10 +88,11 @@ export default function SellerPortalPage() {
           email: prev.email || user.email || '',
         }));
       }
-    } catch (err: any) {
-      setErrorMsg(
-        formatApiError(err, isEn ? 'Unable to load seller portal' : 'تعذر تحميل بوابة البائع'),
-      );
+    } catch (err) {
+      setPortalError(formatApiError(
+        err instanceof ApiError ? err.code : undefined,
+        isEn ? 'Unable to load seller portal' : 'تعذر تحميل بوابة البائع',
+      ));
     }
   }, [user, isEn, formatApiError]);
 
@@ -154,21 +160,42 @@ export default function SellerPortalPage() {
 
   const currencyLabel = isEn ? 'EGP' : 'ج.م';
 
-  if (!loading && !user) {
+  if (loading || (user && (!data || portalError))) {
+    return (
+      <PublicPageLayout>
+        <section className="bosla-site-container py-12">
+          {portalError ? (
+            <AlertBanner tone="danger">
+              <p>{portalError}</p>
+              <Button type="button" variant="outline" className="mt-3" onClick={() => void loadPortal()}>
+                {isEn ? 'Try again' : 'إعادة المحاولة'}
+              </Button>
+            </AlertBanner>
+          ) : (
+            <p role="status" className="text-bosla-muted">
+              {isEn ? 'Loading seller portal…' : 'جاري تحميل بوابة البائع…'}
+            </p>
+          )}
+        </section>
+      </PublicPageLayout>
+    );
+  }
+
+  if (!user) {
     return (
       <PublicPageLayout>
         <section className="mx-auto max-w-xl px-4 py-16">
           <Card className="p-8 text-center space-y-4">
             <BadgeDollarSign className="mx-auto h-10 w-10 text-[#8CA2FF]" />
-            <h1 className="text-2xl font-extrabold text-[#EEF0FF]">
+            <h1 className="text-2xl font-extrabold text-bosla-ink">
               {isEn ? 'Affiliate & Certified Sellers Portal' : 'بوابة البائعين والتسويق بالعمولة'}
             </h1>
-            <p className="text-sm text-[#A9B1E0]">
+            <p className="text-sm text-bosla-muted">
               {isEn
                 ? 'Sign in to apply as an individual seller, receive your referral code and QR badge, and track monthly payouts.'
                 : 'سجّل دخولك للتقديم كبائع فردي معتمد، الحصول على كود الإحالة ورمز QR، ومتابعة عمولاتك وتسوياتك الشهرية.'}
             </p>
-            <Link href="/login">
+            <Link href="/login?next=%2Fseller">
               <Button variant="primary">{isEn ? 'Sign In' : 'تسجيل الدخول'}</Button>
             </Link>
           </Card>
@@ -231,44 +258,39 @@ export default function SellerPortalPage() {
 
             <form onSubmit={handleApply} className="grid gap-4 sm:grid-cols-2">
               <Field label={isEn ? 'Full Legal Name (per National ID)' : 'الاسم الكامل (كما في الهوية)'}>
-                <input
-                  className={inputClassName}
+                <TextInput
                   required
                   value={form.fullName}
                   onChange={(e) => setForm({ ...form, fullName: e.target.value })}
                 />
               </Field>
               <Field label={isEn ? 'Phone Number' : 'رقم الهاتف'}>
-                <input
+                <TextInput
                   dir="ltr"
-                  className={inputClassName}
                   required
                   value={form.phoneNumber}
                   onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })}
                 />
               </Field>
               <Field label={isEn ? 'Email Address' : 'البريد الإلكتروني'}>
-                <input
+                <TextInput
                   dir="ltr"
                   type="email"
-                  className={inputClassName}
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
                 />
               </Field>
               <Field label={isEn ? 'National ID Number' : 'رقم الهوية الوطنية'}>
-                <input
+                <TextInput
                   dir="ltr"
-                  className={inputClassName}
                   required
                   value={form.nationalIdNumber}
                   onChange={(e) => setForm({ ...form, nationalIdNumber: e.target.value })}
                 />
               </Field>
               <Field label={isEn ? 'KYC ID Document URL' : 'رابط مستند إثبات الهوية (KYC)'}>
-                <input
+                <TextInput
                   dir="ltr"
-                  className={inputClassName}
                   required
                   value={form.idDocumentUrl}
                   onChange={(e) => setForm({ ...form, idDocumentUrl: e.target.value })}
@@ -287,17 +309,15 @@ export default function SellerPortalPage() {
                 </select>
               </Field>
               <Field label={isEn ? 'Account Holder Name' : 'اسم صاحب حساب التحويل'}>
-                <input
-                  className={inputClassName}
+                <TextInput
                   required
                   value={form.payoutAccountName}
                   onChange={(e) => setForm({ ...form, payoutAccountName: e.target.value })}
                 />
               </Field>
               <Field label={isEn ? 'Account Number / IBAN / Wallet' : 'رقم الحساب / IBAN / المحفظة'}>
-                <input
+                <TextInput
                   dir="ltr"
-                  className={inputClassName}
                   required
                   value={form.payoutAccountDetails}
                   onChange={(e) => setForm({ ...form, payoutAccountDetails: e.target.value })}
@@ -305,8 +325,7 @@ export default function SellerPortalPage() {
               </Field>
               <div className="sm:col-span-2">
                 <Field label={isEn ? 'Marketing Channels (optional)' : 'قنواتك التسويقية (اختياري)'}>
-                  <input
-                    className={inputClassName}
+                  <TextInput
                     value={form.marketingChannelsAr}
                     onChange={(e) => setForm({ ...form, marketingChannelsAr: e.target.value })}
                     placeholder={
@@ -558,9 +577,9 @@ export default function SellerPortalPage() {
         {tab === 'codes' && (
           <div className="grid gap-5 md:grid-cols-2">
             {(data?.codes || []).length === 0 ? (
-              <Card className="p-6 text-sm text-bosla-muted">
+              <EmptyNotice>
                 {isEn ? 'No referral codes issued yet.' : 'لم تصدر لك أكواد إحالة بعد.'}
-              </Card>
+              </EmptyNotice>
             ) : (
               data.codes.map((c: any) => (
                 <Card key={c.id} className="p-5 space-y-4">
@@ -626,7 +645,7 @@ export default function SellerPortalPage() {
                 ? `Attributed Orders (${formatNumber(data?.orders?.length ?? 0)})`
                 : `الطلبات المنسوبة لك (${formatNumber(data?.orders?.length ?? 0)})`}
             </h3>
-            <table className="w-full text-sm text-start">
+            <DataTable className="text-sm text-start">
               <thead className="border-b border-bosla-line text-xs text-bosla-muted">
                 <tr>
                   <th className="py-2 px-3">{isEn ? 'Order #' : 'رقم الطلب'}</th>
@@ -668,7 +687,7 @@ export default function SellerPortalPage() {
                   );
                 })}
               </tbody>
-            </table>
+            </DataTable>
           </Card>
         )}
 
@@ -679,7 +698,7 @@ export default function SellerPortalPage() {
                 ? `Commissions Ledger (${formatNumber(data?.commissions?.length ?? 0)})`
                 : `سجل العمولات التفصيلي (${formatNumber(data?.commissions?.length ?? 0)})`}
             </h3>
-            <table className="w-full text-sm text-start">
+            <DataTable className="text-sm text-start">
               <thead className="border-b border-bosla-line text-xs text-bosla-muted">
                 <tr>
                   <th className="py-2 px-3">{isEn ? 'Order' : 'الطلب'}</th>
@@ -723,7 +742,7 @@ export default function SellerPortalPage() {
                   );
                 })}
               </tbody>
-            </table>
+            </DataTable>
           </Card>
         )}
 
@@ -732,7 +751,7 @@ export default function SellerPortalPage() {
             <h3 className="text-base font-extrabold text-bosla-ink mb-4">
               {isEn ? 'Monthly Settlement Statements & Payouts' : 'كشوف التسوية الشهرية وسجل الصرف'}
             </h3>
-            <table className="w-full text-sm text-start">
+            <DataTable className="text-sm text-start">
               <thead className="border-b border-bosla-line text-xs text-bosla-muted">
                 <tr>
                   <th className="py-2 px-3">{isEn ? 'Settlement #' : 'رقم التسوية'}</th>
@@ -780,7 +799,7 @@ export default function SellerPortalPage() {
                   );
                 })}
               </tbody>
-            </table>
+            </DataTable>
           </Card>
         )}
 
@@ -819,9 +838,9 @@ export default function SellerPortalPage() {
         {tab === 'notifications' && (
           <div className="space-y-3">
             {(data?.notifications || []).length === 0 ? (
-              <Card className="p-6 text-sm text-bosla-muted">
+              <EmptyNotice>
                 {isEn ? 'No notifications right now.' : 'لا توجد إشعارات حالياً.'}
-              </Card>
+              </EmptyNotice>
             ) : (
               data.notifications.map((n: any) => (
                 <Card key={n.id} className="p-4 flex justify-between items-start gap-3">

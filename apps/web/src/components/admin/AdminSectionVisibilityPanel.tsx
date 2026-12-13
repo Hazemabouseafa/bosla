@@ -1,5 +1,6 @@
 'use client';
 
+import { StatusIcon } from '@/components/ui/primitives';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -262,9 +263,9 @@ export function AdminSectionVisibilityPanel() {
       {/* KPIs */}
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="p-4 flex items-center gap-3">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#8CA2FF]/30 bg-[#7C95FF]/15 text-[#8CA2FF]">
+          <StatusIcon tone="info">
             <LayoutGrid className="h-5 w-5" />
-          </span>
+          </StatusIcon>
           <div>
             <p className="text-xs font-bold text-[#A9B1E0]">
               {isEn ? 'Total Sections' : 'إجمالي الأقسام القابلة للتحكم'}
@@ -273,9 +274,9 @@ export function AdminSectionVisibilityPanel() {
           </div>
         </Card>
         <Card className="p-4 flex items-center gap-3">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#77E2B5]/30 bg-[#77E2B5]/15 text-[#77E2B5]">
+          <StatusIcon tone="success">
             <CheckCircle2 className="h-5 w-5" />
-          </span>
+          </StatusIcon>
           <div>
             <p className="text-xs font-bold text-[#A9B1E0]">
               {isEn ? `Visible (${visLocale.toUpperCase()})` : `الأقسام الظاهرة (${visLocale.toUpperCase()})`}
@@ -284,9 +285,9 @@ export function AdminSectionVisibilityPanel() {
           </div>
         </Card>
         <Card className="p-4 flex items-center gap-3">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#FF9CAA]/30 bg-[#FF9CAA]/15 text-[#FF9CAA]">
+          <StatusIcon tone="danger">
             <EyeOff className="h-5 w-5" />
-          </span>
+          </StatusIcon>
           <div>
             <p className="text-xs font-bold text-[#A9B1E0]">
               {isEn ? `Hidden (${visLocale.toUpperCase()})` : `الأقسام المخفية (${visLocale.toUpperCase()})`}

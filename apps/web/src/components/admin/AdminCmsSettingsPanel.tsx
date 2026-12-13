@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Bell,
@@ -340,17 +341,15 @@ export function AdminCmsSettingsPanel({ courses }: { courses: any[] }) {
             <form onSubmit={handleSaveSettings} className="space-y-3.5">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field id="set-name" label={isEn ? 'Academy Name' : 'اسم الأكاديمية'}>
-                <input
+                <TextInput
                   id="set-name"
-                  className={inputClassName}
                   value={siteNameAr}
                   onChange={(e) => setSiteNameAr(e.target.value)}
                 />
               </Field>
               <Field id="set-slogan" label={isEn ? 'Tagline / Slogan' : 'الشعار التعريفي'}>
-                <input
+                <TextInput
                   id="set-slogan"
-                  className={inputClassName}
                   value={sloganAr}
                   onChange={(e) => setSloganAr(e.target.value)}
                 />
@@ -358,19 +357,17 @@ export function AdminCmsSettingsPanel({ courses }: { courses: any[] }) {
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field id="set-wa" label={isEn ? 'Official WhatsApp Number' : 'رقم واتساب الرسمي'}>
-                <input
+                <TextInput
                   id="set-wa"
                   dir="ltr"
-                  className={inputClassName}
                   value={whatsappNumber}
                   onChange={(e) => setWhatsappNumber(e.target.value)}
                 />
               </Field>
               <Field id="set-email" label={isEn ? 'Support Email' : 'بريد الدعم الفني'}>
-                <input
+                <TextInput
                   id="set-email"
                   dir="ltr"
-                  className={inputClassName}
                   value={supportEmail}
                   onChange={(e) => setSupportEmail(e.target.value)}
                 />
@@ -378,19 +375,17 @@ export function AdminCmsSettingsPanel({ courses }: { courses: any[] }) {
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field id="set-fb" label={isEn ? 'Facebook URL' : 'رابط فيسبوك'}>
-                <input
+                <TextInput
                   id="set-fb"
                   dir="ltr"
-                  className={inputClassName}
                   value={facebookUrl}
                   onChange={(e) => setFacebookUrl(e.target.value)}
                 />
               </Field>
               <Field id="set-ig" label={isEn ? 'Instagram URL' : 'رابط إنستغرام'}>
-                <input
+                <TextInput
                   id="set-ig"
                   dir="ltr"
-                  className={inputClassName}
                   value={instagramUrl}
                   onChange={(e) => setInstagramUrl(e.target.value)}
                 />
@@ -458,14 +453,13 @@ export function AdminCmsSettingsPanel({ courses }: { courses: any[] }) {
                   id="wm-opacity"
                   label={isEn ? 'Opacity (0.08 - 0.55)' : 'درجة الشفافية (0.08 - 0.55)'}
                 >
-                  <input
+                  <TextInput
                     id="wm-opacity"
                     type="number"
                     step="0.02"
                     min={0.08}
                     max={0.55}
                     dir="ltr"
-                    className={inputClassName}
                     value={wmOpacity}
                     onChange={(e) => setWmOpacity(Number(e.target.value))}
                   />
@@ -474,13 +468,12 @@ export function AdminCmsSettingsPanel({ courses }: { courses: any[] }) {
                   id="wm-interval"
                   label={isEn ? 'Reposition Interval (seconds)' : 'فترة تغيير الموضع (بالثواني)'}
                 >
-                  <input
+                  <TextInput
                     id="wm-interval"
                     type="number"
                     min={4}
                     max={60}
                     dir="ltr"
-                    className={inputClassName}
                     value={wmInterval}
                     onChange={(e) => setWmInterval(Number(e.target.value))}
                   />
@@ -526,10 +519,9 @@ export function AdminCmsSettingsPanel({ courses }: { courses: any[] }) {
                 </select>
               </Field>
               <Field id="bc-url" label={isEn ? 'Action Redirect URL' : 'رابط التوجيه عند النقر'}>
-                <input
+                <TextInput
                   id="bc-url"
                   dir="ltr"
-                  className={inputClassName}
                   value={broadcastUrl}
                   onChange={(e) => setBroadcastUrl(e.target.value)}
                 />
@@ -559,9 +551,8 @@ export function AdminCmsSettingsPanel({ courses }: { courses: any[] }) {
             )}
 
             <Field id="bc-title" label={isEn ? 'Notification Title' : 'عنوان الإشعار'} required>
-              <input
+              <TextInput
                 id="bc-title"
-                className={inputClassName}
                 value={broadcastTitle}
                 onChange={(e) => setBroadcastTitle(e.target.value)}
                 placeholder={isEn ? 'e.g. New Practical Track Launch' : 'مثال: افتتاح مسار عملي جديد'}
@@ -667,17 +658,15 @@ export function AdminCmsSettingsPanel({ courses }: { courses: any[] }) {
               : `آراء وتجارب الطلاب (${collections.testimonials.length})`}
           </h3>
           <form onSubmit={handleAddTestimonial} className="space-y-2.5 text-xs">
-            <input
+            <TextInput
               aria-label={isEn ? 'Student name in testimonial' : 'اسم الطالب في التوصية'}
-              className={inputClassName}
               placeholder={isEn ? 'Student name' : 'اسم الطالب'}
               value={tName}
               onChange={(e) => setTName(e.target.value)}
               required
             />
-            <input
+            <TextInput
               aria-label={isEn ? 'Role or job title' : 'الصفة أو الوظيفة'}
-              className={inputClassName}
               placeholder={isEn ? 'e.g. Dairy Farm Manager' : 'مثال: مدير مزرعة ألبان'}
               value={tRole}
               onChange={(e) => setTRole(e.target.value)}
@@ -743,17 +732,15 @@ export function AdminCmsSettingsPanel({ courses }: { courses: any[] }) {
               : `شركاء النجاح (${collections.partners.length})`}
           </h3>
           <form onSubmit={handleAddPartner} className="space-y-2.5 text-xs">
-            <input
+            <TextInput
               aria-label={isEn ? 'Partner name' : 'اسم الشريك'}
-              className={inputClassName}
               placeholder={isEn ? 'Company or organization name' : 'اسم الشركة أو المؤسسة'}
               value={pName}
               onChange={(e) => setPName(e.target.value)}
               required
             />
-            <input
+            <TextInput
               aria-label={isEn ? 'Partnership description' : 'وصف الشراكة'}
-              className={inputClassName}
               placeholder={isEn ? 'Short description (optional)' : 'وصف مختصر (اختياري)'}
               value={pDesc}
               onChange={(e) => setPDesc(e.target.value)}
@@ -803,9 +790,8 @@ export function AdminCmsSettingsPanel({ courses }: { courses: any[] }) {
               : `الأسئلة الشائعة (${collections.faqs.length})`}
           </h3>
           <form onSubmit={handleAddFaq} className="space-y-2.5 text-xs">
-            <input
+            <TextInput
               aria-label={isEn ? 'FAQ question' : 'السؤال الشائع'}
-              className={inputClassName}
               placeholder={isEn ? 'Question...' : 'السؤال...'}
               value={fQ}
               onChange={(e) => setFQ(e.target.value)}

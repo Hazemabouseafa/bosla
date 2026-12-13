@@ -3,6 +3,14 @@
 @tailwind utilities;
 
 :root {
+  --bosla-title-display: 1.875rem;
+  --bosla-title-workspace: 1rem;
+  --bosla-title-dialog: 1.125rem;
+  --bosla-site-width: 80rem;
+  --bosla-workspace-width: 102.5rem;
+  --bosla-layout-gutter: 1rem;
+  --bosla-rgb-control-border: 118 138 212;
+  --bosla-rgb-on-success: 7 13 43;
   color-scheme: dark;
   /* Official BOSLA Royal Indigo RGB Tokens (consumed by Tailwind bosla-* palette) */
   --bosla-rgb-canvas: 5 10 36;
@@ -25,23 +33,23 @@
   --bosla-rgb-danger: 255 156 170;
 
   /* Official BOSLA Royal Indigo Brand System (Preserved & Elevated) */
-  --bosla-canvas: #050a24;
-  --bosla-bg-void: #070d2b;
-  --bosla-bg-deep: #0b1440;
-  --bosla-bg-surface: #0f1a4a;
-  --bosla-bg-surface-hover: #18266e;
-  --bosla-border-subtle: #22307a;
-  --bosla-border-active: #8ca2ff;
+  --bosla-canvas: rgb(var(--bosla-rgb-canvas));
+  --bosla-bg-void: rgb(var(--bosla-rgb-void));
+  --bosla-bg-deep: rgb(var(--bosla-rgb-deep));
+  --bosla-bg-surface: rgb(var(--bosla-rgb-surface));
+  --bosla-bg-surface-hover: rgb(var(--bosla-rgb-surface-hover));
+  --bosla-border-subtle: rgb(var(--bosla-rgb-line));
+  --bosla-border-active: rgb(var(--bosla-rgb-border-active));
   --bosla-border-hairline: rgba(140, 162, 255, 0.16);
-  --bosla-text-primary: #eef0ff;
-  --bosla-text-secondary: #a9b1e0;
-  --bosla-accent-teal: #7c95ff;
-  --bosla-accent-teal-text: #8ca2ff;
+  --bosla-text-primary: rgb(var(--bosla-rgb-ink));
+  --bosla-text-secondary: rgb(var(--bosla-rgb-muted));
+  --bosla-accent-teal: rgb(var(--bosla-rgb-primary));
+  --bosla-accent-teal-text: rgb(var(--bosla-rgb-teal-text));
   --bosla-accent-focus: #f5b94a;
-  --bosla-text-on-teal: #070d2b;
-  --bosla-status-success: #77e2b5;
-  --bosla-status-warning: #f5b94a;
-  --bosla-status-danger: #ff9caa;
+  --bosla-text-on-teal: rgb(var(--bosla-rgb-cta-ink));
+  --bosla-status-success: rgb(var(--bosla-rgb-success));
+  --bosla-status-warning: rgb(var(--bosla-rgb-warning));
+  --bosla-status-danger: rgb(var(--bosla-rgb-danger));
   --bosla-royal-blue: #1536b5;
   --bosla-deep-blue: #0a2a8a;
   --bosla-royal-purple: #4a1fb0;
@@ -76,7 +84,7 @@
   --bosla-navy-900: var(--bosla-bg-deep);
   --bosla-navy-800: var(--bosla-bg-surface-hover);
   --bosla-accent: var(--bosla-accent-teal);
-  --bosla-accent-hover: #93a8ff;
+  --bosla-accent-hover: rgb(var(--bosla-rgb-primary-hover));
   --bosla-accent-soft: #18266e;
   --bosla-gold: var(--bosla-status-warning);
   --bosla-surface: var(--bosla-bg-surface);
@@ -1173,7 +1181,10 @@ html[data-home-motion='reduce'] .bosla-compass-rotator {
 }
 
 html[data-bosla-dash-theme='light'] .bosla-dash-root,
-html[data-bosla-dash-theme='light'] dialog.bosla-dash-dialog {
+html[data-bosla-dash-theme='light'] dialog.bosla-dash-dialog,
+html[data-bosla-dash-theme='light']:has(.bosla-dash-root) .bosla-toast-viewport {
+  --bosla-rgb-control-border: 117 133 160;
+  --bosla-rgb-on-success: 255 255 255;
   color-scheme: light;
   --bosla-rgb-canvas: 245 247 252;          /* #F5F7FC */
   --bosla-rgb-void: 245 247 252;            /* #F5F7FC */
@@ -1194,24 +1205,24 @@ html[data-bosla-dash-theme='light'] dialog.bosla-dash-dialog {
   --bosla-rgb-warning: 180 83 9;            /* #B45309 */
   --bosla-rgb-danger: 190 18 60;            /* #BE123C */
 
-  --bosla-canvas: #f5f7fc;
-  --bosla-bg-void: #f5f7fc;
-  --bosla-bg-deep: #eef2fa;
-  --bosla-bg-surface: #ffffff;
-  --bosla-bg-surface-hover: #e5ebf8;
-  --bosla-border-subtle: #cfd8ec;
-  --bosla-border-active: #5e22dc;
-  --bosla-text-primary: #0c1444;
-  --bosla-text-secondary: #475569;
-  --bosla-accent-teal: #5e22dc;
-  --bosla-accent-teal-text: #5e22dc;
-  --bosla-text-on-teal: #ffffff;
-  --bosla-status-success: #047857;
-  --bosla-status-warning: #b45309;
-  --bosla-status-danger: #be123c;
+  --bosla-canvas: rgb(var(--bosla-rgb-canvas));
+  --bosla-bg-void: rgb(var(--bosla-rgb-void));
+  --bosla-bg-deep: rgb(var(--bosla-rgb-deep));
+  --bosla-bg-surface: rgb(var(--bosla-rgb-surface));
+  --bosla-bg-surface-hover: rgb(var(--bosla-rgb-surface-hover));
+  --bosla-border-subtle: rgb(var(--bosla-rgb-line));
+  --bosla-border-active: rgb(var(--bosla-rgb-border-active));
+  --bosla-text-primary: rgb(var(--bosla-rgb-ink));
+  --bosla-text-secondary: rgb(var(--bosla-rgb-muted));
+  --bosla-accent-teal: rgb(var(--bosla-rgb-primary));
+  --bosla-accent-teal-text: rgb(var(--bosla-rgb-teal-text));
+  --bosla-text-on-teal: rgb(var(--bosla-rgb-cta-ink));
+  --bosla-status-success: rgb(var(--bosla-rgb-success));
+  --bosla-status-warning: rgb(var(--bosla-rgb-warning));
+  --bosla-status-danger: rgb(var(--bosla-rgb-danger));
   --bosla-primary: #5e22dc;
   --bosla-accent: #5e22dc;
-  --bosla-accent-hover: #4c16bf;
+  --bosla-accent-hover: rgb(var(--bosla-rgb-primary-hover));
   --bosla-accent-soft: #f3e8ff;
   --bosla-surface: #ffffff;
   --bosla-surface-raised: #f8faff;
@@ -1228,6 +1239,8 @@ html[data-bosla-dash-theme='light'] dialog.bosla-dash-dialog {
 
 /* Preserve full dark-navy palette inside components decorated with .bosla-preserve-dark */
 html[data-bosla-dash-theme='light'] .bosla-dash-root .bosla-preserve-dark {
+  --bosla-rgb-control-border: 118 138 212;
+  --bosla-rgb-on-success: 7 13 43;
   color-scheme: dark;
   --bosla-rgb-canvas: 5 10 36;
   --bosla-rgb-void: 7 13 43;
@@ -1247,17 +1260,17 @@ html[data-bosla-dash-theme='light'] .bosla-dash-root .bosla-preserve-dark {
   --bosla-rgb-success: 119 226 181;
   --bosla-rgb-warning: 245 185 74;
   --bosla-rgb-danger: 255 156 170;
-  --bosla-canvas: #050a24;
-  --bosla-bg-void: #070d2b;
-  --bosla-bg-deep: #0b1440;
-  --bosla-bg-surface: #0f1a4a;
-  --bosla-bg-surface-hover: #18266e;
-  --bosla-border-subtle: #22307a;
-  --bosla-border-active: #8ca2ff;
-  --bosla-text-primary: #eef0ff;
-  --bosla-text-secondary: #a9b1e0;
-  --bosla-accent-teal: #7c95ff;
-  --bosla-accent-teal-text: #8ca2ff;
+  --bosla-canvas: rgb(var(--bosla-rgb-canvas));
+  --bosla-bg-void: rgb(var(--bosla-rgb-void));
+  --bosla-bg-deep: rgb(var(--bosla-rgb-deep));
+  --bosla-bg-surface: rgb(var(--bosla-rgb-surface));
+  --bosla-bg-surface-hover: rgb(var(--bosla-rgb-surface-hover));
+  --bosla-border-subtle: rgb(var(--bosla-rgb-line));
+  --bosla-border-active: rgb(var(--bosla-rgb-border-active));
+  --bosla-text-primary: rgb(var(--bosla-rgb-ink));
+  --bosla-text-secondary: rgb(var(--bosla-rgb-muted));
+  --bosla-accent-teal: rgb(var(--bosla-rgb-primary));
+  --bosla-accent-teal-text: rgb(var(--bosla-rgb-teal-text));
   --bosla-primary: #7c95ff;
   --bosla-accent: #7c95ff;
   --bosla-surface: #0f1a4a;
@@ -1275,25 +1288,6 @@ html[data-bosla-dash-theme='light'] .bosla-dash-root .bosla-preserve-dark {
 html[data-bosla-dash-theme='light']:has(.bosla-dash-root) dialog:not(.bosla-dashboard-tour)::backdrop {
   background: rgba(12, 20, 68, 0.45);
   backdrop-filter: blur(6px);
-}
-
-html[data-bosla-dash-theme='light']:has(.bosla-dash-root) .bosla-toast-info {
-  background-color: #ffffff !important;
-  color: #0c1444 !important;
-  border-color: rgba(94, 34, 220, 0.35) !important;
-  box-shadow: 0 12px 28px -8px rgba(12, 20, 68, 0.16) !important;
-}
-
-html[data-bosla-dash-theme='light']:has(.bosla-dash-root) .bosla-toast-success {
-  background-color: #ecfdf5 !important;
-  color: #065f46 !important;
-  border-color: #6ee7b7 !important;
-}
-
-html[data-bosla-dash-theme='light']:has(.bosla-dash-root) .bosla-toast-error {
-  background-color: #fff1f2 !important;
-  color: #9f1239 !important;
-  border-color: #fda4af !important;
 }
 
 html[data-bosla-dash-theme='light'] .bosla-dash-root .bosla-card-hover:hover {
@@ -1492,9 +1486,9 @@ html[data-bosla-dash-theme='light'] .bosla-dash-root .bg-\[\#5E22DC\],
 html[data-bosla-dash-theme='light'] .bosla-dash-root .bg-indigo-900,
 html[data-bosla-dash-theme='light'] .bosla-dash-root .bg-indigo-600,
 html[data-bosla-dash-theme='light'] .bosla-dash-root .bg-sky-600 {
-  background: #5e22dc !important;
-  color: #ffffff !important;
-  border-color: #5e22dc !important;
+  background: var(--bosla-accent-teal) !important;
+  color: var(--bosla-text-on-teal) !important;
+  border-color: var(--bosla-accent-teal) !important;
 }
 
 html[data-bosla-dash-theme='light'] .bosla-dash-root .bosla-ui-btn-primary *,
@@ -1552,14 +1546,14 @@ html[data-bosla-dash-theme='light'] .bosla-dash-root :is(
 html[data-bosla-dash-theme='light'] .bosla-dash-root input,
 html[data-bosla-dash-theme='light'] .bosla-dash-root select,
 html[data-bosla-dash-theme='light'] .bosla-dash-root textarea {
-  background-color: #ffffff !important;
-  color: #0c1444 !important;
-  border-color: #cfd8ec !important;
+  background-color: var(--bosla-bg-surface) !important;
+  color: var(--bosla-text-primary) !important;
+  border-color: rgb(var(--bosla-rgb-control-border)) !important;
 }
 
 html[data-bosla-dash-theme='light'] .bosla-dash-root input::placeholder,
 html[data-bosla-dash-theme='light'] .bosla-dash-root textarea::placeholder {
-  color: #64748b !important;
+  color: var(--bosla-text-secondary) !important;
 }
 
 html[data-bosla-dash-theme='light'] .bosla-dash-root th {
@@ -1912,7 +1906,17 @@ html[data-bosla-intro-seen] .bosla-preloader {
 
 
 /* Public day mode. Editorial theme presets continue to define the night palette. */
-html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope) {
+html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope),
+html[data-bosla-public-mode='light']:has(:is(.bosla-public-scope, .bosla-home-scope)):not(:has(.bosla-dash-root)) .bosla-toast-viewport {
+  --bosla-rgb-primary: 94 34 220;
+  --bosla-rgb-primary-hover: 76 22 191;
+  --bosla-rgb-cta-ink: 255 255 255;
+  --bosla-rgb-border-active: 94 34 220;
+  --bosla-rgb-success: 4 112 80;
+  --bosla-rgb-warning: 153 67 8;
+  --bosla-rgb-danger: 176 16 56;
+  --bosla-rgb-control-border: 117 133 160;
+  --bosla-rgb-on-success: 255 255 255;
   color-scheme: light;
   --bosla-pub-navy-primary: #eef2ff;
   --bosla-pub-navy-deep: #f5f7fc;
@@ -1935,11 +1939,18 @@ html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope)
   --bosla-rgb-muted: 70 85 117;
   --bosla-rgb-line: 213 222 240;
   --bosla-rgb-teal-text: 82 34 173;
-  --bosla-surface-card: #fff;
+  --bosla-bg-void: rgb(var(--bosla-rgb-void));
+  --bosla-bg-deep: rgb(var(--bosla-rgb-deep));
+  --bosla-bg-surface: rgb(var(--bosla-rgb-surface));
+  --bosla-bg-surface-hover: rgb(var(--bosla-rgb-surface-hover));
+  --bosla-accent-teal: rgb(var(--bosla-rgb-primary));
+  --bosla-accent-hover: rgb(var(--bosla-rgb-primary-hover));
+  --bosla-text-on-teal: rgb(var(--bosla-rgb-cta-ink));
+  --bosla-surface-card: var(--bosla-bg-surface);
   --bosla-surface-raised: #f7f9ff;
-  --bosla-border-subtle: #d5def0;
-  --bosla-text-primary: #121c49;
-  --bosla-text-secondary: #465575;
+  --bosla-border-subtle: rgb(var(--bosla-rgb-line));
+  --bosla-text-primary: rgb(var(--bosla-rgb-ink));
+  --bosla-text-secondary: rgb(var(--bosla-rgb-muted));
 }
 html[data-bosla-public-mode='light'] .bosla-public-scope [data-testid='public-mode-toggle'] {
   color: #eef0ff;
@@ -1947,4 +1958,91 @@ html[data-bosla-public-mode='light'] .bosla-public-scope [data-testid='public-mo
 
 html[data-bosla-public-mode='light'] .bosla-public-scope .bosla-site-header [data-bosla-live-field="header.brandName"] {
   color: #fff;
+}
+
+button[class*="bosla-ui-btn-"]:focus-visible {
+  outline: 2px solid rgb(var(--bosla-rgb-border-active));
+  outline-offset: 3px;
+}
+
+/* Shared gutters align shell chrome and its content. */
+@media (min-width: 640px) {
+  :root {
+    --bosla-layout-gutter: 1.5rem;
+    --bosla-title-display: 2.25rem;
+    --bosla-title-workspace: 1.25rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --bosla-layout-gutter: 2rem;
+    --bosla-title-display: 3rem;
+  }
+}
+
+.bosla-site-container,
+.bosla-layout-gutter {
+  padding-inline: var(--bosla-layout-gutter);
+}
+
+.bosla-site-container {
+  width: 100%;
+  max-width: var(--bosla-site-width);
+  margin-inline: auto;
+}
+
+.bosla-workspace-container {
+  max-width: var(--bosla-workspace-width);
+}
+
+.bosla-admin-scope {
+  --bosla-workspace-width: 107.5rem;
+}
+
+html[data-bosla-dash-theme='light']:has(.bosla-dash-root) .bosla-toast-viewport {
+  background-color: transparent !important;
+}
+
+.bosla-toast {
+  --bosla-toast-accent: var(--bosla-rgb-teal-text);
+  color: rgb(var(--bosla-rgb-ink));
+  background: rgb(var(--bosla-rgb-surface));
+  border: 1px solid rgb(var(--bosla-toast-accent) / 0.55);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--bosla-e2);
+  overflow-wrap: anywhere;
+}
+
+.bosla-toast[data-toast-tone='success'] {
+  --bosla-toast-accent: var(--bosla-rgb-success);
+}
+
+.bosla-toast[data-toast-tone='error'] {
+  --bosla-toast-accent: var(--bosla-rgb-danger);
+}
+
+.bosla-title-display,
+.bosla-title-workspace,
+.bosla-title-dialog {
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.bosla-title-display,
+.bosla-public-scope .bosla-title-display {
+  font-size: calc(var(--bosla-title-display) * var(--bosla-pub-heading-scale, 1));
+}
+.bosla-title-workspace { font-size: var(--bosla-title-workspace); }
+.bosla-title-dialog { font-size: var(--bosla-title-dialog); }
+
+.bosla-overlay-elevation {
+  box-shadow: var(--bosla-e3);
+}
+
+html[data-bosla-dash-theme='light'] :is(.bosla-dash-root, .bosla-dash-dialog, .bosla-toast-viewport),
+html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope),
+html[data-bosla-public-mode='light']:not(:has(.bosla-dash-root)) .bosla-toast-viewport {
+  --bosla-e2: 0 12px 28px -8px rgb(12 20 68 / 0.16);
+  --bosla-e3: 0 24px 56px -16px rgb(12 20 68 / 0.3);
 }

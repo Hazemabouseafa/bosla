@@ -1,5 +1,6 @@
 'use client';
 
+import { SelectInput, TextInput } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
@@ -36,8 +37,6 @@ import {
   Button,
   Card,
   Field,
-  inputClassName,
-  selectClassName,
 } from '@/components/ui/primitives';
 
 export function AdminAppearanceSettingsCard() {
@@ -400,10 +399,9 @@ export function AdminAppearanceSettingsCard() {
               id="app-heading-font"
               label={isEn ? 'Headings Font Family' : 'خط العناوين الرئيسية (Headings)'}
             >
-              <select
+              <SelectInput
                 id="app-heading-font"
                 data-testid="appearance-heading-font-select"
-                className={selectClassName}
                 value={headingFont}
                 disabled={loading}
                 onChange={(e) => setHeadingFont(e.target.value as BoslaFontKey)}
@@ -413,14 +411,13 @@ export function AdminAppearanceSettingsCard() {
                     {isEn ? f.familyName : f.labelAr}
                   </option>
                 ))}
-              </select>
+              </SelectInput>
             </Field>
 
             <Field id="app-body-font" label={isEn ? 'Body Text Font Family' : 'خط النصوص والفقرات (Body)'}>
-              <select
+              <SelectInput
                 id="app-body-font"
                 data-testid="appearance-body-font-select"
-                className={selectClassName}
                 value={bodyFont}
                 disabled={loading}
                 onChange={(e) => setBodyFont(e.target.value as BoslaFontKey)}
@@ -430,15 +427,14 @@ export function AdminAppearanceSettingsCard() {
                     {isEn ? f.familyName : f.labelAr}
                   </option>
                 ))}
-              </select>
+              </SelectInput>
             </Field>
           </div>
 
           <div className="grid gap-3.5 sm:grid-cols-2">
             <Field id="app-heading-scale" label={isEn ? 'Heading Size Scale' : 'مقياس حجم العناوين'}>
-              <select
+              <SelectInput
                 id="app-heading-scale"
-                className={selectClassName}
                 value={headingScale}
                 disabled={loading}
                 onChange={(e) => setHeadingScale(e.target.value as BoslaHeadingScale)}
@@ -452,16 +448,15 @@ export function AdminAppearanceSettingsCard() {
                 <option value="expressive">
                   {isEn ? `Bold & Expressive (${formatNumber(107)}%)` : 'بارز وعريض (107%)'}
                 </option>
-              </select>
+              </SelectInput>
             </Field>
 
             <Field
               id="app-theme-preset"
               label={isEn ? 'Public Brand Palette Preset' : 'لوحة ألوان الهوية الكحلية'}
             >
-              <select
+              <SelectInput
                 id="app-theme-preset"
-                className={selectClassName}
                 value={presetId}
                 disabled={loading}
                 onChange={(e) => setPresetId(e.target.value as BoslaThemePresetId)}
@@ -471,7 +466,7 @@ export function AdminAppearanceSettingsCard() {
                     {BOSLA_THEME_PRESETS[pid].labelAr}
                   </option>
                 ))}
-              </select>
+              </SelectInput>
             </Field>
           </div>
 
@@ -495,9 +490,8 @@ export function AdminAppearanceSettingsCard() {
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field id="app-partner-label" label={isEn ? 'Button Label (AR)' : 'نص الزر'}>
-                <input
+                <TextInput
                   id="app-partner-label"
-                  className={inputClassName}
                   value={partnerCtaLabel}
                   onChange={(e) => setPartnerCtaLabel(e.target.value)}
                   placeholder="انضم كشريك نجاح"
@@ -512,10 +506,9 @@ export function AdminAppearanceSettingsCard() {
                     : 'الافتراضي: /partner-apply (يمكن تعديله لرابط خارجي أو /contact أو واتساب)'
                 }
               >
-                <input
+                <TextInput
                   id="app-partner-href"
                   dir="ltr"
-                  className={inputClassName}
                   value={partnerCtaHref}
                   onChange={(e) => setPartnerCtaHref(e.target.value)}
                   placeholder="/partner-apply"

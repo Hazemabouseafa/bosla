@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -14,7 +15,7 @@ import {
 } from 'lucide-react';
 import { difficultyLabelAr, formatDate, formatEgp, formatNumber } from '@/lib/api';
 import { resolveSectionVisibility } from '@/lib/section-visibility';
-import { Badge, Button, Card, NativeModal, inputClassName } from '@/components/ui/primitives';
+import { Badge, Button, Card, NativeModal } from '@/components/ui/primitives';
 import { LearningPathCard } from '@/components/catalog/LearningPathCard';
 import type { HomeBundle } from './HomeExperience';
 
@@ -389,12 +390,11 @@ export function AuthenticatedHomeHub({
           <p className="text-sm text-[#A9B1E0]">
             اكتب اسم التخصص أو المهارة التي تبحث عنها لنوجهك فوراً إلى الكورس أو المسار أو الدبلومة الأنسب:
           </p>
-          <input
+          <TextInput
             type="search"
             value={assistantQuery}
             onChange={(e) => setAssistantQuery(e.target.value)}
             placeholder="مثال: دواجن، أمان حيوي، أعلاف، تسويق"
-            className={inputClassName}
           />
           <div className="space-y-2 max-h-72 overflow-y-auto">
             {assistantSuggestions.map((item, i) => (

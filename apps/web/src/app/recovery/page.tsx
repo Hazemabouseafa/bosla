@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { startAuthentication } from '@simplewebauthn/browser';
@@ -477,7 +478,7 @@ export default function RecoveryPage() {
                     required
                   />
                 </Field>
-                <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>
+                <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy}>
                   <Lock className="h-4 w-4" />
                   {busy
                     ? isEn
@@ -526,18 +527,17 @@ export default function RecoveryPage() {
                       label={isEn ? 'Registered Mobile Number' : 'رقم الموبايل المسجل'}
                       required
                     >
-                      <input
+                      <TextInput
                         id="rec-phone"
                         type="tel"
                         dir="ltr"
                         value={phoneNumber}
                         onChange={(e) => setPhoneNumber(e.target.value)}
                         placeholder="01012345678"
-                        className={inputClassName}
                         required
                       />
                     </Field>
-                    <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>
+                    <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy}>
                       {busy
                         ? isEn
                           ? 'Checking...'
@@ -555,18 +555,17 @@ export default function RecoveryPage() {
                       label={isEn ? 'Verified Account Email Address' : 'البريد الإلكتروني الموثّق في حسابك'}
                       required
                     >
-                      <input
+                      <TextInput
                         id="rec-email"
                         type="email"
                         dir="ltr"
                         value={recoveryEmail}
                         onChange={(e) => setRecoveryEmail(e.target.value)}
                         placeholder="name@example.com"
-                        className={inputClassName}
                         required
                       />
                     </Field>
-                    <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>
+                    <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy}>
                       <Mail className="h-4 w-4" />
                       {busy
                         ? isEn
@@ -758,9 +757,8 @@ export default function RecoveryPage() {
                           label={isEn ? 'Registered Full Name' : 'الاسم الكامل المسجل'}
                           required
                         >
-                          <input
+                          <TextInput
                             id="sup-name"
-                            className={inputClassName}
                             value={supportName}
                             onChange={(e) => setSupportName(e.target.value)}
                             required
@@ -790,7 +788,7 @@ export default function RecoveryPage() {
                             minLength={10}
                           />
                         </Field>
-                        <Button type="submit" variant="navy" className="w-full" disabled={busy}>
+                        <Button type="submit" variant="navy" className="w-full" loading={busy}>
                           {busy
                             ? isEn
                               ? 'Submitting...'

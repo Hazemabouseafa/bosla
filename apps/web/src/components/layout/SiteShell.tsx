@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
 
 import Link from 'next/link';
@@ -22,7 +23,7 @@ import {
   normalizeFooterHref,
   resolveEditorialHref,
 } from '@/components/live-editor/BoslaEditorialLink';
-import { Button, NativeModal, inputClassName } from '@/components/ui/primitives';
+import { Button, NativeModal } from '@/components/ui/primitives';
 import { BoslaUnifiedNavbar } from './BoslaUnifiedNavbar';
 
 export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean }) {
@@ -61,9 +62,8 @@ export function SiteHeader({ isRolePortal = false }: { isRolePortal?: boolean })
               {t('nav.quickSearchModalPlaceholder')}
             </p>
             <div className="flex gap-2">
-              <input
+              <TextInput
                 type="search"
-                className={inputClassName}
                 placeholder={t('nav.quickSearchPlaceholder')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -228,7 +228,7 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
           : 'border-[#8CA2FF]/16 bg-[#070D2B] text-[#A9B1E0]'
       }`}
     >
-      <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6">
+      <div className="relative bosla-site-container py-12">
         {showFooterCta && (
           <div className="mb-10 flex flex-col gap-5 rounded-2xl bosla-liquid-glass p-6 md:flex-row md:items-center md:justify-between">
             <div className="flex items-start gap-4">
@@ -430,7 +430,7 @@ export function PublicPageLayout({
 export function InstructorShell({ children }: { children: React.ReactNode }) {
   return (
     <PublicPageLayout isRolePortal>
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">{children}</div>
+      <div className="bosla-site-container py-8">{children}</div>
     </PublicPageLayout>
   );
 }

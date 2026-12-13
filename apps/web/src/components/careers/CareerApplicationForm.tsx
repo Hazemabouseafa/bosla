@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput, TextArea } from '@/components/ui/FormControls';
 import React, { useId, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, FileUp, Lock, Send } from 'lucide-react';
 import { API_BASE_URL } from '@/lib/api';
@@ -9,7 +10,6 @@ import {
   Button,
   Card,
   inputClassName,
-  textareaClassName,
 } from '@/components/ui/primitives';
 
 interface FieldValidationErrors {
@@ -292,7 +292,7 @@ export function CareerApplicationForm({
               {isEn ? 'Full Name' : 'الاسم الكامل'}{' '}
               <span className="text-bosla-danger" aria-hidden="true">*</span>
             </label>
-            <input
+            <TextInput
               ref={nameRef}
               id="apply-name"
               name="applicantName"
@@ -306,7 +306,6 @@ export function CareerApplicationForm({
               value={applicantName}
               onChange={(e) => setApplicantName(e.target.value)}
               onBlur={() => setTouched((p) => ({ ...p, applicantName: true }))}
-              className={inputClassName}
             />
             {showError('applicantName') && (
               <p id="apply-name-error" className="text-xs font-semibold text-bosla-danger">
@@ -320,7 +319,7 @@ export function CareerApplicationForm({
               {isEn ? 'Email Address' : 'البريد الإلكتروني'}{' '}
               <span className="text-bosla-danger" aria-hidden="true">*</span>
             </label>
-            <input
+            <TextInput
               ref={emailRef}
               id="apply-email"
               name="applicantEmail"
@@ -337,7 +336,6 @@ export function CareerApplicationForm({
               value={applicantEmail}
               onChange={(e) => setApplicantEmail(e.target.value)}
               onBlur={() => setTouched((p) => ({ ...p, applicantEmail: true }))}
-              className={inputClassName}
               placeholder="name@example.com"
             />
             {showError('applicantEmail') && (
@@ -354,7 +352,7 @@ export function CareerApplicationForm({
               {isEn ? 'Phone Number' : 'رقم الهاتف'}{' '}
               <span className="text-bosla-danger" aria-hidden="true">*</span>
             </label>
-            <input
+            <TextInput
               ref={phoneRef}
               id="apply-phone"
               name="phone"
@@ -369,7 +367,6 @@ export function CareerApplicationForm({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               onBlur={() => setTouched((p) => ({ ...p, phone: true }))}
-              className={inputClassName}
               placeholder="+201001234567"
             />
             {showError('phone') && (
@@ -383,7 +380,7 @@ export function CareerApplicationForm({
             <label htmlFor="apply-portfolio" className="text-sm font-semibold text-bosla-ink">
               {isEn ? 'LinkedIn or Portfolio URL (Optional)' : 'رابط LinkedIn أو Portfolio (اختياري)'}
             </label>
-            <input
+            <TextInput
               ref={portfolioRef}
               id="apply-portfolio"
               name="portfolioUrl"
@@ -398,7 +395,6 @@ export function CareerApplicationForm({
               value={portfolioUrl}
               onChange={(e) => setPortfolioUrl(e.target.value)}
               onBlur={() => setTouched((p) => ({ ...p, portfolioUrl: true }))}
-              className={inputClassName}
               placeholder="https://linkedin.com/in/..."
             />
             {showError('portfolioUrl') && (
@@ -456,7 +452,7 @@ export function CareerApplicationForm({
           <label htmlFor="apply-message" className="text-sm font-semibold text-bosla-ink">
             {isEn ? 'Brief Cover Note (Optional)' : 'رسالة تعريفية مختصرة (اختياري)'}
           </label>
-          <textarea
+          <TextArea
             id="apply-message"
             name="coverMessage"
             rows={3}
@@ -464,7 +460,6 @@ export function CareerApplicationForm({
             data-testid="career-apply-message"
             value={coverMessage}
             onChange={(e) => setCoverMessage(e.target.value)}
-            className={textareaClassName}
             placeholder={
               isEn
                 ? 'Highlight relevant field or leadership experience...'

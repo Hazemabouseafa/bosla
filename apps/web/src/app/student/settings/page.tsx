@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput, SelectInput } from '@/components/ui/FormControls';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
@@ -37,7 +38,6 @@ import {
   NativeModal,
   PasswordInput,
   inputClassName,
-  selectClassName,
 } from '@/components/ui/primitives';
 
 export default function StudentSettingsPage() {
@@ -574,9 +574,8 @@ export default function StudentSettingsPage() {
           <form onSubmit={handleSaveProfile} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id="set-name" label={t('auth.fullNameLabel')} required>
-                <input
+                <TextInput
                   id="set-name"
-                  className={inputClassName}
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   required
@@ -631,9 +630,8 @@ export default function StudentSettingsPage() {
               id="set-headline"
               label={isEn ? 'Professional Title / Specialty' : 'المسمى المهني / التخصص'}
             >
-              <input
+              <TextInput
                 id="set-headline"
-                className={inputClassName}
                 value={headlineAr}
                 onChange={(e) => setHeadlineAr(e.target.value)}
                 placeholder={
@@ -766,11 +764,10 @@ export default function StudentSettingsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                 <div className="sm:col-span-4">
                   <Field id="set-phone-cc" label={isEn ? 'Country Code' : 'رمز الدولة'}>
-                    <select
+                    <SelectInput
                       id="set-phone-cc"
                       value={phoneCountryCode}
                       onChange={(e) => setPhoneCountryCode(e.target.value)}
-                      className={selectClassName}
                     >
                       <option value="+20">{isEn ? 'Egypt (+20)' : 'مصر (+20)'}</option>
                       <option value="+966">{isEn ? 'Saudi Arabia (+966)' : 'السعودية (+966)'}</option>
@@ -778,7 +775,7 @@ export default function StudentSettingsPage() {
                       <option value="+965">{isEn ? 'Kuwait (+965)' : 'الكويت (+965)'}</option>
                       <option value="+974">{isEn ? 'Qatar (+974)' : 'قطر (+974)'}</option>
                       <option value="+962">{isEn ? 'Jordan (+962)' : 'الأردن (+962)'}</option>
-                    </select>
+                    </SelectInput>
                   </Field>
                 </div>
                 <div className="sm:col-span-8">
@@ -904,8 +901,7 @@ export default function StudentSettingsPage() {
 
           {canAddPasskey && (
           <div className="flex flex-col gap-3 sm:flex-row border-t border-bosla-line pt-4">
-            <input
-              className={inputClassName}
+            <TextInput
               value={newPasskeyName}
               onChange={(e) => setNewPasskeyName(e.target.value)}
               placeholder={

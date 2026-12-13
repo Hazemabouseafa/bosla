@@ -46,7 +46,7 @@ import {
 import { BoslaCompassSvg } from '@/components/svg/BoslaCompassSvg';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { StudentCredentialsPanel } from '@/components/student/StudentCredentialsPanel';
-import { Badge, Button, Card, EmptyState, SkeletonDashboardGrid } from '@/components/ui/primitives';
+import { AlertBanner, Badge, Button, Card, EmptyNotice, EmptyState, SkeletonDashboardGrid } from '@/components/ui/primitives';
 
 type StudentWorkspaceTab = 'overview' | 'library' | 'tracks' | 'credentials';
 
@@ -67,6 +67,7 @@ export default function StudentDashboardPage() {
   const [libraryCategory, setLibraryCategory] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [canceling, setCanceling] = useState(false);
+  const [catalogErrors, setCatalogErrors] = useState({ courses: false, paths: false, diplomas: false });
 
   const loadDashboard = async () => {
     setLoading(true);
@@ -77,6 +78,11 @@ export default function StudentDashboardPage() {
         apiFetch<any[]>('/catalog/learning-paths'),
         apiFetch<any[]>('/catalog/diplomas'),
       ]);
+      setCatalogErrors({
+        courses: coursesRes.status === 'rejected',
+        paths: pathsRes.status === 'rejected',
+        diplomas: diplomasRes.status === 'rejected',
+      });
       setData(dashRes.status === 'fulfilled' ? dashRes.value : null);
       setCatalogCourses(coursesRes.status === 'fulfilled' && Array.isArray(coursesRes.value) ? coursesRes.value : []);
       setCatalogPaths(pathsRes.status === 'fulfilled' && Array.isArray(pathsRes.value) ? pathsRes.value : []);
@@ -98,6 +104,15 @@ export default function StudentDashboardPage() {
     }
     void loadDashboard();
   }, [authLoading, user, requiresPasskeyEnrollment, router]);
+
+  const catalogLoadError = (message: string) => (
+    <AlertBanner tone="danger">
+      <p>{message}</p>
+      <Button type="button" variant="outline" className="mt-3" onClick={loadDashboard}>
+        {isEn ? 'Try again' : 'إعادة المحاولة'}
+      </Button>
+    </AlertBanner>
+  );
 
   const handleCancelSub = async (subId: string) => {
     setCanceling(true);
@@ -373,10 +388,10 @@ export default function StudentDashboardPage() {
           <SkeletonDashboardGrid />
         </div>
       ) : !data ? (
-        <div role="alert" className="space-y-3 rounded-xl border border-bosla-line bg-bosla-surface p-5">
+        <AlertBanner tone="danger"><div className="space-y-3">
           <p>{isEn ? "Your learning dashboard could not be loaded." : "تعذّر تحميل بيانات لوحة التعلّم."}</p>
           <Button onClick={loadDashboard}>{isEn ? "Try again" : "إعادة المحاولة"}</Button>
-        </div>
+        </div></AlertBanner>
       ) : (() => {
         const watchedIds = new Set((data?.continueWatching ?? []).map((c: any) => c.courseId));
         const mergedCourses = [
@@ -615,7 +630,9 @@ export default function StudentDashboardPage() {
               )}
             </Card>
 
-            {filteredCatalogCourses.length === 0 ? (
+            {catalogErrors.courses ? (
+              catalogLoadError(isEn ? 'Unable to load the course library.' : 'تعذّر تحميل مكتبة الكورسات.')
+            ) : filteredCatalogCourses.length === 0 ? (
               <EmptyState
                 title={isEn ? 'No matching courses found' : 'لا توجد كورسات مطابقة'}
                 description={
@@ -758,6 +775,11 @@ export default function StudentDashboardPage() {
                   <ArrowIcon className="h-3.5 w-3.5" />
                 </Link>
               </div>
+              {catalogErrors.paths ? (
+                catalogLoadError(isEn ? 'Unable to load learning paths.' : 'تعذّر تحميل المسارات.')
+              ) : catalogPaths.length === 0 ? (
+                <EmptyNotice>{isEn ? 'No learning paths are available.' : 'لا توجد مسارات متاحة حاليًا.'}</EmptyNotice>
+              ) : (
               <div className="grid gap-5 md:grid-cols-2">
                 {catalogPaths.map((p: any) => {
                   const prog = (data?.pathProgress ?? []).find((x: any) => x.id === p.id);
@@ -809,6 +831,7 @@ export default function StudentDashboardPage() {
                   );
                 })}
               </div>
+              )}
             </div>
 
             {/* Applied Diplomas */}
@@ -828,6 +851,11 @@ export default function StudentDashboardPage() {
                   <ArrowIcon className="h-3.5 w-3.5" />
                 </Link>
               </div>
+              {catalogErrors.diplomas ? (
+                catalogLoadError(isEn ? 'Unable to load diplomas.' : 'تعذّر تحميل الدبلومات.')
+              ) : catalogDiplomas.length === 0 ? (
+                <EmptyNotice>{isEn ? 'No diplomas are available.' : 'لا توجد دبلومات متاحة حاليًا.'}</EmptyNotice>
+              ) : (
               <div className="grid gap-5 md:grid-cols-2">
                 {catalogDiplomas.map((d: any) => {
                   const prog = (data?.diplomaProgress ?? []).find((x: any) => x.id === d.id);
@@ -880,6 +908,7 @@ export default function StudentDashboardPage() {
                   );
                 })}
               </div>
+              )}
             </div>
           </section>
         )}

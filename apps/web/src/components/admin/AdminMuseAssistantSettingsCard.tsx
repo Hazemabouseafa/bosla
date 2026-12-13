@@ -1,12 +1,13 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
+import { LoadingIcon } from '@/components/ui/LoadingIcon';
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
   Copy,
   ExternalLink,
-  Loader2,
   Pencil,
   Save,
   ShieldCheck,
@@ -198,12 +199,11 @@ export function AdminMuseAssistantSettingsCard() {
             id={`${uid}-${loc}-btn`}
             label={isEn ? 'Navigation Button Label' : 'نص الزر في التنقل والموبايل'}
           >
-            <input
+            <TextInput
               id={`${uid}-${loc}-btn`}
               data-testid={`muse-button-label-${loc}`}
               dir={loc === 'en' ? 'ltr' : 'rtl'}
               maxLength={60}
-              className={inputClassName}
               value={cfg.buttonLabel}
               onChange={(e) => updateLocaleField(loc, 'buttonLabel', e.target.value)}
               required
@@ -214,12 +214,11 @@ export function AdminMuseAssistantSettingsCard() {
             id={`${uid}-${loc}-title`}
             label={isEn ? '/ask-sara Page Title' : 'عنوان صفحة \u2066/ask-sara\u2069'}
           >
-            <input
+            <TextInput
               id={`${uid}-${loc}-title`}
               data-testid={`muse-page-title-${loc}`}
               dir={loc === 'en' ? 'ltr' : 'rtl'}
               maxLength={120}
-              className={inputClassName}
               value={cfg.pageTitle}
               onChange={(e) => updateLocaleField(loc, 'pageTitle', e.target.value)}
               required
@@ -374,7 +373,7 @@ export function AdminMuseAssistantSettingsCard() {
 
       {loading ? (
         <div className="flex items-center gap-2 py-6 text-xs text-bosla-muted">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          <LoadingIcon className="h-4 w-4" />
           <span>{isEn ? 'Loading assistant settings...' : 'جاري تحميل إعدادات المساعد...'}</span>
         </div>
       ) : (
@@ -385,9 +384,7 @@ export function AdminMuseAssistantSettingsCard() {
           </div>
 
           {statusMessage && (
-            <div role="status" aria-live="polite" data-testid="muse-save-status">
-              <AlertBanner tone={statusTone}>{statusMessage}</AlertBanner>
-            </div>
+            <AlertBanner tone={statusTone} data-testid="muse-save-status">{statusMessage}</AlertBanner>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -399,7 +396,7 @@ export function AdminMuseAssistantSettingsCard() {
                 data-testid="muse-settings-save-btn"
               >
                 {saving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <LoadingIcon className="h-4 w-4" />
                 ) : (
                   <Save className="h-4 w-4" aria-hidden="true" />
                 )}

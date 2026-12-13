@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { useEffect, useState } from 'react';
 import { Award, Check } from 'lucide-react';
 import { slugifyTitle } from '@bosla/shared';
@@ -154,9 +155,8 @@ export function AdminPathFormModal({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <Field id="ap-title" label={isEn ? 'Learning Path Name' : 'اسم المسار التعليمي'} required>
-          <input
+          <TextInput
             id="ap-title"
-            className={inputClassName}
             value={titleAr}
             onChange={(e) => {
               const v = e.target.value;
@@ -178,10 +178,9 @@ export function AdminPathFormModal({
             label={isEn ? 'Slug (auto-generated)' : 'الرابط المختصر (يتولد تلقائياً)'}
             required
           >
-            <input
+            <TextInput
               id="ap-slug"
               dir="ltr"
-              className={inputClassName}
               value={slug}
               onChange={(e) => {
                 setSlugManual(true);
@@ -191,9 +190,8 @@ export function AdminPathFormModal({
             />
           </Field>
           <Field id="ap-sub" label={isEn ? 'Short Subtitle (optional)' : 'وصف مختصر (اختياري)'}>
-            <input
+            <TextInput
               id="ap-sub"
-              className={inputClassName}
               value={subtitleAr}
               onChange={(e) => setSubtitleAr(e.target.value)}
             />
@@ -255,12 +253,11 @@ export function AdminPathFormModal({
             id="ap-price"
             label={isEn ? 'Standalone Path Price (EGP)' : 'السعر المنفرد للمسار (ج.م)'}
           >
-            <input
+            <TextInput
               id="ap-price"
               type="number"
               min={0}
               dir="ltr"
-              className={inputClassName}
               value={priceEgp}
               onChange={(e) => setPriceEgp(e.target.value)}
             />
@@ -503,9 +500,8 @@ export function AdminDiplomaFormModal({
           label={isEn ? 'Applied Diploma Title' : 'عنوان الدبلومة التطبيقية'}
           required
         >
-          <input
+          <TextInput
             id="ad-title"
-            className={inputClassName}
             value={titleAr}
             onChange={(e) => {
               const v = e.target.value;
@@ -527,10 +523,9 @@ export function AdminDiplomaFormModal({
             label={isEn ? 'Slug (auto-generated)' : 'الرابط المختصر (يتولد تلقائياً)'}
             required
           >
-            <input
+            <TextInput
               id="ad-slug"
               dir="ltr"
-              className={inputClassName}
               value={slug}
               onChange={(e) => {
                 setSlugManual(true);
@@ -540,11 +535,10 @@ export function AdminDiplomaFormModal({
             />
           </Field>
           <Field id="ad-hrs" label={isEn ? 'Total Training Hours' : 'إجمالي الساعات التدريبية'}>
-            <input
+            <TextInput
               id="ad-hrs"
               type="number"
               min={0}
-              className={inputClassName}
               value={totalHours}
               onChange={(e) => setTotalHours(Number(e.target.value))}
             />
@@ -552,9 +546,8 @@ export function AdminDiplomaFormModal({
         </div>
 
         <Field id="ad-sub" label={isEn ? 'Subtitle (optional)' : 'العنوان الفرعي (اختياري)'}>
-          <input
+          <TextInput
             id="ad-sub"
-            className={inputClassName}
             value={subtitleAr}
             onChange={(e) => setSubtitleAr(e.target.value)}
           />
@@ -611,13 +604,12 @@ export function AdminDiplomaFormModal({
             id="dp-price"
             label={isEn ? 'Standalone Diploma Price (EGP)' : 'سعر الدبلومة المنفرد (ج.م)'}
           >
-            <input
+            <TextInput
               id="dp-price"
               type="number"
               min={0}
               step="1"
               dir="ltr"
-              className={inputClassName}
               value={priceEgp}
               onChange={(e) => setPriceEgp(e.target.value)}
             />
@@ -813,13 +805,12 @@ export function AdminGradeSubmissionModal({
             label={isEn ? 'Percentage Score (0 to 100)' : 'الدرجة المئوية (0 إلى 100)'}
             required
           >
-            <input
+            <TextInput
               id="grade-pct"
               type="number"
               min={0}
               max={100}
               dir="ltr"
-              className={inputClassName}
               value={scorePercent}
               onChange={(e) => setScorePercent(Number(e.target.value))}
               required

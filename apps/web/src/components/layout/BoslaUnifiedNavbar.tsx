@@ -500,7 +500,7 @@ export function BoslaUnifiedNavbar({
         aria-hidden="true"
         className="pointer-events-none invisible absolute top-0 left-0 right-0 overflow-hidden h-0"
       >
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="bosla-site-container flex items-center justify-between gap-4">
           <div ref={measureNavRef} className="flex items-center gap-1 whitespace-nowrap">
             {visibleGroups.map((g) => (
               <span key={g.id} className={navLinkClass}>
@@ -550,7 +550,7 @@ export function BoslaUnifiedNavbar({
 
       <div
         ref={headerInnerRef}
-        className="mx-auto flex min-h-[76px] max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8"
+        className="bosla-site-container flex min-h-[76px] items-center justify-between gap-3 py-2"
       >
         {/* Brand Link */}
         <div ref={brandRef} className="flex shrink-0 items-center gap-2">

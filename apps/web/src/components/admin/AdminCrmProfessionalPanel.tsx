@@ -1,5 +1,7 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
+import { DataTable } from '@/components/ui/DataTable';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -884,7 +886,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
       {viewMode === 'table' && (
         <Card className="p-0 overflow-hidden border-[#8CA2FF]/18 bg-[#09123A]">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-sm text-start">
+            <DataTable className="min-w-[820px] text-sm text-start">
               <thead>
                 <tr>
                   <th className="py-3 px-4 text-start">{isEn ? 'Lead & Company' : 'العميل والشركة'}</th>
@@ -977,7 +979,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                 );
               })}
             </tbody>
-          </table>
+          </DataTable>
           </div>
         </Card>
       )}
@@ -1162,8 +1164,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={isEn ? 'Full Name' : 'اسم العميل الكامل'} required>
-              <input
-                className={inputClassName}
+              <TextInput
                 required
                 value={leadForm.fullName}
                 onChange={(e) => setLeadForm({ ...leadForm, fullName: e.target.value })}
@@ -1171,9 +1172,8 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
               />
             </Field>
             <Field label={isEn ? 'Mobile Phone Number' : 'رقم الهاتف المحمول'} required>
-              <input
+              <TextInput
                 dir="ltr"
-                className={inputClassName}
                 required
                 value={leadForm.phoneNumber}
                 onChange={(e) => setLeadForm({ ...leadForm, phoneNumber: e.target.value })}
@@ -1181,18 +1181,16 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
               />
             </Field>
             <Field label={isEn ? 'Email (optional)' : 'البريد الإلكتروني (اختياري)'}>
-              <input
+              <TextInput
                 dir="ltr"
                 type="email"
-                className={inputClassName}
                 value={leadForm.email}
                 onChange={(e) => setLeadForm({ ...leadForm, email: e.target.value })}
                 placeholder="client@example.com"
               />
             </Field>
             <Field label={isEn ? 'Company / Farm / Organization (optional)' : 'اسم الشركة / المزرعة / الجهة (اختياري)'}>
-              <input
-                className={inputClassName}
+              <TextInput
                 value={leadForm.companyName}
                 onChange={(e) => setLeadForm({ ...leadForm, companyName: e.target.value })}
                 placeholder={isEn ? 'Al-Wadi Poultry Co.' : 'شركة الوادي للدواجن'}
@@ -1288,8 +1286,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={isEn ? 'Additional Interest / Job Title' : 'اهتمام إضافي / مسمى وظيفي'}>
-              <input
-                className={inputClassName}
+              <TextInput
                 value={leadForm.interest}
                 onChange={(e) => setLeadForm({ ...leadForm, interest: e.target.value })}
                 placeholder={
@@ -1300,11 +1297,10 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
               />
             </Field>
             <Field label={isEn ? 'Lead Score (0-100)' : 'درجة التأهيل (Lead Score 0-100)'}>
-              <input
+              <TextInput
                 type="number"
                 min="0"
                 max="100"
-                className={inputClassName}
                 value={leadForm.leadScore}
                 onChange={(e) => setLeadForm({ ...leadForm, leadScore: e.target.value })}
               />
@@ -1441,9 +1437,8 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
                   </select>
                 </Field>
                 <Field label={isEn ? 'Next Follow-up Date (optional)' : 'موعد المتابعة القادمة (اختياري)'}>
-                  <input
+                  <TextInput
                     type="datetime-local"
-                    className={inputClassName}
                     value={activityForm.dueAt}
                     onChange={(e) => setActivityForm({ ...activityForm, dueAt: e.target.value })}
                   />
@@ -1543,8 +1538,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
         <form onSubmit={handleSaveCampaign} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={isEn ? 'Campaign Name' : 'اسم الحملة التسويقية'} required>
-              <input
-                className={inputClassName}
+              <TextInput
                 required
                 value={campaignForm.nameAr}
                 onChange={(e) => setCampaignForm({ ...campaignForm, nameAr: e.target.value })}
@@ -1554,8 +1548,7 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
               />
             </Field>
             <Field label={isEn ? 'Marketing Channel' : 'القناة التسويقية'} required>
-              <input
-                className={inputClassName}
+              <TextInput
                 required
                 value={campaignForm.channel}
                 onChange={(e) => setCampaignForm({ ...campaignForm, channel: e.target.value })}
@@ -1563,21 +1556,19 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
               />
             </Field>
             <Field label={isEn ? 'Allocated Budget (EGP)' : 'الميزانية المرصودة (ج.م)'}>
-              <input
+              <TextInput
                 type="number"
                 min="0"
                 step="0.01"
-                className={inputClassName}
                 value={campaignForm.budgetEgp}
                 onChange={(e) => setCampaignForm({ ...campaignForm, budgetEgp: e.target.value })}
               />
             </Field>
             <Field label={isEn ? 'Actual Spend to Date (EGP)' : 'الإنفاق الفعلي حتى الآن (ج.م)'}>
-              <input
+              <TextInput
                 type="number"
                 min="0"
                 step="0.01"
-                className={inputClassName}
                 value={campaignForm.spendEgp}
                 onChange={(e) => setCampaignForm({ ...campaignForm, spendEgp: e.target.value })}
               />
@@ -1597,9 +1588,8 @@ export function AdminCrmProfessionalPanel({ courses = [] }: { courses?: any[] })
               </select>
             </Field>
             <Field label={isEn ? 'Start Date' : 'تاريخ البداية'}>
-              <input
+              <TextInput
                 type="date"
-                className={inputClassName}
                 value={campaignForm.startDate}
                 onChange={(e) => setCampaignForm({ ...campaignForm, startDate: e.target.value })}
               />

@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -67,9 +68,9 @@ export default function LiveTrainingPage() {
         {saved && <AlertBanner tone="success">{isEn ? 'Session scheduled' : 'تمت جدولة الجلسة'}</AlertBanner>}
         {courses.length > 0 ? <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
           <Field id="live-course" label={isEn ? 'Course' : 'الكورس'} required><select id="live-course" name="courseId" required className={inputClassName}>{courses.map((course) => <option key={course.id} value={course.id}>{course.publishedVersion?.titleAr || course.draftVersion?.titleAr || course.slug}</option>)}</select></Field>
-          <Field id="live-title" label={isEn ? 'Session name' : 'اسم الجلسة'} required><input id="live-title" name="titleAr" minLength={3} maxLength={200} required className={inputClassName} /></Field>
-          <Field id="live-start" label={isEn ? 'Starts at' : 'موعد البداية'} required><input id="live-start" name="startsAt" type="datetime-local" required className={inputClassName} /></Field>
-          <Field id="live-end" label={isEn ? 'Ends at' : 'موعد النهاية'} required><input id="live-end" name="endsAt" type="datetime-local" required className={inputClassName} /></Field>
+          <Field id="live-title" label={isEn ? 'Session name' : 'اسم الجلسة'} required><TextInput id="live-title" name="titleAr" minLength={3} maxLength={200} required  /></Field>
+          <Field id="live-start" label={isEn ? 'Starts at' : 'موعد البداية'} required><TextInput id="live-start" name="startsAt" type="datetime-local" required  /></Field>
+          <Field id="live-end" label={isEn ? 'Ends at' : 'موعد النهاية'} required><TextInput id="live-end" name="endsAt" type="datetime-local" required  /></Field>
           <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
             <Button type="submit" disabled={busy}>{isEn ? 'Schedule session' : 'جدولة الجلسة'}</Button>
             <Button type="submit" value="now" formNoValidate variant="secondary" disabled={busy}>

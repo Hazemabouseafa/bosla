@@ -172,7 +172,7 @@ export function DashboardAccordionNav({
     }
 
     const merged = new Set<string>(
-      saved ?? groupedStructure.groups.slice(0, 2).map((g) => g.id),
+      saved ?? groupedStructure.groups.slice(0, isAdminVariant ? 1 : 2).map((g) => g.id),
     );
     for (const actId of activeGroupIds) {
       merged.add(actId);
@@ -180,7 +180,7 @@ export function DashboardAccordionNav({
 
     setOpenGroups(Array.from(merged));
     setHydrated(true);
-  }, [storageKey, groupedStructure.groups, activeGroupIds]);
+  }, [storageKey, groupedStructure.groups, activeGroupIds, isAdminVariant]);
 
   // Keep active parent group expanded whenever route/history transitions
   useEffect(() => {
@@ -324,9 +324,7 @@ export function DashboardAccordionNav({
             >
               <span className="truncate">{grp.label}</span>
               <span className="flex items-center gap-1.5 shrink-0">
-                <span className="rounded bg-bosla-surface px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-bosla-tealText">
-                  {grp.items.length}
-                </span>
+                {!isAdminVariant && <span className="rounded bg-bosla-surface px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-bosla-tealText">{grp.items.length}</span>}
                 <ChevronDown
                   className={`h-4 w-4 text-bosla-tealText transition-transform duration-200 ${
                     isOpen ? 'rotate-180' : ''

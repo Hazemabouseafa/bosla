@@ -1,5 +1,8 @@
 'use client';
 
+import { SelectInput } from '@/components/ui/FormControls';
+import { DataTable } from '@/components/ui/DataTable';
+import { LoadingIcon } from '@/components/ui/LoadingIcon';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
@@ -7,7 +10,6 @@ import {
   CheckCircle2,
   Clock,
   KeyRound,
-  Loader2,
   MessageCircle,
   Phone,
   RefreshCw,
@@ -44,7 +46,6 @@ import {
   PasswordInput,
   StatCard,
   inputClassName,
-  selectClassName,
 } from '@/components/ui/primitives';
 import {
   WhatsAppOtpStepCard,
@@ -618,7 +619,7 @@ export function AdminWhatsAppOtpSettingsPanel() {
   if (loading) {
     return (
       <Card className="p-8 flex items-center justify-center gap-3 text-bosla-muted">
-        <Loader2 className="h-5 w-5 animate-spin text-bosla-tealText" />
+        <LoadingIcon className="h-5 w-5 text-bosla-tealText" />
         <span>
           {isEn
             ? 'Loading ArabyBot WhatsApp OTP settings...'
@@ -680,7 +681,7 @@ export function AdminWhatsAppOtpSettingsPanel() {
               onClick={() => void handleTestConnection()}
             >
               {pinging ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <LoadingIcon className="h-4 w-4" />
               ) : (
                 <RefreshCw className="h-4 w-4" />
               )}
@@ -901,28 +902,26 @@ export function AdminWhatsAppOtpSettingsPanel() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Field label={isEn ? 'Default Country Code' : 'رمز الدولة الافتراضي'}>
-              <select
+              <SelectInput
                 value={defaultCountryCode}
                 onChange={(e) => setDefaultCountryCode(e.target.value)}
-                className={selectClassName}
               >
                 {COUNTRY_CODE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {isEn ? opt.labelEn : opt.labelAr}
                   </option>
                 ))}
-              </select>
+              </SelectInput>
             </Field>
 
             <Field label={isEn ? 'Default OTP Message Language' : 'لغة رسائل التحقق الافتراضية'}>
-              <select
+              <SelectInput
                 value={defaultLang}
                 onChange={(e) => setDefaultLang(e.target.value === 'en' ? 'en' : 'ar')}
-                className={selectClassName}
               >
                 <option value="ar">{isEn ? 'Arabic (ar)' : 'العربية (ar)'}</option>
                 <option value="en">{isEn ? 'English (en)' : 'الإنجليزية (en)'}</option>
-              </select>
+              </SelectInput>
             </Field>
 
             <Field
@@ -1292,7 +1291,7 @@ export function AdminWhatsAppOtpSettingsPanel() {
           <div className="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-bosla-line">
             <Button type="submit" variant="primary" disabled={saving}>
               {saving ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <LoadingIcon className="h-4 w-4" />
               ) : (
                 <Save className="h-4 w-4" />
               )}
@@ -1330,17 +1329,16 @@ export function AdminWhatsAppOtpSettingsPanel() {
         <form onSubmit={handleTestSend} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
           <div className="md:col-span-3">
             <Field label={isEn ? 'Country Code' : 'رمز الدولة'}>
-              <select
+              <SelectInput
                 value={testCountryCode}
                 onChange={(e) => setTestCountryCode(e.target.value)}
-                className={selectClassName}
               >
                 {COUNTRY_CODE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {isEn ? opt.labelEn : opt.labelAr}
                   </option>
                 ))}
-              </select>
+              </SelectInput>
             </Field>
           </div>
 
@@ -1360,14 +1358,13 @@ export function AdminWhatsAppOtpSettingsPanel() {
 
           <div className="md:col-span-2">
             <Field label={isEn ? 'Language' : 'اللغة'}>
-              <select
+              <SelectInput
                 value={testLang}
                 onChange={(e) => setTestLang(e.target.value === 'en' ? 'en' : 'ar')}
-                className={selectClassName}
               >
                 <option value="ar">ar</option>
                 <option value="en">en</option>
-              </select>
+              </SelectInput>
             </Field>
           </div>
 
@@ -1379,7 +1376,7 @@ export function AdminWhatsAppOtpSettingsPanel() {
               className="w-full"
             >
               {sendingTest ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <LoadingIcon className="h-4 w-4" />
               ) : (
                 <Send className="h-4 w-4" />
               )}
@@ -1420,7 +1417,7 @@ export function AdminWhatsAppOtpSettingsPanel() {
                     onClick={() => void handleCheckProviderStatus()}
                   >
                     {checkingTestStatus ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <LoadingIcon className="h-3.5 w-3.5" />
                     ) : (
                       <RefreshCw className="h-3.5 w-3.5" />
                     )}
@@ -1486,7 +1483,7 @@ export function AdminWhatsAppOtpSettingsPanel() {
             onClick={() => void loadMonitoring()}
           >
             {loadingMonitoring ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <LoadingIcon className="h-3.5 w-3.5" />
             ) : (
               <RefreshCw className="h-3.5 w-3.5" />
             )}
@@ -1583,7 +1580,7 @@ export function AdminWhatsAppOtpSettingsPanel() {
             />
           ) : (
             <div className="overflow-x-auto rounded-xl border border-bosla-line">
-              <table className="w-full text-xs text-start">
+              <DataTable className="text-xs text-start">
                 <thead className="bg-bosla-abyss/70 text-bosla-muted border-b border-bosla-line">
                   <tr>
                     <th className="px-3 py-2.5 font-semibold">{isEn ? 'Purpose' : 'الغرض'}</th>
@@ -1625,7 +1622,7 @@ export function AdminWhatsAppOtpSettingsPanel() {
                     );
                   })}
                 </tbody>
-              </table>
+              </DataTable>
             </div>
           )}
         </div>
@@ -1644,7 +1641,7 @@ export function AdminWhatsAppOtpSettingsPanel() {
             </div>
           ) : (
             <div className="overflow-x-auto rounded-xl border border-bosla-line">
-              <table className="w-full text-xs text-start">
+              <DataTable className="text-xs text-start">
                 <thead className="bg-bosla-abyss/70 text-bosla-muted border-b border-bosla-line">
                   <tr>
                     <th className="px-3 py-2.5 font-semibold">{isEn ? 'Action' : 'العملية'}</th>
@@ -1677,7 +1674,7 @@ export function AdminWhatsAppOtpSettingsPanel() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
             </div>
           )}
         </div>

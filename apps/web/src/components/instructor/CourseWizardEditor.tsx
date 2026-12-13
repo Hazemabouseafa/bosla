@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput, SelectInput, TextArea } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -46,9 +47,7 @@ import {
   Button,
   Card,
   Field,
-  inputClassName,
   selectClassName,
-  textareaClassName,
 } from '@/components/ui/primitives';
 
 export type WizardStepNumber = 1 | 2 | 3 | 4;
@@ -1397,7 +1396,7 @@ export function CourseWizardEditor({
                     : 'مثال: الأمن الحيوي المتقدم في مزارع الدواجن التجارية'
                 }
               >
-                <input
+                <TextInput
                   id="wizard-field-titleAr"
                   data-testid="wizard-input-title"
                   value={titleAr}
@@ -1410,13 +1409,12 @@ export function CourseWizardEditor({
                       ? 'Enter a clear title describing the course topic...'
                       : 'أدخل عنواناً واضحاً يصف موضوع الكورس...'
                   }
-                  className={inputClassName}
                 />
               </Field>
             </div>
 
             <Field label={isEn ? 'Category *' : 'التصنيف العلمي *'} error={fieldErrors.categoryId}>
-              <select
+              <SelectInput
                 id="wizard-field-categoryId"
                 data-testid="wizard-select-category"
                 value={categoryId}
@@ -1424,30 +1422,28 @@ export function CourseWizardEditor({
                   setCategoryId(e.target.value);
                   markDirty();
                 }}
-                className={selectClassName}
               >
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {pick(c, 'name').text || c.nameAr}
                   </option>
                 ))}
-              </select>
+              </SelectInput>
             </Field>
 
             <Field label={isEn ? 'Difficulty Level *' : 'المستوى العلمي *'}>
-              <select
+              <SelectInput
                 data-testid="wizard-select-difficulty"
                 value={difficulty}
                 onChange={(e) => {
                   setDifficulty(e.target.value as any);
                   markDirty();
                 }}
-                className={selectClassName}
               >
                 <option value="BEGINNER">{isEn ? 'Beginner' : 'مبتدئ'}</option>
                 <option value="INTERMEDIATE">{isEn ? 'Intermediate' : 'متوسط'}</option>
                 <option value="ADVANCED">{isEn ? 'Advanced' : 'متقدم'}</option>
-              </select>
+              </SelectInput>
             </Field>
 
             {mode === 'admin' && instructors.length > 0 && (
@@ -1456,14 +1452,13 @@ export function CourseWizardEditor({
                   label={isEn ? 'Assigned Instructor *' : 'المدرب المسؤول عن الكورس *'}
                   error={fieldErrors.instructorId}
                 >
-                  <select
+                  <SelectInput
                     data-testid="wizard-select-instructor"
                     value={instructorId}
                     onChange={(e) => {
                       setInstructorId(e.target.value);
                       markDirty();
                     }}
-                    className={selectClassName}
                   >
                     {instructors.map((inst) => (
                       <option key={inst.id} value={inst.id}>
@@ -1474,7 +1469,7 @@ export function CourseWizardEditor({
                         )
                       </option>
                     ))}
-                  </select>
+                  </SelectInput>
                 </Field>
               </div>
             )}
@@ -1489,7 +1484,7 @@ export function CourseWizardEditor({
                     : 'اشرح بإيجاز ما سيتعلمه الدارس وكيف سيطبقه عملياً (20 حرفاً على الأقل).'
                 }
               >
-                <textarea
+                <TextArea
                   id="wizard-field-descriptionAr"
                   data-testid="wizard-input-description"
                   rows={4}
@@ -1499,7 +1494,6 @@ export function CourseWizardEditor({
                     markDirty();
                   }}
                   placeholder={isEn ? 'This course covers...' : 'يتناول هذا الكورس...'}
-                  className={textareaClassName}
                 />
               </Field>
             </div>
@@ -1520,7 +1514,7 @@ export function CourseWizardEditor({
                     : 'العنوان الفرعي المختصر (اختياري)'
                 }
               >
-                <input
+                <TextInput
                   value={subtitleAr}
                   onChange={(e) => {
                     setSubtitleAr(e.target.value);
@@ -1531,7 +1525,6 @@ export function CourseWizardEditor({
                       ? 'A practical guide for engineers and veterinarians'
                       : 'دليل تطبيقي للمهندسين والأطباء البيطريين'
                   }
-                  className={inputClassName}
                 />
               </Field>
 
@@ -1547,7 +1540,7 @@ export function CourseWizardEditor({
                     : 'أحرف إنجليزية صغيرة وأرقام وشرطات فقط (مثال: poultry-biosecurity)'
                 }
               >
-                <input
+                <TextInput
                   data-testid="wizard-input-slug"
                   dir="ltr"
                   value={slug}
@@ -1556,7 +1549,6 @@ export function CourseWizardEditor({
                     markDirty();
                   }}
                   placeholder="auto-generated-slug"
-                  className={inputClassName}
                 />
               </Field>
 
@@ -1568,13 +1560,12 @@ export function CourseWizardEditor({
                       : 'نظام إصدار الشهادة عند إتمام الكورس'
                   }
                 >
-                  <select
+                  <SelectInput
                     value={certificateMode}
                     onChange={(e) => {
                       setCertificateMode(e.target.value as any);
                       markDirty();
                     }}
-                    className={selectClassName}
                   >
                     <option value="AUTOMATIC_ON_COMPLETION">
                       {isEn
@@ -1586,7 +1577,7 @@ export function CourseWizardEditor({
                         ? 'Professional competency certificate (requires admin/instructor review and approval)'
                         : 'شهادة كفاءة مهنية (تتطلب مراجعة واعتماد الإدارة/المدرب)'}
                     </option>
-                  </select>
+                  </SelectInput>
                 </Field>
               </div>
 
@@ -1597,7 +1588,7 @@ export function CourseWizardEditor({
                     : 'مخرجات التعلم (سطر لكل مهارة يكتسبها الدارس — اختياري)'
                 }
               >
-                <textarea
+                <TextArea
                   rows={3}
                   value={objectivesText}
                   onChange={(e) => {
@@ -1609,7 +1600,6 @@ export function CourseWizardEditor({
                       ? 'Design a poultry house disinfection plan\nManage field vaccination schedules'
                       : 'تصميم خطة تطهير العنابر\nإدارة التحصينات الميدانية'
                   }
-                  className={textareaClassName}
                 />
               </Field>
 
@@ -1620,7 +1610,7 @@ export function CourseWizardEditor({
                     : 'متطلبات سابقة لحضور الكورس (سطر لكل متطلب — اختياري)'
                 }
               >
-                <textarea
+                <TextArea
                   rows={3}
                   value={requirementsText}
                   onChange={(e) => {
@@ -1630,7 +1620,6 @@ export function CourseWizardEditor({
                   placeholder={
                     isEn ? 'Fundamentals of animal production' : 'أساسيات الإنتاج الحيواني'
                   }
-                  className={textareaClassName}
                 />
               </Field>
             </div>
@@ -1740,7 +1729,7 @@ export function CourseWizardEditor({
                       : 'أو أدخل رابط صورة الغلاف مباشرة'
                   }
                 >
-                  <input
+                  <TextInput
                     id="wizard-field-thumbnailUrl"
                     data-testid="wizard-input-thumbnail-url"
                     dir="ltr"
@@ -1750,7 +1739,6 @@ export function CourseWizardEditor({
                       markDirty();
                     }}
                     placeholder="/images/brand/course-biosecurity.webp"
-                    className={inputClassName}
                   />
                 </Field>
 
@@ -1807,13 +1795,12 @@ export function CourseWizardEditor({
                       </label>
                       <label className="space-y-1 text-slate-300">
                         <span>{isEn ? 'Card Fit Mode' : 'نمط العرض بالبطاقة'}</span>
-                        <select
+                        <SelectInput
                           value={coverFitMode}
                           onChange={(e) => {
                             setCoverFitMode(e.target.value === 'CONTAIN' ? 'CONTAIN' : 'COVER');
                             markDirty();
                           }}
-                          className={selectClassName}
                         >
                           <option value="COVER">
                             {isEn ? 'Fill frame (Smart crop)' : 'ملء الإطار مع القص الذكي'}
@@ -1821,7 +1808,7 @@ export function CourseWizardEditor({
                           <option value="CONTAIN">
                             {isEn ? 'Fit full image (No crop)' : 'إظهار الصورة كاملة دون قص'}
                           </option>
-                        </select>
+                        </SelectInput>
                       </label>
                     </div>
                   </div>
@@ -1933,14 +1920,13 @@ export function CourseWizardEditor({
                         : 'اختر الفيديو التعريفي من مكتبة الفيديوهات الجاهزة'
                     }
                   >
-                    <select
+                    <SelectInput
                       data-testid="wizard-select-intro-video"
                       value={introVideoAssetId}
                       onChange={(e) => {
                         setIntroVideoAssetId(e.target.value);
                         markDirty();
                       }}
-                      className={selectClassName}
                     >
                       <option value="">
                         {isEn
@@ -1962,7 +1948,7 @@ export function CourseWizardEditor({
                           )
                         </option>
                       ))}
-                    </select>
+                    </SelectInput>
                   </Field>
 
                   <Field
@@ -1977,7 +1963,7 @@ export function CourseWizardEditor({
                         : 'تظهر على مشغل الفيديو التعريفي قبل الضغط على تشغيل'
                     }
                   >
-                    <input
+                    <TextInput
                       dir="ltr"
                       value={posterUrl}
                       onChange={(e) => {
@@ -1985,7 +1971,6 @@ export function CourseWizardEditor({
                         markDirty();
                       }}
                       placeholder={thumbnailUrl || '/images/brand/course-biosecurity.webp'}
-                      className={inputClassName}
                     />
                   </Field>
                 </div>
@@ -2138,7 +2123,7 @@ export function CourseWizardEditor({
                     : 'أ. إضافة قسم / محور جديد (اختياري للكورسات البسيطة)'}
                 </h4>
                 <Field label={isEn ? 'Section Title (Arabic)' : 'عنوان القسم بالعربية'}>
-                  <input
+                  <TextInput
                     data-testid="wizard-new-section-title"
                     value={newSectionTitle}
                     onChange={(e) => setNewSectionTitle(e.target.value)}
@@ -2147,7 +2132,6 @@ export function CourseWizardEditor({
                         ? 'e.g. Module 1 — Diagnostic Fundamentals'
                         : 'مثال: المحور الأول — أساسيات التشخيص'
                     }
-                    className={inputClassName}
                   />
                 </Field>
                 <Button
@@ -2173,23 +2157,22 @@ export function CourseWizardEditor({
                 <div className="grid gap-3 sm:grid-cols-3">
                   {sections.length > 0 && (
                     <Field label={isEn ? 'Section' : 'القسم'}>
-                      <select
+                      <SelectInput
                         value={activeSectionIdForLesson || sections[0]?.id || ''}
                         onChange={(e) => setActiveSectionIdForLesson(e.target.value)}
-                        className={selectClassName}
                       >
                         {sections.map((s: any, idx: number) => (
                           <option key={s.id} value={s.id}>
                             {formatNumber(idx + 1)}. {pick(s, 'title').text || s.titleAr}
                           </option>
                         ))}
-                      </select>
+                      </SelectInput>
                     </Field>
                   )}
 
                   <div className={sections.length > 0 ? 'sm:col-span-2' : 'sm:col-span-3'}>
                     <Field label={isEn ? 'Lesson Title (Arabic) *' : 'عنوان الدرس بالعربية *'}>
-                      <input
+                      <TextInput
                         data-testid="wizard-new-lesson-title"
                         value={newLessonTitle}
                         onChange={(e) => setNewLessonTitle(e.target.value)}
@@ -2198,13 +2181,12 @@ export function CourseWizardEditor({
                             ? 'e.g. Day-Old Chick Receiving Protocol'
                             : 'مثال: بروتوكول استقبال الكتاكيت في اليوم الأول'
                         }
-                        className={inputClassName}
                       />
                     </Field>
                   </div>
 
                   <Field label={isEn ? 'Lesson Type' : 'نوع الدرس'}>
-                    <select
+                    <SelectInput
                       data-testid="wizard-new-lesson-type"
                       value={newLessonType}
                       onChange={(e) => {
@@ -2214,7 +2196,6 @@ export function CourseWizardEditor({
                           setShowInlineQuizCreator(true);
                         }
                       }}
-                      className={selectClassName}
                     >
                       <option value="VIDEO">{isEn ? 'Video Lesson' : 'درس فيديو'}</option>
                       <option value="ARTICLE">
@@ -2223,16 +2204,15 @@ export function CourseWizardEditor({
                       <option value="QUIZ">
                         {isEn ? 'Assessment Quiz' : 'اختبار تقييمي (Quiz)'}
                       </option>
-                    </select>
+                    </SelectInput>
                   </Field>
 
                   {newLessonType === 'VIDEO' && (
                     <Field label={isEn ? 'Link to Library Video' : 'ربط بفيديو من المكتبة'}>
-                      <select
+                      <SelectInput
                         data-testid="wizard-new-lesson-video"
                         value={newLessonVideoId}
                         onChange={(e) => setNewLessonVideoId(e.target.value)}
-                        className={selectClassName}
                       >
                         <option value="">
                           {isEn
@@ -2252,7 +2232,7 @@ export function CourseWizardEditor({
                             )
                           </option>
                         ))}
-                      </select>
+                      </SelectInput>
                     </Field>
                   )}
 
@@ -2306,12 +2286,11 @@ export function CourseWizardEditor({
                       isEn ? 'Estimated Duration (Minutes)' : 'المدة التقديرية (دقائق)'
                     }
                   >
-                    <input
+                    <TextInput
                       type="number"
                       min={1}
                       value={newLessonDurationMin}
                       onChange={(e) => setNewLessonDurationMin(Number(e.target.value))}
-                      className={inputClassName}
                     />
                   </Field>
                 </div>
@@ -2329,74 +2308,68 @@ export function CourseWizardEditor({
                     <div className="grid gap-3 sm:grid-cols-3">
                       <div className="sm:col-span-2">
                         <Field label={isEn ? 'Quiz Title *' : 'عنوان الاختبار *'}>
-                          <input
+                          <TextInput
                             data-testid="wizard-quiz-title"
                             value={quizTitleAr}
                             onChange={(e) => setQuizTitleAr(e.target.value)}
                             placeholder={
                               isEn ? 'End-of-course assessment' : 'اختبار نهاية الكورس'
                             }
-                            className={inputClassName}
                           />
                         </Field>
                       </div>
                       <Field label={isEn ? 'Passing Score (%)' : 'نسبة النجاح (%)'}>
-                        <input
+                        <TextInput
                           type="number"
                           min={1}
                           max={100}
                           data-testid="wizard-quiz-pass-percent"
                           value={quizPassingPercent}
                           onChange={(e) => setQuizPassingPercent(e.target.value)}
-                          className={inputClassName}
                         />
                       </Field>
                     </div>
                     <Field label={isEn ? 'First Question Text *' : 'نص السؤال الأول *'}>
-                      <input
+                      <TextInput
                         data-testid="wizard-quiz-question"
                         value={quizQuestionTextAr}
                         onChange={(e) => setQuizQuestionTextAr(e.target.value)}
                         placeholder={
                           isEn ? 'Enter the question text...' : 'أدخل نص السؤال...'
                         }
-                        className={inputClassName}
                       />
                     </Field>
                     <div className="grid gap-3 sm:grid-cols-3">
                       <Field label={isEn ? 'Option A *' : 'الخيار أ (a) *'}>
-                        <input
+                        <TextInput
                           data-testid="wizard-quiz-opt-a"
                           value={quizOptionA}
                           onChange={(e) => setQuizOptionA(e.target.value)}
                           placeholder={isEn ? 'Answer A' : 'الإجابة أ'}
-                          className={inputClassName}
                         />
                       </Field>
                       <Field label={isEn ? 'Option B *' : 'الخيار ب (b) *'}>
-                        <input
+                        <TextInput
                           data-testid="wizard-quiz-opt-b"
                           value={quizOptionB}
                           onChange={(e) => setQuizOptionB(e.target.value)}
                           placeholder={isEn ? 'Answer B' : 'الإجابة ب'}
-                          className={inputClassName}
                         />
                       </Field>
                       <Field label={isEn ? 'Correct Answer' : 'الإجابة الصحيحة'}>
-                        <select
+                        <SelectInput
                           data-testid="wizard-quiz-correct"
                           value={quizCorrectOptionId}
                           onChange={(e) =>
                             setQuizCorrectOptionId(e.target.value as 'a' | 'b' | 'c')
                           }
-                          className={selectClassName}
                         >
                           <option value="a">{isEn ? 'Option A' : 'الخيار أ'}</option>
                           <option value="b">{isEn ? 'Option B' : 'الخيار ب'}</option>
                           {quizOptionC.trim() && (
                             <option value="c">{isEn ? 'Option C' : 'الخيار ج'}</option>
                           )}
-                        </select>
+                        </SelectInput>
                       </Field>
                     </div>
                     <div className="flex justify-end">
@@ -2739,7 +2712,7 @@ export function CourseWizardEditor({
                   className="grid gap-3 sm:grid-cols-3 items-end"
                 >
                   <Field label={isEn ? 'Attachment Title' : 'عنوان الملف المرفق'}>
-                    <input
+                    <TextInput
                       value={attTitle}
                       onChange={(e) => setAttTitle(e.target.value)}
                       placeholder={
@@ -2747,7 +2720,6 @@ export function CourseWizardEditor({
                           ? 'e.g. Vaccination Schedule PDF'
                           : 'مثال: جدول التحصينات PDF'
                       }
-                      className={inputClassName}
                     />
                   </Field>
                   <Field label={isEn ? 'Select File' : 'اختر الملف'}>
@@ -2887,7 +2859,7 @@ export function CourseWizardEditor({
                             : 'سعر الشراء المنفرد (بالجنيه المصري EGP) *'
                         }
                       >
-                        <input
+                        <TextInput
                           id="wizard-field-priceCents"
                           data-testid="wizard-input-price-egp"
                           type="number"
@@ -2897,15 +2869,14 @@ export function CourseWizardEditor({
                             setPriceEgp(e.target.value);
                             markDirty();
                           }}
-                          className={inputClassName}
                         />
                       </Field>
 
                       {mode === 'admin' && (
                         <Field id="wizard-price-usd" label={isEn ? 'International price (USD)' : 'السعر خارج مصر (USD)'}>
-                          <input id="wizard-price-usd" type="number" min="0" max="1000000" step="0.01" value={priceUsd}
+                          <TextInput id="wizard-price-usd" type="number" min="0" max="1000000" step="0.01" value={priceUsd}
                             onChange={(event) => { setPriceUsd(event.target.value); markDirty(); }}
-                            className={inputClassName} />
+                             />
                         </Field>
                       )}
                       <Field
@@ -2915,7 +2886,7 @@ export function CourseWizardEditor({
                             : 'السعر قبل الخصم (اختياري EGP)'
                         }
                       >
-                        <input
+                        <TextInput
                           type="number"
                           min={0}
                           value={compareAtPriceEgp}
@@ -2924,7 +2895,6 @@ export function CourseWizardEditor({
                             markDirty();
                           }}
                           placeholder="650"
-                          className={inputClassName}
                         />
                       </Field>
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput, TextArea } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -25,7 +26,6 @@ import {
   EmptyState,
   Field,
   inputClassName,
-  textareaClassName,
 } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
@@ -370,9 +370,8 @@ export default function SubscribersQuoraCommunityPage() {
                     label={isEn ? 'Clear Question Title' : 'عنوان السؤال بوضوح'}
                     required
                   >
-                    <input
+                    <TextInput
                       id="quora-title"
-                      className={inputClassName}
                       value={qTitle}
                       onChange={(e) => setQTitle(e.target.value)}
                       placeholder={
@@ -407,9 +406,8 @@ export default function SubscribersQuoraCommunityPage() {
                 label={isEn ? 'Question Details or Field Case' : 'تفاصيل السؤال أو الحالة الميدانية'}
                 required
               >
-                <textarea
+                <TextArea
                   id="quora-body"
-                  className={textareaClassName}
                   rows={4}
                   value={qBody}
                   onChange={(e) => setQBody(e.target.value)}

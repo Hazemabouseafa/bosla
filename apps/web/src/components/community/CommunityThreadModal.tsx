@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Award,
@@ -637,9 +638,8 @@ export function CommunityThreadModal({
                 {isEn ? `Reporting: ${reportTarget.label}` : `الإبلاغ عن: ${reportTarget.label}`}
               </p>
               <Field id="report-reason" label={isEn ? 'Reason' : 'سبب البلاغ'} required>
-                <input
+                <TextInput
                   id="report-reason"
-                  className={inputClassName}
                   value={reportReason}
                   onChange={(e) => setReportReason(e.target.value)}
                   required

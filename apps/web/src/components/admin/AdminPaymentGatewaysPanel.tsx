@@ -1,5 +1,7 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
+import { LoadingIcon } from '@/components/ui/LoadingIcon';
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import {
   Check,
@@ -8,7 +10,6 @@ import {
   Eye,
   EyeOff,
   HelpCircle,
-  Loader2,
   Lock,
   RefreshCw,
   Save,
@@ -689,28 +690,26 @@ export function AdminPaymentGatewaysPanel() {
           )}
 
           {(kashierStatusMsg || kashier?.lastVerifyMessageAr) && (
-            <div role="status" aria-live="polite">
-              <AlertBanner
-                tone={kashier?.lastVerifyStatus === 'READY' ? 'success' : kashier?.lastVerifyStatus === 'AUTH_FAILED' ? 'danger' : 'info'}
-              >
-                {kashierStatusMsg || kashier?.lastVerifyMessageAr}
-              </AlertBanner>
-            </div>
+            <AlertBanner
+              tone={kashier?.lastVerifyStatus === 'READY' ? 'success' : kashier?.lastVerifyStatus === 'AUTH_FAILED' ? 'danger' : 'info'}
+            >
+              {kashierStatusMsg || kashier?.lastVerifyMessageAr}
+            </AlertBanner>
           )}
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" variant="primary" disabled={kashierSaving} data-testid="kashier-save-btn">
-              {kashierSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            <Button type="submit" variant="primary" loading={kashierSaving} data-testid="kashier-save-btn">
+              {kashierSaving ? <LoadingIcon className="h-4 w-4" /> : <Save className="h-4 w-4" />}
               <span>{isEn ? 'Save Kashier Settings' : 'حفظ إعدادات Kashier'}</span>
             </Button>
             <Button
               type="button"
               variant="outline"
-              disabled={kashierVerifying}
+              loading={kashierVerifying}
               data-testid="kashier-verify-btn"
               onClick={() => void handleVerifyKashier()}
             >
-              {kashierVerifying ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+              {kashierVerifying ? <LoadingIcon className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
               <span>{isEn ? 'Test Connection (No Charge)' : 'اختبار الاتصال (بدون خصم)'}</span>
             </Button>
           </div>
@@ -771,13 +770,12 @@ export function AdminPaymentGatewaysPanel() {
                   : 'الاسم المعتمد لتطبيق الأكاديمية في ترويسة X-App-Name'
               }
             >
-              <input
+              <TextInput
                 id={`${uid}-sha-appname`}
                 data-testid="sha7nawy-input-appName"
                 value={shaAppName}
                 onChange={(e) => setShaAppName(e.target.value)}
                 placeholder="BOSLA Academy"
-                className={inputClassName}
               />
             </Field>
 
@@ -876,28 +874,26 @@ export function AdminPaymentGatewaysPanel() {
           )}
 
           {(shaStatusMsg || sha7nawy?.lastVerifyMessageAr) && (
-            <div role="status" aria-live="polite">
-              <AlertBanner
-                tone={sha7nawy?.lastVerifyStatus === 'READY' ? 'success' : sha7nawy?.lastVerifyStatus === 'AUTH_FAILED' ? 'danger' : 'info'}
-              >
-                {shaStatusMsg || sha7nawy?.lastVerifyMessageAr}
-              </AlertBanner>
-            </div>
+            <AlertBanner
+              tone={sha7nawy?.lastVerifyStatus === 'READY' ? 'success' : sha7nawy?.lastVerifyStatus === 'AUTH_FAILED' ? 'danger' : 'info'}
+            >
+              {shaStatusMsg || sha7nawy?.lastVerifyMessageAr}
+            </AlertBanner>
           )}
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" variant="primary" disabled={shaSaving} data-testid="sha7nawy-save-btn">
-              {shaSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            <Button type="submit" variant="primary" loading={shaSaving} data-testid="sha7nawy-save-btn">
+              {shaSaving ? <LoadingIcon className="h-4 w-4" /> : <Save className="h-4 w-4" />}
               <span>{isEn ? 'Save Sha7nawy Settings' : 'حفظ إعدادات شحناوي'}</span>
             </Button>
             <Button
               type="button"
               variant="outline"
-              disabled={shaVerifying}
+              loading={shaVerifying}
               data-testid="sha7nawy-verify-btn"
               onClick={() => void handleVerifySha7nawy()}
             >
-              {shaVerifying ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+              {shaVerifying ? <LoadingIcon className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
               <span>{isEn ? 'Test Connection (No Charge)' : 'اختبار الاتصال (بدون خصم)'}</span>
             </Button>
           </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { TextInput } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Award,
@@ -121,19 +122,17 @@ export function AdminCreateUserModal({
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field id="cu-name" label={isEn ? 'Full Name' : 'الاسم الكامل'} required>
-            <input
+            <TextInput
               id="cu-name"
-              className={inputClassName}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               required
             />
           </Field>
           <Field id="cu-phone" label={isEn ? 'Mobile Phone Number' : 'رقم الهاتف المحمول'} required>
-            <input
+            <TextInput
               id="cu-phone"
               dir="ltr"
-              className={inputClassName}
               value={phoneNumber}
               onChange={(e) => setPhoneNumber(e.target.value)}
               placeholder="01012345678"
@@ -171,11 +170,10 @@ export function AdminCreateUserModal({
             </select>
           </Field>
           <Field id="cu-email" label={isEn ? 'Email (optional)' : 'البريد (اختياري)'}>
-            <input
+            <TextInput
               id="cu-email"
               type="email"
               dir="ltr"
-              className={inputClassName}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
@@ -225,9 +223,8 @@ export function AdminCreateUserModal({
         </Field>
 
         <Field id="cu-head" label={isEn ? 'Specialty or Job Title' : 'التخصص أو المسمى الوظيفي'}>
-          <input
+          <TextInput
             id="cu-head"
-            className={inputClassName}
             value={headlineAr}
             onChange={(e) => setHeadlineAr(e.target.value)}
             placeholder={
@@ -617,9 +614,8 @@ export function AdminUserDetailPanel({
           </h3>
           <form onSubmit={handleSaveProfile} className="space-y-3.5">
             <Field id="ud-name" label={isEn ? 'Full Name' : 'الاسم الكامل'} required>
-              <input
+              <TextInput
                 id="ud-name"
-                className={inputClassName}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 required
@@ -627,20 +623,18 @@ export function AdminUserDetailPanel({
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field id="ud-phone" label={isEn ? 'Phone Number' : 'رقم الهاتف'}>
-                <input
+                <TextInput
                   id="ud-phone"
                   dir="ltr"
-                  className={inputClassName}
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
                 />
               </Field>
               <Field id="ud-email" label={isEn ? 'Email Address' : 'البريد الإلكتروني'}>
-                <input
+                <TextInput
                   id="ud-email"
                   type="email"
                   dir="ltr"
-                  className={inputClassName}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
@@ -740,9 +734,8 @@ export function AdminUserDetailPanel({
               </div>
             </Field>
             <Field id="ud-head" label={isEn ? 'Job Title / Specialty' : 'المسمى الوظيفي / التخصص'}>
-              <input
+              <TextInput
                 id="ud-head"
-                className={inputClassName}
                 value={headlineAr}
                 onChange={(e) => setHeadlineAr(e.target.value)}
               />
@@ -820,13 +813,12 @@ export function AdminUserDetailPanel({
               </div>
               <div className="sm:col-span-3">
                 <Field id="gs-days" label={isEn ? 'Duration (days)' : 'المدة (أيام)'}>
-                  <input
+                  <TextInput
                     id="gs-days"
                     type="number"
                     min={1}
                     max={1825}
                     dir="ltr"
-                    className={inputClassName}
                     value={grantDays}
                     onChange={(e) => setGrantDays(e.target.value)}
                   />
