@@ -4,8 +4,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
-  ArrowLeft,
-  ArrowRight,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -97,7 +95,6 @@ export default async function CourseDetailPage({
     ? new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(displayedPrice / 100)
     : formatLocaleEgp(displayedPrice ?? 0, locale);
 
-  const ArrowIcon = isEn ? ArrowRight : ArrowLeft;
   const version = course.publishedVersion;
   const sections: any[] = version?.sections ?? [];
   const totalLessons = sections.reduce((acc, s) => acc + s.lessons.length, 0);
@@ -300,7 +297,7 @@ export default async function CourseDetailPage({
         </div>
       </section>
 
-      <nav aria-label={isEn ? 'Course sections' : 'أقسام الكورس'} className="mx-auto flex max-w-7xl flex-wrap gap-x-6 gap-y-2 px-4 pt-5 text-sm font-bold text-[#C0CBFF] sm:px-6">
+      <nav aria-label={isEn ? 'Course sections' : 'أقسام الكورس'} className="bosla-site-container flex flex-wrap gap-x-6 gap-y-2 pt-5 text-sm font-semibold text-bosla-tealText">
         <a className="py-2 hover:underline" href="#course-overview">{isEn ? 'Overview' : 'عن الكورس'}</a>
         <a className="py-2 hover:underline" href="#course-curriculum">{isEn ? 'Curriculum' : 'محتوى الكورس'}</a>
       </nav>
@@ -346,13 +343,6 @@ export default async function CourseDetailPage({
                   ? `${t('courses.curriculumHeading')} (${formatLocaleNumber(sections.length, locale)} modules)`
                   : `المنهج الدراسي والمحاور (${formatLocaleNumber(sections.length, locale)} أقسام)`}
               </h2>
-              <Link
-                href={`/learn/${course.slug}`}
-                className="inline-flex items-center gap-1 text-xs font-extrabold text-[#8CA2FF] hover:underline"
-              >
-                <span>{isEn ? 'Start Watching' : 'بدء المشاهدة'}</span>
-                <ArrowIcon className="h-3.5 w-3.5" />
-              </Link>
             </div>
             <div className="space-y-3.5">
               {sections.map((sec, sIdx) => (

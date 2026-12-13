@@ -352,10 +352,11 @@ export default function StudentDashboardPage() {
             { target: 'student-learning', title: isEn ? 'Your learning library' : 'مكتبة التعلّم', detail: isEn ? 'Use these tabs to open your courses, paths, diplomas, and certificates.' : 'التبويبات دي بتوصّلك لكورساتك ومساراتك ودبلوماتك وشهاداتك.' },
             { target: 'student-plans', title: isEn ? 'Membership plans' : 'خطط الاشتراك', detail: isEn ? 'Compare plans and see which courses each membership unlocks.' : 'قارن الخطط واعرف الكورسات اللي بتفتحها كل عضوية.' },
           ]} />
-          <Link href="/pricing" data-bosla-tour="student-plans"
-            className="inline-flex min-h-10 items-center rounded-xl border border-bosla-line px-3 text-xs font-bold text-bosla-ink">
-            {isEn ? 'Membership plans' : 'خطط الاشتراك'}
-          </Link>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/pricing" data-bosla-tour="student-plans">
+              {isEn ? 'Upgrade membership' : 'الترقية للعضوية'}
+            </Link>
+          </Button>
           <Link href="/courses" data-bosla-tour="student-catalog">
             <Button variant="primary" size="sm">
               <BookOpen className="h-4 w-4" />
@@ -571,6 +572,17 @@ export default function StudentDashboardPage() {
 
         {activeTab === 'library' && (
           <section className="space-y-5">
+            {!activeSub && (
+              <Card className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
+                <div>
+                  <h2 className="font-bold">{isEn ? 'Learn with a membership' : 'اتعلّم مع العضوية'}</h2>
+                  <p className="mt-1 text-sm text-bosla-muted">
+                    {isEn ? 'See which courses and learning paths each plan includes.' : 'شوف الكورسات والمسارات المشمولة في كل باقة.'}
+                  </p>
+                </div>
+                <Button asChild size="sm"><Link href="/pricing">{isEn ? 'Upgrade membership' : 'الترقية للعضوية'}</Link></Button>
+              </Card>
+            )}
             <Card className="p-4 sm:p-5 space-y-4">
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
@@ -1192,17 +1204,9 @@ export default function StudentDashboardPage() {
                         : 'إلغاء التجديد بنهاية المدة'}
                   </Button>
                 )}
-                <Link href="/pricing">
-                  <Button variant="primary" size="sm">
-                    {activeSub
-                      ? isEn
-                        ? 'View Plans & Upgrade'
-                        : 'عرض الخطط والترقية'
-                      : isEn
-                        ? 'Subscribe Now'
-                        : 'اشترك الآن'}
-                  </Button>
-                </Link>
+                <Button asChild variant="primary" size="sm">
+                  <Link href="/pricing">{isEn ? 'Upgrade membership' : 'الترقية للعضوية'}</Link>
+                </Button>
               </div>
             </Card>
           </div>

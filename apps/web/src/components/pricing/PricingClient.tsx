@@ -1,13 +1,15 @@
 'use client';
 
+import { m, useReducedMotion } from 'motion/react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck, Tag } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ShieldCheck, Tag } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n } from '@/i18n/I18nProvider';
-import { AlertBanner, Badge, Button, Card, inputClassName } from '@/components/ui/primitives';
+import { AlertBanner, Badge, Button, Card, EmptyNotice, inputClassName } from '@/components/ui/primitives';
 import {
   PaymentGatewaySelector,
   useAvailablePaymentGateways,
@@ -45,6 +47,7 @@ export function PricingClient({
   highlightedSlug?: string;
 }) {
   const router = useRouter();
+  const reducedMotion = useReducedMotion();
   const { user, isLoading: authLoading, refreshSession, requiresPasskeyEnrollment, pushToast } =
     useAuth();
   const { isEn, t, formatEgp, formatApiError } = useI18n();
@@ -161,55 +164,36 @@ export function PricingClient({
     <div className="space-y-8">
       {error && <AlertBanner tone="danger">{error}</AlertBanner>}
 
-      <Card className="max-w-xl mx-auto p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs font-extrabold text-[#EEF0FF]">
-          <Tag className="h-4 w-4 text-[#C084FC]" />
-          <span>{isEn ? 'Have a membership promo code?' : 'هل لديك كوبون خصم للعضوية؟'}</span>
-        </div>
-        <div className="flex items-center gap-2 flex-1 min-w-[220px]">
-          <input
-            dir="ltr"
-            data-testid="pricing-coupon-input"
-            className={`${inputClassName} py-1.5 text-xs`}
-            placeholder="PLAN20"
-            value={couponCode}
-            onChange={(e) => {
-              setCouponCode(e.target.value);
-              if (!e.target.value.trim()) setPlanPreviews({});
-            }}
-          />
-          <Button
-            type="button"
-            data-testid="pricing-coupon-apply-btn"
-            variant="outline"
-            size="sm"
-            disabled={previewBusy || authLoading || !couponCode.trim()}
-            onClick={() => void handlePreviewPlanCoupon()}
-          >
-            {previewBusy ? (isEn ? 'Checking...' : 'تحقق...') : t('common.apply')}
-          </Button>
-        </div>
-        {Object.values(planPreviews)[0]?.couponCode && (
-          <p className="w-full text-xs font-extrabold text-[#77E2B5]">
-            {isEn
-              ? `Coupon ${Object.values(planPreviews)[0]?.couponCode} applied — prices updated below.`
-              : `تم تطبيق الكوبون ${Object.values(planPreviews)[0]?.couponCode} بنجاح — تم تحديث الأسعار أدناه.`}
-          </p>
-        )}
-      </Card>
-
-      {(activeGateways.length > 1 || hasNoneAvailable) && (
-        <div className="max-w-xl mx-auto">
-          <PaymentGatewaySelector
-            gateways={activeGateways}
-            selectedGateway={selectedGateway}
-            onSelectGateway={setSelectedGateway}
-            loading={gatewaysLoading}
-          />
-        </div>
-      )}
-
-      <div className="grid gap-6 md:grid-cols-2 max-w-4xl mx-auto">
+      {plans.length === 0 ? (
+        <EmptyNotice>{isEn ? 'No membership plans are available right now.' : 'لا توجد باقات عضوية متاحة حاليًا.'}</EmptyNotice>
+      ) : (
+        <div className="space-y-7">
+          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-bold">{isEn ? 'Compare memberships' : 'قارن باقات العضوية'}</h2>
+            <DropdownMenu.Root dir={isEn ? 'ltr' : 'rtl'} modal={false}>
+              <DropdownMenu.Trigger className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-bosla-controlBorder bg-bosla-surface px-3 text-sm font-semibold text-bosla-ink hover:bg-bosla-surfaceHover">
+                {isEn ? 'On this page' : 'أقسام الصفحة'} <ChevronDown aria-hidden="true" className="h-4 w-4" />
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Content asChild align="end" sideOffset={6}>
+                <m.div
+                  initial={reducedMotion ? false : { opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="z-50 min-w-44 rounded-xl border border-bosla-line bg-bosla-surface p-1 text-sm text-bosla-ink shadow-lg"
+                >
+                {[
+                  { href: '#membership-plans', label: isEn ? 'Membership plans' : 'الباقات والأسعار' },
+                  { href: '#membership-payment', label: isEn ? 'Payment and promo codes' : 'الدفع وكوبونات الخصم' },
+                  { href: '#membership-faq', label: isEn ? 'Frequently asked questions' : 'الأسئلة الشائعة' },
+                ].map(({ href, label }) => (
+                  <DropdownMenu.Item asChild key={href}>
+                    <a className="block cursor-pointer rounded-md px-3 py-2 data-[highlighted]:bg-bosla-surfaceHover" href={href}>{label}</a>
+                  </DropdownMenu.Item>
+                ))}
+                </m.div>
+              </DropdownMenu.Content>
+            </DropdownMenu.Root>
+          </div>
+      <div id="membership-plans" className="scroll-mt-28 grid gap-5 md:grid-cols-2 max-w-4xl mx-auto">
         {plans.map((plan) => {
           const isHighlighted = highlightedSlug
             ? plan.slug === highlightedSlug ||
@@ -247,10 +231,10 @@ export function PricingClient({
               key={plan.id}
               data-testid={`pricing-card-${plan.id}`}
               data-highlighted={isHighlighted ? 'true' : 'false'}
-              className={`scroll-reveal-zoom bosla-card-hover flex flex-col justify-between rounded-2xl p-7 ${
+              className={`flex flex-col justify-between rounded-2xl p-7 ${
                 isHighlighted
-                  ? 'relative overflow-hidden border border-[#C084FC]/60 bg-[#18266E] text-[#EEF0FF]'
-                  : 'border border-[#22307A] bg-[#0F1A4A] text-[#EEF0FF]'
+                  ? 'border-2 border-bosla-borderActive bg-bosla-surface text-bosla-ink'
+                  : 'border border-bosla-line bg-bosla-surface text-bosla-ink'
               }`}
             >
               <div className="relative">
@@ -259,42 +243,39 @@ export function PricingClient({
                     {(isEn ? plan.discountLabelEn || plan.discountLabelAr : plan.discountLabelAr) ||
                       (plan.interval === 'ANNUAL'
                         ? isEn
-                          ? 'Best Annual Value'
-                          : 'أفضل قيمة سنوية'
+                          ? 'Annual plan'
+                          : 'خطة سنوية'
                         : isEn
                           ? 'Monthly Plan'
                           : 'خطة شهرية')}
                   </Badge>
-                  <span className="text-xs sm:text-sm font-bold text-[#C084FC]">
-                    {isEn ? 'Secure Online Checkout' : 'دفع إلكتروني آمن'}
-                  </span>
                 </div>
 
-                <h2 className="text-2xl font-extrabold text-[#EEF0FF]">{planTitle}</h2>
-                <p className="mt-2 text-base leading-[1.7] text-[#A9B1E0]">{planDesc}</p>
+                <h2 className="text-2xl font-extrabold text-bosla-ink">{planTitle}</h2>
+                <p className="mt-2 text-base leading-[1.7] text-bosla-muted">{planDesc}</p>
 
-                <div className="mt-6 flex items-baseline gap-2 border-y border-[#22307A] py-4 tabular-nums">
-                  <span className="text-4xl font-extrabold text-[#EEF0FF]">
+                <div className="mt-6 flex flex-wrap items-baseline gap-2 border-y border-bosla-line py-4 tabular-nums">
+                  <span className="text-4xl font-extrabold text-bosla-ink">
                     {formatEgp(planPreviews[plan.id]?.finalAmountCents ?? plan.priceCents)}
                   </span>
-                  <span className="text-sm font-bold text-[#C084FC]">
+                  <span className="text-sm font-bold text-bosla-tealText">
                     / {plan.interval === 'ANNUAL' ? (isEn ? 'Full Year' : 'سنة كاملة') : isEn ? 'Month' : 'شهر'}
                   </span>
                   {planPreviews[plan.id] ? (
-                    <span className="text-sm line-through ms-2 text-[#77E2B5]">
+                    <span className="text-sm line-through ms-2 text-bosla-success">
                       {formatEgp(plan.priceCents)}
                     </span>
                   ) : plan.compareAtPriceCents && plan.compareAtPriceCents > plan.priceCents ? (
-                    <span className="text-sm line-through ms-2 text-[#A9B1E0]">
+                    <span className="text-sm line-through ms-2 text-bosla-muted">
                       {formatEgp(plan.compareAtPriceCents)}
                     </span>
                   ) : null}
                 </div>
 
-                <ul className="mt-5 space-y-2.5 text-sm sm:text-base text-[#EEF0FF]">
+                <ul className="mt-5 space-y-2.5 text-sm sm:text-base text-bosla-ink">
                   {features.map((feat, idx) => (
                     <li key={idx} className="flex items-start gap-2.5">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 mt-1 text-[#77E2B5]" />
+                      <CheckCircle2 className="h-4 w-4 shrink-0 mt-1 text-bosla-success" />
                       <span>{feat}</span>
                     </li>
                   ))}
@@ -306,7 +287,8 @@ export function PricingClient({
                   variant={isHighlighted ? 'primary' : 'outline'}
                   size="lg"
                   className="w-full"
-                  disabled={authLoading || busyPlanId === plan.id || hasNoneAvailable}
+                  loading={busyPlanId === plan.id}
+                  disabled={authLoading || (Boolean(user) && (Boolean(busyPlanId) || hasNoneAvailable))}
                   onClick={() => handleSubscribe(plan)}
                 >
                   {busyPlanId === plan.id
@@ -318,49 +300,99 @@ export function PricingClient({
                       )})`}
                   <ArrowIcon className="h-4 w-4" />
                 </Button>
-                <p className="text-center text-xs sm:text-sm flex items-center justify-center gap-1.5 text-[#A9B1E0]">
-                  <ShieldCheck className="h-4 w-4 text-[#8CA2FF]" />
-                  {isEn
-                    ? 'Instant access activation after payment — manual renewal without surprise auto-charges'
-                    : 'تفعيل فوري للصلاحية بعد السداد — تجديد يدوي عند انتهاء المدة دون خصم تلقائي'}
-                </p>
               </div>
             </div>
           );
         })}
       </div>
 
+      <Card id="membership-payment" className="scroll-mt-28 max-w-4xl mx-auto p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs font-extrabold text-bosla-ink">
+          <Tag className="h-4 w-4 text-bosla-tealText" />
+          <span>{isEn ? 'Have a membership promo code?' : 'هل لديك كوبون خصم للعضوية؟'}</span>
+        </div>
+        <div className="flex items-center gap-2 flex-1 min-w-[220px]">
+          <input
+            aria-label={isEn ? 'Membership coupon' : 'كوبون خصم العضوية'}
+            dir="ltr"
+            data-testid="pricing-coupon-input"
+            className={`${inputClassName} py-1.5 text-xs`}
+            placeholder="PLAN20"
+            value={couponCode}
+            onChange={(e) => {
+              setCouponCode(e.target.value);
+              setPlanPreviews({});
+            }}
+          />
+          <Button
+            type="button"
+            data-testid="pricing-coupon-apply-btn"
+            variant="outline"
+            size="sm"
+            disabled={previewBusy || authLoading || !couponCode.trim()}
+            onClick={() => void handlePreviewPlanCoupon()}
+          >
+            {previewBusy ? (isEn ? 'Checking...' : 'تحقق...') : t('common.apply')}
+          </Button>
+        </div>
+        {Object.values(planPreviews)[0]?.couponCode && (
+          <p className="w-full text-xs font-extrabold text-bosla-success">
+            {isEn
+              ? `Coupon ${Object.values(planPreviews)[0]?.couponCode} applied — prices updated below.`
+              : `تم تطبيق الكوبون ${Object.values(planPreviews)[0]?.couponCode} بنجاح — تم تحديث الأسعار أدناه.`}
+          </p>
+        )}
+      </Card>
+
+      {(activeGateways.length > 1 || hasNoneAvailable) && (
+        <div className="max-w-xl mx-auto">
+          <PaymentGatewaySelector
+            gateways={activeGateways}
+            selectedGateway={selectedGateway}
+            onSelectGateway={setSelectedGateway}
+            loading={gatewaysLoading}
+          />
+        </div>
+      )}
+
+          <p className="mx-auto flex max-w-4xl items-center gap-2 text-sm text-bosla-muted">
+            <ShieldCheck aria-hidden="true" className="h-4 w-4 shrink-0 text-bosla-tealText" />
+            {isEn ? 'Your membership starts after payment is confirmed.' : 'عضويتك بتبدأ بعد تأكيد الدفع.'}
+          </p>
+        </div>
+      )}
+
       {/* Included Content Preview */}
       {plans[0]?.includedContent && (
         <Card className="scroll-reveal-up p-6 max-w-4xl mx-auto">
-          <h3 className="text-base font-extrabold text-[#EEF0FF] mb-4">
-            {isEn ? 'Currently Included in Membership Plans' : 'المحتوى المشمول حالياً ضمن باقات العضوية'}
+          <h3 className="text-base font-extrabold text-bosla-ink mb-4">
+            {isEn ? `Included in ${plans[0].nameEn || plans[0].nameAr}` : `المحتوى المشمول في ${plans[0].nameAr}`}
           </h3>
           <div className="grid gap-4 sm:grid-cols-3 text-sm">
-            <div className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4">
-              <p className="font-extrabold text-[#8CA2FF] mb-2">
+            <div className="rounded-xl border border-bosla-line bg-bosla-deep p-4">
+              <p className="font-extrabold text-bosla-tealText mb-2">
                 {t('nav.courses')} ({plans[0].includedContent.courses.length})
               </p>
-              <ul className="space-y-1.5 text-[#A9B1E0]">
+              <ul className="space-y-1.5 text-bosla-muted">
                 {plans[0].includedContent.courses.map((c) => (
                   <li key={c.id}>
-                    <Link href={`/courses/${c.slug}`} className="hover:text-[#8CA2FF] hover:underline font-bold">
+                    <Link href={`/courses/${c.slug}`} className="hover:text-bosla-tealText hover:underline font-bold">
                       • {(isEn ? c.publishedVersion?.titleEn || c.publishedVersion?.titleAr : c.publishedVersion?.titleAr) || c.slug}
                     </Link>
                   </li>
                 ))}
               </ul>
             </div>
-            <div className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4">
-              <p className="font-extrabold text-[#8CA2FF] mb-2">
+            <div className="rounded-xl border border-bosla-line bg-bosla-deep p-4">
+              <p className="font-extrabold text-bosla-tealText mb-2">
                 {t('nav.learningPaths')} ({plans[0].includedContent.learningPaths.length})
               </p>
-              <ul className="space-y-1.5 text-[#A9B1E0]">
+              <ul className="space-y-1.5 text-bosla-muted">
                 {plans[0].includedContent.learningPaths.map((p) => (
                   <li key={p.id}>
                     <Link
                       href={`/learning-paths/${p.slug}`}
-                      className="hover:text-[#8CA2FF] hover:underline font-bold"
+                      className="hover:text-bosla-tealText hover:underline font-bold"
                     >
                       • {isEn ? p.titleEn || p.titleAr : p.titleAr}
                     </Link>
@@ -368,14 +400,14 @@ export function PricingClient({
                 ))}
               </ul>
             </div>
-            <div className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4">
-              <p className="font-extrabold text-[#8CA2FF] mb-2">
+            <div className="rounded-xl border border-bosla-line bg-bosla-deep p-4">
+              <p className="font-extrabold text-bosla-tealText mb-2">
                 {t('nav.diplomas')} ({plans[0].includedContent.diplomas.length})
               </p>
-              <ul className="space-y-1.5 text-[#A9B1E0]">
+              <ul className="space-y-1.5 text-bosla-muted">
                 {plans[0].includedContent.diplomas.map((d) => (
                   <li key={d.id}>
-                    <Link href={`/diplomas/${d.slug}`} className="hover:text-[#8CA2FF] hover:underline font-bold">
+                    <Link href={`/diplomas/${d.slug}`} className="hover:text-bosla-tealText hover:underline font-bold">
                       • {isEn ? d.titleEn || d.titleAr : d.titleAr}
                     </Link>
                   </li>
@@ -385,6 +417,17 @@ export function PricingClient({
           </div>
         </Card>
       )}
+      <section id="membership-faq" className="mx-auto max-w-4xl scroll-mt-28 space-y-3">
+        <h2 className="text-xl font-bold">{isEn ? 'Membership FAQs' : 'أسئلة شائعة عن العضوية'}</h2>
+        <details className="rounded-xl border border-bosla-line bg-bosla-surface p-4">
+          <summary className="cursor-pointer font-semibold">{isEn ? 'Does membership include every course?' : 'هل العضوية بتشمل كل الكورسات؟'}</summary>
+          <p className="mt-2 text-sm text-bosla-muted">{isEn ? 'Each plan unlocks the content listed as included. Courses marked for individual purchase are bought separately.' : 'كل باقة بتفتح المحتوى المشمول فيها. الكورس اللي عليه شراء منفرد بيتشترى بشكل منفصل.'}</p>
+        </details>
+        <details className="rounded-xl border border-bosla-line bg-bosla-surface p-4">
+          <summary className="cursor-pointer font-semibold">{isEn ? 'When can I start learning?' : 'إمتى أقدر أبدأ التعلّم؟'}</summary>
+          <p className="mt-2 text-sm text-bosla-muted">{isEn ? 'Once payment is confirmed, open your learner dashboard to find the content available to your account.' : 'بعد تأكيد الدفع، افتح لوحة المتدرب عشان تلاقي المحتوى المتاح لحسابك.'}</p>
+        </details>
+      </section>
     </div>
   );
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import { m, useReducedMotion, type HTMLMotionProps } from 'motion/react';
+import { Slot } from '@radix-ui/react-slot';
 import React, { useState } from 'react';
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Info, X } from 'lucide-react';
 import { useModalDialog } from './useModalDialog';
@@ -8,13 +10,14 @@ import { useI18n } from '@/i18n/I18nProvider';
 export function Button({
   variant = 'primary',
   size = 'md',
+  asChild = false,
   loading = false,
   disabled,
   'aria-busy': ariaBusy,
   className = '',
   children,
   ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+}: Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onDrag' | 'onDragStart' | 'onDragEnd' | 'onAnimationStart'> & {
   variant?:
     | 'primary'
     | 'secondary'
@@ -27,6 +30,7 @@ export function Button({
     | 'ghost';
   size?: 'sm' | 'md' | 'lg';
   loading?: boolean;
+  asChild?: boolean;
 }) {
   const hasCustomSurface = /(?:^|\s)!?(?:bg-|text-|!text-)/.test(className);
   const variants: Record<string, string> = {
@@ -54,15 +58,20 @@ export function Button({
     md: 'min-h-[44px] px-4 py-2.5 text-sm',
     lg: 'min-h-[48px] px-6 py-3 text-base',
   };
+  const sharedClassName = `bosla-ui-btn-${variant} inline-flex items-center justify-center gap-2 rounded-lg transition-[color,background-color,border-color,box-shadow] duration-150 ease-crisp motion-reduce:transition-none cursor-pointer disabled:cursor-not-allowed ${variants[variant].replace('active:scale-[0.97]', '')} ${sizes[size]} ${className}`;
+  if (asChild) {
+    return <Slot {...props} className={sharedClassName} aria-busy={ariaBusy ?? (loading || undefined)}>{children}</Slot>;
+  }
   return (
-    <button
+    <m.button
       {...props}
       disabled={Boolean(disabled || loading)}
+      whileTap={disabled || loading ? undefined : { scale: 0.98 }}
       aria-busy={ariaBusy ?? (loading || undefined)}
-      className={`bosla-ui-btn-${variant} inline-flex items-center justify-center gap-2 rounded-lg transition-[color,background-color,border-color,transform,box-shadow] duration-150 ease-crisp motion-reduce:transition-none cursor-pointer disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
+      className={sharedClassName}
     >
       {children}
-    </button>
+    </m.button>
   );
 }
 
@@ -132,7 +141,7 @@ export function Card({
   spotlight = false,
   children,
   ...props
-}: React.HTMLAttributes<HTMLDivElement> & {
+}: HTMLMotionProps<'div'> & {
   id?: string;
   className?: string;
   spotlight?: boolean;
@@ -141,7 +150,8 @@ export function Card({
   const hasCustomBg = /(?:^|\s)!?bg-/.test(className);
   const hasCustomBorder = /(?:^|\s)!?border-(?!t-|b-|s-|e-|x-|y-|\d)/.test(className);
   return (
-    <div
+    <m.div
+      whileHover={spotlight ? { y: -2 } : undefined}
       {...props}
       id={id}
       data-sc-spotlight={spotlight ? '' : undefined}
@@ -150,7 +160,7 @@ export function Card({
       } text-bosla-ink transition-colors duration-200 ${className}`}
     >
       {children}
-    </div>
+    </m.div>
   );
 }
 
@@ -338,6 +348,7 @@ export function NativeModal({
   children: React.ReactNode;
 }) {
   const { t } = useI18n();
+  const reducedMotion = useReducedMotion();
   const dialogRef = useModalDialog(open);
   const headingId = React.useId();
 
@@ -362,7 +373,13 @@ export function NativeModal({
           <X className="h-5 w-5" aria-hidden="true" />
         </IconButton>
       </div>
-      <div className="p-6 max-h-[82dvh] overflow-y-auto text-bosla-ink">{children}</div>
+      <m.div
+        initial={reducedMotion ? false : { opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="p-6 max-h-[82dvh] overflow-y-auto text-bosla-ink"
+      >
+        {children}
+      </m.div>
     </dialog>
   );
 }

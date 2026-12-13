@@ -1,5 +1,8 @@
 'use client';
 
+import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
+import { toast } from 'sonner';
+import { AppToaster } from '@/components/ui/AppToaster';
 import React, {
   createContext,
   useCallback,
@@ -38,12 +41,6 @@ export interface SessionUser {
   unusedRecoveryCodesCount?: number;
 }
 
-interface ToastItem {
-  id: string;
-  tone: 'success' | 'error' | 'info';
-  text: string;
-}
-
 interface AuthContextValue {
   user: SessionUser | null;
   isLoading: boolean;
@@ -76,15 +73,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [requiresPasskeyEnrollment, setRequiresPasskeyEnrollment] = useState(false);
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
-
   const pushToast = useCallback(
     (text: string, tone: 'success' | 'error' | 'info' = 'info') => {
-      const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev, { id, tone, text }]);
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((item) => item.id !== id));
-      }, 4500);
+      toast[tone](text);
     },
     [],
   );
@@ -166,22 +157,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
           pushToast,
         }}
       >
-        {children}
-        <div
-          aria-live="polite"
-          className="bosla-toast-viewport pointer-events-none fixed bottom-4 start-4 end-4 z-[var(--z-toast)] flex max-w-sm flex-col gap-2"
-        >
-          {toasts.map((item) => (
-            <div
-              key={item.id}
-              role="status"
-              data-toast-tone={item.tone}
-              className="bosla-toast pointer-events-auto px-4 py-3 text-sm font-semibold"
-            >
-              {item.text}
-            </div>
-          ))}
-        </div>
+        <MotionConfig reducedMotion="user" transition={{ duration: 0.16, ease: 'easeOut' }}>
+          <LazyMotion features={domAnimation}>{children}</LazyMotion>
+        </MotionConfig>
+        <AppToaster />
       </AuthContext.Provider>
     </QueryClientProvider>
   );

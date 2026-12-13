@@ -14,7 +14,7 @@ export function BoslaBrandLogo({ className = 'h-11 w-auto max-w-32 object-contai
   const [failedLogo, setFailedLogo] = useState<string>();
   const src = failedLogo === logo ? defaultLogo : logo;
   return <img src={src} onError={() => setFailedLogo(logo)} alt={alt}
-    className={className + (src === defaultLogo ? ' bosla-default-brand-logo' : '')} />;
+    className={'bosla-brand-logo ' + className + (src === defaultLogo ? ' bosla-default-brand-logo' : '')} />;
 }
 
 export function BoslaPreloader() {

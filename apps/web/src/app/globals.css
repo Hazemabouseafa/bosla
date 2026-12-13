@@ -1922,6 +1922,15 @@ html[data-bosla-public-mode='light']:has(:is(.bosla-public-scope, .bosla-home-sc
   --bosla-pub-navy-deep: #f5f7fc;
   --bosla-pub-navy-surface: #ffffff;
   --bosla-pub-text-soft-white: #121c49;
+  --bosla-soft-white: rgb(var(--bosla-rgb-ink));
+  --bosla-text-muted: rgb(var(--bosla-rgb-muted));
+  --bosla-purple-ink: #5222ad;
+  --bosla-pub-focus: #5222ad;
+  --bosla-pub-accent-ink: #3d2479;
+  --bosla-pub-accent-soft: #f0e9ff;
+  --bosla-pub-accent-border: #ac98d4;
+  --bosla-color-surface: rgb(var(--bosla-rgb-surface));
+  --bosla-color-danger-ink: rgb(var(--bosla-rgb-danger));
   --bosla-color-ink: #121c49;
   --bosla-color-ink-muted: #465575;
   --bosla-color-purple-ink: #5222ad;
@@ -1952,12 +1961,22 @@ html[data-bosla-public-mode='light']:has(:is(.bosla-public-scope, .bosla-home-sc
   --bosla-text-primary: rgb(var(--bosla-rgb-ink));
   --bosla-text-secondary: rgb(var(--bosla-rgb-muted));
 }
-html[data-bosla-public-mode='light'] .bosla-public-scope [data-testid='public-mode-toggle'] {
-  color: #eef0ff;
+/* Keep the academy mark legible on light chrome. Product and partner images retain their own colors. */
+html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope)
+  :is(.bosla-site-header, footer) .bosla-brand-logo,
+html[data-bosla-dash-theme='light'] .bosla-dash-root .bosla-brand-logo {
+  filter: brightness(0) saturate(100%) invert(11%) sepia(50%) saturate(2324%) hue-rotate(220deg);
 }
 
-html[data-bosla-public-mode='light'] .bosla-public-scope .bosla-site-header [data-bosla-live-field="header.brandName"] {
-  color: #fff;
+html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope)
+  :is([data-testid='public-mode-toggle'], [data-bosla-live-field='header.brandName']) {
+  color: var(--bosla-text-primary);
+}
+
+html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope) .bosla-card-hover:hover {
+  background-color: var(--bosla-bg-surface-hover);
+  border-color: var(--bosla-home-border-strong);
+  box-shadow: var(--bosla-e2);
 }
 
 button[class*="bosla-ui-btn-"]:focus-visible {
@@ -2012,13 +2031,19 @@ html[data-bosla-dash-theme='light']:has(.bosla-dash-root) .bosla-toast-viewport 
   border-radius: var(--radius-lg);
   box-shadow: var(--bosla-e2);
   overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
-.bosla-toast[data-toast-tone='success'] {
+.bosla-toast[data-type='success'] {
   --bosla-toast-accent: var(--bosla-rgb-success);
 }
 
-.bosla-toast[data-toast-tone='error'] {
+.bosla-toast[data-type='error'] {
   --bosla-toast-accent: var(--bosla-rgb-danger);
 }
 
@@ -2046,3 +2071,39 @@ html[data-bosla-public-mode='light']:not(:has(.bosla-dash-root)) .bosla-toast-vi
   --bosla-e2: 0 12px 28px -8px rgb(12 20 68 / 0.16);
   --bosla-e3: 0 24px 56px -16px rgb(12 20 68 / 0.3);
 }
+
+/* Legacy utility colors on public surfaces in day mode. */
+html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope) :is([class~="text-[#EDEDFD]"], [class~="text-[#EDE9FE]"]):not(.bosla-preserve-dark, .bosla-preserve-dark *, [data-bosla-editor-chrome], [data-bosla-editor-chrome] *) {
+  color: var(--bosla-text-primary);
+}
+
+html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope) :is([class~="text-[#C2C9EC]"], [class~="text-[#A9B1E0]/70"]):not(.bosla-preserve-dark, .bosla-preserve-dark *, [data-bosla-editor-chrome], [data-bosla-editor-chrome] *) {
+  color: var(--bosla-text-secondary);
+}
+
+html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope) :is([class~="text-[#8CA2FF]"], [class~="text-[#D8CEFF]"], [class~="text-[#C084FC]"]):not(.bosla-preserve-dark, .bosla-preserve-dark *, [data-bosla-editor-chrome], [data-bosla-editor-chrome] *) {
+  color: var(--bosla-color-purple-ink);
+}
+
+html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope) :is([class~="text-[#F5B94A]"]):not(.bosla-preserve-dark, .bosla-preserve-dark *, [data-bosla-editor-chrome], [data-bosla-editor-chrome] *) {
+  color: rgb(var(--bosla-rgb-warning));
+}
+
+html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope) :is([class~="text-[#77E2B5]"]):not(.bosla-preserve-dark, .bosla-preserve-dark *, [data-bosla-editor-chrome], [data-bosla-editor-chrome] *) {
+  color: rgb(var(--bosla-rgb-success));
+}
+
+html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope) :is([class~="text-[#FF9CAA]"]):not(.bosla-preserve-dark, .bosla-preserve-dark *, [data-bosla-editor-chrome], [data-bosla-editor-chrome] *) {
+  color: rgb(var(--bosla-rgb-danger));
+}
+
+html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope) :is([class~="bg-[#142660]"], [class~="bg-[#18266E]"], [class~="bg-[#080F3A]"]):not(.bosla-preserve-dark, .bosla-preserve-dark *, [data-bosla-editor-chrome], [data-bosla-editor-chrome] *) {
+  background-color: var(--bosla-bg-surface);
+}
+
+html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope) :is([class~="border-[#22307A]"]):not(.bosla-preserve-dark, .bosla-preserve-dark *, [data-bosla-editor-chrome], [data-bosla-editor-chrome] *) {
+  border-color: var(--bosla-border-subtle);
+}
+
+.bosla-toast [data-icon] { flex: none; color: rgb(var(--bosla-toast-accent)); }
+.bosla-toast-viewport [data-sonner-toaster] { z-index: var(--z-toast); }

@@ -2,34 +2,45 @@
 
 import { useRef } from 'react';
 import Link from 'next/link';
-import { Compass, Search, X } from 'lucide-react';
+import { Award, BookOpen, Building2, CalendarDays, Compass, CreditCard, MessageSquare, Search, X } from 'lucide-react';
 
 export function HomeQuickLinks({ isEn }: { isEn: boolean }) {
   const tour = useRef<HTMLDialogElement>(null);
   const links = [
-    ['/courses', isEn ? 'Explore courses' : 'استكشف الكورسات'],
-    ['/events', isEn ? 'Explore upcoming events' : 'تصفّح الفعاليات القادمة'],
-    ['/certificates/verify', isEn ? 'Verify a certificate' : 'تحقق من شهادة'],
-    ['/business-training', isEn ? 'Request company training' : 'اطلب تدريب لشركتك'],
+    { href: '/courses', label: isEn ? 'Courses' : 'الكورسات', Icon: BookOpen },
+    { href: '/pricing', label: isEn ? 'Memberships' : 'العضويات', Icon: CreditCard },
+    { href: '/events', label: isEn ? 'Events' : 'الفعاليات', Icon: CalendarDays },
+    { href: '/certificates/verify', label: isEn ? 'Verify a certificate' : 'التحقق من الشهادات', Icon: Award },
+    { href: '/business-training', label: isEn ? 'Business training' : 'تدريب الشركات', Icon: Building2 },
+    { href: '/contact', label: isEn ? 'Contact' : 'تواصل معنا', Icon: MessageSquare },
   ];
+
   return (
-    <section className="border-y border-[var(--bosla-border-subtle)] bg-[var(--bosla-surface-card)] px-4 py-6 text-bosla-ink">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4">
-        <form action="/courses" role="search" className="flex min-w-0 flex-1 basis-64 items-center gap-2">
+    <section aria-labelledby="home-quick-heading" className="border-y border-bosla-line bg-bosla-surface py-6 text-bosla-ink">
+      <div className="bosla-site-container space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="home-quick-heading" className="text-lg font-bold">{isEn ? 'Quick access' : 'وصول سريع'}</h2>
+          <button type="button" onClick={() => tour.current?.showModal()} className="inline-flex min-h-10 items-center gap-2 font-semibold text-bosla-tealText underline underline-offset-4">
+            <Compass className="h-4 w-4" aria-hidden="true" />{isEn ? 'Start tour' : 'ابدأ جولة'}
+          </button>
+        </div>
+        <form action="/courses" role="search" className="flex items-center gap-2">
           <label htmlFor="home-course-search" className="sr-only">{isEn ? 'Search courses' : 'ابحث عن كورس'}</label>
           <input id="home-course-search" name="q" required maxLength={100} type="search"
-            placeholder={isEn ? 'Search for a course' : 'ابحث باسم الكورس'}
-            className="min-w-0 flex-1 rounded-lg border border-[var(--bosla-border-subtle)] bg-[var(--bosla-surface-raised)] px-3 py-2" />
-          <button className="inline-flex items-center gap-2 rounded-lg bg-[#5E22DC] px-3 py-2 font-bold text-white">
+            placeholder={isEn ? 'Search by course name' : 'ابحث باسم الكورس'}
+            className="min-h-11 min-w-0 flex-1 rounded-lg border border-bosla-controlBorder bg-bosla-surface px-3 text-bosla-ink placeholder:text-bosla-muted" />
+          <button type="submit" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-bosla-primary px-4 font-semibold text-bosla-ctaInk hover:bg-bosla-primaryHover">
             <Search className="h-4 w-4" aria-hidden="true" />{isEn ? 'Search' : 'بحث'}
           </button>
         </form>
-        <button type="button" onClick={() => tour.current?.showModal()} className="inline-flex items-center gap-2 font-bold underline underline-offset-4">
-          <Compass className="h-4 w-4" aria-hidden="true" />{isEn ? 'Start tour' : 'ابدأ جولة'}
-        </button>
-        <Link href="/business-training" className="font-bold underline underline-offset-4">
-          {isEn ? 'Business training' : 'تدريب الشركات'}
-        </Link>
+        <nav aria-label={isEn ? 'Quick access' : 'وصول سريع'} className="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-3 lg:grid-cols-6">
+          {links.map(({ href, label, Icon }) => (
+            <Link key={href} href={href} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-bosla-ink hover:bg-bosla-surfaceHover">
+              <Icon className="h-4 w-4 shrink-0 text-bosla-tealText" aria-hidden="true" />
+              {label}
+            </Link>
+          ))}
+        </nav>
       </div>
       <dialog ref={tour} aria-labelledby="bosla-tour-title" className="m-auto w-[min(92vw,32rem)] rounded-2xl border border-[var(--bosla-border-subtle)] bg-[var(--bosla-surface-card)] p-6 text-bosla-ink backdrop:bg-slate-950/65">
         <div className="mb-5 flex items-center justify-between gap-4">
@@ -37,7 +48,7 @@ export function HomeQuickLinks({ isEn }: { isEn: boolean }) {
           <form method="dialog"><button className="rounded-lg p-2" aria-label={isEn ? 'Close' : 'إغلاق'}><X className="h-5 w-5" /></button></form>
         </div>
         <ol className="space-y-4 ps-5 text-sm">
-          {links.map(([href, label]) => <li className="list-decimal" key={href}><Link onClick={() => tour.current?.close()} href={href} className="font-bold underline underline-offset-4">{label}</Link></li>)}
+          {links.map(({ href, label }) => <li className="list-decimal" key={href}><Link onClick={() => tour.current?.close()} href={href} className="font-bold underline underline-offset-4">{label}</Link></li>)}
         </ol>
       </dialog>
     </section>

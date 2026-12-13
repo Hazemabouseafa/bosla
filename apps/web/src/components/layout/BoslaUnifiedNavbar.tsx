@@ -1,5 +1,6 @@
 'use client';
 
+import { m, useReducedMotion } from 'motion/react';
 import { PublicModeToggle } from './PublicModeToggle';
 
 import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
@@ -88,6 +89,7 @@ export function BoslaUnifiedNavbar({
   const router = useRouter();
   const { user, requiresPasskeyEnrollment, logout } = useAuth();
   const { locale, t } = useI18n();
+  const reducedMotion = useReducedMotion();
   const { liveConfig, editorContentLocale, editorGuestPreview } = useBoslaLiveTheme();
   const whatsappNumber = String(liveConfig?.contact?.whatsapp || '').replace(/[^0-9]/g, '');
   const assistantHref = whatsappNumber ? 'https://wa.me/' + whatsappNumber : '/contact';
@@ -179,6 +181,7 @@ export function BoslaUnifiedNavbar({
     for (const item of navModel.navItems) {
       if (item.visible === false) continue;
       const resolvedHref = resolveNavItemHref(item);
+      if (normalizePathOnly(resolvedHref) === '/pricing') continue;
       if (item.groupId) {
         const list = itemsMap.get(item.groupId) ?? [];
         list.push({ item, resolvedHref });
@@ -450,23 +453,23 @@ export function BoslaUnifiedNavbar({
   const firstName = (effectiveUser?.fullName || '').trim().split(/\s+/)[0] || '';
 
   const navLinkClass =
-    'relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium text-[#A9B1E0] hover:text-white hover:bg-white/[0.06] transition-colors whitespace-nowrap shrink-0 cursor-pointer';
+    'relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium text-bosla-muted hover:text-bosla-ink hover:bg-bosla-surfaceHover transition-colors whitespace-nowrap shrink-0 cursor-pointer';
 
   const headerClasses =
     variant === 'homepage'
       ? `bosla-site-header fixed inset-x-0 top-0 border-b transition-[background-color,border-color,box-shadow] duration-300 ${
           mobileOpen
-            ? 'z-[85] border-[#8CA2FF]/25 bg-[#080F3A] shadow-2xl'
+            ? 'z-[85] border-[#8CA2FF]/25 bg-bosla-deep shadow-2xl'
             : scrolled
-              ? 'z-50 border-[#8CA2FF]/25 bg-[#080F3A]/95 shadow-[0_14px_34px_-16px_rgba(4,8,28,0.78)] backdrop-blur-xl'
-              : 'z-50 border-[#8CA2FF]/15 bg-[#0C1444]/85 backdrop-blur-md'
+              ? 'z-50 border-[#8CA2FF]/25 bg-bosla-deep/95 shadow-[0_14px_34px_-16px_rgba(4,8,28,0.78)] backdrop-blur-xl'
+              : 'z-50 border-[#8CA2FF]/15 bg-bosla-deep/95 backdrop-blur-md'
         }`
       : isRolePortal
         ? `bosla-site-header sticky top-0 border-b border-bosla-line ${
             mobileOpen ? 'z-[85] bg-bosla-surface' : 'z-40 bg-bosla-surface/95 backdrop-blur-xl'
           }`
         : `bosla-site-header sticky top-0 border-b border-[#8CA2FF]/15 ${
-            mobileOpen ? 'z-[85] bg-[#070D2B]' : 'z-40 bg-[#070D2B]/90 backdrop-blur-xl'
+            mobileOpen ? 'z-[85] bg-bosla-deep' : 'z-40 bg-bosla-deep/95 backdrop-blur-xl'
           }`;
 
   return (
@@ -518,7 +521,13 @@ export function BoslaUnifiedNavbar({
                 <span>{rp.label}</span>
               </span>
             ))}
-            {!isRolePortal && (<Link href="/certificates/verify" className="rounded-lg px-3 py-2 text-sm font-bold text-white hover:bg-white/10">{t('nav.verifyCert')}</Link>)}
+            {!isRolePortal && (
+                  <Link href="/pricing" aria-current={pathname === '/pricing' ? 'page' : undefined}
+                    className="shrink-0 rounded-lg px-3 py-2 text-sm font-bold text-bosla-ink hover:bg-bosla-surfaceHover">
+                    {isEn ? 'Pricing' : 'الأسعار'}
+                  </Link>
+                )}
+                {!isRolePortal && (<Link href="/certificates/verify" className="rounded-lg px-3 py-2 text-sm font-bold text-bosla-ink hover:bg-bosla-surfaceHover">{t('nav.verifyCert')}</Link>)}
                 {!isRolePortal && (
               <span className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold whitespace-nowrap">
                 <Sparkles className="h-3.5 w-3.5" />
@@ -569,7 +578,7 @@ export function BoslaUnifiedNavbar({
               </span>
               <span
                 className={`hidden sm:block text-[10px] font-bold tracking-widest uppercase whitespace-nowrap ${
-                  isRolePortal ? 'text-bosla-muted' : 'text-[#A9B1E0]'
+                  isRolePortal ? 'text-bosla-muted' : 'text-bosla-muted'
                 }`}
               >
                 {t('brand.enSubtitle')}
@@ -619,9 +628,9 @@ export function BoslaUnifiedNavbar({
                       onKeyDown={(e) => handleGroupTriggerKeyDown(e, group.id)}
                       className={`${navLinkClass} ${
                         groupHasActive
-                          ? 'bg-[#5E22DC]/20 text-white font-bold border-b-2 border-[#A490FF]'
+                          ? 'bg-[#5E22DC]/20 text-bosla-ink font-bold border-b-2 border-[#A490FF]'
                           : ''
-                      } ${isOpen ? 'bg-white/10 text-white' : ''}`}
+                      } ${isOpen ? 'bg-bosla-surfaceHover text-bosla-ink' : ''}`}
                     >
                       <span>{groupLabel}</span>
                       {groupHasActive && (
@@ -648,7 +657,7 @@ export function BoslaUnifiedNavbar({
                       data-testid={`nav-group-panel-${group.id}`}
                       onKeyDown={(e) => handlePanelKeyDown(e, group.id)}
                       style={{ positionAnchor: `--nav-anchor-${group.id}` } as React.CSSProperties}
-                      className="bosla-nav-panel z-50 min-w-[230px] rounded-2xl border border-[#8CA2FF]/25 bg-[#080F3A] p-2 shadow-[0_18px_48px_rgba(4,7,29,0.75)] backdrop-blur-xl text-[#EDEDFD]"
+                      className="bosla-nav-panel z-50 min-w-[230px] rounded-2xl border border-[#8CA2FF]/25 bg-bosla-deep p-2 shadow-[0_18px_48px_rgba(4,7,29,0.75)] backdrop-blur-xl text-bosla-ink"
                     >
                       <div className="flex flex-col gap-1">
                         {items.map(({ item, resolvedHref }) => {
@@ -675,8 +684,8 @@ export function BoslaUnifiedNavbar({
                               }}
                               className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
                                 itemActive
-                                  ? 'bg-[#5E22DC]/25 text-white border-s-2 border-[#A490FF]'
-                                  : 'text-[#C2C9EC] hover:bg-white/[0.08] hover:text-white'
+                                  ? 'bg-[#5E22DC]/25 text-bosla-ink border-s-2 border-[#A490FF]'
+                                  : 'text-bosla-muted hover:bg-bosla-surfaceHover hover:text-bosla-ink'
                               }`}
                             >
                               <span>{label}</span>
@@ -710,7 +719,7 @@ export function BoslaUnifiedNavbar({
                     onAnchorClick={onAnchorNavigate}
                     className={`${navLinkClass} ${
                       active
-                        ? 'bg-[#5E22DC]/20 text-white font-bold border-b-2 border-[#A490FF]'
+                        ? 'bg-[#5E22DC]/20 text-bosla-ink font-bold border-b-2 border-[#A490FF]'
                         : ''
                     }`}
                   >
@@ -737,14 +746,20 @@ export function BoslaUnifiedNavbar({
                 );
               })}
 
-              {!isRolePortal && (<Link href="/certificates/verify" className="rounded-lg px-3 py-2 text-sm font-bold text-white hover:bg-white/10">{t('nav.verifyCert')}</Link>)}
+              {!isRolePortal && (
+                  <Link href="/pricing" aria-current={pathname === '/pricing' ? 'page' : undefined}
+                    className="shrink-0 rounded-lg px-3 py-2 text-sm font-bold text-bosla-ink hover:bg-bosla-surfaceHover">
+                    {isEn ? 'Pricing' : 'الأسعار'}
+                  </Link>
+                )}
+                {!isRolePortal && (<Link href="/certificates/verify" className="rounded-lg px-3 py-2 text-sm font-bold text-bosla-ink hover:bg-bosla-surfaceHover">{t('nav.verifyCert')}</Link>)}
                 {!isRolePortal && (
                 <a
                     href={assistantHref}
                     target="_blank"
                     rel="noopener noreferrer"
                     data-testid="nav-ask-bosla-desktop"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#8CA2FF]/35 bg-[#5E22DC]/20 px-3 py-1.5 text-xs font-extrabold text-[#EDEDFD] hover:bg-[#5E22DC] hover:text-white transition-all whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#8CA2FF]/35 bg-[#5E22DC]/20 px-3 py-1.5 text-xs font-extrabold text-bosla-ink hover:bg-bosla-primary hover:text-bosla-ctaInk transition-all whitespace-nowrap shrink-0"
                   >
                     <Sparkles className="h-3.5 w-3.5 shrink-0" />
                     <span data-bosla-live-field="assistant.buttonLabel">
@@ -764,7 +779,7 @@ export function BoslaUnifiedNavbar({
                     type="button"
                     onClick={onOpenSearch}
                     aria-label={t('nav.quickSearchLabel')}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#8CA2FF]/20 bg-[#0F1A4A] text-[#C2C9EC] hover:border-[#8CA2FF]/45 hover:text-white transition-colors"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#8CA2FF]/20 bg-bosla-surface text-bosla-muted hover:border-[#8CA2FF]/45 hover:text-bosla-ink transition-colors"
                   >
                     <Search className="h-4 w-4" />
                   </button>
@@ -784,7 +799,7 @@ export function BoslaUnifiedNavbar({
                           ? 'Reduce Motion'
                           : 'تقليل المؤثرات الحركية'
                     }
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#8CA2FF]/20 bg-[#0F1A4A] text-[#C2C9EC] hover:border-[#8CA2FF]/45 hover:text-white transition-colors"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#8CA2FF]/20 bg-bosla-surface text-bosla-muted hover:border-[#8CA2FF]/45 hover:text-bosla-ink transition-colors"
                   >
                     {motionPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
                   </button>
@@ -800,7 +815,7 @@ export function BoslaUnifiedNavbar({
                   linkId={!isRolePortal ? 'header.login' : undefined}
                   liveField={!isRolePortal ? 'header.loginLabel' : undefined}
                   data-testid="nav-guest-login"
-                  className="inline-flex min-h-[40px] items-center gap-1.5 px-3 text-sm font-medium text-[#C2C9EC] transition-colors hover:text-white whitespace-nowrap"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 px-3 text-sm font-medium text-bosla-muted transition-colors hover:text-bosla-ink whitespace-nowrap"
                 >
                   <Lock className="h-3.5 w-3.5 text-[#8CA2FF]" />
                   <span data-bosla-i18n-key="nav.login">{headerLoginLabel}</span>
@@ -848,7 +863,7 @@ export function BoslaUnifiedNavbar({
                           popoverTarget="bosla-account-menu-panel"
                           data-testid="nav-account-menu-trigger"
                           style={{ anchorName: '--nav-anchor-account' } as React.CSSProperties}
-                          className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[#8CA2FF]/30 bg-[#142660] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#5E22DC]/35 transition-colors whitespace-nowrap"
+                          className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[#8CA2FF]/30 bg-bosla-surface px-3 py-1.5 text-xs font-bold text-bosla-ink hover:bg-[#5E22DC]/35 transition-colors whitespace-nowrap"
                         >
                           <UserCheck className="h-4 w-4 text-[#A490FF] shrink-0" />
                           {effectiveUser?.avatarUrl && <img src={effectiveUser.avatarUrl} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />}
@@ -868,13 +883,13 @@ export function BoslaUnifiedNavbar({
                           aria-labelledby="bosla-account-menu-trigger"
                           data-testid="nav-account-menu-panel"
                           style={{ positionAnchor: '--nav-anchor-account' } as React.CSSProperties}
-                          className="bosla-nav-panel z-50 min-w-[235px] rounded-2xl border border-[#8CA2FF]/25 bg-[#080F3A] p-2 shadow-[0_18px_48px_rgba(4,7,29,0.75)] backdrop-blur-xl text-[#EDEDFD]"
+                          className="bosla-nav-panel z-50 min-w-[235px] rounded-2xl border border-[#8CA2FF]/25 bg-bosla-deep p-2 shadow-[0_18px_48px_rgba(4,7,29,0.75)] backdrop-blur-xl text-bosla-ink"
                         >
                           <div className="flex flex-col gap-1">
                             {primaryDash.href !== '/student' && (
                               <Link
                                 href={primaryDash.href}
-                                className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold text-[#F5D77F] hover:bg-white/[0.08]"
+                                className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold text-[#F5D77F] hover:bg-bosla-surfaceHover"
                               >
                                 <LayoutDashboard className="h-4 w-4 shrink-0" />
                                 <span>{primaryDash.label}</span>
@@ -883,7 +898,7 @@ export function BoslaUnifiedNavbar({
                             {allRoles.has('INSTRUCTOR') && primaryDash.href !== '/instructor' && (
                               <Link
                                 href="/instructor"
-                                className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-[#EDEDFD] hover:bg-white/[0.08]"
+                                className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-bosla-ink hover:bg-bosla-surfaceHover"
                               >
                                 <BookOpen className="h-4 w-4 shrink-0" />
                                 <span>{t('nav.instructorPortal')}</span>
@@ -892,7 +907,7 @@ export function BoslaUnifiedNavbar({
                             {allRoles.has('AFFILIATE_SELLER') && primaryDash.href !== '/seller' && (
                               <Link
                                 href="/seller"
-                                className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-[#EDEDFD] hover:bg-white/[0.08]"
+                                className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-bosla-ink hover:bg-bosla-surfaceHover"
                               >
                                 <LayoutDashboard className="h-4 w-4 shrink-0" />
                                 <span>{t('nav.sellerPortal')}</span>
@@ -900,21 +915,21 @@ export function BoslaUnifiedNavbar({
                             )}
                             <Link
                               href="/student"
-                              className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold text-white bg-[#5E22DC]/25 hover:bg-[#5E22DC]/40"
+                              className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold text-bosla-ink bg-[#5E22DC]/25 hover:bg-[#5E22DC]/40"
                             >
                               <GraduationCap className="h-4 w-4 shrink-0" />
                               <span>{t('nav.myLearning', { firstName })}</span>
                             </Link>
                             <Link
                               href="/notifications"
-                              className="flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold text-[#C2C9EC] hover:bg-white/[0.08] hover:text-white"
+                              className="flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold text-bosla-muted hover:bg-bosla-surfaceHover hover:text-bosla-ink"
                             >
                               <span>{t('nav.notifications')}</span>
                             </Link>
                             <button
                               type="button"
                               onClick={() => void handleLogout()}
-                              className="mt-1 flex items-center gap-2 rounded-xl border-t border-white/10 px-3.5 py-2.5 text-xs font-bold text-[#FF9CAA] hover:bg-[#FF9CAA]/10 text-start"
+                              className="mt-1 flex items-center gap-2 rounded-xl border-t border-bosla-line px-3.5 py-2.5 text-xs font-bold text-bosla-danger hover:bg-[#FF9CAA]/10 text-start"
                             >
                               <LogOut className="h-4 w-4 shrink-0" />
                               <span>{t('nav.logout')}</span>
@@ -954,7 +969,7 @@ export function BoslaUnifiedNavbar({
                         ? 'Open navigation menu'
                         : 'فتح القائمة'
                   }
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#8CA2FF]/25 bg-[#142660] text-[#EDEDFD] hover:border-[#8CA2FF]/55 cursor-pointer"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#8CA2FF]/25 bg-bosla-surface text-bosla-ink hover:border-[#8CA2FF]/55 cursor-pointer"
                 >
                   {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
                 </button>
@@ -964,11 +979,13 @@ export function BoslaUnifiedNavbar({
 
           {/* Mobile Expandable Drawer (shares identical data & <nav> landmark) */}
           {!isWide && mobileOpen && (
-            <div
+            <m.div
+              initial={reducedMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
               id="bosla-mobile-nav-drawer"
               data-testid="nav-mobile-drawer"
               style={{ top: `${drawerTopPx}px` }}
-              className="fixed inset-x-0 bottom-0 z-[85] overflow-y-auto border-t border-[#8CA2FF]/20 bg-[#080F3A]/[0.98] px-4 pb-8 pt-4 text-[#EDEDFD] shadow-2xl"
+              className="fixed inset-x-0 bottom-0 z-[85] overflow-y-auto border-t border-[#8CA2FF]/20 bg-bosla-deep px-4 pb-8 pt-4 text-bosla-ink shadow-2xl"
             >
               <div className="mx-auto max-w-lg space-y-3">
                 {visibleGroups.map((group) => {
@@ -981,7 +998,7 @@ export function BoslaUnifiedNavbar({
                   return (
                     <div
                       key={group.id}
-                      className="rounded-2xl border border-[#8CA2FF]/20 bg-[#0F1A4A]/70 overflow-hidden"
+                      className="rounded-2xl border border-[#8CA2FF]/20 bg-bosla-surface/70 overflow-hidden"
                     >
                       <button
                         type="button"
@@ -995,7 +1012,7 @@ export function BoslaUnifiedNavbar({
                           }))
                         }
                         className={`flex w-full items-center justify-between px-4 py-3 text-sm font-bold ${
-                          groupHasActive ? 'text-white bg-[#5E22DC]/20' : 'text-[#EDEDFD]'
+                          groupHasActive ? 'text-bosla-ink bg-[#5E22DC]/20' : 'text-bosla-ink'
                         }`}
                       >
                         <span>{groupLabel}</span>
@@ -1008,7 +1025,7 @@ export function BoslaUnifiedNavbar({
                       {expanded && (
                         <div
                           id={`mobile-group-list-${group.id}`}
-                          className="border-t border-white/10 p-2 space-y-1"
+                          className="border-t border-bosla-line p-2 space-y-1"
                         >
                           {items.map(({ item, resolvedHref }) => {
                             const label = isEn ? item.labelEn || item.labelAr : item.labelAr;
@@ -1024,8 +1041,8 @@ export function BoslaUnifiedNavbar({
                                 onClick={() => setMobileOpen(false)}
                                 className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium ${
                                   itemActive
-                                    ? 'bg-[#5E22DC]/30 text-white font-bold border-s-2 border-[#A490FF]'
-                                    : 'text-[#C2C9EC] hover:bg-white/[0.07] hover:text-white'
+                                    ? 'bg-[#5E22DC]/30 text-bosla-ink font-bold border-s-2 border-[#A490FF]'
+                                    : 'text-bosla-muted hover:bg-white/[0.07] hover:text-bosla-ink'
                                 }`}
                               >
                                 <span>{label}</span>
@@ -1056,8 +1073,8 @@ export function BoslaUnifiedNavbar({
                       onClick={() => setMobileOpen(false)}
                       className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-sm font-bold ${
                         active
-                          ? 'border-[#A490FF] bg-[#5E22DC]/25 text-white'
-                          : 'border-[#8CA2FF]/20 bg-[#142660]/70 text-[#EDEDFD] hover:bg-[#142660]'
+                          ? 'border-[#A490FF] bg-[#5E22DC]/25 text-bosla-ink'
+                          : 'border-[#8CA2FF]/20 bg-bosla-surface/70 text-bosla-ink hover:bg-bosla-surface'
                       }`}
                     >
                       <span>{label}</span>
@@ -1065,7 +1082,13 @@ export function BoslaUnifiedNavbar({
                   );
                 })}
 
-                {!isRolePortal && (<Link href="/certificates/verify" className="rounded-lg px-3 py-2 text-sm font-bold text-white hover:bg-white/10">{t('nav.verifyCert')}</Link>)}
+                {!isRolePortal && (
+                  <Link href="/pricing" aria-current={pathname === '/pricing' ? 'page' : undefined}
+                    className="shrink-0 rounded-lg px-3 py-2 text-sm font-bold text-bosla-ink hover:bg-bosla-surfaceHover">
+                    {isEn ? 'Pricing' : 'الأسعار'}
+                  </Link>
+                )}
+                {!isRolePortal && (<Link href="/certificates/verify" className="rounded-lg px-3 py-2 text-sm font-bold text-bosla-ink hover:bg-bosla-surfaceHover">{t('nav.verifyCert')}</Link>)}
                 {!isRolePortal && (
                   <a
                       href={assistantHref}
@@ -1073,7 +1096,7 @@ export function BoslaUnifiedNavbar({
                       rel="noopener noreferrer"
                       data-testid="nav-ask-bosla-mobile"
                       onClick={() => setMobileOpen(false)}
-                      className="flex items-center justify-center gap-2 rounded-2xl border border-[#8CA2FF]/35 bg-[#5E22DC]/25 px-4 py-3 text-sm font-extrabold text-white"
+                      className="flex items-center justify-center gap-2 rounded-2xl border border-[#8CA2FF]/35 bg-[#5E22DC]/25 px-4 py-3 text-sm font-extrabold text-bosla-ink"
                     >
                       <Sparkles className="h-4 w-4" />
                       <span data-bosla-live-field="assistant.buttonLabel">
@@ -1201,7 +1224,7 @@ export function BoslaUnifiedNavbar({
                   </div>
                 )}
               </div>
-            </div>
+            </m.div>
           )}
         </nav>
       </div>

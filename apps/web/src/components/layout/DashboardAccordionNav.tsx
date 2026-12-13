@@ -1,5 +1,6 @@
 'use client';
 
+import { m, useReducedMotion } from 'motion/react';
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, Moon, Sun } from 'lucide-react';
@@ -118,6 +119,7 @@ export function DashboardAccordionNav({
   collapsed?: boolean;
   onSelectItem?: () => void;
 }) {
+  const reducedMotion = useReducedMotion();
   const baseId = useId();
 
   // Build ordered 2-level groups preserving item order
@@ -325,12 +327,14 @@ export function DashboardAccordionNav({
               <span className="truncate">{grp.label}</span>
               <span className="flex items-center gap-1.5 shrink-0">
                 {!isAdminVariant && <span className="rounded bg-bosla-surface px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-bosla-tealText">{grp.items.length}</span>}
-                <ChevronDown
-                  className={`h-4 w-4 text-bosla-tealText transition-transform duration-200 ${
-                    isOpen ? 'rotate-180' : ''
-                  }`}
+                <m.span
+                  initial={false}
+                  animate={{ rotate: isOpen ? 180 : 0 }}
+                  transition={reducedMotion ? { duration: 0 } : undefined}
                   aria-hidden="true"
-                />
+                >
+                  <ChevronDown className="h-4 w-4 text-bosla-tealText" />
+                </m.span>
               </span>
             </button>
 

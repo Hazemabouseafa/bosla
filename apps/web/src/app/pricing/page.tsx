@@ -41,7 +41,7 @@ export default async function PricingPage({
         subtitleKey="pricingPage.heroSubtitle"
         align="center"
       />
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+      <section className="bosla-site-container py-10 sm:py-14">
         <PricingClient plans={plans ?? []} highlightedSlug={params.plan} />
       </section>
     </PublicPageLayout>

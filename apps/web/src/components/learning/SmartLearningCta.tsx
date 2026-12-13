@@ -4,8 +4,6 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowLeft,
-  ArrowRight,
   Award,
   Bookmark,
   CheckCircle2,
@@ -14,7 +12,6 @@ import {
   PlayCircle,
   ShoppingCart,
   Tag,
-  Users,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
@@ -63,7 +60,7 @@ export function SmartLearningCta({
 }) {
   const router = useRouter();
   const { user, isLoading: authLoading, pushToast } = useAuth();
-  const { isEn, isRtl, formatEgp, formatApiError, t } = useI18n();
+  const { isEn, formatEgp, formatApiError, t } = useI18n();
   const {
     loading: gatewaysLoading,
     gateways: activeGateways,
@@ -71,7 +68,6 @@ export function SmartLearningCta({
     setSelectedGateway,
     hasNoneAvailable,
   } = useAvailablePaymentGateways();
-  const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
   const [hasAccess, setHasAccess] = useState(Boolean(isFree));
   const [buying, setBuying] = useState(false);
   const [addingCart, setAddingCart] = useState(false);
@@ -382,132 +378,70 @@ export function SmartLearningCta({
   );
 
   if (kind === 'course') {
+    const showPurchase = !hasAccess && canBuyStandalone;
+    const showPlans = !hasAccess && includedInMembership;
+    const playerHref = `/learn/${slug}`;
+    const primaryLinkClass = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-bosla-primary px-5 font-semibold text-bosla-ctaInk hover:bg-bosla-primaryHover';
+
     return (
-      <div className="space-y-3 pt-2">
+      <div className="max-w-xl space-y-3 pt-2">
         <div className="flex flex-wrap items-center gap-3">
-          <Link href={`/learn/${slug}`}>
-            <Button variant="primary" size="lg">
-              <PlayCircle className="h-5 w-5" />
-              {isEn ? 'Open Course Player & Lessons' : 'دخول مشغل الكورس والدروس'}
+          {showPurchase ? (
+            <Button size="lg" loading={addingCart} disabled={authLoading} onClick={() => void handleAddToCart()}>
+              <ShoppingCart aria-hidden="true" className="h-4 w-4" />
+              <span data-bosla-i18n-key={!addingCart ? 'courses.addToCart' : undefined}>
+                {addingCart ? (isEn ? 'Adding…' : 'جاري الإضافة…') : t('courses.addToCart')}
+              </span>
             </Button>
-          </Link>
-          {communityEnabled && (
-            <Link href={`/courses/${slug}/community`}>
-              <Button variant="outline" size="lg">
-                <Users className="h-5 w-5" />
-                {isEn ? 'Course Community' : 'مجتمع الكورس'}
-              </Button>
+          ) : showPlans ? (
+            <Link href="/pricing" className={primaryLinkClass}>
+              {isEn ? 'See membership plans' : 'شوف خطط العضوية'}
+            </Link>
+          ) : (
+            <Link href={playerHref} className={primaryLinkClass}>
+              <PlayCircle aria-hidden="true" className="h-5 w-5" />
+              {hasAccess ? (isEn ? 'Open course' : 'افتح الكورس') : (isEn ? 'View lessons' : 'شوف الدروس')}
             </Link>
           )}
-          {hasAccess ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#77E2B5]/40 bg-[#77E2B5]/15 px-4 py-2 text-xs font-extrabold text-[#77E2B5]">
-              <CheckCircle2 className="h-4 w-4 text-[#77E2B5]" />
-              {isFree
-                ? isEn
-                  ? 'Free Access Unlocked'
-                  : 'محتوى مجاني مفتوح لك'
-                : isEn
-                  ? 'Active & Unlocked in Your Account'
-                  : 'متاح ومفعّل في حسابك'}
+          {hasAccess && (
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-bosla-success">
+              <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
+              {isEn ? 'You have access' : 'الكورس متاح لك'}
             </span>
-          ) : (
-            <>
-              {canBuyStandalone && (
-                <>
-                  {market !== 'international' && <Button
-                    id="direct-buy-course-btn"
-                    type="button"
-                    variant="gold"
-                    size="lg"
-                    disabled={buying || hasNoneAvailable}
-                    onClick={() => void handleDirectPurchase()}
-                  >
-                    <CreditCard className="h-4 w-4" />
-                    {buying ? (
-                      <span>{isEn ? 'Preparing checkout...' : 'جاري تجهيز الدفع...'}</span>
-                    ) : (
-                      <span>
-                        <span data-bosla-i18n-key="courses.directBuy">
-                          {t('courses.directBuy')}
-                        </span>{' '}
-                        ({formatEgp(effectivePriceCents)})
-                      </span>
-                    )}
-                  </Button>}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="lg"
-                    disabled={addingCart || authLoading}
-                    onClick={() => void handleAddToCart()}
-                  >
-                    <ShoppingCart className="h-4 w-4" />
-                    {addingCart ? (
-                      <span>{isEn ? 'Adding...' : 'جاري الإضافة...'}</span>
-                    ) : (
-                      <span data-bosla-i18n-key="courses.addToCart">{t('courses.addToCart')}</span>
-                    )}
-                  </Button>
-                </>
-              )}
-              {includedInMembership ? (
-                <Link href="/pricing">
-                  <Button variant="outline" size="lg">
-                    <span data-bosla-i18n-key="courses.orSubscribeMembership">
-                      {t('courses.orSubscribeMembership')}
-                    </span>
-                    <ArrowIcon className="h-4 w-4" />
-                  </Button>
-                </Link>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C084FC]/40 bg-[#6B21A8]/18 px-3.5 py-2 text-xs font-bold text-[#E9D5FF]">
-                  <Lock className="h-3.5 w-3.5 text-[#C084FC]" />
-                  {isEn
-                    ? 'Excluded from monthly/annual plans — standalone purchase required'
-                    : 'غير مشمول في الاشتراك الشهري والسنوي — يتطلب شراء الكورس منفرداً'}
-                </span>
-              )}
-            </>
           )}
-          <Button
-            type="button"
-            variant={inWishlist ? 'secondary' : 'outline'}
-            size="lg"
-            aria-pressed={inWishlist}
-            disabled={togglingWish}
-            onClick={() => void handleToggleWishlist()}
-          >
-            <Bookmark className={`h-4 w-4 ${inWishlist ? 'fill-current text-[#F5B94A]' : ''}`} />
-            {inWishlist
-              ? isEn
-                ? 'Saved in Wishlist'
-                : 'محفوظ في الرغبات'
-              : isEn
-                ? 'Save to Wishlist'
-                : 'حفظ للمفضلة'}
-          </Button>
         </div>
-        {couponBar}
-        {canBuyStandalone && !hasAccess && (activeGateways.length > 1 || hasNoneAvailable) && (
-          <div className="max-w-md pt-1">
-            <PaymentGatewaySelector
-              gateways={activeGateways}
-              selectedGateway={selectedGateway}
-              onSelectGateway={setSelectedGateway}
-              loading={gatewaysLoading}
-            />
+
+        <details className="rounded-xl border border-bosla-line bg-bosla-surface text-bosla-ink">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
+            {showPurchase ? (isEn ? 'Other purchase options and actions' : 'خيارات شراء وإجراءات أخرى') : (isEn ? 'More course options' : 'خيارات الكورس')}
+          </summary>
+          <div className="space-y-4 border-t border-bosla-line p-4">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-semibold text-bosla-tealText">
+              {(showPurchase || showPlans) && <Link className="underline underline-offset-4" href={playerHref}>{isEn ? 'View lessons' : 'شوف الدروس'}</Link>}
+              {communityEnabled && <Link className="underline underline-offset-4" href={`/courses/${slug}/community`}>{isEn ? 'Course community' : 'مجتمع الكورس'}</Link>}
+              {showPurchase && showPlans && <Link className="underline underline-offset-4" href="/pricing">{isEn ? 'Membership plans' : 'خطط العضوية'}</Link>}
+              <button type="button" className="inline-flex cursor-pointer items-center gap-1.5 underline underline-offset-4 disabled:opacity-60" aria-pressed={inWishlist} disabled={togglingWish} onClick={() => void handleToggleWishlist()}>
+                <Bookmark aria-hidden="true" className={`h-4 w-4 ${inWishlist ? 'fill-current' : ''}`} />
+                {inWishlist ? (isEn ? 'Saved to wishlist' : 'محفوظ في المفضلة') : (isEn ? 'Save to wishlist' : 'حفظ للمفضلة')}
+              </button>
+            </div>
+            {showPurchase && market !== 'international' && (
+              <>
+                {couponBar}
+                {(activeGateways.length > 1 || hasNoneAvailable) && (
+                  <PaymentGatewaySelector gateways={activeGateways} selectedGateway={selectedGateway} onSelectGateway={setSelectedGateway} loading={gatewaysLoading} />
+                )}
+                <Button id="direct-buy-course-btn" type="button" variant="outline" loading={buying} disabled={hasNoneAvailable} onClick={() => void handleDirectPurchase()}>
+                  <CreditCard aria-hidden="true" className="h-4 w-4" />
+                  {buying ? (isEn ? 'Preparing checkout…' : 'جاري تجهيز الدفع…') : <span><span data-bosla-i18n-key="courses.directBuy">{t('courses.directBuy')}</span> ({formatEgp(effectivePriceCents)})</span>}
+                </Button>
+                {compareAtPriceCents != null && compareAtPriceCents > priceCents && (
+                  <p className="text-sm text-bosla-muted"><s>{formatEgp(compareAtPriceCents)}</s> → {formatEgp(effectivePriceCents)}</p>
+                )}
+              </>
+            )}
           </div>
-        )}
-        {canBuyStandalone && !hasAccess && compareAtPriceCents && compareAtPriceCents > priceCents && (
-          <p className="text-xs text-[#A9B1E0]">
-            {isEn ? 'Single purchase price: ' : 'السعر الفردي: '}
-            <strong className="text-[#E9D5FF] tabular-nums">{formatEgp(effectivePriceCents)}</strong>{' '}
-            <s className="text-[#A9B1E0]/70 tabular-nums">{formatEgp(compareAtPriceCents)}</s>{' '}
-            {isEn
-              ? '(lifetime access to this course with no recurring subscription)'
-              : '(وصول دائم لهذا الكورس دون التزام شهري)'}
-          </p>
-        )}
+        </details>
       </div>
     );
   }

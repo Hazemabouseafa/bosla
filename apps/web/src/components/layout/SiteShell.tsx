@@ -409,7 +409,7 @@ export function PublicPageLayout({
       className={`flex min-h-screen flex-col ${
         isRolePortal
           ? 'bosla-dash-root bg-bosla-void text-bosla-ink'
-          : 'bosla-public-scope bg-[#080F3A] text-[#EDEDFD]'
+          : 'bosla-public-scope bg-bosla-void text-bosla-ink'
       }`}
     >
       {isRolePortal && <I18nScopeLoader scopes={['learning', 'dashboard']} />}

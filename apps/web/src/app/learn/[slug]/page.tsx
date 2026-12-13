@@ -710,13 +710,9 @@ export default function CoursePlayerPage() {
                       </Button>
                     )}
                   {data.course.includedInMembership !== false && (
-                    <Link href="/pricing">
-                      <Button variant="primary" size="lg">
-                        {isEn
-                          ? 'View Monthly & Annual Membership Plans'
-                          : 'عرض خطط العضوية الشهرية والسنوية'}
-                      </Button>
-                    </Link>
+                    <Button asChild variant="primary" size="lg">
+                      <Link href="/pricing">{isEn ? 'Upgrade membership' : 'الترقية للعضوية'}</Link>
+                    </Button>
                   )}
                 </div>
               </Card>
@@ -794,33 +790,32 @@ export default function CoursePlayerPage() {
                       </div>
                     </div>
 
-                    {/* Quick Jump Anchor Toolbar directly below player */}
-                    <div className="flex flex-wrap items-center gap-2 border-y border-[#22307A] py-3 text-xs">
+                    <nav aria-label={isEn ? 'On this lesson' : 'في هذا الدرس'} className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-bosla-line pb-3 text-sm">
                       <a
                         href="#lesson-qa"
-                        className="rounded-xl border border-[#C084FC]/40 bg-[#6B21A8]/18 px-3.5 py-2 font-bold text-[#E9D5FF] hover:bg-[#6B21A8]/28 transition-colors"
+                        className="inline-flex min-h-9 items-center text-bosla-tealText underline-offset-4 hover:underline"
                       >
-                        {isEn ? 'Lesson Q&A ↓' : 'أسئلة هذا الدرس ↓'}
+                        {isEn ? 'Lesson Q&A' : 'أسئلة هذا الدرس'}
                       </a>
                       {currentLesson.attachments?.length > 0 && (
                         <a
                           href="#lesson-attachments"
-                          className="rounded-xl border border-[#22307A] bg-[#0B1440] px-3.5 py-2 font-bold text-[#EEF0FF] hover:border-[#8CA2FF] transition-colors"
+                          className="inline-flex min-h-9 items-center text-bosla-tealText underline-offset-4 hover:underline"
                         >
                           {isEn
-                            ? `Resources (${formatNumber(currentLesson.attachments.length)}) ↓`
-                            : `المرفقات (${formatNumber(currentLesson.attachments.length)}) ↓`}
+                            ? `Resources (${formatNumber(currentLesson.attachments.length)})`
+                            : `المرفقات (${formatNumber(currentLesson.attachments.length)})`}
                         </a>
                       )}
                       {currentLesson.quiz && (
                         <a
                           href="#lesson-quiz"
-                          className="rounded-xl border border-[#22307A] bg-[#0B1440] px-3.5 py-2 font-bold text-[#EEF0FF] hover:border-[#8CA2FF] transition-colors"
+                          className="inline-flex min-h-9 items-center text-bosla-tealText underline-offset-4 hover:underline"
                         >
-                          {isEn ? 'Lesson Quiz ↓' : 'اختبار الدرس ↓'}
+                          {isEn ? 'Lesson Quiz' : 'اختبار الدرس'}
                         </a>
                       )}
-                    </div>
+                    </nav>
 
                   {/* Article / Written Content */}
                   {currentLesson.articleContentAr && (

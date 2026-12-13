@@ -141,6 +141,7 @@ export function AdminControlCenterWorkspace({
   const [courseSearch, setCourseSearch] = useState('');
   const [courseStatusFilter, setCourseStatusFilter] = useState<string>('ALL');
   const [overviewCoursePage, setOverviewCoursePage] = useState(1);
+  const [courseWorkspace, setCourseWorkspace] = useState<'catalog' | 'review' | null>(null);
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState<string>('ALL');
   const [confirmDeleteCourseId, setConfirmDeleteCourseId] = useState<string | null>(null);
@@ -732,6 +733,7 @@ export function AdminControlCenterWorkspace({
     );
   }
 
+  const activeCourseWorkspace = courseWorkspace ?? (queue.length ? 'review' : 'catalog');
   const activeDescriptor = ADMIN_NAV_DESCRIPTORS.find((d) => d.section === activeSection);
   const activeDescriptorLabel = activeDescriptor
     ? isEn
@@ -964,6 +966,7 @@ export function AdminControlCenterWorkspace({
             onOpenCreateCourse={() => setCreateCourseOpen(true)}
             onOpenCreateInstructor={() => setInstModalOpen(true)}
             onSelectTab={(nextTab) => {
+              if (nextTab === 'editorial') setCourseWorkspace('review');
               navigateToLegacyOrSection(String(nextTab));
             }}
             onEditCourse={openEditCoursePanel}
@@ -994,19 +997,26 @@ export function AdminControlCenterWorkspace({
 
         {/* TAB: COURSES & EDITORIAL PUBLISHING */}
         {activeSection === 'editorial' && (
-          <div className="space-y-8">
-            {/* Editorial Queue */}
-            <div className="space-y-4">
+          <div className="space-y-7">
+            <nav aria-label={isEn ? 'Course workspace views' : 'أقسام إدارة الكورسات'} className="flex flex-wrap gap-2 border-b border-bosla-line pb-4">
+              <Button type="button" size="sm" variant={activeCourseWorkspace === 'catalog' ? 'primary' : 'outline'}
+                aria-pressed={activeCourseWorkspace === 'catalog'}
+                onClick={() => setCourseWorkspace('catalog')}>
+                {isEn ? 'All courses' : 'كل الكورسات'}
+              </Button>
+              <Button type="button" size="sm" variant={activeCourseWorkspace === 'review' ? 'primary' : 'outline'}
+                aria-pressed={activeCourseWorkspace === 'review'}
+                onClick={() => setCourseWorkspace('review')}>
+                {isEn ? 'Pending review' : 'بانتظار المراجعة'} ({formatNumber(queue.length)})
+              </Button>
+            </nav>
+            <div className="space-y-4" hidden={activeCourseWorkspace !== 'review'}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-xl font-extrabold text-bosla-ink tabular-nums">
                   {isEn
                     ? `Editorial Review & Publishing Queue (${formatNumber(queue.length)})`
                     : `طابور المراجعة والنشر التحريري (${formatNumber(queue.length)})`}
                 </h2>
-                <Button variant="primary" size="sm" onClick={() => setCreateCourseOpen(true)}>
-                  <BookPlus className="h-4 w-4" />
-                  {isEn ? 'Add New Course' : 'إضافة كورس جديد'}
-                </Button>
               </div>
               {queue.length === 0 ? (
                 <div className="flex items-center gap-2.5 rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] px-4 py-3 text-xs sm:text-sm text-bosla-muted">
@@ -1102,7 +1112,7 @@ export function AdminControlCenterWorkspace({
             </div>
 
             {/* Full Courses Management */}
-            <div className="space-y-4 pt-2 border-t border-bosla-line">
+            <div className="space-y-5" hidden={activeCourseWorkspace !== 'catalog'}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-extrabold text-bosla-ink tabular-nums">
@@ -1216,10 +1226,6 @@ export function AdminControlCenterWorkspace({
                   <p className="text-sm font-bold text-bosla-muted">
                     {isEn ? 'No courses match your search.' : 'لا توجد كورسات مطابقة لبحثك.'}
                   </p>
-                  <Button variant="primary" size="sm" onClick={() => setCreateCourseOpen(true)}>
-                    <BookPlus className="h-4 w-4" />
-                    {isEn ? 'Add New Course' : 'إضافة كورس جديد'}
-                  </Button>
                 </Card>
               ) : (
                 <div className="grid gap-4 md:grid-cols-2">
@@ -1307,6 +1313,12 @@ export function AdminControlCenterWorkspace({
                             <Edit3 className="h-3.5 w-3.5" />
                             {isEn ? 'Edit Details' : 'تعديل البيانات'}
                           </Button>
+                        </div>
+                        <details className="rounded-lg border border-bosla-line">
+                          <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-bosla-muted">
+                            {isEn ? 'More actions' : 'إجراءات أخرى'}
+                          </summary>
+                          <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
                           <Button
                             variant="ghost"
                             size="sm"
@@ -1389,6 +1401,7 @@ export function AdminControlCenterWorkspace({
                             </Button>
                           </div>
                         </div>
+                        </details>
                       </Card>
                     );
                   })}
@@ -1617,10 +1630,11 @@ export function AdminControlCenterWorkspace({
         {activeSection === 'paths_diplomas' && (
           <div className="space-y-8">
             {/* Categories */}
-            <Card className="p-6 space-y-4">
-              <h2 className="text-lg font-extrabold text-bosla-ink">
+            <details className="rounded-xl border border-bosla-line bg-bosla-surface">
+              <summary className="cursor-pointer px-5 py-4 font-semibold text-bosla-ink">
                 {isEn ? 'Categories & Specialties' : 'الأقسام والتخصصات'}
-              </h2>
+              </summary>
+              <div className="space-y-4 border-t border-bosla-line p-5">
               <form onSubmit={handleCreateCategory} className="flex flex-wrap items-center gap-3">
                 <input
                   className={`${inputClassName} !w-full sm:!w-56`}
@@ -1669,7 +1683,8 @@ export function AdminControlCenterWorkspace({
                   </span>
                 ))}
               </div>
-            </Card>
+              </div>
+            </details>
 
             {/* Learning Paths */}
             <div className="space-y-4">
