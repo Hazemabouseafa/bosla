@@ -67,6 +67,7 @@ function pickField(
 
 export function BoslaCustomSectionBlock({
   section,
+  market = 'eg',
   courses = [],
   learningPaths = [],
   diplomas = [],
@@ -75,6 +76,7 @@ export function BoslaCustomSectionBlock({
   isHiddenPreview = false,
 }: {
   section: LiveSectionInstance;
+  market?: 'eg' | 'international';
   courses?: HomepageShowcaseCourse[];
   learningPaths?: LearningPathCardData[];
   diplomas?: CustomShowcaseDiploma[];
@@ -156,7 +158,7 @@ export function BoslaCustomSectionBlock({
               </span>
             )}
             {title && (
-              <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight bosla-display-font">
+              <h2 className="text-2xl sm:text-3xl font-black text-[var(--bosla-color-ink)] leading-tight bosla-display-font">
                 {title}
               </h2>
             )}
@@ -210,7 +212,7 @@ export function BoslaCustomSectionBlock({
                 </span>
               )}
               {title && (
-                <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight bosla-display-font">
+                <h2 className="text-2xl sm:text-3xl font-black text-[var(--bosla-color-ink)] leading-tight bosla-display-font">
                   {title}
                 </h2>
               )}
@@ -263,7 +265,7 @@ export function BoslaCustomSectionBlock({
               </span>
             )}
             {title && (
-              <h2 className="text-2xl sm:text-3xl font-black text-white bosla-display-font">
+              <h2 className="text-2xl sm:text-3xl font-black text-[var(--bosla-color-ink)] bosla-display-font">
                 {title}
               </h2>
             )}
@@ -345,7 +347,7 @@ export function BoslaCustomSectionBlock({
                 </span>
               )}
               {title && (
-                <h2 className="text-2xl sm:text-3xl font-black text-white bosla-display-font">
+                <h2 className="text-2xl sm:text-3xl font-black text-[var(--bosla-color-ink)] bosla-display-font">
                   {title}
                 </h2>
               )}
@@ -393,7 +395,7 @@ export function BoslaCustomSectionBlock({
       );
       return (
         <div className="bosla-stage bosla-section-y">
-          <div className="rounded-3xl border border-[var(--bosla-color-purple-ink)]/30 bg-gradient-to-br from-[#142660] via-[#0C1444] to-[#23076E] p-8 sm:p-12 text-center space-y-4 shadow-[0_24px_60px_-25px_rgba(94,34,220,0.55)]">
+          <div className="bosla-preserve-dark rounded-3xl border border-[var(--bosla-color-purple-ink)]/30 bg-gradient-to-br from-[#142660] via-[#0C1444] to-[#23076E] p-8 sm:p-12 text-center space-y-4 shadow-[0_24px_60px_-25px_rgba(94,34,220,0.55)]">
             {badge && (
               <span className="inline-flex items-center rounded-full border border-white/25 bg-white/10 px-3.5 py-1 text-xs font-extrabold text-[#D8CEFF]">
                 {badge}
@@ -435,13 +437,30 @@ export function BoslaCustomSectionBlock({
       const cards: CardRow[] = [];
       if (srcType === 'all' || srcType === 'courses') {
         for (const c of courses) {
+          let priceLabel = isEn ? 'Free' : 'مجاني';
+          if (!c.isFree) {
+            if (market === 'international') {
+              priceLabel = c.internationalPriceCents != null && c.internationalPriceCents > 0
+                ? new Intl.NumberFormat('en-US', {
+                    style: 'currency',
+                    currency: 'USD',
+                    minimumFractionDigits: c.internationalPriceCents % 100 === 0 ? 0 : 2,
+                    maximumFractionDigits: c.internationalPriceCents % 100 === 0 ? 0 : 2,
+                  }).format(c.internationalPriceCents / 100)
+                : isEn
+                  ? 'Contact us'
+                  : 'تواصل معنا';
+            } else {
+              priceLabel = formatEgp(c.priceCents);
+            }
+          }
           cards.push({
             key: `course:${c.id}`,
             kindLabel: isEn ? 'Course' : 'كورس تدريبي',
             href: `/courses/${c.slug}`,
             name: isEn ? c.titleEn || c.titleAr : c.titleAr,
             desc: c.category ? (isEn ? c.category.nameEn || c.category.nameAr : c.category.nameAr) : null,
-            priceLabel: c.isFree ? (isEn ? 'Free' : 'مجاني') : formatEgp(c.priceCents),
+            priceLabel,
             thumb: c.thumbnailUrl,
           });
         }
@@ -497,7 +516,7 @@ export function BoslaCustomSectionBlock({
                 </span>
               )}
               {title && (
-                <h2 className="text-2xl sm:text-3xl font-black text-white bosla-display-font">
+                <h2 className="text-2xl sm:text-3xl font-black text-[var(--bosla-color-ink)] bosla-display-font">
                   {title}
                 </h2>
               )}
@@ -508,12 +527,12 @@ export function BoslaCustomSectionBlock({
             {ctaLabel && renderCtaLink(ctaLabel, ctaHref, 'secondary')}
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="flex flex-wrap items-stretch justify-center gap-5">
             {displayed.map((card) => (
               <Link
                 key={card.key}
                 href={card.href}
-                className="group overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] transition-colors hover:border-[var(--bosla-color-purple-ink)] flex flex-col"
+                className="group flex w-full sm:w-[calc((100%-1.25rem)/2)] lg:w-[calc((100%-2.5rem)/3)] overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] transition-colors hover:border-[var(--bosla-home-border-strong)] flex-col"
               >
                 {card.thumb && (
                   <img
@@ -525,10 +544,10 @@ export function BoslaCustomSectionBlock({
                 )}
                 <div className="flex flex-1 flex-col justify-between gap-3 p-4">
                   <div className="space-y-1.5">
-                    <span className="inline-block rounded-full bg-[#5E22DC]/20 px-2.5 py-0.5 text-[11px] font-bold text-[#D8CEFF]">
+                    <span className="inline-block rounded-full bg-[var(--bosla-color-purple-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--bosla-color-purple-ink)]">
                       {card.kindLabel}
                     </span>
-                    <h3 className="text-base font-extrabold text-white group-hover:text-[#D8CEFF] transition-colors">
+                    <h3 className="text-base font-extrabold text-[var(--bosla-color-ink)] group-hover:text-[var(--bosla-color-purple-ink)] transition-colors">
                       {card.name}
                     </h3>
                     {card.desc && (
@@ -537,7 +556,7 @@ export function BoslaCustomSectionBlock({
                       </p>
                     )}
                   </div>
-                  <div className="flex items-center justify-between border-t border-[var(--bosla-home-divider)] pt-2.5 text-xs font-extrabold text-[#D8CEFF]">
+                  <div className="flex items-center justify-between border-t border-[var(--bosla-home-divider)] pt-2.5 text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
                     <span className="tabular-nums">{card.priceLabel}</span>
                     <span className="inline-flex items-center gap-1">
                       {isEn ? 'Details' : 'التفاصيل'}

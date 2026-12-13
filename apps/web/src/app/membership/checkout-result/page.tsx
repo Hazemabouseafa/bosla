@@ -73,7 +73,7 @@ function CheckoutResultContent() {
 
   return (
     <PublicPageLayout>
-      <section className="bg-bosla-navy pb-20 pt-10 text-white">
+      <section className="bg-bosla-deep border-b border-bosla-line pb-20 pt-10 text-bosla-ink">
         <div className="mx-auto max-w-xl px-4 text-center sm:px-6">
           <h1 className="text-2xl font-extrabold">
             {isEn ? 'Subscription Payment Status' : 'حالة معاملة الاشتراك'}

@@ -74,25 +74,29 @@ export async function generateMetadata({
 }
 
 export default async function CourseDetailPage({
-  params, searchParams,
+  params,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ market?: string }>;
 }) {
-  const [{ slug }, { locale, isEn, t }] = await Promise.all([
+  const [{ slug }, { locale, isEn, t }, market] = await Promise.all([
     params,
     getRequestI18n(['public']),
+    getCourseMarket(),
   ]);
   const course = await serverApiGet<any>(`/catalog/courses/${encodeURIComponent(slug)}`);
   if (!course) {
     notFound();
   }
 
-  const market = await getCourseMarket((await searchParams).market);
   const isInternational = market === 'international';
   const displayedPrice = isInternational ? course.internationalPriceCents : course.priceCents;
   const regionalPrice = isInternational && displayedPrice != null
-    ? new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(displayedPrice / 100)
+    ? new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        minimumFractionDigits: displayedPrice % 100 === 0 ? 0 : 2,
+        maximumFractionDigits: displayedPrice % 100 === 0 ? 0 : 2,
+      }).format(displayedPrice / 100)
     : formatLocaleEgp(displayedPrice ?? 0, locale);
 
   const version = course.publishedVersion;
@@ -159,7 +163,7 @@ export default async function CourseDetailPage({
         <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-12">
           <div className="lg:col-span-7 space-y-4">
             <nav aria-label={isEn ? 'Breadcrumb' : 'مسار التنقل'} className="text-sm text-[#A9B1E0]">
-              <Link href="/courses" className="font-semibold text-[#C0CBFF] hover:underline">
+              <Link href="/courses" className="font-semibold text-bosla-tealText hover:underline">
                 {isEn ? 'All courses' : 'كل الكورسات'}
               </Link>
               <span className="mx-2" aria-hidden="true">/</span>
@@ -230,16 +234,11 @@ export default async function CourseDetailPage({
             </div>
 
             <div className="hero-seq-4 space-y-3">
-              {!course.isFree && course.allowIndividualPurchase !== false && (
-                <div className="flex flex-wrap gap-3 text-sm text-white">
-                  <Link href={'?market=' + (isInternational ? 'eg' : 'international')} className="underline underline-offset-4">
-                    {isInternational ? (isEn ? 'Price in Egypt' : 'السعر داخل مصر') : (isEn ? 'International price' : 'السعر خارج مصر')}
+              {!course.isFree && course.allowIndividualPurchase !== false && isInternational && displayedPrice == null && (
+                <div className="flex flex-wrap gap-3 text-sm text-bosla-tealText font-semibold">
+                  <Link href="/contact" className="underline underline-offset-4">
+                    {isEn ? 'Contact us for purchase details' : 'تواصل معنا لمعرفة تفاصيل الاشتراك'}
                   </Link>
-                  {isInternational && displayedPrice == null && (
-                    <Link href="/contact" className="underline underline-offset-4">
-                      {isEn ? 'Contact us for international purchase' : 'تواصل معنا للشراء من خارج مصر'}
-                    </Link>
-                  )}
                 </div>
               )}
               <SmartLearningCta

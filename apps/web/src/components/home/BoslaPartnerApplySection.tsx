@@ -153,7 +153,7 @@ export function BoslaPartnerApplySection({
             <h2
               id="partner-apply-heading"
               data-bosla-i18n-key={titleAr?.trim() ? undefined : 'partnerApply.title'}
-              className="text-[clamp(1.8rem,3.1vw,2.6rem)] font-black leading-[1.28] text-[var(--bosla-color-white)] bosla-display-font"
+              className="text-[clamp(1.8rem,3.1vw,2.6rem)] font-black leading-[1.28] text-[var(--bosla-color-ink)] bosla-display-font"
             >
               {resolvedTitle}
             </h2>
@@ -191,7 +191,7 @@ export function BoslaPartnerApplySection({
               <div>
                 <h3
                   data-bosla-i18n-key="partnerApply.title"
-                  className="text-lg font-extrabold text-[var(--bosla-color-white)] bosla-display-font"
+                  className="text-lg font-extrabold text-[var(--bosla-color-ink)] bosla-display-font"
                 >
                   {t('partnerApply.title')}
                 </h3>

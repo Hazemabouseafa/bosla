@@ -30,12 +30,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CoursesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; difficulty?: string; free?: string; q?: string; market?: string }>;
+  searchParams: Promise<{ category?: string; difficulty?: string; free?: string; q?: string }>;
 }) {
-  const [params, courses, home] = await Promise.all([
+  const [params, courses, home, market] = await Promise.all([
     searchParams,
     serverApiGet<CatalogCourseCard[]>('/catalog/courses'),
     serverApiGet<HomeBundle>('/catalog/home'),
+    getCourseMarket(),
   ]);
 
   return (
@@ -50,7 +51,7 @@ export default async function CoursesPage({
         <CourseCatalogClient
           courses={courses ?? []}
           categories={home?.categories ?? []}
-          market={await getCourseMarket(params.market)}
+          market={market}
           initialSearch={params.q?.slice(0, 100) ?? ''}
           initialCategory={params.category || 'all'}
           initialDifficulty={params.difficulty || 'all'}

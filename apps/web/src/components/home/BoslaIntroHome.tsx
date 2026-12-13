@@ -350,6 +350,7 @@ function BoslaIntroHomeInner({
         <BoslaCustomSectionBlock
           key={sec.id}
           section={sec}
+          market={market}
           courses={coursesData?.courses ?? []}
           learningPaths={learningPaths}
           diplomas={diplomas as any}

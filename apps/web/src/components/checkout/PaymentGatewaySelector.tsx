@@ -78,7 +78,7 @@ export function PaymentGatewaySelector({
       <div
         role="status"
         data-testid="no-payment-gateway-notice"
-        className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3.5 py-2.5 text-xs font-bold text-amber-200"
+        className="rounded-xl border border-bosla-warning/35 bg-bosla-warning/10 px-3.5 py-2.5 text-xs font-bold text-bosla-warning"
       >
         {isEn
           ? 'No online payment gateway is currently active. Please contact support.'

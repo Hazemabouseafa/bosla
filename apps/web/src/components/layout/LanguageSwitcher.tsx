@@ -33,7 +33,7 @@ export function LanguageSwitcher({
       ? 'inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-current/85 hover:bg-white/10 hover:text-current transition-colors cursor-pointer'
       : variant === 'compact'
         ? 'bosla-lang-switcher inline-flex h-9 items-center gap-1.5 rounded-lg border border-bosla-border bg-bosla-surface px-2.5 text-xs font-semibold text-bosla-ink hover:border-bosla-accent/60 transition-colors cursor-pointer'
-        : 'bosla-lang-switcher inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#8CA2FF]/28 bg-[#0F1A4A]/90 px-3 py-1.5 text-xs font-semibold text-[#EEF0FF] hover:border-[#8CA2FF] hover:text-white transition-colors cursor-pointer';
+        : 'bosla-lang-switcher inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-bosla-line bg-bosla-surface px-3 py-1.5 text-xs font-semibold text-bosla-ink hover:border-bosla-borderActive transition-colors cursor-pointer';
 
   return (
     <button

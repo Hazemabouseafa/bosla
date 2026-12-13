@@ -183,7 +183,7 @@ export function TeachStepsShowcase({
                 tabIndex={isSelected ? 0 : -1}
                 onClick={() => setSelectedIndex(idx)}
                 onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                className="bosla-teach-tab relative flex-none min-h-[48px] inline-flex items-center gap-2.5 px-5 py-3 text-sm font-bold text-[#A9B1E0] aria-selected:text-white transition-colors duration-150 cursor-pointer"
+                className="bosla-teach-tab relative flex-none min-h-[48px] inline-flex items-center gap-2.5 px-5 py-3 text-sm font-bold text-bosla-muted aria-selected:text-bosla-ink hover:text-bosla-ink transition-colors duration-150 cursor-pointer"
               >
                 <span
                   aria-hidden="true"
@@ -231,7 +231,7 @@ export function TeachStepsShowcase({
                           overrideText={resolveOverride(step.badgeKey)}
                         />
                       </span>
-                      <h3 className="text-xl sm:text-2xl font-bold text-white leading-snug">
+                      <h3 className="text-xl sm:text-2xl font-bold text-bosla-ink leading-snug">
                         <LiveI18nText
                           k={step.titleKey}
                           overrideText={resolveOverride(step.titleKey)}
@@ -289,7 +289,7 @@ export function TeachStepsShowcase({
             data-testid={`teach-mobile-step-${step.id}`}
             className="bosla-teach-details rounded-2xl border border-[#22307A] bg-[#0F1A4A] overflow-hidden"
           >
-            <summary className="flex min-h-[52px] items-center justify-between gap-3 px-4 py-3.5 text-sm font-bold text-white cursor-pointer select-none hover:bg-[#142660]">
+            <summary className="flex min-h-[52px] items-center justify-between gap-3 px-4 py-3.5 text-sm font-bold text-bosla-ink cursor-pointer select-none hover:bg-bosla-surfaceHover">
               <span className="flex items-center gap-2.5 min-w-0">
                 <span
                   aria-hidden="true"
@@ -317,7 +317,7 @@ export function TeachStepsShowcase({
                   overrideText={resolveOverride(step.badgeKey)}
                 />
               </p>
-              <h3 className="text-base font-bold text-white leading-snug">
+              <h3 className="text-base font-bold text-bosla-ink leading-snug">
                 <LiveI18nText
                   k={step.titleKey}
                   overrideText={resolveOverride(step.titleKey)}

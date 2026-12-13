@@ -75,10 +75,16 @@ export function CourseCatalogClient({
   const international = market === 'international';
   const priceLabel = (course: CatalogCourseCard) => {
     if (!international) return formatEgp(course.priceCents ?? 45000);
-    return course.internationalPriceCents == null
-      ? (isEn ? 'Contact us for pricing' : 'تواصل معنا لمعرفة السعر')
-      : new Intl.NumberFormat(isEn ? 'en' : 'ar', { style: 'currency', currency: 'USD' })
-        .format(course.internationalPriceCents / 100);
+    if (course.internationalPriceCents == null) {
+      return isEn ? 'Contact us for pricing' : 'تواصل معنا لمعرفة السعر';
+    }
+    const cents = course.internationalPriceCents;
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+      maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    }).format(cents / 100);
   };
   const [search, setSearch] = useState(initialSearch);
   const [category, setCategory] = useState(initialCategory);
@@ -285,7 +291,7 @@ export function CourseCatalogClient({
               onClick={() => setCategory(cat.slug)}
               className={`min-h-[44px] rounded-full px-4 py-1.5 text-sm font-bold transition-colors cursor-pointer ${
                 category === cat.slug
-                  ? 'border border-[#C084FC]/60 bg-[#6B21A8]/24 text-[#E9D5FF]'
+                  ? 'border border-[#8C68FF] bg-[#5E22DC] text-white'
                   : 'border border-[#22307A] bg-[#0B1440] text-[#EEF0FF] hover:border-[#C084FC]/50'
               }`}
             >
@@ -341,7 +347,7 @@ export function CourseCatalogClient({
                 className={`scroll-reveal-up ${STAGGER_CLASSES[idx % 3]} bosla-card-hover group flex flex-col overflow-hidden`}
               >
                 <Link
-                  href={`/courses/${course.slug}?market=${market}`}
+                  href={`/courses/${course.slug}`}
                   className="relative overflow-hidden bg-bosla-navy block"
                 >
                   <CoverImageFrame
@@ -405,8 +411,8 @@ export function CourseCatalogClient({
                   <span className="text-xs font-bold text-[#C084FC]">
                     {isEn ? course.category?.nameEn || course.category?.nameAr : course.category?.nameAr}
                   </span>
-                  <Link href={`/courses/${course.slug}?market=${market}`}>
-                    <h2 className="mt-1.5 text-lg font-bold text-[#EEF0FF] transition-colors group-hover:text-[#E9D5FF] line-clamp-2">
+                  <Link href={`/courses/${course.slug}`}>
+                    <h2 className="mt-1.5 text-lg font-bold text-[#EEF0FF] transition-colors group-hover:text-bosla-tealText line-clamp-2">
                       <bdi>{courseTitle}</bdi>
                     </h2>
                   </Link>
@@ -441,7 +447,7 @@ export function CourseCatalogClient({
                           {course.instructor.fullName}
                         </span>
                       </div>
-                      <Link href={`/courses/${course.slug}?market=${market}`}>
+                      <Link href={`/courses/${course.slug}`}>
                         <Button variant="primary" size="sm">
                           {t('common.details')}
                         </Button>

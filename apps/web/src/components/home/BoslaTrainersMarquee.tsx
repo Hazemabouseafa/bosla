@@ -130,7 +130,7 @@ export function BoslaTrainersMarquee({
 
         <div className="flex flex-1 flex-col justify-between p-3 space-y-1.5 text-start">
           <div>
-            <h3 className="text-sm font-extrabold text-[var(--bosla-color-ink)] group-hover:text-white transition-colors line-clamp-1 bosla-display-font">
+            <h3 className="text-sm font-extrabold text-[var(--bosla-color-ink)] group-hover:text-[var(--bosla-color-purple-ink)] transition-colors line-clamp-1 bosla-display-font">
               {trainer.fullName}
             </h3>
             <p className="mt-0.5 text-[11px] font-medium text-[var(--bosla-color-ink-muted)] line-clamp-1">

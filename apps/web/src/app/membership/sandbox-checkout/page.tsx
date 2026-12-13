@@ -71,7 +71,7 @@ function SandboxCheckoutContent() {
 
   return (
     <PublicPageLayout>
-      <section className="bg-bosla-navy pb-20 pt-10 text-white">
+      <section className="bg-bosla-deep border-b border-bosla-line pb-20 pt-10 text-bosla-ink">
         <div className="mx-auto max-w-xl px-4 text-center sm:px-6 space-y-2">
           <Badge tone="warning">
             {isEn ? 'Sandbox Payment Gateway' : 'بوابة الدفع التجريبية'}

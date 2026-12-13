@@ -570,9 +570,7 @@ export function BoslaUnifiedNavbar({
             <div className="min-w-0 leading-tight">
               <span
                 data-bosla-live-field="header.brandName"
-                className={`block truncate text-lg font-black tracking-tight ${
-                  isRolePortal ? 'text-bosla-ink' : 'text-[#EEF0FF]'
-                }`}
+                className="block truncate text-lg font-black tracking-tight text-bosla-ink"
               >
                 {brandName}
               </span>

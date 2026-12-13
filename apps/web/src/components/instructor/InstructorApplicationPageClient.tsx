@@ -351,7 +351,7 @@ export function InstructorApplicationPageClient() {
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             {t('instructorApply.badge')}
           </Badge>
-          <h1 className="text-2xl sm:text-4xl font-extrabold text-white leading-tight">
+          <h1 className="text-2xl sm:text-4xl font-extrabold text-bosla-ink leading-tight">
             {t('instructorApply.title')}
           </h1>
           <p className="text-sm sm:text-base text-[#C2C9EC] leading-relaxed max-w-2xl">
@@ -372,9 +372,9 @@ export function InstructorApplicationPageClient() {
         {!authLoading && !loading && !user && (
           <Card
             data-testid="apply-inst-guest-card"
-            className="p-6 sm:p-8 space-y-5 border-[#8CA2FF]/25 bg-[#0C1444]/90"
+            className="p-6 sm:p-8 space-y-5 border-bosla-line bg-bosla-surface"
           >
-            <h2 className="text-lg sm:text-xl font-bold text-white">
+            <h2 className="text-lg sm:text-xl font-bold text-bosla-ink">
               {isEn ? 'Sign in or create an account to apply as an instructor' : 'أنشئ حسابك أو سجّل الدخول لتقديم طلب الانضمام كمدرب'}
             </h2>
             <p className="text-sm text-[#C2C9EC] leading-relaxed">
@@ -462,11 +462,11 @@ export function InstructorApplicationPageClient() {
               {/* Existing Account Summary Card */}
               <Card
                 data-testid="apply-inst-account-card"
-                className="p-5 sm:p-6 border-[#8CA2FF]/22 bg-[#0C1444]/90"
+                className="p-5 sm:p-6 border-bosla-line bg-bosla-surface"
               >
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-2">
-                    <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                    <h2 className="text-base sm:text-lg font-bold text-bosla-ink flex items-center gap-2">
                       <UserCheck className="h-5 w-5 text-[#8CA2FF]" aria-hidden="true" />
                       {t('instructorApply.accountCardTitle')}
                     </h2>
@@ -515,7 +515,7 @@ export function InstructorApplicationPageClient() {
                     </Badge>
                     <span className="text-[#C2C9EC]">
                       {t('instructorApply.submittedAtLabel')}:{' '}
-                      <strong className="text-white tabular-nums">
+                      <strong className="text-bosla-ink tabular-nums">
                         {formatDateTime(app.submittedAt)}
                       </strong>
                     </span>
@@ -556,7 +556,7 @@ export function InstructorApplicationPageClient() {
                   data-testid="apply-inst-rejected-banner"
                 >
                   <div className="space-y-2">
-                    <p className="font-semibold text-white whitespace-pre-wrap">
+                    <p className="font-semibold text-bosla-ink whitespace-pre-wrap">
                       {app.rejectionReason}
                     </p>
                     {app.reviewedAt && (
@@ -573,14 +573,14 @@ export function InstructorApplicationPageClient() {
 
               {/* State 3: Editable Application Form (Initial or Resubmit after Rejection) */}
               {(!app || app.status === 'REJECTED') && (
-                <Card className="p-6 sm:p-8 border-[#8CA2FF]/22 bg-[#0C1444]/95">
+                <Card className="p-6 sm:p-8 border-bosla-line bg-bosla-surface">
                   <form
                     onSubmit={handleSubmit}
                     noValidate
                     aria-labelledby="apply-inst-form-heading"
                     className="space-y-6"
                   >
-                    <h2 id="apply-inst-form-heading" className="text-lg sm:text-xl font-bold text-white">
+                    <h2 id="apply-inst-form-heading" className="text-lg sm:text-xl font-bold text-bosla-ink">
                       {app?.status === 'REJECTED'
                         ? t('instructorApply.resubmitBtn')
                         : t('instructorApply.title')}
@@ -600,7 +600,7 @@ export function InstructorApplicationPageClient() {
                         <div key={f.key} className="flex flex-col gap-1.5">
                           <label
                             htmlFor={f.id}
-                            className="text-sm sm:text-base font-bold text-white flex items-center gap-2"
+                            className="text-sm sm:text-base font-bold text-bosla-ink flex items-center gap-2"
                           >
                             {f.icon}
                             <span>
@@ -680,7 +680,7 @@ export function InstructorApplicationPageClient() {
                   data-testid="apply-inst-history-card"
                   className="p-5 sm:p-6 border-[#8CA2FF]/18 bg-[#0B1440]/85 space-y-3"
                 >
-                  <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                  <h3 className="text-sm sm:text-base font-bold text-bosla-ink flex items-center gap-2">
                     <Award className="h-4 w-4 text-[#8CA2FF]" aria-hidden="true" />
                     {t('instructorApply.historyTitle')}
                   </h3>
@@ -691,7 +691,7 @@ export function InstructorApplicationPageClient() {
                         className="rounded-xl border border-[#8CA2FF]/16 bg-[#080F3A]/80 px-3.5 py-2.5 space-y-1"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-bold text-white">
+                          <span className="font-bold text-bosla-ink">
                             {d.action === 'SUBMITTED'
                               ? isEn
                                 ? 'Initial Submission'

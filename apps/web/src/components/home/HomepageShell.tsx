@@ -279,7 +279,7 @@ export function HomepageShell({
                   <BoslaBrandLogo alt={t('brand.logoAlt')} className="h-11 w-auto max-w-28 object-contain" />
                 </span>
                 <div>
-                  <p className="text-base font-extrabold text-[var(--bosla-color-white)] bosla-display-font">
+                  <p className="text-base font-extrabold text-[var(--bosla-color-ink)] bosla-display-font">
                     {brandNameText}
                   </p>
                   <p className="text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
@@ -303,7 +303,7 @@ export function HomepageShell({
                       href={s.href}
                       linkId={s.linkId}
                       data-testid={`footer-social-${s.key}`}
-                      className="inline-flex min-h-[36px] items-center rounded-lg border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-3.5 text-[var(--bosla-color-ink)] hover:border-[var(--bosla-home-border-strong)] hover:text-white transition-colors"
+                      className="inline-flex min-h-[36px] items-center rounded-lg border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-3.5 text-[var(--bosla-color-ink)] hover:border-[var(--bosla-home-border-strong)] hover:text-[var(--bosla-color-purple-ink)] transition-colors"
                     >
                       {s.label}
                     </BoslaEditorialLink>
@@ -382,7 +382,7 @@ export function HomepageShell({
                     liveField="footer.careersLabel"
                     linkId="footer.careers"
                     data-testid="footer-careers-link"
-                    className="inline-block py-1 font-bold text-[var(--bosla-color-ink-muted)] hover:text-white"
+                    className="inline-block py-1 font-bold text-[var(--bosla-color-ink-muted)] hover:text-[var(--bosla-color-ink)]"
                   >
                     {(isEn
                       ? fCfg.careersLabelEn || fCfg.careersLabelAr
@@ -443,7 +443,7 @@ export function HomepageShell({
                     liveField="footer.verifyLabel"
                     linkId="footer.verify"
                     data-testid="footer-verify-link"
-                    className="inline-block py-1 font-bold text-[var(--bosla-color-ink-muted)] hover:text-white"
+                    className="inline-block py-1 font-bold text-[var(--bosla-color-ink-muted)] hover:text-[var(--bosla-color-ink)]"
                   >
                     {(isEn
                       ? fCfg.verifyLabelEn || fCfg.verifyLabelAr
@@ -454,7 +454,7 @@ export function HomepageShell({
                   <BoslaEditorialLink
                     href={resolveEditorialHref(liveConfig, 'contact.supportCard', activeLocale, '/support')}
                     linkId="contact.supportCard"
-                    className="inline-block py-1 font-bold text-[var(--bosla-color-ink-muted)] hover:text-white"
+                    className="inline-block py-1 font-bold text-[var(--bosla-color-ink-muted)] hover:text-[var(--bosla-color-ink)]"
                   >
                     {t('home.contact.supportTitle')}
                   </BoslaEditorialLink>
@@ -493,7 +493,7 @@ export function HomepageShell({
                     liveField="footer.privacyLabel"
                     linkId="footer.privacy"
                     data-testid="footer-privacy-link"
-                    className="inline-flex min-h-[36px] items-center hover:text-white underline-offset-4 hover:underline"
+                    className="inline-flex min-h-[36px] items-center hover:text-[var(--bosla-color-ink)] underline-offset-4 hover:underline"
                   >
                     {(isEn ? fCfg.privacyLabelEn || fCfg.privacyLabelAr : fCfg.privacyLabelAr) ||
                       t('nav.privacy')}
@@ -503,7 +503,7 @@ export function HomepageShell({
                     liveField="footer.termsLabel"
                     linkId="footer.terms"
                     data-testid="footer-terms-link"
-                    className="inline-flex min-h-[36px] items-center hover:text-white underline-offset-4 hover:underline"
+                    className="inline-flex min-h-[36px] items-center hover:text-[var(--bosla-color-ink)] underline-offset-4 hover:underline"
                   >
                     {(isEn ? fCfg.termsLabelEn || fCfg.termsLabelAr : fCfg.termsLabelAr) ||
                       t('nav.terms')}
@@ -518,7 +518,7 @@ export function HomepageShell({
                     liveField="footer.returnRefundLabel"
                     linkId="footer.returnRefund"
                     data-testid="footer-return-refund-link"
-                    className="inline-flex min-h-[36px] items-center hover:text-white underline-offset-4 hover:underline"
+                    className="inline-flex min-h-[36px] items-center hover:text-[var(--bosla-color-ink)] underline-offset-4 hover:underline"
                   >
                     {(isEn
                       ? fCfg.returnRefundLabelEn || fCfg.returnRefundLabelAr

@@ -672,7 +672,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
       }
       this.assertCourseCapacityAvailable(c, c._count.enrollments);
       if (currency === 'USD' && (!c.internationalPriceCents || c.internationalPriceCents < 1)) {
-        throw new BadRequestException(`لم يُحدَّد سعر بالدولار للكورس: ${c.publishedVersion?.titleAr || c.slug}`);
+        throw new BadRequestException(`لم يُحدَّد السعر الدولي للكورس: ${c.publishedVersion?.titleAr || c.slug}`);
       }
       return c;
     });

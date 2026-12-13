@@ -315,7 +315,7 @@ export function SmartLearningCta({
           : 'تم حفظ الكورس في سلتك المؤقتة — سجّل دخولك عند إتمام الشراء',
         'success',
       );
-      router.push('/cart?market=' + market);
+      router.push('/cart');
       return;
     }
     setAddingCart(true);
@@ -328,7 +328,7 @@ export function SmartLearningCta({
         isEn ? 'Course added to shopping cart' : 'تمت إضافة الكورس إلى سلة المشتريات',
         'success',
       );
-      router.push('/cart?market=' + market);
+      router.push('/cart');
     } catch (err: any) {
       pushToast(
         formatApiError(err?.code, err?.message || (isEn ? 'Failed to add to cart' : 'تعذر الإضافة للسلة')),

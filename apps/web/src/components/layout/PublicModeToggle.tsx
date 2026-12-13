@@ -30,7 +30,7 @@ export function PublicModeToggle({ isEn }: { isEn: boolean }) {
   const label = isLight ? (isEn ? 'Dark mode' : 'الوضع الليلي') : (isEn ? 'Light mode' : 'الوضع النهاري');
   return (
     <button type="button" disabled={!ready} onClick={toggle} title={label} aria-label={label} data-testid="public-mode-toggle"
-      className="grid size-9 shrink-0 place-items-center rounded-lg border border-current/25 text-[#eef0ff]">
+      className="grid size-9 shrink-0 place-items-center rounded-lg border border-bosla-line bg-bosla-surface text-bosla-ink transition-colors hover:border-bosla-borderActive cursor-pointer">
       {isLight ? <Moon size={17} aria-hidden="true" /> : <Sun size={17} aria-hidden="true" />}
     </button>
   );

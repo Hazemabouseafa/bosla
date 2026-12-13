@@ -35,7 +35,7 @@ export function AuthSplitLayout({
     <PublicPageLayout>
       <section
         dir={dir}
-        className="grid grid-cols-1 bg-[#0C1444] text-[#EDEDFD] lg:min-h-[calc(100dvh-4.25rem)] lg:grid-cols-[minmax(0,45%)_minmax(0,55%)]"
+        className="bosla-preserve-dark grid grid-cols-1 bg-[#0C1444] text-[#EDEDFD] lg:min-h-[calc(100dvh-4.25rem)] lg:grid-cols-[minmax(0,45%)_minmax(0,55%)]"
       >
         {/* Form workspace column (45% desktop on start edge: right in RTL, left in LTR) */}
         <div

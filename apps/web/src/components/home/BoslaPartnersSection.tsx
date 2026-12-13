@@ -201,7 +201,7 @@ export function BoslaPartnersSection({
                         linkId={websiteLinkId}
                         data-testid={`partner-website-link-${partner.id}`}
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 text-xs sm:text-sm font-extrabold text-[var(--bosla-color-purple-ink)] transition-colors hover:text-white hover:underline"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 text-xs sm:text-sm font-extrabold text-[var(--bosla-color-purple-ink)] transition-colors hover:text-[var(--bosla-color-ink)] hover:underline"
                       >
                         <span>{isEn ? 'Visit Official Partner Website' : 'زيارة الموقع الرسمي للشريك'}</span>
                         <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />

@@ -47,7 +47,12 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
   const { user, isLoading: loading, pushToast } = useAuth();
   const { locale, isEn, pick, formatNumber, formatEgp, formatDate, formatApiError } = useI18n();
   const formatMoney = (cents: number, currency = usd ? 'USD' : 'EGP') => currency === 'USD'
-    ? new Intl.NumberFormat(locale, { style: 'currency', currency }).format(cents / 100)
+    ? new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+        maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
+      }).format(cents / 100)
     : formatEgp(cents);
   const [cart, setCart] = useState<any>(null);
   const [wishlist, setWishlist] = useState<any[]>([]);
@@ -349,12 +354,12 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                   : 'يتم حفظ اختياراتك محلياً ونقلها تلقائياً إلى حسابك فور تسجيل الدخول أو التسجيل لإتمام السداد الإلكتروني.'}
               </p>
               <div className="flex flex-wrap justify-center gap-3">
-                <Link href={'/login?next=' + encodeURIComponent('/cart?market=' + market)}>
+                <Link href={'/login?next=' + encodeURIComponent('/cart')}>
                   <Button variant="primary">
                     {isEn ? 'Sign In to Complete Checkout' : 'تسجيل الدخول لإتمام الشراء'}
                   </Button>
                 </Link>
-                <Link href={'/register?next=' + encodeURIComponent('/cart?market=' + market)}>
+                <Link href={'/register?next=' + encodeURIComponent('/cart')}>
                   <Button variant="outline">
                     {isEn ? 'Create New Account' : 'إنشاء حساب جديد'}
                   </Button>
@@ -389,7 +394,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                           </p>
                           {typeof gc.priceCents === 'number' && (
                             <p className="text-bosla-tealText tabular-nums">
-                              {usd ? (isEn ? 'USD price confirmed after signing in' : 'يتأكد السعر بالدولار بعد تسجيل الدخول') : formatMoney(gc.priceCents)}
+                              {usd ? (isEn ? 'Price confirmed after signing in' : 'يتأكد السعر بعد تسجيل الدخول') : formatMoney(gc.priceCents)}
                             </p>
                           )}
                         </div>
@@ -553,7 +558,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                                       : 'أونلاين'}
                               </Badge>
                               <span className="font-semibold tabular-nums text-bosla-ink">
-                                {item.priceCents == null ? (isEn ? 'USD price unavailable' : 'السعر بالدولار غير متاح') : formatMoney(item.priceCents)}
+                                {item.priceCents == null ? (isEn ? 'Price currently unavailable' : 'السعر غير متاح حاليًا') : formatMoney(item.priceCents)}
                               </span>
                             </div>
                           </div>
@@ -734,7 +739,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
 
                   </>}
                   {usd && cart && !cart.usdCheckoutAvailable && <AlertBanner tone="info">
-                    {isEn ? 'US dollar checkout is currently unavailable.' : 'الدفع بالدولار غير متاح حاليًا.'}
+                    {isEn ? 'International checkout is currently unavailable.' : 'الدفع الدولي غير متاح حاليًا.'}
                   </AlertBanner>}
                   <Field label={isEn ? 'Payment Method' : 'وسيلة السداد'}>
                     <select
@@ -743,7 +748,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                       value={paymentMethod}
                       onChange={(e) => setPaymentMethod(e.target.value)}
                     >
-                      {usd ? <option value="GEIDEA">Geidea · USD</option> : <>
+                      {usd ? <option value="GEIDEA">{isEn ? 'Geidea — International Card' : 'جيديا — البطاقة الدولية'}</option> : <>
                       {(hasPaymob || gatewaysLoading || activeGateways.length === 0) && (
                         <>
                           <option value="PAYMOB_CARD">

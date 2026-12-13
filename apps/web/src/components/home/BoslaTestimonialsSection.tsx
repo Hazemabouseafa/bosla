@@ -123,7 +123,7 @@ export function BoslaTestimonialsSection({
                 key={item.id}
                 className={`flex flex-col justify-between gap-5 rounded-3xl border p-6 shadow-[0_18px_36px_-22px_rgba(4,8,28,0.65)] ${
                   isPurpleHighlight
-                    ? 'border-[var(--bosla-home-border-strong)] bg-[image:var(--bosla-gradient-purple)] text-[var(--bosla-color-white)]'
+                    ? 'bosla-preserve-dark border-[var(--bosla-home-border-strong)] bg-[image:var(--bosla-gradient-purple)] text-[var(--bosla-color-white)]'
                     : 'border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] text-[var(--bosla-color-ink)]'
                 }`}
               >
@@ -131,7 +131,7 @@ export function BoslaTestimonialsSection({
                   <div className="flex items-center justify-between gap-2">
                     <div
                       className={`flex items-center gap-1 ${
-                        isPurpleHighlight ? 'text-[#FDE68A]' : 'text-[var(--bosla-color-gold)]'
+                        isPurpleHighlight ? 'text-[#FDE68A]' : 'text-[rgb(var(--bosla-rgb-warning))]'
                       }`}
                       aria-label={
                         isEn

@@ -222,37 +222,27 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
 
   return (
     <footer
-      className={`relative mt-16 overflow-hidden border-t ${
-        isRolePortal
-          ? 'border-bosla-line bg-bosla-deep text-bosla-muted'
-          : 'border-[#8CA2FF]/16 bg-[#070D2B] text-[#A9B1E0]'
-      }`}
+      className="relative mt-16 overflow-hidden border-t border-bosla-line bg-bosla-deep text-bosla-muted"
     >
       <div className="relative bosla-site-container py-12">
         {showFooterCta && (
           <div className="mb-10 flex flex-col gap-5 rounded-2xl bosla-liquid-glass p-6 md:flex-row md:items-center md:justify-between">
             <div className="flex items-start gap-4">
               <span
-                className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border ${
-                  isRolePortal
-                    ? 'border-bosla-line bg-bosla-surface text-bosla-tealText'
-                    : 'border-[#C084FC]/30 bg-[#6B21A8]/18 text-[#C084FC]'
-                }`}
+                className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-bosla-line bg-bosla-surface text-bosla-tealText"
               >
                 <Compass className="h-6 w-6" aria-hidden="true" />
               </span>
               <div>
                 <p
                   data-bosla-i18n-key="footer.bannerCtaTitle"
-                  className={`text-base font-semibold sm:text-lg ${
-                    isRolePortal ? 'text-bosla-ink' : 'text-[#EEF0FF]'
-                  }`}
+                  className="text-base font-semibold sm:text-lg text-bosla-ink"
                 >
                   {t('footer.bannerCtaTitle')}
                 </p>
                 <p
                   data-bosla-i18n-key={isUnlocked ? 'footer.bannerCtaUserDesc' : 'footer.bannerCtaGuestDesc'}
-                  className={`mt-1 text-sm ${isRolePortal ? 'text-bosla-muted' : 'text-[#A9B1E0]'}`}
+                  className="mt-1 text-sm text-bosla-muted"
                 >
                   {isUnlocked ? t('footer.bannerCtaUserDesc') : t('footer.bannerCtaGuestDesc')}
                 </p>
@@ -301,12 +291,12 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
             <div className="flex items-center gap-3">
               <BoslaBrandLogo alt={t('brand.logoAlt')} className="h-11 w-auto max-w-28 object-contain" />
               <div className="mb-1">
-                <p className={`text-base font-semibold ${isRolePortal ? 'text-bosla-ink' : 'text-[#EEF0FF]'}`}>
+                <p className="text-base font-semibold text-bosla-ink">
                   {t('brand.name')} — {t('brand.shortName')}
                 </p>
                 <p
                   data-bosla-i18n-key="brand.tagline"
-                  className={`text-xs font-medium ${isRolePortal ? 'text-bosla-tealText' : 'text-[#8CA2FF]'}`}
+                  className="text-xs font-medium text-bosla-tealText"
                 >
                   {t('brand.tagline')}
                 </p>
@@ -340,8 +330,8 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
           </div>
 
           <div className="space-y-3">
-            <p className={`flex items-center gap-1.5 text-sm font-semibold ${isRolePortal ? 'text-bosla-ink' : 'text-[#EEF0FF]'}`}>
-              <BookOpen className={`h-4 w-4 ${isRolePortal ? 'text-bosla-tealText' : 'text-[#8CA2FF]'}`} />
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-bosla-ink">
+              <BookOpen className="h-4 w-4 text-bosla-tealText" />
               {t('footer.programsHeading')}
             </p>
             <ul className="space-y-1.5 text-sm">
@@ -359,8 +349,8 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
           </div>
 
           <div className="space-y-3">
-            <p className={`flex items-center gap-1.5 text-sm font-semibold ${isRolePortal ? 'text-bosla-ink' : 'text-[#EEF0FF]'}`}>
-              <Award className={`h-4 w-4 ${isRolePortal ? 'text-bosla-tealText' : 'text-[#8CA2FF]'}`} />
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-bosla-ink">
+              <Award className="h-4 w-4 text-bosla-tealText" />
               <span data-bosla-i18n-key="footer.supportHeading">{t('footer.supportHeading')}</span>
             </p>
             <ul className="space-y-1.5 text-sm">
@@ -380,10 +370,10 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
 
         <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-bosla-line pt-6 text-xs sm:text-sm sm:flex-row">
           <p className="flex items-center gap-2">
-            <UserCheck className={`h-4 w-4 ${isRolePortal ? 'text-bosla-tealText' : 'text-[#8CA2FF]'}`} />
+            <UserCheck className="h-4 w-4 text-bosla-tealText" />
             <span>{t('brand.footerCopyright', { year: String(new Date().getFullYear()) })}</span>
           </p>
-          <p className={isRolePortal ? 'text-bosla-tealText' : 'text-[#8CA2FF]/85'}>
+          <p className="text-bosla-tealText">
             {t('brand.footerTagline')}
           </p>
         </div>

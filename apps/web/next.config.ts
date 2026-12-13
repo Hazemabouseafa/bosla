@@ -29,6 +29,7 @@ const isDockerLowMemBuild = process.env.BOSLA_DOCKER_BUILD === 'true';
 const nextConfig: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: path.resolve(__dirname, '../..'),
+  serverExternalPackages: ['ip3country'],
   images: {
     unoptimized: true,
   },

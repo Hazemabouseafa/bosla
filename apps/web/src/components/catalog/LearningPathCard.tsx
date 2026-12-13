@@ -95,7 +95,7 @@ export function LearningPathCard({
             <span className="h-2 w-2 rounded-full bg-[#C084FC]" />
             {isEn ? `Track #${stepLabel}` : `مسار مهني #${stepLabel}`}
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C084FC]/35 bg-[#6B21A8]/18 px-3.5 py-1.5 text-xs font-bold text-[#E9D5FF] tabular-nums">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-bosla-primary/35 bg-bosla-primary/15 px-3.5 py-1.5 text-xs font-bold text-bosla-tealText tabular-nums">
             <Layers className="h-3.5 w-3.5 shrink-0 text-[#C084FC]" />
             <span>
               {formatLocaleNumber(path.courses.length, locale)}{' '}
@@ -119,7 +119,7 @@ export function LearningPathCard({
           <Heading className="text-xl font-bold leading-snug text-[#EEF0FF] sm:text-2xl">
             <Link
               href={`/learning-paths/${path.slug}`}
-              className="transition-colors hover:text-[#E9D5FF] focus-visible:rounded-md"
+              className="transition-colors hover:text-bosla-tealText focus-visible:rounded-md"
             >
               {title}
             </Link>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -10,8 +10,6 @@ import {
   Clock,
   Compass,
   Layers,
-  Pause,
-  Play,
   RefreshCw,
   Route,
 } from 'lucide-react';
@@ -109,6 +107,15 @@ interface UnifiedMarqueeItem {
   footerAvatarUrl: string | null;
 }
 
+function formatUsdCoursePrice(cents: number): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
+  }).format(cents / 100);
+}
+
 function formatCourseAccessLabel(
   course: HomepageShowcaseCourse,
   isEn: boolean,
@@ -121,29 +128,38 @@ function formatCourseAccessLabel(
   if (course.isFree) {
     return { label: isEn ? 'Free Access' : 'مجاني بالكامل', tone: 'free' };
   }
-  if (market === 'international' && course.allowIndividualPurchase !== false) {
-    const price = course.internationalPriceCents == null
-      ? (isEn ? 'Contact us for pricing' : 'تواصل معنا لمعرفة السعر')
-      : new Intl.NumberFormat(isEn ? 'en' : 'ar', { style: 'currency', currency: 'USD' })
-        .format(course.internationalPriceCents / 100);
-    return { label: price, tone: 'paid' };
-  }
+  const international = market === 'international';
+  const activePrice = international ? course.internationalPriceCents : course.priceCents;
+  const formattedPrice =
+    activePrice != null && activePrice > 0
+      ? international
+        ? formatUsdCoursePrice(activePrice)
+        : fmtEgp(activePrice)
+      : null;
+
   if (course.includedInMembership === false) {
+    if (formattedPrice) {
+      return {
+        label: `${isEn ? 'Standalone' : 'شراء منفرد'} · ${formattedPrice}`,
+        tone: 'paid',
+      };
+    }
     return {
-      label:
-        course.priceCents > 0
-          ? `${isEn ? 'Standalone' : 'شراء منفرد'} · ${fmtEgp(course.priceCents)}`
-          : isEn
-            ? 'Not in Membership'
-            : 'خارج العضوية',
+      label: international
+        ? isEn
+          ? 'Contact us for pricing'
+          : 'تواصل معنا لمعرفة السعر'
+        : isEn
+          ? 'Not in Membership'
+          : 'خارج العضوية',
       tone: 'paid',
     };
   }
-  if (course.allowIndividualPurchase !== false && course.priceCents > 0) {
+  if (course.allowIndividualPurchase !== false && formattedPrice) {
     return {
       label: isEn
-        ? `Membership or ${fmtEgp(course.priceCents)}`
-        : `ضمن العضوية أو ${fmtEgp(course.priceCents)}`,
+        ? `Membership or ${formattedPrice}`
+        : `ضمن العضوية أو ${formattedPrice}`,
       tone: 'membership',
     };
   }
@@ -168,7 +184,6 @@ export function BoslaCoursesShowcase({
   pathsTabAr,
   diplomasTabAr,
   editorActive = false,
-  motionPaused = false,
 }: {
   market?: 'eg' | 'international';
   initialData: HomepageCoursesPayload | null;
@@ -196,22 +211,6 @@ export function BoslaCoursesShowcase({
   const [data, setData] = useState<HomepageCoursesPayload | null>(initialData);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(initialFailed && !initialData);
-  const [ribbonPaused, setRibbonPaused] = useState(false);
-  const [durationSec, setDurationSec] = useState(72);
-
-  const shellRef = useRef<HTMLDivElement>(null);
-  const groupRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    if (mq?.matches) {
-      setRibbonPaused(true);
-    }
-    const onChange = (e: MediaQueryListEvent) => setRibbonPaused(e.matches);
-    mq?.addEventListener?.('change', onChange);
-    return () => mq?.removeEventListener?.('change', onChange);
-  }, []);
 
   const handleRetry = async () => {
     setLoading(true);
@@ -251,7 +250,7 @@ export function BoslaCoursesShowcase({
       out.push({
         uid: `course:${c.id}`,
         kind: 'course',
-        href: `/courses/${c.slug}?market=${market}`,
+        href: `/courses/${c.slug}`,
         titleAr: isEn ? c.titleEn || c.titleAr : c.titleAr,
         subtitleAr: isEn ? c.subtitleEn || c.subtitleAr : c.subtitleAr,
         thumbnailUrl: c.thumbnailUrl || '/images/brand/course-biosecurity.webp',
@@ -332,27 +331,7 @@ export function BoslaCoursesShowcase({
     return out;
   }, [activeLocale, courses, diplomas, formatDuration, formatEgp, formatNumber, isEn, learningPaths, market, t]);
 
-  const effectivePaused = ribbonPaused || motionPaused;
-  const useInfiniteMarquee = marqueeItems.length >= 2 && !effectivePaused;
-
-  // Constant slow ~34 px/s linear marquee speed recalculated from real pixel width (MotionSites Technique #10)
-  useEffect(() => {
-    const groupEl = groupRef.current;
-    if (!groupEl || marqueeItems.length < 2) return;
-    const recalc = () => {
-      const w = groupEl.scrollWidth;
-      if (w > 0) {
-        const secs = Math.max(36, Math.round(w / 34));
-        setDurationSec(secs);
-      }
-    };
-    recalc();
-    const ro = new ResizeObserver(recalc);
-    ro.observe(groupEl);
-    return () => ro.disconnect();
-  }, [marqueeItems.length]);
-
-  const renderCard = (item: UnifiedMarqueeItem, isClone = false) => {
+  const renderCard = (item: UnifiedMarqueeItem) => {
     const badgeClass =
       item.accessTone === 'free'
         ? 'bg-[#0F5C4E] text-[var(--bosla-color-white)] border border-[#77E2B5]/35'
@@ -360,7 +339,7 @@ export function BoslaCoursesShowcase({
           ? 'bg-[var(--bosla-color-purple-royal)] text-[var(--bosla-color-white)] border border-white/20'
           : item.accessTone === 'program'
             ? 'bg-[var(--bosla-color-purple-deep)] text-[var(--bosla-color-white)] border border-white/20'
-            : 'bg-[var(--bosla-navy-deep)]/95 text-[var(--bosla-color-ink)] border border-[var(--bosla-home-border-strong)]';
+            : 'bg-[var(--bosla-color-surface)] text-[var(--bosla-color-ink)] border border-[var(--bosla-home-border-strong)]';
 
     const cardBody = (
       <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] transition-colors hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] shadow-[0_18px_36px_-22px_rgba(4,8,28,0.68)]">
@@ -368,7 +347,7 @@ export function BoslaCoursesShowcase({
           <div className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-primary)]">
             <img
               src={item.thumbnailUrl}
-              alt={isClone ? '' : item.titleAr}
+              alt={item.titleAr}
               width={640}
               height={400}
               loading="lazy"
@@ -402,7 +381,7 @@ export function BoslaCoursesShowcase({
             </span>
           </div>
 
-          <h3 className="mt-2 text-base sm:text-lg font-extrabold leading-[1.45] text-[var(--bosla-color-ink)] transition-colors group-hover:text-white line-clamp-2 bosla-display-font">
+          <h3 className="mt-2 text-base sm:text-lg font-extrabold leading-[1.45] text-[var(--bosla-color-ink)] transition-colors group-hover:text-[var(--bosla-color-purple-ink)] line-clamp-2 bosla-display-font">
             <bdi>{item.titleAr}</bdi>
           </h3>
 
@@ -451,26 +430,14 @@ export function BoslaCoursesShowcase({
       </div>
     );
 
-    if (isClone) {
-      return (
-        <div
-          key={`clone-${item.uid}`}
-          aria-hidden="true"
-          className="w-[290px] sm:w-[340px] shrink-0 select-none"
-        >
-          {cardBody}
-        </div>
-      );
-    }
-
     return (
       <article
         key={item.uid}
-        className="w-[290px] sm:w-[340px] shrink-0 snap-start"
+        className="flex w-full sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)]"
       >
         <Link
           href={item.href}
-          className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bosla-color-purple-royal)]"
+          className="group flex w-full h-full flex-col rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bosla-color-purple-royal)]"
         >
           {cardBody}
         </Link>
@@ -512,27 +479,6 @@ export function BoslaCoursesShowcase({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {marqueeItems.length >= 2 && (
-              <button
-                type="button"
-                data-testid="courses-marquee-toggle"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setRibbonPaused((p) => !p);
-                }}
-                aria-pressed={effectivePaused}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-4 text-xs sm:text-sm font-extrabold text-[var(--bosla-color-ink)] transition-colors hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] cursor-pointer"
-              >
-                {effectivePaused ? (
-                  <Play className="h-3.5 w-3.5 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
-                ) : (
-                  <Pause className="h-3.5 w-3.5 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
-                )}
-                <span>
-                  {effectivePaused ? t('home.courses.resumeRibbon') : t('home.courses.pauseRibbon')}
-                </span>
-              </button>
-            )}
             <BoslaEditorialLink
               href={resolveEditorialHref(liveConfig, 'courses.cta', activeLocale, '/courses')}
               liveField="courses.ctaLabel"
@@ -580,11 +526,15 @@ export function BoslaCoursesShowcase({
 
         {/* Loading / Error / Empty Fallbacks */}
         {loading && (
-          <div className="flex gap-6 overflow-hidden" aria-busy="true">
+          <div
+            style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}
+            className="grid gap-6 py-2"
+            aria-busy="true"
+          >
             {[1, 2, 3].map((item) => (
               <div
                 key={item}
-                className="w-[300px] sm:w-[340px] shrink-0 overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-4 space-y-4"
+                className="overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-4 space-y-4"
               >
                 <div className="aspect-[16/10] w-full rounded-xl bg-[var(--bosla-navy-deep)]" />
                 <div className="h-4 w-24 rounded bg-[var(--bosla-navy-deep)]" />
@@ -650,40 +600,13 @@ export function BoslaCoursesShowcase({
           </div>
         )}
 
-        {/* Continuous Slow Infinite Marquee Ribbon (Paused safely on hover / focus / toggle / reduced-motion) */}
+        {/* Static Responsive Courses & Programs Layout (Centered Balanced Rows, Zero Marquee Motion) */}
         {!loading && !error && marqueeItems.length > 0 && (
           <div
-            ref={shellRef}
             data-testid="courses-slow-marquee"
-            className={`bosla-courses-marquee-shell py-2 ${
-              effectivePaused ? 'overflow-x-auto scroll-smooth' : 'overflow-hidden'
-            }`}
+            className="flex flex-wrap items-stretch justify-center gap-6 py-2"
           >
-            <div
-              data-paused={effectivePaused ? 'true' : 'false'}
-              style={{ '--courses-marquee-duration': `${durationSec}s` } as React.CSSProperties}
-              className={`bosla-courses-marquee-track ${
-                effectivePaused ? 'gap-6 snap-x snap-mandatory pb-2' : ''
-              }`}
-            >
-              <div
-                ref={groupRef}
-                className={`bosla-courses-marquee-group flex items-stretch gap-6 ${
-                  useInfiniteMarquee ? 'pe-6' : ''
-                }`}
-              >
-                {marqueeItems.map((item) => renderCard(item, false))}
-              </div>
-
-              {useInfiniteMarquee && (
-                <div
-                  aria-hidden="true"
-                  className="bosla-courses-marquee-group flex items-stretch gap-6 pe-6"
-                >
-                  {marqueeItems.map((item) => renderCard(item, true))}
-                </div>
-              )}
-            </div>
+            {marqueeItems.map((item) => renderCard(item))}
           </div>
         )}
       </div>

@@ -261,7 +261,7 @@ export function TeachWithBoslaClient({
                 />
               </p>
 
-              <h1 className="text-3xl sm:text-4xl lg:text-[2.65rem] font-bold leading-[1.35] text-white bosla-display-font">
+              <h1 className="text-3xl sm:text-4xl lg:text-[2.65rem] font-bold leading-[1.35] text-bosla-ink bosla-display-font">
                 <LiveI18nText
                   k="teachingPage.heroTitle"
                   overrideText={resolveOverride('teachingPage.heroTitle')}
@@ -284,7 +284,7 @@ export function TeachWithBoslaClient({
                       ? 'border-[#77E2B5]/40 bg-[#77E2B5]/10 text-[#77E2B5]'
                       : statusNotice.tone === 'danger'
                         ? 'border-[#FF9CAA]/45 bg-[#FF9CAA]/12 text-[#FF9CAA]'
-                        : 'border-[#F5B94A]/45 bg-[#F5B94A]/12 text-[#FDE68A]'
+                        : 'border-bosla-warning/45 bg-bosla-warning/10 text-bosla-warning'
                   }`}
                 >
                   <div className="flex items-center gap-2 font-bold">
@@ -301,7 +301,7 @@ export function TeachWithBoslaClient({
                     />
                   </div>
                   {statusNotice.detail && (
-                    <p className="text-xs text-[#EEF0FF]/90 leading-relaxed">
+                    <p className="text-xs text-bosla-ink/90 leading-relaxed">
                       {statusNotice.detail}
                     </p>
                   )}
@@ -332,7 +332,7 @@ export function TeachWithBoslaClient({
                         : '/login?portal=instructor'
                   }
                   data-testid="teach-hero-secondary-login"
-                  className="inline-flex min-h-[44px] items-center px-2 text-sm font-semibold text-[#D8CEFF] underline decoration-[#8CA2FF]/60 underline-offset-4 hover:text-white transition-colors duration-150"
+                  className="inline-flex min-h-[44px] items-center px-2 text-sm font-semibold text-[#D8CEFF] underline decoration-[#8CA2FF]/60 underline-offset-4 hover:text-bosla-ink transition-colors duration-150"
                 >
                   <LiveI18nText
                     k="teachingPage.heroSecondaryLogin"
@@ -408,7 +408,7 @@ export function TeachWithBoslaClient({
               <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#22307A] bg-[#0B1440] text-[#D8CEFF]">
                 {topic.icon}
               </div>
-              <h3 className="text-base sm:text-lg font-bold text-white leading-snug">
+              <h3 className="text-base sm:text-lg font-bold text-bosla-ink leading-snug">
                 <LiveI18nText
                   k={topic.titleKey}
                   overrideText={resolveOverride(topic.titleKey)}
@@ -451,7 +451,7 @@ export function TeachWithBoslaClient({
                 </p>
                 <h2
                   id="teach-proof-heading"
-                  className="text-2xl sm:text-3xl font-bold text-white bosla-display-font"
+                  className="text-2xl sm:text-3xl font-bold text-bosla-ink bosla-display-font"
                 >
                   <LiveI18nText
                     k="teachingPage.proofTitle"
@@ -482,7 +482,7 @@ export function TeachWithBoslaClient({
                 className="p-5 flex items-center justify-between gap-4 border-[#22307A] bg-[#0F1A4A]"
               >
                 <div>
-                  <p className="text-2xl sm:text-3xl font-bold text-white tabular-nums">
+                  <p className="text-2xl sm:text-3xl font-bold text-bosla-ink tabular-nums">
                     {formatNumber(stats.instructorsCount)}
                   </p>
                   <p className="mt-1 text-xs sm:text-sm text-[#C2C9EC]">
@@ -502,7 +502,7 @@ export function TeachWithBoslaClient({
                 className="p-5 flex items-center justify-between gap-4 border-[#22307A] bg-[#0F1A4A]"
               >
                 <div>
-                  <p className="text-2xl sm:text-3xl font-bold text-white tabular-nums">
+                  <p className="text-2xl sm:text-3xl font-bold text-bosla-ink tabular-nums">
                     {formatNumber(stats.coursesCount)}
                   </p>
                   <p className="mt-1 text-xs sm:text-sm text-[#C2C9EC]">
@@ -522,7 +522,7 @@ export function TeachWithBoslaClient({
                 className="p-5 flex items-center justify-between gap-4 border-[#22307A] bg-[#0F1A4A]"
               >
                 <div>
-                  <p className="text-2xl sm:text-3xl font-bold text-white tabular-nums">
+                  <p className="text-2xl sm:text-3xl font-bold text-bosla-ink tabular-nums">
                     {formatNumber(stats.categoriesCount)}
                   </p>
                   <p className="mt-1 text-xs sm:text-sm text-[#C2C9EC]">
@@ -558,13 +558,13 @@ export function TeachWithBoslaClient({
                     ) : (
                       <div
                         aria-hidden="true"
-                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#8CA2FF]/40 bg-[#142660] text-sm font-bold text-white"
+                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#8CA2FF]/40 bg-[#142660] text-sm font-bold text-bosla-ink"
                       >
                         {inst.fullName.slice(0, 2)}
                       </div>
                     )}
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-white">
+                      <p className="truncate text-sm font-bold text-bosla-ink">
                         <bdi>{inst.fullName}</bdi>
                       </p>
                       <p className="truncate text-xs text-[#8CA2FF]">
@@ -594,7 +594,7 @@ export function TeachWithBoslaClient({
         <Card className="p-8 sm:p-12 text-center space-y-5 border-[#8CA2FF]/35 bg-[#0B1440]">
           <h2
             id="teach-closing-heading"
-            className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white bosla-display-font"
+            className="text-2xl sm:text-3xl lg:text-4xl font-bold text-bosla-ink bosla-display-font"
           >
             <LiveI18nText
               k="teachingPage.closingTitle"
@@ -626,7 +626,7 @@ export function TeachWithBoslaClient({
               <Link
                 href="/login?portal=instructor"
                 data-testid="teach-closing-login-link"
-                className="inline-flex min-h-[44px] items-center px-3 text-sm font-semibold text-[#D8CEFF] underline decoration-[#8CA2FF]/60 underline-offset-4 hover:text-white transition-colors duration-150"
+                className="inline-flex min-h-[44px] items-center px-3 text-sm font-semibold text-[#D8CEFF] underline decoration-[#8CA2FF]/60 underline-offset-4 hover:text-bosla-ink transition-colors duration-150"
               >
                 <LiveI18nText
                   k="teachingPage.heroSecondaryLogin"

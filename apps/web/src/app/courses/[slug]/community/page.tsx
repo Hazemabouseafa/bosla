@@ -26,7 +26,7 @@ export default function CourseCommunityPage() {
 
   return (
     <PublicPageLayout>
-      <section className="relative overflow-hidden border-b border-[#22307A] bg-[#070D2B] pb-16 pt-10 text-white">
+      <section className="relative overflow-hidden border-b border-[#22307A] bg-[#070D2B] pb-16 pt-10 text-bosla-ink">
         <div className="relative mx-auto max-w-5xl px-4 sm:px-6 flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1.5">
             <p className="text-xs sm:text-sm font-medium text-[#8CA2FF]">

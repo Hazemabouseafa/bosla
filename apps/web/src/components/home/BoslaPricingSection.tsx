@@ -160,7 +160,7 @@ export function BoslaPricingSection({
                 className={`min-h-[38px] rounded-xl px-4 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
                   intervalFilter === 'ALL'
                     ? 'bg-[var(--bosla-color-purple-royal)] text-[var(--bosla-color-white)]'
-                    : 'text-[var(--bosla-color-ink-muted)] hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white'
+                    : 'text-[var(--bosla-color-ink-muted)] hover:bg-[var(--bosla-color-surface-elevated)] hover:text-[var(--bosla-color-ink)]'
                 }`}
               >
                 {isEn ? 'All Plans' : 'جميع الباقات'}
@@ -177,7 +177,7 @@ export function BoslaPricingSection({
                 className={`min-h-[38px] rounded-xl px-4 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
                   intervalFilter === 'MONTHLY'
                     ? 'bg-[var(--bosla-color-purple-royal)] text-[var(--bosla-color-white)]'
-                    : 'text-[var(--bosla-color-ink-muted)] hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white'
+                    : 'text-[var(--bosla-color-ink-muted)] hover:bg-[var(--bosla-color-surface-elevated)] hover:text-[var(--bosla-color-ink)]'
                 }`}
               >
                 {isEn ? 'Monthly' : 'اشتراك شهري'}
@@ -194,7 +194,7 @@ export function BoslaPricingSection({
                 className={`min-h-[38px] rounded-xl px-4 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
                   intervalFilter === 'ANNUAL'
                     ? 'bg-[var(--bosla-color-purple-royal)] text-[var(--bosla-color-white)]'
-                    : 'text-[var(--bosla-color-ink-muted)] hover:bg-[var(--bosla-color-surface-elevated)] hover:text-white'
+                    : 'text-[var(--bosla-color-ink-muted)] hover:bg-[var(--bosla-color-surface-elevated)] hover:text-[var(--bosla-color-ink)]'
                 }`}
               >
                 {isEn ? 'Annual' : 'اشتراك سنوي'}
@@ -289,7 +289,7 @@ export function BoslaPricingSection({
                 data-featured={isFeatured ? 'true' : 'false'}
                 className={`relative flex flex-col justify-between rounded-3xl p-7 transition-all duration-200 ${
                   isFeatured
-                    ? 'border-2 border-[var(--bosla-home-border-strong)] bg-[image:var(--bosla-gradient-purple)] text-[var(--bosla-color-white)] shadow-[0_26px_54px_-20px_rgba(94,34,220,0.45)]'
+                    ? 'bosla-preserve-dark border-2 border-[var(--bosla-home-border-strong)] bg-[image:var(--bosla-gradient-purple)] text-[var(--bosla-color-white)] shadow-[0_26px_54px_-20px_rgba(94,34,220,0.45)]'
                     : 'border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] text-[var(--bosla-color-ink)] hover:border-[var(--bosla-home-border-strong)] shadow-[0_14px_32px_-24px_rgba(4,8,28,0.62)]'
                 }`}
               >
