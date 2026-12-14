@@ -6,7 +6,6 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   Calendar,
-  Compass,
   GraduationCap,
   MapPin,
   MessageCircle,
@@ -84,7 +83,7 @@ export function AuthenticatedHomeHub({
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <Link href="/student">
                 <Button variant="primary" size="lg">
-                  <Compass className="h-4 w-4" />
+                  <GraduationCap className="h-4 w-4" />
                   الدخول إلى لوحة التعلم
                 </Button>
               </Link>

@@ -1,9 +1,6 @@
 'use client';
 
 import { TextInput } from '@/components/ui/FormControls';
-import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
-
-
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -473,9 +470,7 @@ export function LessonQaSection({
               {isEn ? 'Loading lesson questions...' : 'جاري تحميل أسئلة الدرس...'}
             </div>
           ) : posts.length === 0 ? (
-            <div>
-              <BoslaBrandLogo alt="" className="h-11 w-auto max-w-28 object-contain" />
-              <EmptyState
+            <EmptyState
               title={isEn ? 'No questions for this lesson yet' : 'لا توجد أسئلة لهذا الدرس حتى الآن'}
               description={
                 isEn
@@ -490,7 +485,6 @@ export function LessonQaSection({
                 ) : undefined
               }
             />
-            </div>
           ) : (
             <div className="space-y-3">
               {posts.map((q) => (

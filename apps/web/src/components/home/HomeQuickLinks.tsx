@@ -2,7 +2,8 @@
 
 import { useRef } from 'react';
 import Link from 'next/link';
-import { Award, BookOpen, Building2, CalendarDays, Compass, CreditCard, MessageSquare, Search, X } from 'lucide-react';
+import { Award, BookOpen, Building2, CalendarDays, CreditCard, MessageSquare, Search, X } from 'lucide-react';
+import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
 
 export function HomeQuickLinks({ isEn }: { isEn: boolean }) {
   const tour = useRef<HTMLDialogElement>(null);
@@ -21,7 +22,7 @@ export function HomeQuickLinks({ isEn }: { isEn: boolean }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="home-quick-heading" className="text-lg font-bold">{isEn ? 'Quick access' : 'وصول سريع'}</h2>
           <button type="button" onClick={() => tour.current?.showModal()} className="inline-flex min-h-10 items-center gap-2 font-semibold text-bosla-tealText underline underline-offset-4">
-            <Compass className="h-4 w-4" aria-hidden="true" />{isEn ? 'Start tour' : 'ابدأ جولة'}
+            <BoslaBrandLogo alt="" className="h-4 w-4 object-contain" />{isEn ? 'Start tour' : 'ابدأ جولة'}
           </button>
         </div>
         <form action="/courses" role="search" className="flex items-center gap-2">

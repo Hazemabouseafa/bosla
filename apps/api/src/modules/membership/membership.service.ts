@@ -27,6 +27,7 @@ import {
 } from '../../core/coupon-redemption.helper';
 import { lockOfflineEventAndCheckCapacity } from '../../core/event-capacity.helper';
 import { PrismaService } from '../../core/prisma.service';
+import { EasykashClient } from './easykash.client';
 import { KashierClient } from './kashier.client';
 import { PaymentSettingsService } from './payment-settings.service';
 import { PaymobClient } from './paymob.client';
@@ -34,7 +35,7 @@ import { Sha7nawyClient } from './sha7nawy.client';
 
 export interface OrderGatewayWebhookDelegate {
   handleExternalGatewayOutcome(params: {
-    provider: 'KASHIER' | 'SHA7NAWY';
+    provider: 'KASHIER' | 'SHA7NAWY' | 'EASYKASH';
     orderNumber: string;
     outcome: 'PAID' | 'FAILED' | 'REFUNDED' | 'PENDING';
     externalTxId?: string;
@@ -61,6 +62,7 @@ export class MembershipService {
     @Optional()
     @Inject(PaymentSettingsService)
     private readonly paymentSettings?: PaymentSettingsService,
+    @Optional() @Inject(EasykashClient) private readonly easykash?: EasykashClient,
   ) {}
 
   registerOrderWebhookDelegate(delegate: OrderGatewayWebhookDelegate) {
@@ -75,6 +77,10 @@ export class MembershipService {
     return this.sha7nawy ?? new Sha7nawyClient(this.prisma);
   }
 
+  private getEasykashClient(): EasykashClient {
+    return this.easykash ?? new EasykashClient(this.prisma);
+  }
+
   private getSettingsService(): PaymentSettingsService {
     return (
       this.paymentSettings ??
@@ -84,6 +90,7 @@ export class MembershipService {
         this.paymob,
         this.getKashierClient(),
         this.getSha7nawyClient(),
+        this.getEasykashClient(),
       )
     );
   }
@@ -984,6 +991,32 @@ export class MembershipService {
         return { mode: res.mode, checkoutUrl: res.checkoutUrl };
       }
 
+      if (params.gateway === 'EASYKASH') {
+        const res = await this.getEasykashClient().createDirectPaySession({
+          amountCents: params.amountCents,
+          currency: params.currency,
+          merchantOrderId: params.merchantOrderId,
+          planNameAr: params.itemTitleAr,
+          returnUrl,
+          targetType: params.targetType,
+          billingUser: params.billingUser,
+        });
+        await this.prisma.paymentTransaction.update({
+          where: { id: params.txId },
+          data: {
+            status: 'PENDING',
+            provider: 'EASYKASH',
+            providerMode: res.mode,
+            providerSessionId: res.customerReference,
+            checkoutUrl: res.checkoutUrl,
+            merchantAccountRef: res.merchantAccountRef,
+            expiresAt: res.expiresAt,
+            rawInitPayload: res.rawPayload as any,
+          },
+        });
+        return { mode: res.mode, checkoutUrl: res.checkoutUrl };
+      }
+
       const paymobResult = await this.paymob.createCheckout({
         amountCents: params.amountCents,
         currency: params.currency,
@@ -1146,7 +1179,7 @@ export class MembershipService {
    */
   private async applyPaymentTransactionOutcome(params: {
     tx: any;
-    provider: 'PAYMOB' | 'KASHIER' | 'SHA7NAWY';
+    provider: 'PAYMOB' | 'KASHIER' | 'SHA7NAWY' | 'EASYKASH';
     outcome: 'PAID' | 'FAILED' | 'REFUNDED' | 'CANCELLED' | 'PENDING';
     providerTransactionId?: string;
     providerOrderId?: string;
@@ -1461,7 +1494,9 @@ export class MembershipService {
                 ? 'شحناوي (محافظ إلكترونية)'
                 : provider === 'KASHIER'
                   ? 'Kashier (بطاقة / محفظة)'
-                  : 'الدفع الإلكتروني',
+                  : provider === 'EASYKASH'
+                    ? 'EasyKash (إيزي كاش)'
+                    : 'الدفع الإلكتروني',
           });
         });
 
@@ -1866,6 +1901,144 @@ export class MembershipService {
   }
 
   /**
+   * Verified & idempotent EasyKash webhook processor.
+   * Verifies `signatureHash` using HMAC-SHA512 over concatenated fields:
+   * ProductCode + Amount + ProductType + PaymentMethod + status + easykashRef + customerReference.
+   * Supports DirectPayV1 webhooks for Subscriptions, Direct Purchases, Offline Events, and Cart Orders.
+   */
+  async processEasykashWebhook(payload: Record<string, any>) {
+    const easyClient = this.getEasykashClient();
+    const creds = await easyClient.resolveRuntimeCredentials();
+    const parsedFromBody = easyClient.parseTransactionOutcome(payload);
+
+    let signatureVerified = Boolean(
+      creds.hmacSecret && easyClient.verifyWebhookSignature(payload, creds.hmacSecret),
+    );
+    let authoritativeData = parsedFromBody;
+    let combinedPayload: Record<string, any> = payload;
+
+    // Never accept unsigned/tampered payloads on faith; only reconcile via API if webhook omitted signatureHash
+    if (!signatureVerified && !payload?.signatureHash && parsedFromBody.customerReference && creds.apiKey) {
+      const reconciled = await easyClient.reconcilePayment({
+        customerReference: parsedFromBody.customerReference,
+      });
+      if (reconciled.rawPayload && reconciled.outcome !== 'PENDING') {
+        signatureVerified = true;
+        authoritativeData = reconciled;
+        combinedPayload = { webhook: payload, reconciled: reconciled.rawPayload };
+      }
+    }
+
+    if (!signatureVerified) {
+      await this.prisma.webhookEvent
+        .create({
+          data: {
+            provider: 'EASYKASH',
+            externalEventId: `invalid_easykash_${randomUUID()}`,
+            eventType: String(payload?.status || 'webhook'),
+            signatureValid: false,
+            payload: payload as any,
+            processingError: 'Invalid EasyKash HMAC-SHA512 signatureHash',
+          },
+        })
+        .catch(() => {});
+      throw new UnauthorizedException('توقيع إشعار EasyKash غير صالح');
+    }
+
+    const customerRef = authoritativeData.customerReference || parsedFromBody.customerReference || '';
+    const easykashRef = authoritativeData.easykashRef || parsedFromBody.easykashRef || '';
+    const externalEventId = `easykash_${easykashRef || customerRef || randomUUID()}_${
+      authoritativeData.outcome
+    }`;
+
+    const existingEvent = await this.prisma.webhookEvent.findUnique({
+      where: { externalEventId },
+    });
+    if (existingEvent) {
+      return { deduplicated: true, processedAt: existingEvent.processedAt };
+    }
+
+    await this.prisma.webhookEvent.create({
+      data: {
+        provider: 'EASYKASH',
+        externalEventId,
+        eventType: String(payload?.status || authoritativeData.outcome),
+        signatureValid: true,
+        payload: combinedPayload as any,
+      },
+    });
+
+    const existingTx = customerRef
+      ? await this.prisma.paymentTransaction.findFirst({
+          where: {
+            OR: [
+              { merchantOrderId: customerRef },
+              { provider: 'EASYKASH', providerSessionId: customerRef },
+            ],
+          },
+          include: {
+            plan: true,
+            event: true,
+            eventRegistration: true,
+            course: { include: { publishedVersion: { select: { titleAr: true, titleEn: true } } } },
+            learningPath: true,
+            diploma: true,
+            directPurchase: true,
+          },
+        })
+      : null;
+
+    if (!existingTx) {
+      if (customerRef && this.orderWebhookDelegate) {
+        const ordRes = await this.orderWebhookDelegate.handleExternalGatewayOutcome({
+          provider: 'EASYKASH',
+          orderNumber: customerRef,
+          providerSessionId: customerRef,
+          outcome: authoritativeData.outcome,
+          externalTxId: easykashRef || customerRef,
+          amountCents: authoritativeData.amountCents,
+          currency: authoritativeData.currency || 'EGP',
+          channel: authoritativeData.method,
+          rawPayload: combinedPayload,
+          failureReason: authoritativeData.failureReason,
+        });
+        if (ordRes) {
+          await this.prisma.webhookEvent.update({
+            where: { externalEventId },
+            data: { processedAt: new Date() },
+          });
+          return ordRes;
+        }
+      }
+      await this.prisma.webhookEvent.update({
+        where: { externalEventId },
+        data: { processingError: 'Transaction not found' },
+      });
+      throw new NotFoundException('معاملة الدفع غير موجودة');
+    }
+
+    const res = await this.applyPaymentTransactionOutcome({
+      tx: existingTx,
+      provider: 'EASYKASH',
+      outcome: authoritativeData.outcome,
+      providerTransactionId: easykashRef || customerRef,
+      providerOrderId: customerRef,
+      providerMethod: authoritativeData.method,
+      incomingAmountCents: authoritativeData.amountCents,
+      incomingCurrency: authoritativeData.currency || existingTx.currency || 'EGP',
+      rawPayload: combinedPayload,
+      failureReason: authoritativeData.failureReason,
+    });
+
+    await this.prisma.webhookEvent.update({
+      where: { externalEventId },
+      data: { processedAt: new Date() },
+    });
+
+    return res;
+  }
+
+  /**
    * Settles a paid Course/Program transaction across:
    * - Rule 3: ProgramFinancialAccount + ProgramLedgerEntry
    * - Rule 4: InstructorFinancialAccount + InstructorStatementEntry (per assigned instructor share %)
@@ -2178,6 +2351,32 @@ export class MembershipService {
             providerMethod: rec.method,
             incomingAmountCents: rec.amountCents,
             incomingCurrency: rec.currency,
+            rawPayload: rec.rawPayload || { reconciled: true },
+            failureReason: rec.failureReason,
+          }).catch(() => {});
+          tx =
+            (await this.prisma.paymentTransaction.findUnique({
+              where: { merchantOrderId },
+              include: includeShape,
+            })) ?? tx;
+        }
+      } else if (tx.provider === 'EASYKASH') {
+        const rec = await this.getEasykashClient()
+          .reconcilePayment({
+            customerReference: tx.providerSessionId,
+            merchantOrderId: tx.merchantOrderId,
+          })
+          .catch(() => null);
+        if (rec && rec.outcome !== 'PENDING') {
+          await this.applyPaymentTransactionOutcome({
+            tx,
+            provider: 'EASYKASH',
+            outcome: rec.outcome,
+            providerTransactionId: rec.easykashRef || rec.customerReference,
+            providerOrderId: rec.customerReference || tx.merchantOrderId,
+            providerMethod: rec.method,
+            incomingAmountCents: rec.amountCents,
+            incomingCurrency: rec.currency || tx.currency || 'EGP',
             rawPayload: rec.rawPayload || { reconciled: true },
             failureReason: rec.failureReason,
           }).catch(() => {});

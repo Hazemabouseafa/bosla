@@ -8,7 +8,6 @@ import {
   Award,
   BookOpen,
   Clock,
-  Compass,
   Layers,
   RefreshCw,
   Route,
@@ -460,7 +459,7 @@ export function BoslaCoursesShowcase({
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-[66ch] space-y-2.5">
             <div className="inline-flex items-center gap-2 text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
-              <Compass className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
+              <BookOpen className="h-4 w-4 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
               <span data-bosla-live-field="courses.badge">{badgeAr?.trim() || t('courses.badge')}</span>
             </div>
             <h2

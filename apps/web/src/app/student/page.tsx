@@ -12,10 +12,10 @@ import {
   BookOpen,
   Calendar,
   Clock,
-  Compass,
   CreditCard,
   GraduationCap,
   Layers,
+  LayoutDashboard,
   MapPin,
   MessageSquare,
   PlayCircle,
@@ -43,7 +43,7 @@ import {
   EventDatesCalendarCard,
   TopPerformersCard,
 } from '@/components/dashboard/DashboardWidgets';
-import { BoslaCompassSvg } from '@/components/svg/BoslaCompassSvg';
+import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { StudentCredentialsPanel } from '@/components/student/StudentCredentialsPanel';
 import { AlertBanner, Badge, Button, Card, EmptyNotice, EmptyState, SkeletonDashboardGrid } from '@/components/ui/primitives';
@@ -204,7 +204,7 @@ export default function StudentDashboardPage() {
       id: 'overview',
       label: isEn ? 'Learning Overview' : 'لوحة التعلم والنظرة العامة',
       group: isEn ? 'My Learning Space' : 'مساحتي التعليمية',
-      icon: <Compass className="h-4 w-4" />,
+      icon: <LayoutDashboard className="h-4 w-4" />,
       onClick: () => setActiveTab('overview'),
       active: activeTab === 'overview',
     },
@@ -479,11 +479,10 @@ export default function StudentDashboardPage() {
         >
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-4 min-w-0">
-              <div className="hidden sm:block shrink-0">
-                <BoslaCompassSvg
-                  variant="seal"
-                  bearingDeg={Math.min(350, Math.max(18, avgProgressPercent * 3.5))}
-                  className="h-24 w-24"
+              <div className="hidden sm:flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-bosla-line bg-bosla-deep p-3.5 shadow-sm">
+                <BoslaBrandLogo
+                  alt={isEn ? 'BOSLA Academy' : 'أكاديمية بوصلة'}
+                  className="h-12 w-12 object-contain"
                 />
               </div>
               <div className="min-w-0 space-y-2">

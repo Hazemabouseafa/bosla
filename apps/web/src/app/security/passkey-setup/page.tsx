@@ -14,8 +14,8 @@ import {
   sanitizeRelativeNextPath,
 } from '@/lib/post-auth-redirect';
 import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
+import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
-import { BoslaCompassSvg } from '@/components/svg/BoslaCompassSvg';
 import {
   AlertBanner,
   Button,
@@ -162,11 +162,13 @@ function PasskeySetupContent() {
               </p>
             </div>
             <div className="hidden lg:flex lg:col-span-4 justify-end">
-              <BoslaCompassSvg
-                variant="seal"
-                bearingDeg={24}
-                className="h-32 w-32"
-              />
+              <div className="flex h-24 w-24 items-center justify-center rounded-2xl border border-[#8CA2FF]/30 bg-[#0B1440] p-4 shadow-[0_14px_34px_-12px_rgba(3,7,28,0.8)]">
+                <BoslaBrandLogo
+                  onDark
+                  alt={isEn ? 'BOSLA Academy' : 'أكاديمية بوصلة'}
+                  className="h-14 w-14 object-contain"
+                />
+              </div>
             </div>
           </div>
 

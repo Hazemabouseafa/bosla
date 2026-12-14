@@ -211,7 +211,11 @@ export class CommerceController {
   @Post('webhooks/easykash')
   @SkipCsrf()
   @HttpCode(200)
-  handleEasyKashWebhook(@Body() payload: unknown) {
+  @ApiOperation({ summary: 'Idempotent HMAC-SHA512 EasyKash webhook for commerce orders' })
+  handleEasyKashWebhook(@Body() payload: Record<string, any>) {
+    if (this.membership) {
+      return this.membership.processEasykashWebhook(payload);
+    }
     return this.commerce.handleHostedCoursePayment('EASYKASH', payload);
   }
 

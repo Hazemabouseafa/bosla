@@ -53,6 +53,7 @@ export const BOSLA_INTERNAL_PAGE_OPTIONS: readonly BoslaRoutePickerOption[] = [
     labelEn: 'Certificate Verification',
     kind: 'internal',
   },
+  { value: '/assistant', labelAr: 'اسأل بوصلة (المساعد)', labelEn: 'Ask BOSLA (Assistant)', kind: 'internal' },
   { value: '/ask-sara', labelAr: 'اسأل سارة (المساعد الذكي)', labelEn: 'Ask Sara (AI Assistant)', kind: 'internal' },
   { value: '/privacy', labelAr: 'سياسة الخصوصية', labelEn: 'Privacy Policy', kind: 'internal' },
   { value: '/terms', labelAr: 'الشروط والأحكام', labelEn: 'Terms & Conditions', kind: 'internal' },

@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Compass, Layers } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Layers } from 'lucide-react';
 import { formatLocaleNumber, type BoslaLocale } from '@bosla/shared';
 import { Button } from '@/components/ui/primitives';
 
@@ -134,7 +134,7 @@ export function LearningPathCard({
         <div className="mt-6 rounded-xl border border-[#22307A] bg-[#0B1440] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-extrabold">
             <span className="inline-flex items-center gap-1.5 text-[#EEF0FF]">
-              <Compass className="h-4 w-4 text-[#8CA2FF]" />
+              <Layers className="h-4 w-4 text-[#8CA2FF]" />
               {isEn ? 'Courses Inside This Path' : 'خطة الكورسات داخل المسار'}
             </span>
             <span className="text-[#8CA2FF]">

@@ -45,6 +45,7 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
 
   let kashierServer: http.Server;
   let sha7nawyServer: http.Server;
+  let easykashServer: http.Server;
   const kashierState = {
     expectedTestSecret: 'ksk_test_mock_secret_9001',
     expectedTestApiKey: 'kap_test_mock_api_9001',
@@ -60,6 +61,13 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
     links: new Map<string, any>(),
     linkRequests: [] as any[],
     parallelDirectPaymentCalls: 0,
+  };
+  const easykashState = {
+    expectedApiKey: 'ek_api_mock_9003',
+    expectedHmacSecret: 'ek_hmac_mock_9003',
+    transactions: new Map<string, any>(),
+    payRequests: [] as any[],
+    inquireRequests: [] as any[],
   };
 
   let admin: Awaited<ReturnType<typeof loginPhone>>;
@@ -217,6 +225,69 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
     await new Promise<void>((resolve) => sha7nawyServer.listen(0, '127.0.0.1', resolve));
     const sha7nawyPort = (sha7nawyServer.address() as any).port;
 
+    // 2b. Start mock EasyKash HTTP DirectPayV1 + Inquire server
+    easykashServer = http.createServer((req, res) => {
+      const url = new URL(req.url || '/', 'http://127.0.0.1');
+      const chunks: Buffer[] = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        const bodyRaw = Buffer.concat(chunks).toString('utf8');
+        const body = bodyRaw ? JSON.parse(bodyRaw) : {};
+        const auth = req.headers.authorization || '';
+
+        if (auth !== easykashState.expectedApiKey) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ message: 'Invalid EasyKash API Key' }));
+          return;
+        }
+
+        if (req.method === 'POST' && url.pathname === '/api/directpayv1/pay') {
+          easykashState.payRequests.push(body);
+          const ref = String(body.customerReference || '');
+          const token = `EK${Date.now()}${easykashState.payRequests.length}`;
+          const rec = {
+            ProductCode: 'BOSLA-DIRECT',
+            Amount: String(body.amount),
+            ProductType: 'Direct Pay',
+            PaymentMethod: 'Credit Card',
+            status: 'NEW',
+            easykashRef: String(1000000 + easykashState.payRequests.length),
+            customerReference: ref,
+            redirectUrl: `https://easykash.net/DirectPayV1/${token}`,
+          };
+          easykashState.transactions.set(ref, rec);
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ redirectUrl: rec.redirectUrl }));
+          return;
+        }
+
+        if (req.method === 'POST' && url.pathname === '/api/cash-api/inquire') {
+          easykashState.inquireRequests.push(body);
+          const ref = String(body.customerReference || '');
+          if (ref === 'BOSLA-HEALTHCHECK-PROBE-0000') {
+            res.writeHead(404, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ message: 'Reference not found' }));
+            return;
+          }
+          const found = easykashState.transactions.get(ref);
+          if (!found) {
+            res.writeHead(404, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ message: 'Not found' }));
+            return;
+          }
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify(found));
+          return;
+        }
+
+        res.writeHead(404);
+        res.end();
+      });
+    });
+
+    await new Promise<void>((resolve) => easykashServer.listen(0, '127.0.0.1', resolve));
+    const easykashPort = (easykashServer.address() as any).port;
+
     // 3. Boot isolated PostgreSQL + AppModule with rawBody enabled
     dbPort = await reserveIsolatedPort(54391);
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bosla-multi-gw-'));
@@ -256,6 +327,7 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
     process.env.KASHIER_TEST_BASE_URL = `http://127.0.0.1:${kashierPort}`;
     process.env.KASHIER_LIVE_BASE_URL = `http://127.0.0.1:${kashierPort}`;
     process.env.SHA7NAWY_BASE_URL = `http://127.0.0.1:${sha7nawyPort}`;
+    process.env.EASYKASH_BASE_URL = `http://127.0.0.1:${easykashPort}`;
 
     const currentDir = path.dirname(fileURLToPath(import.meta.url));
     const repoRoot = path.resolve(currentDir, '../../..');
@@ -296,6 +368,7 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
   afterAll(async () => {
     await new Promise<void>((r) => kashierServer?.close(() => r()));
     await new Promise<void>((r) => sha7nawyServer?.close(() => r()));
+    await new Promise<void>((r) => easykashServer?.close(() => r()));
     await teardownIsolatedTestEnv({ app, prisma, pg, tmpDir });
   }, 60_000);
 
@@ -675,5 +748,200 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
       where: { userId_courseId: { userId: student.user.id, courseId: course!.id } },
     });
     expect(enrollment).toBeTruthy();
+  });
+
+  it('configures EasyKash with encrypted API Key + HMAC Secret, preserves secrets, runs DirectPayV1 checkout, rejects invalid HMAC/amount, settles idempotently, and reconciles via inquire', async () => {
+    await student.agent
+      .put('/api/v1/admin/payments/gateways/easykash')
+      .set('X-CSRF-Token', student.csrf)
+      .send({ isEnabled: true })
+      .expect(403);
+
+    // Bad API Key -> SAVED_UNVERIFIED then verify -> AUTH_FAILED
+    const badSave = await admin.agent
+      .put('/api/v1/admin/payments/gateways/easykash')
+      .set('X-CSRF-Token', admin.csrf)
+      .send({
+        isEnabled: false,
+        currency: 'EGP',
+        paymentOptions: [2, 3, 4],
+        cashExpiry: 4,
+        apiKey: 'wrong_ek_api_key',
+        hmacSecret: easykashState.expectedHmacSecret,
+      })
+      .expect(200);
+    expect(badSave.body.lastVerifyStatus).toBe('SAVED_UNVERIFIED');
+    expect(JSON.stringify(badSave.body)).not.toContain('wrong_ek_api_key');
+    expect(JSON.stringify(badSave.body)).not.toContain(easykashState.expectedHmacSecret);
+
+    const badVerify = await admin.agent
+      .post('/api/v1/admin/payments/gateways/easykash/verify')
+      .set('X-CSRF-Token', admin.csrf)
+      .expect(201);
+    expect(badVerify.body.status).toBe('AUTH_FAILED');
+    expect(badVerify.body.connectionVerified).toBe(false);
+
+    // Save valid EasyKash credentials & enable
+    await admin.agent
+      .put('/api/v1/admin/payments/gateways/easykash')
+      .set('X-CSRF-Token', admin.csrf)
+      .send({
+        isEnabled: true,
+        currency: 'EGP',
+        paymentOptions: [2, 3, 4, 5],
+        cashExpiry: 5,
+        apiKey: easykashState.expectedApiKey,
+        hmacSecret: easykashState.expectedHmacSecret,
+      })
+      .expect(200);
+
+    // Re-save with empty secret fields -> keeps saved encrypted secrets intact
+    const blankPreserve = await admin.agent
+      .put('/api/v1/admin/payments/gateways/easykash')
+      .set('X-CSRF-Token', admin.csrf)
+      .send({
+        isEnabled: true,
+        currency: 'EGP',
+        paymentOptions: [2, 3, 4],
+        cashExpiry: 6,
+        apiKey: '',
+        hmacSecret: '',
+      })
+      .expect(200);
+    expect(blankPreserve.body.hasApiKey).toBe(true);
+    expect(blankPreserve.body.hasHmacSecret).toBe(true);
+    expect(blankPreserve.body.paymentOptions).toEqual([2, 3, 4]);
+    expect(blankPreserve.body.cashExpiry).toBe(6);
+
+    const goodVerify = await admin.agent
+      .post('/api/v1/admin/payments/gateways/easykash/verify')
+      .set('X-CSRF-Token', admin.csrf)
+      .expect(201);
+    expect(goodVerify.body.status).toBe('READY');
+    expect(goodVerify.body.connectionVerified).toBe(true);
+
+    // Public checkout exposes EASYKASH now
+    const pubCfg = await request(app.getHttpServer()).get('/api/v1/payments/config').expect(200);
+    expect(pubCfg.body.activeGateways.some((g: any) => g.id === 'EASYKASH')).toBe(true);
+
+    // Create course purchase order through Cart checkout via EasyKash DirectPayV1
+    const otherCourse = await prisma.course.findFirst({
+      where: {
+        status: 'PUBLISHED',
+        priceCents: { gt: 0 },
+        enrollments: { none: { userId: student.user.id } },
+      },
+    });
+    expect(otherCourse).toBeTruthy();
+
+    await student.agent
+      .post('/api/v1/commerce/cart/items')
+      .set('X-CSRF-Token', student.csrf)
+      .send({ courseId: otherCourse!.id })
+      .expect(201);
+
+    const ordRes = await student.agent
+      .post('/api/v1/commerce/orders')
+      .set('X-CSRF-Token', student.csrf)
+      .send({
+        courseIds: [otherCourse!.id],
+        paymentMethod: 'EASYKASH',
+        gateway: 'EASYKASH',
+        locale: 'en',
+      })
+      .expect(201);
+
+    const orderNumber = ordRes.body.order.orderNumber;
+    expect(ordRes.body.checkoutUrl).toContain('https://easykash.net/DirectPayV1/');
+    const lastPayReq = easykashState.payRequests[easykashState.payRequests.length - 1];
+    expect(lastPayReq.paymentOptions).toEqual([2, 3, 4]);
+    expect(lastPayReq.cashExpiry).toBe(6);
+    const custRef = String(lastPayReq.customerReference);
+    expect(custRef).toMatch(/^\d{14}$/);
+
+    // Disable EasyKash -> blocks NEW checkouts, but pre-existing pending order still settles cleanly
+    await admin.agent
+      .put('/api/v1/admin/payments/gateways/easykash')
+      .set('X-CSRF-Token', admin.csrf)
+      .send({ isEnabled: false })
+      .expect(200);
+
+    await student.agent
+      .post('/api/v1/commerce/cart/items')
+      .set('X-CSRF-Token', student.csrf)
+      .send({ courseId: otherCourse!.id })
+      .expect(201);
+    await student.agent
+      .post('/api/v1/commerce/orders')
+      .set('X-CSRF-Token', student.csrf)
+      .send({ courseIds: [otherCourse!.id], paymentMethod: 'EASYKASH', gateway: 'EASYKASH' })
+      .expect(400);
+
+    const amountStr = String(Number(ordRes.body.order.totalAmount));
+    const ekRef = `ek_tx_${Date.now()}`;
+    const validPayload = {
+      ProductCode: 'BOSLA-DIRECT',
+      Amount: amountStr,
+      ProductType: 'Direct Pay',
+      PaymentMethod: 'Credit Card',
+      status: 'PAID',
+      easykashRef: ekRef,
+      customerReference: custRef,
+      signatureHash: createHmac('sha512', easykashState.expectedHmacSecret)
+        .update(`BOSLA-DIRECT${amountStr}Direct PayCredit CardPAID${ekRef}${custRef}`)
+        .digest('hex'),
+    };
+
+    // Tampered HMAC rejected (401)
+    await request(app.getHttpServer())
+      .post('/api/v1/commerce/webhooks/easykash')
+      .send({ ...validPayload, Amount: '1.00' })
+      .expect(401);
+
+    // Valid HMAC settles even while EasyKash is disabled for new checkouts
+    const settleRes = await request(app.getHttpServer())
+      .post('/api/v1/commerce/webhooks/easykash')
+      .send(validPayload)
+      .expect(200);
+    expect(settleRes.body.orderStatus).toBe('PAID');
+
+    // Duplicate delivery is deduplicated cleanly
+    const dupRes = await request(app.getHttpServer())
+      .post('/api/v1/commerce/webhooks/easykash')
+      .send(validPayload)
+      .expect(200);
+    expect(dupRes.body.deduplicated).toBe(true);
+
+    const enrollment = await prisma.courseEnrollment.findUnique({
+      where: { userId_courseId: { userId: student.user.id, courseId: otherCourse!.id } },
+    });
+    expect(enrollment).toBeTruthy();
+
+    // Also verify non-webhook return reconciliation via POST /api/cash-api/inquire on a direct membership transaction
+    await admin.agent
+      .put('/api/v1/admin/payments/gateways/easykash')
+      .set('X-CSRF-Token', admin.csrf)
+      .send({ isEnabled: true })
+      .expect(200);
+
+    const plan = await prisma.membershipPlan.findFirst({ where: { isActive: true } });
+    expect(plan).toBeTruthy();
+    const memInit = await student.agent
+      .post('/api/v1/memberships/checkout')
+      .set('X-CSRF-Token', student.csrf)
+      .send({ planId: plan!.id, gateway: 'EASYKASH', locale: 'ar' })
+      .expect(201);
+    expect(memInit.body.checkoutUrl).toContain('https://easykash.net/DirectPayV1/');
+
+    const memPayReq = easykashState.payRequests[easykashState.payRequests.length - 1];
+    const memCustRef = String(memPayReq.customerReference);
+    const txRec = easykashState.transactions.get(memCustRef)!;
+    txRec.status = 'PAID';
+
+    const statusRes = await student.agent
+      .get(`/api/v1/memberships/transactions/${encodeURIComponent(memInit.body.merchantOrderId)}`)
+      .expect(200);
+    expect(statusRes.body.status).toBe('PAID');
+    expect(easykashState.inquireRequests.some((r) => r.customerReference === memCustRef)).toBe(true);
   });
 });

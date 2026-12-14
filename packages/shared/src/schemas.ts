@@ -684,10 +684,11 @@ export const offlineEventSchema = z.object({
   featuredOrder: z.coerce.number().int().min(0).max(9999).optional().nullable(),
 });
 
-export const ELECTRONIC_PAYMENT_GATEWAYS = ['PAYMOB', 'KASHIER', 'SHA7NAWY'] as const;
+export const ELECTRONIC_PAYMENT_GATEWAYS = ['PAYMOB', 'KASHIER', 'SHA7NAWY', 'EASYKASH'] as const;
 export type ElectronicPaymentGatewayKey = (typeof ELECTRONIC_PAYMENT_GATEWAYS)[number];
 export const SHA7NAWY_WALLET_METHODS = ['vf_cash', 'or_cash', 'et_cash'] as const;
 export type Sha7nawyWalletMethod = (typeof SHA7NAWY_WALLET_METHODS)[number];
+export const EASYKASH_DEFAULT_PAYMENT_OPTIONS = [2, 3, 4, 5, 6] as const;
 
 export const offlineEventCheckoutSchema = z.object({
   seatsCount: z.coerce.number().int().min(1).max(5).default(1),
@@ -858,6 +859,21 @@ export const sha7nawySettingsUpdateSchema = z.object({
     .default(['vf_cash', 'or_cash', 'et_cash']),
   publicKey: z.string().trim().max(2000).optional().nullable(),
   secretKey: z.string().trim().max(2000).optional().nullable(),
+});
+
+export const easykashSettingsUpdateSchema = z.object({
+  isEnabled: z.boolean().default(false),
+  mode: z.enum(['TEST', 'LIVE']).default('LIVE'),
+  currency: z.string().trim().min(3).max(8).default('EGP'),
+  paymentOptions: z
+    .array(z.coerce.number().int().min(1).max(99))
+    .min(1, 'اختر وسيلة دفع واحدة على الأقل')
+    .max(20)
+    .optional()
+    .default([2, 3, 4, 5, 6]),
+  cashExpiry: z.coerce.number().int().min(1).max(168).optional().default(3),
+  apiKey: z.string().trim().max(2000).optional().nullable(),
+  hmacSecret: z.string().trim().max(2000).optional().nullable(),
 });
 
 // ============================================================================

@@ -20,7 +20,7 @@ import {
   NativeModal,
   inputClassName,
 } from '@/components/ui/primitives';
-import { BoslaCompassSvg } from '@/components/svg/BoslaCompassSvg';
+import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
 import {
   BoslaAstrolabeHeroSvg,
   BoslaMeridianTraceSvg,
@@ -337,10 +337,6 @@ export function PublicExhibitionHome({ data }: { data: HomeBundle }) {
   // Quiz handlers
   const questions = data?.specialization?.questions ?? [];
   const currentQuestion = questions[quizStep];
-  const quizBearing = rankedResults
-    ? 360
-    : Math.min(330, quizStep * 68 + 24);
-
   const handleQuizOption = async (option: {
     label?: string;
     labelAr?: string;
@@ -496,13 +492,7 @@ export function PublicExhibitionHome({ data }: { data: HomeBundle }) {
       >
         <div className="pointer-events-auto flex w-full max-w-3xl items-center justify-between gap-4 rounded-2xl border border-[#8CA2FF]/30 bg-[#070D2B]/95 px-4 py-2.5 backdrop-blur-xl shadow-[0_18px_40px_-14px_rgba(3,7,28,0.9)]">
           <div className="flex items-center gap-3 shrink-0">
-            <img
-              src="/icons/bosla/meridian-crest.svg"
-              alt=""
-              width={22}
-              height={22}
-              className="h-5 w-5"
-            />
+            <BoslaBrandLogo onDark alt="" className="h-5 w-5 object-contain" />
             <span
               ref={hudDegRef}
               dir="ltr"
@@ -767,13 +757,7 @@ export function PublicExhibitionHome({ data }: { data: HomeBundle }) {
             <div className="lg:col-span-8 space-y-4">
               <div className="inline-flex items-center gap-3">
                 <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#070D2B] p-2">
-                  <img
-                    src="/icons/bosla/sector-reticle.svg"
-                    alt=""
-                    width={28}
-                    height={28}
-                    className="h-7 w-7 object-contain"
-                  />
+                  <BoslaBrandLogo onDark alt="" className="h-7 w-7 object-contain" />
                 </span>
                 <span className="text-xs sm:text-sm font-bold text-[#18266E]">
                   المفارقة المنهجية : التلقين مقابل الإدارة التنفيذية
@@ -935,13 +919,10 @@ export function PublicExhibitionHome({ data }: { data: HomeBundle }) {
                   </p>
                 </div>
 
-                <div className="mx-auto max-w-[290px] pt-2">
-                  <BoslaCompassSvg
-                    variant="lens"
-                    bearingDeg={quizBearing}
-                    activeStage={Math.min(2, quizStep)}
-                    className="w-full"
-                  />
+                <div className="mx-auto flex max-w-[290px] flex-col items-center pt-2">
+                  <div className="flex h-40 w-40 items-center justify-center rounded-3xl border border-[#8CA2FF]/30 bg-[#0B1440] p-6 shadow-[0_14px_34px_-12px_rgba(3,7,28,0.8)]">
+                    <BoslaBrandLogo onDark alt="أكاديمية بوصلة" className="h-24 w-24 object-contain" />
+                  </div>
                 </div>
               </div>
 

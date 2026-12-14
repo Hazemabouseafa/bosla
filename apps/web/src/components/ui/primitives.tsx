@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Info, X } from 'lucide-react';
 import { useModalDialog } from './useModalDialog';
 import { useI18n } from '@/i18n/I18nProvider';
+import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
 
 export function Button({
   variant = 'primary',
@@ -402,13 +403,9 @@ export function EmptyState({
           {icon}
         </div>
       ) : (
-        <img
-          src="/icons/bosla/empty-desk.svg"
-          alt=""
-          width={180}
-          height={135}
-          className="mx-auto mb-4 h-32 w-auto opacity-90"
-        />
+        <div className="mx-auto mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-bosla-line bg-bosla-deep p-3 shadow-sm">
+          <BoslaBrandLogo alt="" className="h-10 w-10 object-contain opacity-90" />
+        </div>
       )}
       <p className="text-lg font-semibold text-bosla-ink mb-2">{title}</p>
       <p className="text-sm text-bosla-muted max-w-md mx-auto mb-5">{description}</p>

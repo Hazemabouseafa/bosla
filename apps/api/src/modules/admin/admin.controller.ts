@@ -883,7 +883,7 @@ export class AdminController {
   }
 
   // ==========================================================================
-  // SECTION 8: ENCRYPTED MULTI-GATEWAY PAYMENT SETTINGS (PAYMOB / KASHIER / SHA7NAWY)
+  // SECTION 8: ENCRYPTED MULTI-GATEWAY PAYMENT SETTINGS (PAYMOB / KASHIER / SHA7NAWY / EASYKASH)
   // ==========================================================================
   @Get('payments/gateways')
   @ApiOperation({ summary: 'Get masked payment configuration, readiness, field guides, and webhook URLs for all gateways' })
@@ -930,6 +930,19 @@ export class AdminController {
     return this.paymentSettings.updateSha7nawyConfigForAdmin(admin, body, req.ip);
   }
 
+  @Put('payments/gateways/easykash')
+  @ApiOperation({ summary: 'Save EasyKash configuration with AES-256-GCM encryption for API Key & HMAC Secret' })
+  updateEasykashGatewayConfig(
+    @CurrentUser() admin: AuthenticatedContextUser,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
+    if (!this.paymentSettings) {
+      throw new BadRequestException('خدمة إعدادات الدفع غير متاحة');
+    }
+    return this.paymentSettings.updateEasykashConfigForAdmin(admin, body, req.ip);
+  }
+
   @Post('payments/gateways/:provider/verify')
   @ApiOperation({ summary: 'Verify gateway credentials & live connectivity safely without charging' })
   verifyPaymentGateway(
@@ -938,7 +951,7 @@ export class AdminController {
     @Req() req: Request,
   ) {
     const key = String(provider || '').trim().toUpperCase();
-    if (key !== 'PAYMOB' && key !== 'KASHIER' && key !== 'SHA7NAWY') {
+    if (key !== 'PAYMOB' && key !== 'KASHIER' && key !== 'SHA7NAWY' && key !== 'EASYKASH') {
       throw new BadRequestException('بوابة الدفع غير معروفة');
     }
     if (!this.paymentSettings) {

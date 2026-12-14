@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
+import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
 
 const HERO_TICKS = Array.from({ length: 72 }, (_, idx) => {
   const angle = idx * 5;
@@ -128,28 +129,14 @@ export function BoslaAstrolabeHeroSvg({
           })}
         </g>
 
-        {/* Inner azimuth sanctuary circle */}
+        {/* Inner brand sanctuary circle */}
         <circle cx="290" cy="290" r="154" fill="#070D2B" fillOpacity="0.78" stroke="#22307A" strokeWidth="1.25" />
         <circle cx="290" cy="290" r="120" fill="none" stroke="#8CA2FF" strokeOpacity="0.16" strokeWidth="1" strokeDasharray="2 6" />
-
-        {/* Magnetic Rotating Compass Needle — controlled cleanly via ref transform */}
-        <g
-          ref={needleRef}
-          style={{
-            transform: `rotate(${activeAngle}deg)`,
-            transformOrigin: '290px 290px',
-            willChange: 'transform',
-            transition: 'transform 260ms cubic-bezier(0.23, 1, 0.32, 1)',
-          }}
-        >
-          <polygon points="290,94 310,290 290,268 270,290" fill={`url(#${uid}-n)`} />
-          <line x1="290" y1="104" x2="290" y2="268" stroke="#070D2B" strokeOpacity="0.45" strokeWidth="1.2" />
-          <polygon points="290,486 310,290 290,312 270,290" fill={`url(#${uid}-s)`} />
-        </g>
+        <g ref={needleRef} style={{ transformOrigin: '290px 290px' }} />
 
         {/* Central brass-and-indigo sight cradle around real BOSLA logo */}
-        <circle cx="290" cy="290" r="46" fill="#050A24" stroke="#8CA2FF" strokeOpacity="0.7" strokeWidth="1.5" />
-        <circle cx="290" cy="290" r="38" fill="#0B1440" stroke="#F5B94A" strokeOpacity="0.5" strokeWidth="1" />
+        <circle cx="290" cy="290" r="68" fill="#050A24" stroke="#8CA2FF" strokeOpacity="0.7" strokeWidth="1.5" />
+        <circle cx="290" cy="290" r="58" fill="#0B1440" stroke="#F5B94A" strokeOpacity="0.5" strokeWidth="1" />
 
         {/* Interactive Cardinal Labels */}
         {cardinalPoints.map((pt) => {
@@ -178,12 +165,10 @@ export function BoslaAstrolabeHeroSvg({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 flex items-center justify-center"
       >
-        <div className="flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full bg-[#070D2B]/90 p-2.5 shadow-[inset_0_1px_0_rgba(238,240,255,0.2)]">
-          <img
-            src="/images/brand/bosla-logo.webp"
+        <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-full bg-[#070D2B]/90 p-3 shadow-[inset_0_1px_0_rgba(238,240,255,0.2)]">
+          <BoslaBrandLogo
+            onDark
             alt=""
-            width={44}
-            height={44}
             className="h-full w-full object-contain"
           />
         </div>
@@ -334,14 +319,12 @@ export function BoslaSchematicSvg({
             willChange: 'transform',
           }}
         >
-          <line x1="280" y1="74" x2="280" y2="280" stroke="#EEF0FF" strokeWidth="2.5" strokeLinecap="round" />
-          <polygon points="280,62 287,82 273,82" fill="#F5B94A" />
-          <line x1="280" y1="280" x2="280" y2="412" stroke="#7C95FF" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="4 4" />
+          <circle cx="280" cy="280" r="48" fill="#0B1440" stroke="#8CA2FF" strokeOpacity="0.4" strokeWidth="1.5" strokeDasharray="6 6" />
         </g>
 
-        {/* Center Jewel */}
-        <circle cx="280" cy="280" r="22" fill="#050A24" stroke="#8CA2FF" strokeWidth="2" />
-        <circle cx="280" cy="280" r="6" fill="#EEF0FF" />
+        {/* Center Cradle */}
+        <circle cx="280" cy="280" r="24" fill="#050A24" stroke="#8CA2FF" strokeWidth="2" />
+        <circle cx="280" cy="280" r="7" fill="#EEF0FF" />
       </svg>
     </div>
   );
@@ -410,12 +393,10 @@ export function BoslaPortalSealSvg({ className = '' }: { className?: string }) {
         <circle cx="130" cy="130" r="68" fill="#0B1440" stroke="#22307A" strokeWidth="1.5" />
       </svg>
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-        <img
-          src="/images/brand/bosla-logo.webp"
+        <BoslaBrandLogo
+          onDark
           alt="شعار أكاديمية بوصلة"
-          width={52}
-          height={52}
-          className="h-12 w-12 object-contain"
+          className="h-14 w-14 object-contain"
         />
       </div>
     </div>

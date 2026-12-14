@@ -91,12 +91,11 @@ export function BoslaUnifiedNavbar({
   const { locale, t } = useI18n();
   const reducedMotion = useReducedMotion();
   const { liveConfig, editorContentLocale, editorGuestPreview } = useBoslaLiveTheme();
-  const whatsappNumber = String(liveConfig?.contact?.whatsapp || '').replace(/[^0-9]/g, '');
-  const assistantHref = whatsappNumber ? 'https://wa.me/' + whatsappNumber : '/contact';
-  const assistantLabel = locale === 'en' ? 'Ask BOSLA' : 'اسأل بوصلة';
 
   const activeLocale: BoslaLocale = editorContentLocale ?? (locale === 'en' ? 'en' : 'ar');
   const isEn = activeLocale === 'en';
+  const assistantHref = '/assistant';
+  const assistantLabel = isEn ? 'Ask BOSLA' : 'اسأل بوصلة';
   const effectiveUser = !isRolePortal && editorGuestPreview ? null : user;
   const isUnlocked = Boolean(effectiveUser && !requiresPasskeyEnrollment);
 
@@ -754,8 +753,6 @@ export function BoslaUnifiedNavbar({
                 {!isRolePortal && (
                 <a
                     href={assistantHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
                     data-testid="nav-ask-bosla-desktop"
                     className="inline-flex items-center gap-1.5 rounded-xl border border-[#8CA2FF]/35 bg-[#5E22DC]/20 px-3 py-1.5 text-xs font-extrabold text-bosla-ink hover:bg-bosla-primary hover:text-bosla-ctaInk transition-all whitespace-nowrap shrink-0"
                   >
@@ -1090,8 +1087,6 @@ export function BoslaUnifiedNavbar({
                 {!isRolePortal && (
                   <a
                       href={assistantHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
                       data-testid="nav-ask-bosla-mobile"
                       onClick={() => setMobileOpen(false)}
                       className="flex items-center justify-center gap-2 rounded-2xl border border-[#8CA2FF]/35 bg-[#5E22DC]/25 px-4 py-3 text-sm font-extrabold text-bosla-ink"

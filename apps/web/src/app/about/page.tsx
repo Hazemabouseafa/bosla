@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Award, Compass, ShieldCheck, Users } from 'lucide-react';
+import { Award, BookOpen, ShieldCheck, Users } from 'lucide-react';
 import { serverApiGet } from '@/lib/api';
 import { extractCmsPageParagraphs } from '@/lib/cms-page';
 import { buildLocalizedPageMetadata, getRequestI18n } from '@/i18n/server';
@@ -59,7 +59,7 @@ export default async function AboutPage() {
         <div className="grid gap-6 sm:grid-cols-3">
           <Card className="scroll-reveal-up scroll-stagger-1 bosla-card-hover p-6 space-y-2.5">
             <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#22307A] bg-[#0B1440] text-[#8CA2FF]">
-              <Compass className="h-6 w-6" />
+              <BookOpen className="h-6 w-6" />
             </span>
             <h2 className="text-lg font-extrabold text-[#EEF0FF]">
               <LiveI18nText k="aboutPage.card1Title" />

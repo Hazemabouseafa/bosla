@@ -5,7 +5,7 @@ import { CreditCard, ShieldCheck, Wallet } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useI18n } from '@/i18n/I18nProvider';
 
-export type CheckoutGatewayId = 'PAYMOB' | 'KASHIER' | 'SHA7NAWY';
+export type CheckoutGatewayId = 'PAYMOB' | 'KASHIER' | 'SHA7NAWY' | 'EASYKASH';
 
 export interface ActiveCheckoutGatewayOption {
   id: CheckoutGatewayId;
@@ -16,7 +16,7 @@ export interface ActiveCheckoutGatewayOption {
   mode: 'TEST' | 'LIVE';
   currency: string;
   methods: Array<{ code: string; labelAr: string; labelEn: string }>;
-  defaultCartPaymentMethod: 'PAYMOB_CARD' | 'KASHIER' | 'SHA7NAWY';
+  defaultCartPaymentMethod: 'PAYMOB_CARD' | 'KASHIER' | 'SHA7NAWY' | 'EASYKASH';
 }
 
 export function useAvailablePaymentGateways() {

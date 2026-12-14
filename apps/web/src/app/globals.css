@@ -1384,7 +1384,7 @@ html[data-bosla-dash-theme='light'] .bosla-dash-root :is(
   background-color: rgba(12, 20, 68, 0.45) !important;
 }
 
-html[data-bosla-dash-theme='light'] .bosla-dash-root .bosla-default-brand-logo {
+html[data-bosla-dash-theme='light'] .bosla-dash-root .bosla-default-brand-logo:not(.bosla-preserve-dark *, .bosla-brand-on-dark, .bosla-brand-on-dark *) {
   filter: brightness(0) saturate(100%) invert(12%) sepia(53%) saturate(2452%) hue-rotate(223deg);
 }
 
@@ -1938,8 +1938,8 @@ html[data-bosla-public-mode='light']:has(:is(.bosla-public-scope, .bosla-home-sc
 }
 /* Keep the academy mark legible on light chrome. Product and partner images retain their own colors. */
 html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope)
-  :is(.bosla-site-header, footer) .bosla-brand-logo,
-html[data-bosla-dash-theme='light'] .bosla-dash-root .bosla-brand-logo {
+  .bosla-brand-logo:not(.bosla-preserve-dark *, .bosla-brand-on-dark, .bosla-brand-on-dark *),
+html[data-bosla-dash-theme='light'] .bosla-dash-root .bosla-brand-logo:not(.bosla-preserve-dark *, .bosla-brand-on-dark, .bosla-brand-on-dark *) {
   filter: brightness(0) saturate(100%) invert(11%) sepia(50%) saturate(2324%) hue-rotate(220deg);
 }
 

@@ -210,6 +210,17 @@ export function AdminPaymentGatewaysPanel() {
   const [shaVerifying, setShaVerifying] = useState(false);
   const [shaStatusMsg, setShaStatusMsg] = useState<string | null>(null);
 
+  // EasyKash state
+  const [easyEnabled, setEasyEnabled] = useState(false);
+  const [easyCurrency, setEasyCurrency] = useState('EGP');
+  const [easyPaymentOptionsText, setEasyPaymentOptionsText] = useState('2, 3, 4, 5, 6');
+  const [easyCashExpiry, setEasyCashExpiry] = useState('3');
+  const [easyApiKey, setEasyApiKey] = useState('');
+  const [easyHmacSecret, setEasyHmacSecret] = useState('');
+  const [easySaving, setEasySaving] = useState(false);
+  const [easyVerifying, setEasyVerifying] = useState(false);
+  const [easyStatusMsg, setEasyStatusMsg] = useState<string | null>(null);
+
   const hydrateFromServer = useCallback((res: any) => {
     setGatewaysData(res);
     const k = res?.kashier;
@@ -233,6 +244,16 @@ export function AdminPaymentGatewaysPanel() {
       setShaMethods(Array.isArray(s.methods) && s.methods.length > 0 ? s.methods : ['vf_cash', 'or_cash', 'et_cash']);
       setShaPublicKey('');
       setShaSecretKey('');
+    }
+    const ek = res?.easykash;
+    if (ek) {
+      setEasyEnabled(Boolean(ek.isEnabled));
+      setEasyCurrency(ek.currency || 'EGP');
+      const opts = Array.isArray(ek.paymentOptions) && ek.paymentOptions.length > 0 ? ek.paymentOptions : [2, 3, 4, 5, 6];
+      setEasyPaymentOptionsText(opts.join(', '));
+      setEasyCashExpiry(String(ek.cashExpiry || 3));
+      setEasyApiKey('');
+      setEasyHmacSecret('');
     }
   }, []);
 
@@ -384,12 +405,86 @@ export function AdminPaymentGatewaysPanel() {
     }
   };
 
+  const handleSaveEasykash = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedOptions = Array.from(
+      new Set(
+        easyPaymentOptionsText
+          .split(/[,\s]+/)
+          .map((token) => Number(token.trim()))
+          .filter((n) => Number.isInteger(n) && n >= 1 && n <= 99),
+      ),
+    );
+    if (parsedOptions.length === 0) {
+      pushToast(
+        isEn ? 'Enter at least one valid numeric EasyKash payment option ID' : 'أدخل رقم قناة دفع صالحاً واحداً على الأقل لبوابة EasyKash',
+        'error',
+      );
+      return;
+    }
+    const expiryHours = Math.min(168, Math.max(1, Number(easyCashExpiry) || 3));
+    setEasySaving(true);
+    setEasyStatusMsg(null);
+    try {
+      const updated = await apiFetch<any>('/admin/payments/gateways/easykash', {
+        method: 'PUT',
+        body: JSON.stringify({
+          isEnabled: easyEnabled,
+          mode: 'LIVE',
+          currency: easyCurrency,
+          paymentOptions: parsedOptions,
+          cashExpiry: expiryHours,
+          apiKey: easyApiKey || undefined,
+          hmacSecret: easyHmacSecret || undefined,
+        }),
+      });
+      setGatewaysData((prev: any) => ({ ...(prev || {}), easykash: updated }));
+      setEasyApiKey('');
+      setEasyHmacSecret('');
+      setEasyStatusMsg(
+        isEn
+          ? 'EasyKash credentials saved & encrypted. Run "Test Connection" to confirm connectivity.'
+          : 'تم حفظ بيانات EasyKash وتشفير المفاتيح بنجاح — اضغط «اختبار الاتصال» للتحقق.',
+      );
+      pushToast(isEn ? 'EasyKash settings saved' : 'تم حفظ إعدادات EasyKash', 'success');
+    } catch (err: any) {
+      pushToast(err?.message || (isEn ? 'Save failed' : 'تعذر حفظ إعدادات EasyKash'), 'error');
+    } finally {
+      setEasySaving(false);
+    }
+  };
+
+  const handleVerifyEasykash = async () => {
+    setEasyVerifying(true);
+    try {
+      const res = await apiFetch<any>('/admin/payments/gateways/easykash/verify', {
+        method: 'POST',
+      });
+      setEasyStatusMsg(res?.messageAr || '');
+      await loadGateways();
+      pushToast(
+        res?.connectionVerified
+          ? isEn
+            ? 'EasyKash connection verified!'
+            : 'تم التحقق من الاتصال ببوابة EasyKash بنجاح'
+          : res?.messageAr || 'لم تكتمل جاهزية الاتصال',
+        res?.connectionVerified ? 'success' : 'info',
+      );
+    } catch (err: any) {
+      pushToast(err?.message || 'تعذر اختبار الاتصال مع EasyKash', 'error');
+    } finally {
+      setEasyVerifying(false);
+    }
+  };
+
   const kashier = gatewaysData?.kashier;
   const sha7nawy = gatewaysData?.sha7nawy;
+  const easykash = gatewaysData?.easykash;
   const paymob = gatewaysData?.paymob;
 
   const kashierHooks = gatewaysData?.webhooks?.kashier || kashier?.webhooks;
   const shaHooks = gatewaysData?.webhooks?.sha7nawy || sha7nawy?.webhooks;
+  const easyHooks = gatewaysData?.webhooks?.easykash || easykash?.webhooks;
 
   const renderConnectionBadge = (cfg: any) => {
     if (!cfg) return <Badge tone="neutral">{isEn ? 'Loading' : 'جاري التحميل'}</Badge>;
@@ -419,7 +514,7 @@ export function AdminPaymentGatewaysPanel() {
           <div className="space-y-1">
             <h2 className="text-xl font-black text-bosla-ink flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-bosla-primary" aria-hidden="true" />
-              <span>{isEn ? 'Payment Settings (Paymob, Kashier & Sha7nawy)' : 'إعدادات الدفع (Paymob • Kashier • شحناوي)'}</span>
+              <span>{isEn ? 'Payment Settings (Paymob, Kashier, Sha7nawy & EasyKash)' : 'إعدادات الدفع (Paymob • Kashier • شحناوي • EasyKash)'}</span>
             </h2>
             <p className="text-xs text-bosla-muted max-w-3xl leading-relaxed">
               {isEn
@@ -433,8 +528,8 @@ export function AdminPaymentGatewaysPanel() {
           </Button>
         </div>
 
-        {/* 3 Gateway Overview Cards */}
-        <div className="grid gap-3 md:grid-cols-3">
+        {/* 4 Gateway Overview Cards */}
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
           {[
             {
               key: 'PAYMOB',
@@ -456,6 +551,13 @@ export function AdminPaymentGatewaysPanel() {
               subtitle: isEn ? 'Egyptian Wallets Payment Link v2' : 'روابط دفع المحافظ الإلكترونية v2',
               cfg: sha7nawy,
               icon: <Wallet className="h-4 w-4 text-bosla-primary" />,
+            },
+            {
+              key: 'EASYKASH',
+              title: 'EasyKash (إيزي كاش)',
+              subtitle: isEn ? 'DirectPayV1 (Cards, Wallets, Fawry & Aman)' : 'الدفع المباشر v1 (بطاقات، محافظ، فوري، أمان)',
+              cfg: easykash,
+              icon: <CreditCard className="h-4 w-4 text-bosla-primary" />,
             },
           ].map((item) => (
             <div
@@ -900,7 +1002,197 @@ export function AdminPaymentGatewaysPanel() {
         </form>
       </Card>
 
-      {/* 3. PAYMOB CONFIGURATION (EXISTING PRESERVED INTACT) */}
+      {/* 3. EASYKASH (easykash.net) CONFIGURATION */}
+      <Card className="p-6 space-y-5" data-testid="admin-easykash-settings-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-bosla-line pb-4">
+          <div>
+            <h3 className="text-lg font-extrabold text-bosla-ink">
+              {isEn ? 'EasyKash Payment Gateway (easykash.net)' : 'بوابة إيزي كاش — EasyKash (easykash.net)'}
+            </h3>
+            <p className="text-xs text-bosla-muted">
+              {isEn
+                ? 'Connect EasyKash DirectPayV1 (back.easykash.net) for bank cards, mobile wallets, Fawry, Aman, and Meeza via API Key + HMAC-SHA512.'
+                : 'ربط تدفق DirectPayV1 من EasyKash للبطاقات والمحافظ وفوري وأمان وميزة عبر الخادم مع التحقق التشفيري HMAC-SHA512 والاستعلام الرسمي.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {renderConnectionBadge(easykash)}
+            <Badge tone={easyEnabled ? 'success' : 'neutral'}>
+              {easyEnabled ? (isEn ? 'Active' : 'مفعّلة للدفع') : isEn ? 'Disabled' : 'معطلة'}
+            </Badge>
+          </div>
+        </div>
+
+        <AlertBanner tone="info">
+          <span className="inline-flex items-center gap-1.5 text-xs">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            {isEn
+              ? 'EasyKash operates via https://back.easykash.net/api/directpayv1/pay & /api/cash-api/inquire using your API Key + HMAC Secret Key. Testing connection queries an unknown probe reference safely with zero charge.'
+              : 'تعمل بوابة EasyKash عبر back.easykash.net باستخدام API Key وHMAC Secret Key فقط. اختبار الاتصال يتحقق من الاستعلام والمصادقة والتوقيع التشفيري بدون إنشاء دفعة أو خصم.'}
+          </span>
+        </AlertBanner>
+
+        <form onSubmit={handleSaveEasykash} className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-4">
+            <label className="flex items-center gap-2.5 rounded-xl border border-bosla-line bg-bosla-abyss/50 px-3.5 py-2.5 cursor-pointer sm:col-span-2">
+              <input
+                type="checkbox"
+                data-testid="easykash-enable-toggle"
+                checked={easyEnabled}
+                onChange={(e) => setEasyEnabled(e.target.checked)}
+                className="h-4 w-4 accent-bosla-primary"
+              />
+              <span className="text-xs font-extrabold text-bosla-ink">
+                {isEn ? 'Enable EasyKash in checkout' : 'تفعيل EasyKash في الدفع'}
+              </span>
+            </label>
+
+            <Field
+              id={`${uid}-easy-currency`}
+              label={isEn ? 'Currency' : 'العملة'}
+            >
+              <select
+                id={`${uid}-easy-currency`}
+                value={easyCurrency}
+                onChange={(e) => setEasyCurrency(e.target.value)}
+                className={inputClassName}
+              >
+                <option value="EGP">EGP — جنيه مصري</option>
+                <option value="USD">USD — دولار أمريكي</option>
+              </select>
+            </Field>
+
+            <Field
+              id={`${uid}-easy-expiry`}
+              label={isEn ? 'Cash Expiry (cashExpiry)' : 'مدة صلاحية الكود النقدي'}
+              hint={isEn ? '1–168 (default: 3)' : 'القيمة المرسلة في cashExpiry (الافتراضي: 3)'}
+            >
+              <TextInput
+                id={`${uid}-easy-expiry`}
+                data-testid="easykash-input-cashExpiry"
+                type="number"
+                min={1}
+                max={168}
+                dir="ltr"
+                value={easyCashExpiry}
+                onChange={(e) => setEasyCashExpiry(e.target.value)}
+                placeholder="3"
+              />
+            </Field>
+          </div>
+
+          <Field
+            id={`${uid}-easy-options`}
+            label={isEn ? 'Payment Options IDs (paymentOptions)' : 'أكواد قنوات الدفع المفعّلة (paymentOptions)'}
+            hint={
+              isEn
+                ? 'Comma-separated numeric payment option IDs supported on your EasyKash merchant account (default from EasyKash DirectPayV1 docs: 2, 3, 4, 5, 6).'
+                : 'أرقام قنوات الدفع المفعّلة لحساب بوصلة في EasyKash مفصولة بفاصلة (الافتراضي في توثيق DirectPayV1: 2, 3, 4, 5, 6 للبطاقات والمحافظ وفوري وأمان وميزة).'
+            }
+          >
+            <TextInput
+              id={`${uid}-easy-options`}
+              data-testid="easykash-input-paymentOptions"
+              dir="ltr"
+              className="text-left font-mono text-xs"
+              value={easyPaymentOptionsText}
+              onChange={(e) => setEasyPaymentOptionsText(e.target.value)}
+              placeholder="2, 3, 4, 5, 6"
+            />
+          </Field>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <MaskedSecretField
+              id={`${uid}-easy-apikey`}
+              testId="easykash-input-apiKey"
+              label="API Key (Authorization Header)"
+              hint={
+                isEn
+                  ? 'From EasyKash Merchant Dashboard (easykash.net) -> Settings -> Integration Settings -> API Key.'
+                  : 'من لوحة تحكم EasyKash (easykash.net) ← Settings ← Integration Settings ← API Key.'
+              }
+              hasStored={Boolean(easykash?.hasApiKey)}
+              maskedPreview={easykash?.apiKeyMasked}
+              value={easyApiKey}
+              onChange={setEasyApiKey}
+              placeholder="EasyKash API Key..."
+            />
+            <MaskedSecretField
+              id={`${uid}-easy-hmac`}
+              testId="easykash-input-hmacSecret"
+              label="HMAC Secret Key (SHA-512 signatureHash)"
+              hint={
+                isEn
+                  ? 'From EasyKash Dashboard -> Settings -> Integration Settings -> HMAC Secret Key (verifies webhook signatureHash).'
+                  : 'من لوحة تحكم EasyKash ← Settings ← Integration Settings ← HMAC Secret Key (للتحقق من توقيع الإشعار signatureHash).'
+              }
+              hasStored={Boolean(easykash?.hasHmacSecret)}
+              maskedPreview={easykash?.hmacSecretMasked}
+              value={easyHmacSecret}
+              onChange={setEasyHmacSecret}
+              placeholder="EasyKash HMAC Secret Key..."
+            />
+          </div>
+
+          {easyHooks && (
+            <div className="space-y-2 rounded-xl border border-bosla-line bg-bosla-abyss/35 p-3.5">
+              <p className="text-xs font-extrabold text-bosla-ink flex items-center gap-1.5">
+                <HelpCircle className="h-3.5 w-3.5 text-bosla-primary" />
+                {isEn
+                  ? 'EasyKash Callback URLs (Paste in easykash.net -> Integration Settings -> Callback URL)'
+                  : 'روابط Callback / Webhook لنسخها داخل لوحة EasyKash ← Integration Settings'}
+              </p>
+              <div className="grid gap-2 md:grid-cols-2">
+                <CopyableUrlRow
+                  label="EasyKash Callback Webhook URL (Unified)"
+                  url={easyHooks.transactionWebhookUrl}
+                  copiedKey={copiedKey}
+                  onCopy={handleCopy}
+                />
+                <CopyableUrlRow
+                  label="EasyKash Commerce Order Webhook URL"
+                  url={easyHooks.commerceWebhookUrl}
+                  copiedKey={copiedKey}
+                  onCopy={handleCopy}
+                />
+              </div>
+            </div>
+          )}
+
+          {(easyStatusMsg || easykash?.lastVerifyMessageAr) && (
+            <AlertBanner
+              tone={
+                easykash?.lastVerifyStatus === 'READY'
+                  ? 'success'
+                  : easykash?.lastVerifyStatus === 'AUTH_FAILED'
+                    ? 'danger'
+                    : 'info'
+              }
+            >
+              {easyStatusMsg || easykash?.lastVerifyMessageAr}
+            </AlertBanner>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" variant="primary" loading={easySaving} data-testid="easykash-save-btn">
+              {easySaving ? <LoadingIcon className="h-4 w-4" /> : <Save className="h-4 w-4" />}
+              <span>{isEn ? 'Save EasyKash Settings' : 'حفظ إعدادات EasyKash'}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              loading={easyVerifying}
+              data-testid="easykash-verify-btn"
+              onClick={() => void handleVerifyEasykash()}
+            >
+              {easyVerifying ? <LoadingIcon className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+              <span>{isEn ? 'Test Connection (No Charge)' : 'اختبار الاتصال (بدون خصم)'}</span>
+            </Button>
+          </div>
+        </form>
+      </Card>
+
+      {/* 4. PAYMOB CONFIGURATION (EXISTING PRESERVED INTACT) */}
       <AdminPaymobSettingsPanel />
     </div>
   );

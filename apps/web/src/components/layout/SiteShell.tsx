@@ -9,7 +9,6 @@ import React, { useEffect, useState } from 'react';
 import {
   Award,
   BookOpen,
-  Compass,
   UserCheck,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
@@ -229,9 +228,9 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
           <div className="mb-10 flex flex-col gap-5 rounded-2xl bosla-liquid-glass p-6 md:flex-row md:items-center md:justify-between">
             <div className="flex items-start gap-4">
               <span
-                className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-bosla-line bg-bosla-surface text-bosla-tealText"
+                className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-bosla-line bg-bosla-surface p-2"
               >
-                <Compass className="h-6 w-6" aria-hidden="true" />
+                <BoslaBrandLogo alt="" className="h-7 w-7 object-contain" />
               </span>
               <div>
                 <p

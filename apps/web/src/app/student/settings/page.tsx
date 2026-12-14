@@ -7,8 +7,8 @@ import { startAuthentication, startRegistration } from '@simplewebauthn/browser'
 import {
   Bell,
   BookOpen,
-  Compass,
   Fingerprint,
+  LayoutDashboard,
   Globe,
   Lock,
   MessageCircle,
@@ -493,7 +493,7 @@ export default function StudentSettingsPage() {
       id: 'home',
       label: isEn ? 'Learning Dashboard' : 'لوحة التعلم',
       group: isEn ? 'My Learning Space' : 'مساحتي التعليمية',
-      icon: <Compass className="h-4 w-4" />,
+      icon: <LayoutDashboard className="h-4 w-4" />,
       href: '/student',
     },
     {

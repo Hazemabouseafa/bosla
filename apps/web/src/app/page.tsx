@@ -29,7 +29,7 @@ export default function HomePage() {
 
 function HomeLoading() {
   return <div role="status" className="grid min-h-[65vh] place-items-center bg-[#0C1444] text-white">
-    <BoslaBrandLogo alt="BOSLA Academy" className="h-20 w-20 object-contain" />
+    <BoslaBrandLogo onDark alt="BOSLA Academy" className="h-20 w-20 object-contain" />
   </div>;
 }
 

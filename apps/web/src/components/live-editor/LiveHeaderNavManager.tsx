@@ -44,6 +44,7 @@ const COMMON_INTERNAL_DESTINATIONS = [
   { href: '/pricing', labelAr: 'الباقات والأسعار (/pricing)', labelEn: 'Pricing (/pricing)' },
   { href: '/contact', labelAr: 'تواصل معنا (/contact)', labelEn: 'Contact (/contact)' },
   { href: '/partner-apply', labelAr: 'طلب شراكة (/partner-apply)', labelEn: 'Partner Apply' },
+  { href: '/assistant', labelAr: 'اسأل بوصلة (/assistant)', labelEn: 'Ask BOSLA (/assistant)' },
   { href: '/ask-sara', labelAr: 'اسأل سارة (/ask-sara)', labelEn: 'Ask Sara (/ask-sara)' },
 ];
 

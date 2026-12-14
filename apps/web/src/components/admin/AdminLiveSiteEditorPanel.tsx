@@ -1985,7 +1985,7 @@ export function AdminLiveSiteEditorPanel({
                   )}
                 <div className="flex items-center justify-between bg-[#0C1444] px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <BoslaBrandLogo alt="BOSLA" className="h-6 w-auto object-contain" />
+                    <BoslaBrandLogo onDark alt="BOSLA" className="h-6 w-auto object-contain" />
                     <span className="text-xs font-extrabold text-white">
                       {contentLocale === 'en'
                         ? draftConfig.header?.brandNameEn || draftConfig.header?.brandNameAr || 'BOSLA Academy'

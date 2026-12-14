@@ -1,8 +1,10 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
+  EASYKASH_DEFAULT_PAYMENT_OPTIONS,
   ELECTRONIC_PAYMENT_GATEWAYS,
   type ElectronicPaymentGatewayKey,
   SHA7NAWY_WALLET_METHODS,
+  easykashSettingsUpdateSchema,
   encryptSecretAesGcm,
   isMaskedSecretPlaceholder,
   kashierSettingsUpdateSchema,
@@ -19,6 +21,7 @@ import {
 import { AuditService } from '../../core/audit.service';
 import type { AuthenticatedContextUser } from '../../core/decorators';
 import { PrismaService } from '../../core/prisma.service';
+import { EasykashClient } from './easykash.client';
 import { KashierClient } from './kashier.client';
 import { PaymobClient } from './paymob.client';
 import { Sha7nawyClient } from './sha7nawy.client';
@@ -32,7 +35,7 @@ export interface ActiveCheckoutGatewaySummary {
   mode: 'TEST' | 'LIVE';
   currency: string;
   methods: Array<{ code: string; labelAr: string; labelEn: string }>;
-  defaultCartPaymentMethod: 'PAYMOB_CARD' | 'KASHIER' | 'SHA7NAWY';
+  defaultCartPaymentMethod: 'PAYMOB_CARD' | 'KASHIER' | 'SHA7NAWY' | 'EASYKASH';
 }
 
 @Injectable()
@@ -43,6 +46,7 @@ export class PaymentSettingsService {
     @Optional() @Inject(PaymobClient) private readonly paymob?: PaymobClient,
     @Optional() @Inject(KashierClient) private readonly kashier?: KashierClient,
     @Optional() @Inject(Sha7nawyClient) private readonly sha7nawy?: Sha7nawyClient,
+    @Optional() @Inject(EasykashClient) private readonly easykash?: EasykashClient,
   ) {}
 
   private decryptOrEmpty(cipherText?: string | null): string {
@@ -89,6 +93,11 @@ export class PaymentSettingsService {
       sha7nawy: {
         transactionWebhookUrl: `${publicBase}/api/v1/payments/sha7nawy/webhook`,
         commerceWebhookUrl: `${publicBase}/api/v1/commerce/webhooks/sha7nawy`,
+        returnCallbackUrl: `${publicBase}/membership/checkout-result`,
+      },
+      easykash: {
+        transactionWebhookUrl: `${publicBase}/api/v1/payments/easykash/webhook`,
+        commerceWebhookUrl: `${publicBase}/api/v1/commerce/webhooks/easykash`,
         returnCallbackUrl: `${publicBase}/membership/checkout-result`,
       },
     };
@@ -398,16 +407,122 @@ export class PaymentSettingsService {
     };
   }
 
+  async getEasykashConfigForAdmin() {
+    const row = await this.prisma.paymentGatewayConfig.findUnique({
+      where: { providerKey: 'EASYKASH' },
+    });
+    const pub = (row?.publicConfig as Record<string, any> | null) || {};
+    const webhooks = this.buildAllWebhookUrls().easykash;
+
+    const apiKeyPlain =
+      this.decryptOrEmpty(row?.liveApiKeyEnc) ||
+      this.decryptOrEmpty(row?.testApiKeyEnc) ||
+      process.env.EASYKASH_API_KEY ||
+      '';
+    const hmacSecretPlain =
+      this.decryptOrEmpty(row?.liveHmacSecretEnc) ||
+      this.decryptOrEmpty(row?.liveSecretKeyEnc) ||
+      this.decryptOrEmpty(row?.testHmacSecretEnc) ||
+      this.decryptOrEmpty(row?.testSecretKeyEnc) ||
+      process.env.EASYKASH_HMAC_SECRET ||
+      '';
+
+    const rawOptions: unknown[] = Array.isArray(pub.paymentOptions) ? pub.paymentOptions : [];
+    const parsedOptions = Array.from(
+      new Set(
+        rawOptions
+          .map((item) => Number(item))
+          .filter((n) => Number.isInteger(n) && n >= 1 && n <= 99),
+      ),
+    );
+    const paymentOptions =
+      parsedOptions.length > 0 ? parsedOptions : [...EASYKASH_DEFAULT_PAYMENT_OPTIONS];
+
+    const parsedExpiry = Number(pub.cashExpiry);
+    const cashExpiry =
+      Number.isInteger(parsedExpiry) && parsedExpiry >= 1 && parsedExpiry <= 168 ? parsedExpiry : 3;
+
+    const adminTouched = Boolean(
+      row &&
+        (row.updatedById ||
+          pub.configuredByAdmin === true ||
+          row.liveApiKeyEnc ||
+          row.liveHmacSecretEnc ||
+          row.liveSecretKeyEnc),
+    );
+    const isEnabled = adminTouched
+      ? Boolean(row?.isEnabled)
+      : Boolean(row?.isEnabled) || process.env.EASYKASH_CHECKOUT_ENABLED === 'true';
+
+    const missing: string[] = [];
+    if (!apiKeyPlain) missing.push('API Key');
+    if (!hmacSecretPlain) missing.push('HMAC Secret Key');
+    if (paymentOptions.length === 0) missing.push('Payment Options');
+
+    const mode = (row?.mode || 'LIVE') as 'TEST' | 'LIVE';
+    const activeModeReady = missing.length === 0;
+
+    return {
+      providerKey: 'EASYKASH' as const,
+      isEnabled,
+      mode,
+      currency: row?.currency || 'EGP',
+      paymentOptions,
+      cashExpiry,
+      apiKeyMasked: maskSecretValue(apiKeyPlain),
+      hmacSecretMasked: maskSecretValue(hmacSecretPlain),
+      hasApiKey: Boolean(apiKeyPlain),
+      hasHmacSecret: Boolean(hmacSecretPlain),
+      savedCredentialsPresent: Boolean(apiKeyPlain || hmacSecretPlain),
+      connectionVerified: row?.lastVerifyStatus === 'READY',
+      updatedByName: row?.updatedByName || null,
+      updatedAt: row?.updatedAt || null,
+      lastVerifiedAt: row?.lastVerifiedAt || null,
+      lastVerifyStatus: row?.lastVerifyStatus || null,
+      lastVerifyMessageAr: row?.lastVerifyMessageAr || null,
+      readiness: {
+        activeModeReady,
+        activeMissing: missing,
+      },
+      webhooks,
+      fieldGuides: [
+        {
+          field: 'API Key',
+          whereToGetAr:
+            'من لوحة تحكم EasyKash (easykash.net) ← Settings ← Integration Settings ← انسخ API Key (يُرسل في ترويسة authorization لإنشاء رابط DirectPayV1 والاستعلام).',
+          whereToGetEn:
+            'From EasyKash Merchant Dashboard (easykash.net) -> Settings -> Integration Settings -> API Key.',
+        },
+        {
+          field: 'HMAC Secret Key',
+          whereToGetAr:
+            'من لوحة تحكم EasyKash ← Settings ← Integration Settings ← HMAC Secret Key (يُستخدم للتحقق من توقيع HMAC SHA-512 في signatureHash).',
+          whereToGetEn:
+            'From EasyKash Dashboard -> Settings -> Integration Settings -> HMAC Secret Key (SHA-512 signatureHash verification).',
+        },
+        {
+          field: 'Callback URL',
+          whereToGetAr:
+            'انسخ رابط الـ Webhook أدناه وضعه في حقل Callback URL داخل Integration Settings في حساب EasyKash.',
+          whereToGetEn:
+            'Copy the Webhook URL below into your EasyKash Integration Settings -> Callback URL.',
+        },
+      ],
+    };
+  }
+
   async getAllGatewaysForAdmin() {
-    const [paymob, kashier, sha7nawy] = await Promise.all([
+    const [paymob, kashier, sha7nawy, easykash] = await Promise.all([
       this.getPaymobConfigForAdmin(),
       this.getKashierConfigForAdmin(),
       this.getSha7nawyConfigForAdmin(),
+      this.getEasykashConfigForAdmin(),
     ]);
     return {
       paymob,
       kashier,
       sha7nawy,
+      easykash,
       webhooks: this.buildAllWebhookUrls(),
     };
   }
@@ -722,6 +837,101 @@ export class PaymentSettingsService {
     return this.getSha7nawyConfigForAdmin();
   }
 
+  async updateEasykashConfigForAdmin(
+    actor: AuthenticatedContextUser,
+    rawBody: unknown,
+    ip?: string,
+  ) {
+    const parsed = easykashSettingsUpdateSchema.parse(rawBody);
+    const existing = await this.prisma.paymentGatewayConfig.findUnique({
+      where: { providerKey: 'EASYKASH' },
+    });
+
+    const existingPub = (existing?.publicConfig as Record<string, any> | null) || {};
+    const nextApiKeyEnc = this.resolvePreservedEncryptedField(
+      parsed.apiKey,
+      existing?.liveApiKeyEnc || existing?.testApiKeyEnc,
+    );
+    const nextHmacSecretEnc = this.resolvePreservedEncryptedField(
+      parsed.hmacSecret,
+      existing?.liveHmacSecretEnc ||
+        existing?.liveSecretKeyEnc ||
+        existing?.testHmacSecretEnc ||
+        existing?.testSecretKeyEnc,
+    );
+
+    const normalizedOptions = Array.from(
+      new Set(
+        (parsed.paymentOptions || existingPub.paymentOptions || [...EASYKASH_DEFAULT_PAYMENT_OPTIONS])
+          .map((n: unknown) => Number(n))
+          .filter((n: number) => Number.isInteger(n) && n >= 1 && n <= 99),
+      ),
+    );
+    const nextPaymentOptions =
+      normalizedOptions.length > 0 ? normalizedOptions : [...EASYKASH_DEFAULT_PAYMENT_OPTIONS];
+
+    const nextPublicConfig = {
+      ...existingPub,
+      configuredByAdmin: true,
+      paymentOptions: nextPaymentOptions,
+      cashExpiry: parsed.cashExpiry || existingPub.cashExpiry || 3,
+    };
+
+    await this.prisma.paymentGatewayConfig.upsert({
+      where: { providerKey: 'EASYKASH' },
+      update: {
+        isEnabled: parsed.isEnabled,
+        mode: parsed.mode,
+        currency: (parsed.currency || 'EGP').toUpperCase(),
+        liveApiKeyEnc: nextApiKeyEnc,
+        testApiKeyEnc: nextApiKeyEnc,
+        liveHmacSecretEnc: nextHmacSecretEnc,
+        testHmacSecretEnc: nextHmacSecretEnc,
+        liveSecretKeyEnc: nextHmacSecretEnc,
+        testSecretKeyEnc: nextHmacSecretEnc,
+        publicConfig: nextPublicConfig,
+        lastVerifyStatus: 'SAVED_UNVERIFIED',
+        lastVerifyMessageAr: 'تم حفظ البيانات المشفّرة — اضغط «اختبار الاتصال» للتحقق من الجاهزية.',
+        updatedById: actor.id,
+        updatedByName: actor.fullName,
+      },
+      create: {
+        providerKey: 'EASYKASH',
+        isEnabled: parsed.isEnabled,
+        mode: parsed.mode,
+        currency: (parsed.currency || 'EGP').toUpperCase(),
+        liveApiKeyEnc: nextApiKeyEnc,
+        testApiKeyEnc: nextApiKeyEnc,
+        liveHmacSecretEnc: nextHmacSecretEnc,
+        testHmacSecretEnc: nextHmacSecretEnc,
+        liveSecretKeyEnc: nextHmacSecretEnc,
+        testSecretKeyEnc: nextHmacSecretEnc,
+        publicConfig: nextPublicConfig,
+        lastVerifyStatus: 'SAVED_UNVERIFIED',
+        lastVerifyMessageAr: 'تم حفظ البيانات المشفّرة — اضغط «اختبار الاتصال» للتحقق من الجاهزية.',
+        updatedById: actor.id,
+        updatedByName: actor.fullName,
+      },
+    });
+
+    await this.audit.log({
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: 'ADMIN_EASYKASH_CONFIG_UPDATED',
+      entityType: 'PaymentGatewayConfig',
+      entityId: 'EASYKASH',
+      metadata: {
+        isEnabled: parsed.isEnabled,
+        mode: parsed.mode,
+        paymentOptions: nextPaymentOptions,
+        cashExpiry: nextPublicConfig.cashExpiry,
+      },
+      ipAddress: ip,
+    });
+
+    return this.getEasykashConfigForAdmin();
+  }
+
   async verifyPaymobConfigForAdmin(actor: AuthenticatedContextUser, ip?: string) {
     const current = await this.getPaymobConfigForAdmin();
     const row = await this.findPaymobConfigRow();
@@ -819,6 +1029,38 @@ export class PaymentSettingsService {
       };
     }
 
+    if (providerKey === 'EASYKASH') {
+      const ek = this.easykash ?? new EasykashClient(this.prisma);
+      const check = await ek.verifyCredentialsNonCharging();
+      const row = await this.prisma.paymentGatewayConfig.findUnique({
+        where: { providerKey: 'EASYKASH' },
+      });
+      if (row) {
+        await this.prisma.paymentGatewayConfig.update({
+          where: { id: row.id },
+          data: {
+            lastVerifiedAt: new Date(),
+            lastVerifyStatus: check.status,
+            lastVerifyMessageAr: check.messageAr,
+          },
+        });
+      }
+      await this.audit.log({
+        actorId: actor.id,
+        actorRole: actor.role,
+        action: 'ADMIN_EASYKASH_CONFIG_VERIFIED',
+        entityType: 'PaymentGatewayConfig',
+        entityId: 'EASYKASH',
+        metadata: { status: check.status, connectionVerified: check.connectionVerified },
+        ipAddress: ip,
+      });
+      return {
+        providerKey: 'EASYKASH',
+        ...check,
+        readyForActiveMode: Boolean(check.connectionVerified),
+      };
+    }
+
     const sha = this.sha7nawy ?? new Sha7nawyClient(this.prisma);
     const check = await sha.verifyCredentialsNonCharging();
     const row = await this.prisma.paymentGatewayConfig.findUnique({
@@ -857,10 +1099,11 @@ export class PaymentSettingsService {
    * - 0 active gateways -> graceful unavailable/manual message
    */
   async listAvailableCheckoutGateways(): Promise<ActiveCheckoutGatewaySummary[]> {
-    const [paymobCfg, kashierCfg, shaCfg] = await Promise.all([
+    const [paymobCfg, kashierCfg, shaCfg, easyCfg] = await Promise.all([
       this.getPaymobConfigForAdmin(),
       this.getKashierConfigForAdmin(),
       this.getSha7nawyConfigForAdmin(),
+      this.getEasykashConfigForAdmin(),
     ]);
 
     const active: ActiveCheckoutGatewaySummary[] = [];
@@ -948,6 +1191,26 @@ export class PaymentSettingsService {
           labelEn: methodLabelMap[m]?.en || m,
         })),
         defaultCartPaymentMethod: 'SHA7NAWY',
+      });
+    }
+
+    if (easyCfg.isEnabled && easyCfg.readiness.activeModeReady) {
+      active.push({
+        id: 'EASYKASH',
+        nameAr: 'EasyKash (إيزي كاش) — بطاقة / محافظ / فوري / أمان',
+        nameEn: 'EasyKash — Cards, Wallets & Cash Collection',
+        subtitleAr: 'دفع إلكتروني أو كود فوري/أمان عبر بوابة EasyKash الرسمية',
+        subtitleEn: 'Pay by Card, Meeza, Mobile Wallet, or Fawry/Aman via EasyKash',
+        mode: easyCfg.mode,
+        currency: easyCfg.currency,
+        methods: [
+          {
+            code: 'EASYKASH_DIRECT',
+            labelAr: 'دفع إلكتروني متعدد الوسائل (EasyKash DirectPay)',
+            labelEn: 'Multi-Method Hosted Checkout (EasyKash)',
+          },
+        ],
+        defaultCartPaymentMethod: 'EASYKASH',
       });
     }
 

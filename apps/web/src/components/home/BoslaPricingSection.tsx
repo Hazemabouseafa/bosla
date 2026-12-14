@@ -108,7 +108,7 @@ export function BoslaPricingSection({
       }}
       className="relative overflow-hidden py-16 sm:py-20 text-[var(--bosla-color-ink)]"
     >
-      {/* Subtle geometric compass circle watermark */}
+      {/* Subtle geometric concentric ring watermark */}
       <svg
         aria-hidden="true"
         viewBox="0 0 800 800"

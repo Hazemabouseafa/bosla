@@ -111,7 +111,7 @@ export const orderPreviewOrCreateSchema = z.object({
       'INSTITUTIONAL',
     ])
     .default('PAYMOB_CARD'),
-  gateway: z.enum(['PAYMOB', 'KASHIER', 'SHA7NAWY']).optional(),
+  gateway: z.enum(['PAYMOB', 'KASHIER', 'SHA7NAWY', 'EASYKASH']).optional(),
   locale: z.enum(['ar', 'en']).optional(),
   deviceFingerprint: z.string().trim().max(120).optional().nullable(),
   notesAr: z.string().trim().max(1000).optional().nullable(),

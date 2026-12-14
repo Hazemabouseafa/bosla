@@ -2674,7 +2674,7 @@ export function AdminControlCenterWorkspace({
                       : 'border border-bosla-line bg-bosla-abyss/50 text-bosla-muted hover:text-bosla-ink'
                   }`}
                 >
-                  {isEn ? 'Payment Settings (Paymob, Kashier, Sha7nawy)' : 'إعدادات الدفع (Paymob • Kashier • شحناوي)'}
+                  {isEn ? 'Payment Settings (Paymob, Kashier, Sha7nawy, EasyKash)' : 'إعدادات الدفع (Paymob • Kashier • شحناوي • EasyKash)'}
                 </Link>
                 <Link
                   href="/admin/settings/integrations/whatsapp"

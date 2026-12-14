@@ -41,6 +41,7 @@ import {
 import { PaymentSettingsService } from '../membership/payment-settings.service';
 import { PaymobClient } from '../membership/paymob.client';
 import { Sha7nawyClient } from '../membership/sha7nawy.client';
+import { EasykashClient } from '../membership/easykash.client';
 import {
   coursePaymentReference, createHostedCourseCheckout, isHostedCourseGateway,
   listHostedCourseGateways, supportsUsdCourseCheckout, verifyHostedCourseCheckout, type HostedCourseGateway,
@@ -61,6 +62,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
     @Inject(PaymentSettingsService)
     private readonly paymentSettings?: PaymentSettingsService,
     @Optional() @Inject(MembershipService) private readonly membership?: MembershipService,
+    @Optional() @Inject(EasykashClient) private readonly easykash?: EasykashClient,
   ) {}
 
   onModuleInit() {
@@ -75,6 +77,10 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
     return this.sha7nawy ?? new Sha7nawyClient(this.prisma);
   }
 
+  private getEasykashClient(): EasykashClient {
+    return this.easykash ?? new EasykashClient(this.prisma);
+  }
+
   private getSettingsService(): PaymentSettingsService {
     return (
       this.paymentSettings ??
@@ -84,6 +90,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
         this.paymob,
         this.getKashierClient(),
         this.getSha7nawyClient(),
+        this.getEasykashClient(),
       )
     );
   }
@@ -865,14 +872,12 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
     if (priced.currency === 'USD' && (priced.data.paymentMethod !== 'GEIDEA' || !supportsUsdCourseCheckout())) {
       throw new BadRequestException('الدفع بالدولار متاح عبر جيديا عند تفعيله لحساب الأكاديمية');
     }
-    const hostedProvider = isHostedCourseGateway(priced.data.paymentMethod) ? priced.data.paymentMethod : null;
+    const hostedProvider = priced.data.paymentMethod === 'GEIDEA' ? 'GEIDEA' : null;
     if (hostedProvider) {
       if (priced.data.gateway || !listHostedCourseGateways().includes(hostedProvider)) {
         throw new BadRequestException('بوابة الدفع غير متاحة حاليًا');
       }
-      if (priced.totalPiasters > 0 &&
-          ((hostedProvider === 'EASYKASH' && (!user.email || !/^\+20\d{10}$/.test(user.phoneE164 || '') || priced.totalPiasters <= 100)) ||
-           (hostedProvider === 'GEIDEA' && !user.email && !/^\+20\d{10}$/.test(user.phoneE164 || '')))) {
+      if (priced.totalPiasters > 0 && !user.email && !/^\+20\d{10}$/.test(user.phoneE164 || '')) {
         throw new BadRequestException('راجع البريد ورقم الموبايل المصري والحد الأدنى لمبلغ الدفع قبل اختيار البوابة');
       }
     }
@@ -1058,13 +1063,14 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
       }
     }
 
-    // Online payment initiation (Paymob / Kashier / Sha7nawy) — route via active ready gateway
+    // Online payment initiation (Paymob / Kashier / Sha7nawy / EasyKash) — route via active ready gateway
     let checkoutUrl: string | null = null;
     const isElectronicMethod =
       priced.data.paymentMethod === 'PAYMOB_CARD' ||
       priced.data.paymentMethod === 'PAYMOB_WALLET' ||
       priced.data.paymentMethod === 'KASHIER' ||
       priced.data.paymentMethod === 'SHA7NAWY' ||
+      priced.data.paymentMethod === 'EASYKASH' ||
       Boolean(priced.data.gateway);
 
     if (priced.totalPiasters > 0 && isElectronicMethod) {
@@ -1074,7 +1080,9 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
           ? 'KASHIER'
           : priced.data.paymentMethod === 'SHA7NAWY'
             ? 'SHA7NAWY'
-            : undefined);
+            : priced.data.paymentMethod === 'EASYKASH'
+              ? 'EASYKASH'
+              : undefined);
 
       const chosenGateway = await this.getSettingsService()
         .resolveCheckoutGateway(explicitGateway)
@@ -1087,9 +1095,11 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
           ? 'KASHIER'
           : chosenGateway.id === 'SHA7NAWY'
             ? 'SHA7NAWY'
-            : priced.data.paymentMethod === 'PAYMOB_WALLET'
-              ? 'PAYMOB_WALLET'
-              : 'PAYMOB_CARD';
+            : chosenGateway.id === 'EASYKASH'
+              ? 'EASYKASH'
+              : priced.data.paymentMethod === 'PAYMOB_WALLET'
+                ? 'PAYMOB_WALLET'
+                : 'PAYMOB_CARD';
 
       const pendingPayment = await this.prisma.orderPayment.create({
         data: {
@@ -1163,6 +1173,32 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
             merchantAccountRef: res.merchantAccountRef,
             checkoutUrl: res.checkoutUrl,
             receiptReference: res.token,
+          },
+        });
+      } else if (chosenGateway.id === 'EASYKASH') {
+        const res = await this.getEasykashClient().createDirectPaySession({
+          amountCents: priced.totalPiasters,
+          currency: 'EGP',
+          merchantOrderId: created.orderNumber,
+          planNameAr: itemLabelAr,
+          returnUrl,
+          targetType: 'ORDER',
+          billingUser: {
+            userId: user.id,
+            fullName: user.fullName,
+            email: user.email || 'student@bosla-academy.com',
+            phoneE164: user.phoneE164 || '+201000000000',
+          },
+        });
+        checkoutUrl = res.checkoutUrl;
+        await this.prisma.orderPayment.update({
+          where: { id: pendingPayment.id },
+          data: {
+            providerReference: res.customerReference,
+            providerSessionId: res.customerReference,
+            merchantAccountRef: res.merchantAccountRef,
+            checkoutUrl: res.checkoutUrl,
+            receiptReference: res.customerReference,
           },
         });
       } else {
@@ -1294,7 +1330,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
   }
 
   async handleExternalGatewayOutcome(params: {
-    provider: 'KASHIER' | 'SHA7NAWY';
+    provider: 'KASHIER' | 'SHA7NAWY' | 'EASYKASH';
     orderNumber: string;
     outcome: 'PAID' | 'FAILED' | 'REFUNDED' | 'PENDING';
     externalTxId?: string;
@@ -1316,7 +1352,10 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
                   payments: {
                     some: {
                       provider: params.provider,
-                      providerSessionId: params.providerSessionId,
+                      OR: [
+                        { providerSessionId: params.providerSessionId },
+                        { providerReference: params.providerSessionId },
+                      ],
                     },
                   },
                 },
@@ -1500,6 +1539,30 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
             providerSessionId: pendingAttempt.providerSessionId ?? rec.token,
             amountCents: rec.amountCents,
             currency: rec.currency,
+            channel: rec.method,
+            rawPayload: rec.rawPayload || { reconciled: true },
+            failureReason: rec.failureReason,
+          }).catch(() => {});
+        }
+      } else if (pendingAttempt?.provider === 'EASYKASH') {
+        const rec = await this.getEasykashClient()
+          .reconcilePayment({
+            customerReference: pendingAttempt.providerSessionId || pendingAttempt.providerReference,
+            merchantOrderId: order.orderNumber,
+          })
+          .catch(() => null);
+        if (rec && rec.outcome !== 'PENDING') {
+          await this.handleExternalGatewayOutcome({
+            provider: 'EASYKASH',
+            orderNumber: order.orderNumber,
+            outcome: rec.outcome,
+            externalTxId: rec.easykashRef || rec.customerReference,
+            providerSessionId:
+              pendingAttempt.providerSessionId ??
+              pendingAttempt.providerReference ??
+              rec.customerReference,
+            amountCents: rec.amountCents,
+            currency: rec.currency || order.currency || 'EGP',
             channel: rec.method,
             rawPayload: rec.rawPayload || { reconciled: true },
             failureReason: rec.failureReason,

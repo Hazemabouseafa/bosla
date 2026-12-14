@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { EasykashClient } from './easykash.client';
 import { KashierClient } from './kashier.client';
 import { Sha7nawyClient } from './sha7nawy.client';
 
@@ -128,5 +129,53 @@ describe('KashierClient & Sha7nawyClient Cryptography and Protocol Compliance', 
         data: { token: 'tok_3', order_id: 'ORD-3', status: 'PENDING' },
       }).outcome,
     ).toBe('PENDING');
+  });
+
+  it('computes and verifies EasyKash HMAC-SHA512 signatureHash and enforces redirectUrl security', () => {
+    const client = new EasykashClient();
+    const hmacSecret = 'ek_unit_test_hmac_secret_512';
+    const payload = {
+      ProductCode: 'BOSLA-PROD',
+      Amount: '250.50',
+      ProductType: 'Direct Pay',
+      PaymentMethod: 'Credit Card',
+      status: 'PAID',
+      easykashRef: '987654321',
+      customerReference: '12345678901234',
+    };
+    const digest = createHmac('sha512', hmacSecret)
+      .update('BOSLA-PROD250.50Direct PayCredit CardPAID98765432112345678901234')
+      .digest('hex');
+
+    expect(client.computeWebhookSignature(payload, hmacSecret)).toBe(digest);
+    expect(
+      client.verifyWebhookSignature({ ...payload, signatureHash: digest.toUpperCase() }, hmacSecret),
+    ).toBe(true);
+    expect(
+      client.verifyWebhookSignature({ ...payload, Amount: '250.00', signatureHash: digest }, hmacSecret),
+    ).toBe(false);
+    expect(
+      client.verifyWebhookSignature({ ...payload, signatureHash: '' }, hmacSecret),
+    ).toBe(false);
+
+    expect(client.parseAmountToCents('10.25')).toBe(1025);
+    expect(client.parseAmountToCents(200)).toBe(20000);
+    expect(client.parseAmountToCents('bad')).toBeUndefined();
+
+    expect(client.parseTransactionOutcome({ ...payload, status: 'PAID' })).toMatchObject({
+      outcome: 'PAID',
+      amountCents: 25050,
+      easykashRef: '987654321',
+      customerReference: '12345678901234',
+    });
+    expect(client.parseTransactionOutcome({ status: 'EXPIRED' }).outcome).toBe('FAILED');
+    expect(client.parseTransactionOutcome({ status: 'CANCELED' }).outcome).toBe('FAILED');
+    expect(client.parseTransactionOutcome({ status: 'NEW' }).outcome).toBe('PENDING');
+
+    expect(client.assertValidCheckoutUrl('https://easykash.net/DirectPayV1/QBE6685')).toBe(
+      'https://easykash.net/DirectPayV1/QBE6685',
+    );
+    expect(() => client.assertValidCheckoutUrl('http://easykash.net/DirectPayV1/QBE6685')).toThrow();
+    expect(() => client.assertValidCheckoutUrl('https://evil.example/DirectPayV1/QBE6685')).toThrow();
   });
 });

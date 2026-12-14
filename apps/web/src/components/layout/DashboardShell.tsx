@@ -3,7 +3,6 @@
 import { IconButton } from '@/components/ui/primitives';
 import {
   BookOpen,
-  Compass,
   ExternalLink,
   LogOut,
   Menu,
@@ -267,8 +266,8 @@ export function DashboardShell({
 
             {!isAdminVariant && (sidebarCtaLabel || sidebarCtaHref || onSidebarCtaClick) && (
               <div className="bosla-liquid-glass rounded-xl p-4 text-center space-y-3">
-                <div className="mx-auto inline-flex h-9 w-9 items-center justify-center rounded-lg border border-bosla-line bg-bosla-deep text-bosla-tealText">
-                  <Compass className="h-4 w-4" />
+                <div className="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-lg border border-bosla-line bg-bosla-deep p-2">
+                  <BoslaBrandLogo alt="" className="h-6 w-6 object-contain" />
                 </div>
                 <p className="text-xs font-medium leading-relaxed text-bosla-muted">
                   {user?.role === 'ADMIN'

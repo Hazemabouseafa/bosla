@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { EasykashClient } from './easykash.client';
 import { KashierClient } from './kashier.client';
 import { MembershipController } from './membership.controller';
 import { MembershipService } from './membership.service';
@@ -14,6 +15,7 @@ import { Sha7nawyClient } from './sha7nawy.client';
     PaymobClient,
     KashierClient,
     Sha7nawyClient,
+    EasykashClient,
     PaymentSettingsService,
     {
       provide: PAYMENT_GATEWAY_PROVIDER,
@@ -25,6 +27,7 @@ import { Sha7nawyClient } from './sha7nawy.client';
     PaymobClient,
     KashierClient,
     Sha7nawyClient,
+    EasykashClient,
     PaymentSettingsService,
     PAYMENT_GATEWAY_PROVIDER,
   ],

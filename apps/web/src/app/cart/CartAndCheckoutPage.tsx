@@ -86,6 +86,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
   const hasPaymob = activeIds.has('PAYMOB');
   const hasKashier = activeIds.has('KASHIER');
   const hasSha7nawy = activeIds.has('SHA7NAWY');
+  const hasEasykash = activeIds.has('EASYKASH');
 
   useEffect(() => {
     if (usd || gatewaysLoading || activeGateways.length === 0) return;
@@ -94,10 +95,11 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
       if ((prev === 'PAYMOB_CARD' || prev === 'PAYMOB_WALLET') && hasPaymob) return prev;
       if (prev === 'KASHIER' && hasKashier) return prev;
       if (prev === 'SHA7NAWY' && hasSha7nawy) return prev;
+      if (prev === 'EASYKASH' && hasEasykash) return prev;
       if (hostedGateways.includes(prev)) return prev;
       return activeGateways[0].defaultCartPaymentMethod;
     });
-  }, [gatewaysLoading, activeGateways, hasPaymob, hasKashier, hasSha7nawy, hostedGateways, usd]);
+  }, [gatewaysLoading, activeGateways, hasPaymob, hasKashier, hasSha7nawy, hasEasykash, hostedGateways, usd]);
 
   const refreshGuestStorage = useCallback(() => {
     setGuestCart(getGuestCartItems());
@@ -243,9 +245,11 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
           ? 'KASHIER'
           : paymentMethod === 'SHA7NAWY'
             ? 'SHA7NAWY'
-            : paymentMethod === 'PAYMOB_CARD' || paymentMethod === 'PAYMOB_WALLET'
-              ? 'PAYMOB'
-              : undefined;
+            : paymentMethod === 'EASYKASH'
+              ? 'EASYKASH'
+              : paymentMethod === 'PAYMOB_CARD' || paymentMethod === 'PAYMOB_WALLET'
+                ? 'PAYMOB'
+                : undefined;
       const res = await apiFetch<any>('/commerce/orders', {
         method: 'POST',
         body: JSON.stringify({
@@ -776,7 +780,13 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                         </option>
                       )}
                       {hostedGateways.includes('GEIDEA') && <option value="GEIDEA">{isEn ? 'Geidea' : 'جيديا'}</option>}
-                      {hostedGateways.includes('EASYKASH') && <option value="EASYKASH">{isEn ? 'EasyKash' : 'إيزي كاش'}</option>}
+                      {(hasEasykash || hostedGateways.includes('EASYKASH')) && (
+                        <option value="EASYKASH">
+                          {isEn
+                            ? 'EasyKash (Cards, Wallets, Fawry & Aman)'
+                            : 'إيزي كاش — بطاقات / محافظ / فوري / أمان (EasyKash)'}
+                        </option>
+                      )}
                       <option value="BANK_TRANSFER">
                         {isEn ? 'Bank Transfer (Requires finance review)' : 'تحويل بنكي (يتطلب توثيق مالي)'}
                       </option>

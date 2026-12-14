@@ -131,7 +131,7 @@ test.describe('BOSLA Hero Door Video v2 & Unified Multi-Gateway Admin + Checkout
     await ctx.close();
   });
 
-  test('2. Unified Admin Payment Settings (Paymob, Kashier, Sha7nawy), masked reload, multi-gateway Pricing selector & screenshots', async ({
+  test('2. Unified Admin Payment Settings (Paymob, Kashier, Sha7nawy, EasyKash), masked reload, multi-gateway Pricing selector & screenshots', async ({
     browser,
   }) => {
     test.setTimeout(180_000);
@@ -148,12 +148,15 @@ test.describe('BOSLA Hero Door Video v2 & Unified Multi-Gateway Admin + Checkout
     await expect(page.getByTestId('admin-payment-gateways-panel')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('admin-kashier-settings-card')).toBeVisible();
     await expect(page.getByTestId('admin-sha7nawy-settings-card')).toBeVisible();
+    await expect(page.getByTestId('admin-easykash-settings-card')).toBeVisible();
     await expect(page.getByTestId('admin-paymob-settings-panel')).toBeVisible();
 
     const kSecretSample = 'ksk_test_bosla_e2e_secret_7733';
     const kApiSample = 'kap_test_bosla_e2e_api_8844';
     const shPubSample = 'sh7_pub_bosla_e2e_5511';
     const shSecSample = 'sh7_sec_bosla_e2e_6622';
+    const ekApiSample = 'ek_api_bosla_e2e_3344';
+    const ekHmacSample = 'ek_hmac_bosla_e2e_9911';
 
     // Fill & save Kashier Test credentials + enable
     await page.getByTestId('kashier-enable-toggle').check();
@@ -175,6 +178,17 @@ test.describe('BOSLA Hero Door Video v2 & Unified Multi-Gateway Admin + Checkout
       timeout: 12_000,
     });
 
+    // Fill & save EasyKash credentials + enable
+    await page.getByTestId('easykash-enable-toggle').check();
+    await page.getByTestId('easykash-input-paymentOptions').fill('2, 3, 4, 5');
+    await page.getByTestId('easykash-input-cashExpiry').fill('4');
+    await page.getByTestId('easykash-input-apiKey').fill(ekApiSample);
+    await page.getByTestId('easykash-input-hmacSecret').fill(ekHmacSample);
+    await page.getByTestId('easykash-save-btn').click();
+    await expect(page.getByText(/تم حفظ إعدادات EasyKash|تم حفظ بيانات EasyKash/).first()).toBeVisible({
+      timeout: 12_000,
+    });
+
     // Reload page -> raw secrets NEVER appear anywhere in DOM, masked badges are visible!
     await page.reload();
     await expect(page.getByTestId('admin-payment-gateways-panel')).toBeVisible({ timeout: 15_000 });
@@ -183,8 +197,11 @@ test.describe('BOSLA Hero Door Video v2 & Unified Multi-Gateway Admin + Checkout
     expect(bodyTextAfterReload).not.toContain(kApiSample);
     expect(bodyTextAfterReload).not.toContain(shPubSample);
     expect(bodyTextAfterReload).not.toContain(shSecSample);
+    expect(bodyTextAfterReload).not.toContain(ekApiSample);
+    expect(bodyTextAfterReload).not.toContain(ekHmacSample);
     expect(bodyTextAfterReload).toContain('••••8844');
     expect(bodyTextAfterReload).toContain('••••6622');
+    expect(bodyTextAfterReload).toContain('••••9911');
 
     await page.screenshot({
       path: path.join(SHOT_DIR, '05-admin-payment-gateways.png'),
@@ -197,12 +214,13 @@ test.describe('BOSLA Hero Door Video v2 & Unified Multi-Gateway Admin + Checkout
     await expect(page.getByTestId('checkout-gateway-option-paymob')).toBeVisible();
     await expect(page.getByTestId('checkout-gateway-option-kashier')).toBeVisible();
     await expect(page.getByTestId('checkout-gateway-option-sha7nawy')).toBeVisible();
+    await expect(page.getByTestId('checkout-gateway-option-easykash')).toBeVisible();
     await page.screenshot({
       path: path.join(SHOT_DIR, '06-pricing-multi-gateway.png'),
       fullPage: false,
     });
 
-    // Restore Kashier & Sha7nawy back to disabled at end of test
+    // Restore Kashier, Sha7nawy & EasyKash back to disabled at end of test
     await page.goto('/admin/settings?section=payments');
     await expect(page.getByTestId('kashier-enable-toggle')).toBeVisible({ timeout: 15_000 });
     await page.getByTestId('kashier-enable-toggle').uncheck();
@@ -214,6 +232,12 @@ test.describe('BOSLA Hero Door Video v2 & Unified Multi-Gateway Admin + Checkout
     await page.getByTestId('sha7nawy-enable-toggle').uncheck();
     await page.getByTestId('sha7nawy-save-btn').click();
     await expect(page.getByText(/تم حفظ إعدادات شحناوي|تم حفظ بيانات شحناوي/).first()).toBeVisible({
+      timeout: 10_000,
+    });
+
+    await page.getByTestId('easykash-enable-toggle').uncheck();
+    await page.getByTestId('easykash-save-btn').click();
+    await expect(page.getByText(/تم حفظ إعدادات EasyKash|تم حفظ بيانات EasyKash/).first()).toBeVisible({
       timeout: 10_000,
     });
 

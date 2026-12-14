@@ -160,6 +160,14 @@ export class MembershipController {
     });
   }
 
+  @Post('payments/easykash/webhook')
+  @SkipCsrf()
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Authenticated & idempotent EasyKash webhook (HMAC-SHA512 signatureHash)' })
+  handleEasykashWebhook(@Body() payload: Record<string, any>) {
+    return this.membership.processEasykashWebhook(payload);
+  }
+
   @Post('payments/paymob/sandbox-simulate')
   @UseGuards(SessionAuthGuard, CsrfGuard)
   @ApiOperation({ summary: 'Sandbox-only payment test trigger routed through HMAC webhook verification' })

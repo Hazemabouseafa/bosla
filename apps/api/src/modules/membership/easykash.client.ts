@@ -1,0 +1,494 @@
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { EASYKASH_DEFAULT_PAYMENT_OPTIONS } from '@bosla/shared';
+import { PrismaService } from '../../core/prisma.service';
+import { decryptPaymobSecretWithFallback } from '../../core/paymob-config.helper';
+
+export interface EasykashRuntimeCredentials {
+  isEnabled: boolean;
+  mode: 'TEST' | 'LIVE';
+  currency: string;
+  paymentOptions: number[];
+  cashExpiry: number;
+  apiKey: string;
+  hmacSecret: string;
+}
+
+export interface EasykashCreatePayInput {
+  amountCents: number;
+  currency?: string;
+  merchantOrderId: string;
+  planNameAr?: string;
+  returnUrl: string;
+  targetType?: string;
+  customerReferenceOverride?: string;
+  billingUser: {
+    userId?: string;
+    fullName: string;
+    email?: string | null;
+    phoneE164?: string | null;
+  };
+}
+
+export interface EasykashCreatePayResult {
+  mode: 'TEST' | 'LIVE';
+  customerReference: string;
+  checkoutUrl: string;
+  merchantAccountRef: string;
+  expiresAt: Date;
+  rawPayload: Record<string, any>;
+}
+
+/**
+ * EasyKash (`easykash.net`) DirectPayV1 + Cash-API Inquire Client.
+ * Official API contract (easykash.gitbook.io):
+ * - Create Hosted Checkout: `POST https://back.easykash.net/api/directpayv1/pay`
+ *   with `authorization: <API Key>` -> `{ redirectUrl: "https://easykash.net/DirectPayV1/..." }`
+ * - Transaction Inquiry: `POST https://back.easykash.net/api/cash-api/inquire`
+ *   with `authorization: <API Key>` and `{ customerReference }`
+ * - Webhook `signatureHash` Verification:
+ *   HMAC-SHA512(hmacSecret, ProductCode + Amount + ProductType + PaymentMethod + status + easykashRef + customerReference)
+ */
+@Injectable()
+export class EasykashClient {
+  readonly providerCode = 'EASYKASH';
+  private readonly logger = new Logger(EasykashClient.name);
+
+  constructor(
+    @Optional()
+    @Inject(PrismaService)
+    private readonly prisma?: PrismaService,
+  ) {}
+
+  getBaseUrl(): string {
+    return (process.env.EASYKASH_BASE_URL || 'https://back.easykash.net').replace(/\/+$/, '');
+  }
+
+  async resolveRuntimeCredentials(): Promise<EasykashRuntimeCredentials> {
+    let row: any = null;
+    if (this.prisma?.paymentGatewayConfig) {
+      row = await this.prisma.paymentGatewayConfig.findUnique({
+        where: { providerKey: 'EASYKASH' },
+      });
+    }
+
+    const pub = (row?.publicConfig as Record<string, any> | null) || {};
+    const dec = (cipher?: string | null) => decryptPaymobSecretWithFallback(cipher);
+
+    const apiKey =
+      dec(row?.liveApiKeyEnc) ||
+      dec(row?.testApiKeyEnc) ||
+      process.env.EASYKASH_API_KEY ||
+      '';
+
+    const hmacSecret =
+      dec(row?.liveHmacSecretEnc) ||
+      dec(row?.liveSecretKeyEnc) ||
+      dec(row?.testHmacSecretEnc) ||
+      dec(row?.testSecretKeyEnc) ||
+      process.env.EASYKASH_HMAC_SECRET ||
+      '';
+
+    const rawOptions: unknown[] = Array.isArray(pub.paymentOptions) ? pub.paymentOptions : [];
+    const normalizedOptions = Array.from(
+      new Set(
+        rawOptions
+          .map((item) => Number(item))
+          .filter((n) => Number.isInteger(n) && n >= 1 && n <= 99),
+      ),
+    );
+    const paymentOptions =
+      normalizedOptions.length > 0 ? normalizedOptions : [...EASYKASH_DEFAULT_PAYMENT_OPTIONS];
+
+    const parsedExpiry = Number(pub.cashExpiry);
+    const cashExpiry =
+      Number.isInteger(parsedExpiry) && parsedExpiry >= 1 && parsedExpiry <= 168 ? parsedExpiry : 3;
+
+    // Respect explicit admin toggle in DB when configured; preserve env fallback on untouched seed rows
+    const adminTouched = Boolean(
+      row &&
+        (row.updatedById ||
+          pub.configuredByAdmin === true ||
+          row.liveApiKeyEnc ||
+          row.liveHmacSecretEnc ||
+          row.liveSecretKeyEnc),
+    );
+    const isEnabled = adminTouched
+      ? Boolean(row?.isEnabled)
+      : Boolean(row?.isEnabled) || process.env.EASYKASH_CHECKOUT_ENABLED === 'true';
+
+    return {
+      isEnabled,
+      mode: row?.mode === 'TEST' ? 'TEST' : 'LIVE',
+      currency: (row?.currency || 'EGP').toUpperCase(),
+      paymentOptions,
+      cashExpiry,
+      apiKey: String(apiKey).trim(),
+      hmacSecret: String(hmacSecret).trim(),
+    };
+  }
+
+  isConfigured(creds: EasykashRuntimeCredentials): boolean {
+    return Boolean(creds.apiKey && creds.hmacSecret && creds.paymentOptions.length > 0);
+  }
+
+  async isReadyForCheckout(): Promise<boolean> {
+    const creds = await this.resolveRuntimeCredentials();
+    return creds.isEnabled && this.isConfigured(creds);
+  }
+
+  normalizeMobile(phoneE164?: string | null): string {
+    const raw = String(phoneE164 || '').trim();
+    if (!raw) return '01000000000';
+    const stripped = raw.replace(/^\+20/, '0').replace(/[^\d]/g, '');
+    if (stripped.startsWith('20') && stripped.length === 12) {
+      return `0${stripped.slice(2)}`;
+    }
+    return stripped || '01000000000';
+  }
+
+  generateCustomerReference(): string {
+    return String(randomInt(10 ** 13, 10 ** 14));
+  }
+
+  parseAmountToCents(value: unknown): number | undefined {
+    if (value === undefined || value === null || value === '') return undefined;
+    const text = String(value).trim();
+    if (!/^\d{1,9}(?:\.\d{1,2})?$/.test(text)) return undefined;
+    const [whole, fraction = ''] = text.split('.');
+    return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+  }
+
+  assertValidCheckoutUrl(rawUrl: unknown): string {
+    const text = String(rawUrl || '').trim();
+    const customHost = process.env.EASYKASH_ALLOWED_CHECKOUT_HOST?.trim().toLowerCase();
+    const allowedHosts = ['easykash.net', 'www.easykash.net', ...(customHost ? [customHost] : [])];
+    try {
+      const parsed = new URL(text);
+      if (
+        parsed.protocol === 'https:' &&
+        !parsed.username &&
+        !parsed.password &&
+        (!parsed.port || Boolean(customHost)) &&
+        allowedHosts.includes(parsed.hostname.toLowerCase()) &&
+        parsed.pathname.startsWith('/DirectPayV1/')
+      ) {
+        return parsed.href;
+      }
+    } catch {
+      // Invalid URL falls through to explicit gateway error below
+    }
+    throw new Error('تعذر الحصول على رابط دفع صالح من EasyKash');
+  }
+
+  /**
+   * Creates an EasyKash DirectPayV1 hosted checkout link (`POST /api/directpayv1/pay`).
+   */
+  async createDirectPaySession(input: EasykashCreatePayInput): Promise<EasykashCreatePayResult> {
+    const creds = await this.resolveRuntimeCredentials();
+    if (!creds.isEnabled) {
+      throw new Error('بوابة EasyKash معطلة حالياً من إعدادات الإدارة');
+    }
+    if (!this.isConfigured(creds)) {
+      throw new Error('بيانات ربط بوابة EasyKash غير مكتملة');
+    }
+
+    const baseUrl = this.getBaseUrl();
+    const customerReference =
+      (input.customerReferenceOverride && /^\d{4,20}$/.test(input.customerReferenceOverride)
+        ? input.customerReferenceOverride
+        : '') || this.generateCustomerReference();
+    const expiresAt = new Date(Date.now() + creds.cashExpiry * 60 * 60 * 1000);
+    const currency = (input.currency || creds.currency || 'EGP').toUpperCase();
+    const amount = Number((input.amountCents / 100).toFixed(2));
+
+    const payload = {
+      amount,
+      currency,
+      paymentOptions: creds.paymentOptions,
+      cashExpiry: creds.cashExpiry,
+      name: (input.billingUser.fullName || 'BOSLA Student').trim(),
+      email: (input.billingUser.email || 'student@bosla-academy.com').trim(),
+      mobile: this.normalizeMobile(input.billingUser.phoneE164),
+      redirectUrl: input.returnUrl,
+      customerReference,
+    };
+
+    const res = await fetch(`${baseUrl}/api/directpayv1/pay`, {
+      method: 'POST',
+      redirect: 'error',
+      headers: {
+        authorization: creds.apiKey,
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15_000),
+    });
+
+    const rawText = await res.text();
+    let data: Record<string, any> = {};
+    try {
+      data = rawText ? (JSON.parse(rawText) as Record<string, any>) : {};
+    } catch {
+      data = {};
+    }
+
+    if (!res.ok || !data?.redirectUrl) {
+      this.logger.error(`EasyKash DirectPayV1 failed HTTP ${res.status}`);
+      throw new Error('تعذر إنشاء جلسة الدفع عبر EasyKash حالياً');
+    }
+
+    const checkoutUrl = this.assertValidCheckoutUrl(data.redirectUrl);
+
+    return {
+      mode: creds.mode,
+      customerReference,
+      checkoutUrl,
+      merchantAccountRef: 'EASYKASH',
+      expiresAt,
+      rawPayload: data,
+    };
+  }
+
+  /**
+   * Authoritative server lookup (`POST /api/cash-api/inquire`) using encrypted API Key.
+   */
+  async inquirePayment(customerReference: string): Promise<{
+    httpStatus: number;
+    data: Record<string, any> | null;
+  }> {
+    const creds = await this.resolveRuntimeCredentials();
+    if (!creds.apiKey || !customerReference) {
+      return { httpStatus: 0, data: null };
+    }
+    const baseUrl = this.getBaseUrl();
+    const res = await fetch(`${baseUrl}/api/cash-api/inquire`, {
+      method: 'POST',
+      headers: {
+        authorization: creds.apiKey,
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify({ customerReference }),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    const rawText = await res.text();
+    try {
+      const json = rawText ? (JSON.parse(rawText) as Record<string, any>) : null;
+      return { httpStatus: res.status, data: json };
+    } catch {
+      return { httpStatus: res.status, data: null };
+    }
+  }
+
+  /**
+   * Computes EasyKash callback HMAC-SHA512 hex digest from the 7 documented ordered fields:
+   * ProductCode + Amount + ProductType + PaymentMethod + status + easykashRef + customerReference
+   */
+  computeWebhookSignature(payload: Record<string, any>, hmacSecret: string): string {
+    const str = (v: unknown) => (v === undefined || v === null ? '' : String(v));
+    const concatenated = [
+      payload?.ProductCode,
+      payload?.Amount,
+      payload?.ProductType,
+      payload?.PaymentMethod,
+      payload?.status,
+      payload?.easykashRef,
+      payload?.customerReference,
+    ]
+      .map(str)
+      .join('');
+    return createHmac('sha512', hmacSecret).update(concatenated).digest('hex');
+  }
+
+  verifyWebhookSignature(payload: Record<string, any>, hmacSecret: string): boolean {
+    const supplied = String(payload?.signatureHash || '').trim().toLowerCase();
+    if (!supplied || !hmacSecret) return false;
+    const expected = this.computeWebhookSignature(payload, hmacSecret).toLowerCase();
+    const a = Buffer.from(expected, 'utf8');
+    const b = Buffer.from(supplied, 'utf8');
+    if (a.length !== b.length || a.length === 0) return false;
+    return timingSafeEqual(a, b);
+  }
+
+  parseTransactionOutcome(rawJson: Record<string, any> | null): {
+    outcome: 'PAID' | 'FAILED' | 'REFUNDED' | 'PENDING';
+    customerReference?: string;
+    easykashRef?: string;
+    amountCents?: number;
+    currency?: string;
+    method?: string;
+    voucher?: string;
+    productCode?: string;
+    failureReason?: string;
+  } {
+    if (!rawJson) return { outcome: 'PENDING' };
+    const root = (rawJson.data && typeof rawJson.data === 'object'
+      ? rawJson.data
+      : rawJson) as Record<string, any>;
+
+    const statusUpper = String(root.status || '').trim().toUpperCase();
+    let outcome: 'PAID' | 'FAILED' | 'REFUNDED' | 'PENDING' = 'PENDING';
+    if (statusUpper === 'PAID' || statusUpper === 'DELIVERED') {
+      outcome = 'PAID';
+    } else if (statusUpper === 'REFUNDED') {
+      outcome = 'REFUNDED';
+    } else if (
+      statusUpper === 'FAILED' ||
+      statusUpper === 'EXPIRED' ||
+      statusUpper === 'CANCELED' ||
+      statusUpper === 'CANCELLED'
+    ) {
+      outcome = 'FAILED';
+    }
+
+    const customerReference = root.customerReference
+      ? String(root.customerReference).trim()
+      : undefined;
+    const easykashRef =
+      root.easykashRef || root.providerRefNum
+        ? String(root.easykashRef || root.providerRefNum).trim()
+        : undefined;
+    const amountCents = this.parseAmountToCents(root.Amount ?? root.amount);
+    const currency = root.currency ? String(root.currency).trim().toUpperCase() : undefined;
+    const method =
+      root.PaymentMethod || root.paymentMethod
+        ? String(root.PaymentMethod || root.paymentMethod).trim()
+        : undefined;
+    const voucher = root.voucher ? String(root.voucher).trim() : undefined;
+    const productCode = root.ProductCode ? String(root.ProductCode).trim() : undefined;
+
+    return {
+      outcome,
+      customerReference,
+      easykashRef,
+      amountCents,
+      currency,
+      method,
+      voucher,
+      productCode,
+      failureReason:
+        outcome === 'FAILED' ? String(root.message || statusUpper || 'EasyKash payment failed') : undefined,
+    };
+  }
+
+  async reconcilePayment(params: {
+    customerReference?: string | null;
+    merchantOrderId?: string;
+  }): Promise<
+    ReturnType<EasykashClient['parseTransactionOutcome']> & {
+      rawPayload?: Record<string, any> | null;
+    }
+  > {
+    const keys = [params.customerReference, params.merchantOrderId].filter(
+      (k): k is string => Boolean(k && String(k).trim()),
+    );
+    for (const key of keys) {
+      const info = await this.inquirePayment(key).catch(() => ({ httpStatus: 0, data: null }));
+      if (info.httpStatus >= 200 && info.httpStatus < 300 && info.data) {
+        const parsed = this.parseTransactionOutcome(info.data);
+        return { ...parsed, rawPayload: info.data };
+      }
+    }
+    return { outcome: 'PENDING', rawPayload: null };
+  }
+
+  /**
+   * Read-only credential & HMAC self-check using non-charging `POST /api/cash-api/inquire`
+   * on an unknown probe reference. Never calls `/directpayv1/pay` or creates charges.
+   */
+  async verifyCredentialsNonCharging() {
+    const creds = await this.resolveRuntimeCredentials();
+    const missing: string[] = [];
+    if (!creds.apiKey) missing.push('API Key');
+    if (!creds.hmacSecret) missing.push('HMAC Secret Key');
+    if (creds.paymentOptions.length === 0) missing.push('طرق الدفع (paymentOptions)');
+
+    if (missing.length > 0) {
+      return {
+        savedCredentialsPresent: Boolean(creds.apiKey || creds.hmacSecret),
+        connectionVerified: false,
+        hmacOk: false,
+        status: 'INCOMPLETE',
+        missing,
+        messageAr: `بيانات EasyKash غير مكتملة. الحقول الناقصة: ${missing.join('، ')}`,
+      };
+    }
+
+    const samplePayload = {
+      ProductCode: 'BOSLA',
+      Amount: '100',
+      ProductType: 'Direct Pay',
+      PaymentMethod: 'Credit Card',
+      status: 'PAID',
+      easykashRef: '123456',
+      customerReference: '99999999999999',
+    };
+    const sig = this.computeWebhookSignature(samplePayload, creds.hmacSecret);
+    const hmacOk = this.verifyWebhookSignature(
+      { ...samplePayload, signatureHash: sig },
+      creds.hmacSecret,
+    );
+
+    const baseUrl = this.getBaseUrl();
+    try {
+      const res = await fetch(`${baseUrl}/api/cash-api/inquire`, {
+        method: 'POST',
+        headers: {
+          authorization: creds.apiKey,
+          'content-type': 'application/json',
+          accept: 'application/json',
+        },
+        body: JSON.stringify({ customerReference: 'BOSLA-HEALTHCHECK-PROBE-0000' }),
+        signal: AbortSignal.timeout(8_000),
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        return {
+          savedCredentialsPresent: true,
+          connectionVerified: false,
+          hmacOk,
+          httpStatus: res.status,
+          status: 'AUTH_FAILED',
+          missing: [],
+          messageAr: `البيانات محفوظة ومشفّرة، لكن خادم EasyKash رفض API Key (HTTP ${res.status}).`,
+        };
+      }
+
+      if (res.status >= 500) {
+        return {
+          savedCredentialsPresent: true,
+          connectionVerified: false,
+          hmacOk,
+          httpStatus: res.status,
+          status: 'SERVER_ERROR',
+          missing: [],
+          messageAr: `البيانات محفوظة ومشفّرة، لكن استجابة خادم EasyKash كانت (HTTP ${res.status}).`,
+        };
+      }
+
+      return {
+        savedCredentialsPresent: true,
+        connectionVerified: hmacOk,
+        hmacOk,
+        httpStatus: res.status,
+        status: 'READY',
+        missing: [],
+        messageAr:
+          'تم التحقق من اتصال EasyKash بنجاح بدون إنشاء أي دفعة أو خصم، وجاهزية توقيع HMAC-SHA512 مؤكدة.',
+      };
+    } catch {
+      return {
+        savedCredentialsPresent: true,
+        connectionVerified: false,
+        hmacOk,
+        status: 'UNREACHABLE',
+        missing: [],
+        messageAr:
+          'البيانات محفوظة ومشفّرة، لكن تعذر الوصول إلى خادم back.easykash.net عبر الشبكة من بيئة التشغيل الحالية.',
+      };
+    }
+  }
+}
