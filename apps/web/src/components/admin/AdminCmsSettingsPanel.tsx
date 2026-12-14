@@ -8,18 +8,23 @@ import {
   Eye,
   EyeOff,
   HelpCircle,
+  Loader2,
   MessageSquareQuote,
+  PencilLine,
   Plus,
   Save,
   Send,
   Settings,
   Star,
   Trash2,
+  Upload,
+  X,
 } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, uploadCourseImage } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n } from '@/i18n/I18nProvider';
 import { Badge, Button, Card, Field, inputClassName } from '@/components/ui/primitives';
+import { ImageUploadField } from '@/components/media/ImageUploadField';
 import { AdminAppearanceSettingsCard } from './AdminAppearanceSettingsCard';
 
 /**
@@ -68,8 +73,17 @@ export function AdminCmsSettingsPanel({ courses }: { courses: any[] }) {
   const [tRole, setTRole] = useState('');
   const [tQuote, setTQuote] = useState('');
 
+  const [editingPartnerId, setEditingPartnerId] = useState<string | null>(null);
   const [pName, setPName] = useState('');
+  const [pNameEn, setPNameEn] = useState('');
+  const [pLogoUrl, setPLogoUrl] = useState('');
+  const [pWebsiteUrl, setPWebsiteUrl] = useState('');
   const [pDesc, setPDesc] = useState('');
+  const [pDescEn, setPDescEn] = useState('');
+  const [pSortOrder, setPSortOrder] = useState(0);
+  const [pIsPublished, setPIsPublished] = useState(true);
+  const [savingPartner, setSavingPartner] = useState(false);
+  const [uploadingPartnerLogoId, setUploadingPartnerLogoId] = useState<string | null>(null);
 
   const [fQ, setFQ] = useState('');
   const [fA, setFA] = useState('');
@@ -286,23 +300,98 @@ export function AdminCmsSettingsPanel({ courses }: { courses: any[] }) {
     }
   };
 
-  const handleAddPartner = async (e: React.FormEvent) => {
+  const resetPartnerForm = () => {
+    setEditingPartnerId(null);
+    setPName('');
+    setPNameEn('');
+    setPLogoUrl('');
+    setPWebsiteUrl('');
+    setPDesc('');
+    setPDescEn('');
+    setPSortOrder(0);
+    setPIsPublished(true);
+  };
+
+  const startEditPartner = (partner: any) => {
+    setEditingPartnerId(partner.id);
+    setPName(partner.nameAr || '');
+    setPNameEn(partner.nameEn || '');
+    setPLogoUrl(partner.logoUrl || '');
+    setPWebsiteUrl(partner.websiteUrl || '');
+    setPDesc(partner.descriptionAr || '');
+    setPDescEn(partner.descriptionEn || '');
+    setPSortOrder(Number(partner.sortOrder ?? 0));
+    setPIsPublished(partner.isPublished !== false);
+  };
+
+  const handleSavePartner = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSavingPartner(true);
     try {
       await apiFetch('/admin/cms/partners', {
         method: 'POST',
         body: JSON.stringify({
+          ...(editingPartnerId ? { id: editingPartnerId } : {}),
           nameAr: pName.trim(),
+          nameEn: pNameEn.trim() || null,
+          logoUrl: pLogoUrl.trim() || null,
+          websiteUrl: pWebsiteUrl.trim() || null,
           descriptionAr: pDesc.trim() || null,
-          isPublished: true,
+          descriptionEn: pDescEn.trim() || null,
+          sortOrder: Number.isFinite(Number(pSortOrder)) ? Math.max(0, Number(pSortOrder)) : 0,
+          isPublished: pIsPublished,
         }),
       });
-      setPName('');
-      setPDesc('');
-      pushToast(isEn ? 'Partner added successfully' : 'تمت إضافة الشريك', 'success');
+      const wasEdit = Boolean(editingPartnerId);
+      resetPartnerForm();
+      pushToast(
+        wasEdit
+          ? isEn
+            ? 'Partner & logo updated successfully'
+            : 'تم تحديث بيانات الشريك وشعاره بنجاح'
+          : isEn
+            ? 'Partner added successfully'
+            : 'تمت إضافة الشريك بنجاح',
+        'success',
+      );
       await loadData();
     } catch (err: any) {
-      pushToast(err?.message || (isEn ? 'Unable to add' : 'تعذر الإضافة'), 'error');
+      pushToast(
+        err?.message || (isEn ? 'Unable to save partner' : 'تعذر حفظ بيانات الشريك'),
+        'error',
+      );
+    } finally {
+      setSavingPartner(false);
+    }
+  };
+
+  const handleQuickPartnerLogoUpload = async (partner: any, file: File | undefined | null) => {
+    if (!file) return;
+    setUploadingPartnerLogoId(partner.id);
+    try {
+      const uploaded = await uploadCourseImage(file);
+      await apiFetch('/admin/cms/partners', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: partner.id,
+          logoUrl: uploaded.url,
+        }),
+      });
+      if (editingPartnerId === partner.id) {
+        setPLogoUrl(uploaded.url);
+      }
+      pushToast(
+        isEn ? 'Partner logo uploaded and saved' : 'تم رفع وحفظ شعار الشريك بنجاح',
+        'success',
+      );
+      await loadData();
+    } catch (err: any) {
+      pushToast(
+        err?.message || (isEn ? 'Unable to upload logo' : 'تعذر رفع شعار الشريك'),
+        'error',
+      );
+    } finally {
+      setUploadingPartnerLogoId(null);
     }
   };
 
@@ -647,8 +736,244 @@ export function AdminCmsSettingsPanel({ courses }: { courses: any[] }) {
         )}
       </Card>
 
-      {/* Testimonials, Partners & FAQs CRUD */}
-      <div className="grid gap-6 lg:grid-cols-3 items-start">
+      {/* Dedicated Success Partners & Logos Management */}
+      <Card className="p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-bosla-line pb-3">
+          <div>
+            <h3 className="text-base font-extrabold text-bosla-ink flex items-center gap-2">
+              <Building2 className="h-4 w-4 text-bosla-tealText" />
+              {isEn
+                ? `Success Partners & Logos (${formatNumber(collections.partners.length)})`
+                : `شركاء النجاح وشعاراتهم (${collections.partners.length})`}
+            </h3>
+            <p className="text-xs text-bosla-muted mt-1">
+              {isEn
+                ? 'Upload partner logo images from your device to display them in the homepage partners showcase.'
+                : 'ارفع شعارات الشركاء من جهازك (PNG / WebP / JPG / GIF) لتظهر تلقائيًا في قسم شركاء النجاح على الصفحة الرئيسية.'}
+            </p>
+          </div>
+          {editingPartnerId && (
+            <Button type="button" variant="outline" size="sm" onClick={resetPartnerForm}>
+              <X className="h-3.5 w-3.5" />
+              {isEn ? 'Cancel Edit' : 'إلغاء التعديل'}
+            </Button>
+          )}
+        </div>
+
+        <form onSubmit={handleSavePartner} className="space-y-4 text-xs">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label={isEn ? 'Partner Name (Arabic)' : 'اسم الشريك (بالعربية)'} required>
+              <TextInput
+                aria-label={isEn ? 'Partner name' : 'اسم الشريك'}
+                placeholder={isEn ? 'Company or organization name' : 'اسم الشركة أو المؤسسة'}
+                value={pName}
+                onChange={(e) => setPName(e.target.value)}
+                required
+              />
+            </Field>
+            <Field label={isEn ? 'Partner Name (English)' : 'اسم الشريك (بالإنجليزية — اختياري)'}>
+              <TextInput
+                dir="ltr"
+                aria-label={isEn ? 'Partner English name' : 'اسم الشريك بالإنجليزية'}
+                placeholder="Partner Name (EN)"
+                value={pNameEn}
+                onChange={(e) => setPNameEn(e.target.value)}
+              />
+            </Field>
+            <Field label={isEn ? 'Partner Website (optional)' : 'رابط موقع الشريك (اختياري)'}>
+              <TextInput
+                dir="ltr"
+                aria-label={isEn ? 'Partner website' : 'رابط موقع الشريك'}
+                placeholder="https://partner-site.com"
+                value={pWebsiteUrl}
+                onChange={(e) => setPWebsiteUrl(e.target.value)}
+              />
+            </Field>
+            <Field label={isEn ? 'Display Order' : 'ترتيب الظهور'}>
+              <TextInput
+                type="number"
+                dir="ltr"
+                min={0}
+                max={9999}
+                value={pSortOrder}
+                onChange={(e) => setPSortOrder(Number(e.target.value) || 0)}
+              />
+            </Field>
+          </div>
+
+          <ImageUploadField
+            inputId="partner-logo-file"
+            urlInputId="partner-logo-url"
+            label={
+              isEn
+                ? 'Partner Logo Image (direct upload from device)'
+                : 'صورة شعار الشريك (رفع مباشر من جهازك)'
+            }
+            value={pLogoUrl}
+            onChange={setPLogoUrl}
+            isEn={isEn}
+            imageFit="contain"
+            allowClear
+            urlPlaceholder="/api/v1/media/images/cover-...webp"
+            emptyText={isEn ? 'No partner logo uploaded yet' : 'لم يتم رفع شعار لهذا الشريك بعد'}
+            successToastText={
+              isEn ? 'Partner logo uploaded cleanly' : 'تم رفع شعار الشريك من جهازك بنجاح'
+            }
+          />
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={isEn ? 'Short Description (Arabic)' : 'وصف الشراكة (عربي — اختياري)'}>
+              <TextInput
+                aria-label={isEn ? 'Partnership description' : 'وصف الشراكة'}
+                placeholder={isEn ? 'Short description (optional)' : 'وصف مختصر (اختياري)'}
+                value={pDesc}
+                onChange={(e) => setPDesc(e.target.value)}
+              />
+            </Field>
+            <Field label={isEn ? 'Short Description (English)' : 'وصف الشراكة (إنجليزي — اختياري)'}>
+              <TextInput
+                dir="ltr"
+                aria-label={isEn ? 'Partnership English description' : 'وصف الشراكة بالإنجليزية'}
+                placeholder="Short description (EN — optional)"
+                value={pDescEn}
+                onChange={(e) => setPDescEn(e.target.value)}
+              />
+            </Field>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-bosla-ink cursor-pointer">
+              <input
+                type="checkbox"
+                checked={pIsPublished}
+                onChange={(e) => setPIsPublished(e.target.checked)}
+                className="h-4 w-4 rounded border-bosla-line"
+              />
+              <span>{isEn ? 'Published on website' : 'منشور وظاهر على الموقع'}</span>
+            </label>
+
+            <Button type="submit" variant="primary" size="sm" disabled={savingPartner}>
+              {savingPartner ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : editingPartnerId ? (
+                <Save className="h-3.5 w-3.5" />
+              ) : (
+                <Plus className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {editingPartnerId
+                  ? isEn
+                    ? 'Save Partner Changes'
+                    : 'حفظ تعديلات الشريك والشعار'
+                  : isEn
+                    ? 'Add Partner'
+                    : 'إضافة الشريك وحفظ الشعار'}
+              </span>
+            </Button>
+          </div>
+        </form>
+
+        <div className="grid gap-3 md:grid-cols-2 text-xs max-h-[28rem] overflow-y-auto pt-2 border-t border-bosla-line/70">
+          {collections.partners.map((p) => {
+            const displayName = isEn ? pick(p, 'name').text || p.nameAr : p.nameAr;
+            const displayDesc = isEn
+              ? pick(p, 'description').text || p.descriptionAr
+              : p.descriptionAr;
+            const isUploadingThis = uploadingPartnerLogoId === p.id;
+            return (
+              <div
+                key={p.id}
+                className="rounded-xl border border-bosla-line bg-bosla-abyss/45 p-3 flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-14 w-20 shrink-0 rounded-lg border border-bosla-line bg-white p-1.5 flex items-center justify-center overflow-hidden">
+                    {p.logoUrl ? (
+                      <img
+                        src={p.logoUrl}
+                        alt={displayName}
+                        className="max-h-full max-w-full object-contain"
+                      />
+                    ) : (
+                      <span className="text-[10px] font-bold text-slate-500 text-center leading-tight">
+                        {isEn ? 'No logo' : 'بلا شعار'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="font-bold text-bosla-ink truncate">{displayName}</p>
+                      <Badge tone={p.isPublished !== false ? 'success' : 'neutral'}>
+                        {p.isPublished !== false
+                          ? isEn
+                            ? 'Published'
+                            : 'منشور'
+                          : isEn
+                            ? 'Hidden'
+                            : 'مخفي'}
+                      </Badge>
+                      {!p.logoUrl && (
+                        <Badge tone="warning">{isEn ? 'Needs logo' : 'ينتظر شعاراً'}</Badge>
+                      )}
+                    </div>
+                    {displayDesc && <p className="text-bosla-muted truncate">{displayDesc}</p>}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <label
+                    className="inline-flex items-center gap-1 rounded-lg border border-bosla-line bg-bosla-surface px-2.5 py-1.5 text-[11px] font-bold text-bosla-ink hover:bg-bosla-surfaceHover cursor-pointer"
+                    title={isEn ? 'Upload partner logo' : 'رفع شعار للشريك'}
+                  >
+                    {isUploadingThis ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" />
+                    )}
+                    <span>{p.logoUrl ? (isEn ? 'Change' : 'تغيير الشعار') : isEn ? 'Upload' : 'رفع شعار'}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="sr-only"
+                      disabled={isUploadingThis}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        void handleQuickPartnerLogoUpload(p, f);
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    aria-label={isEn ? `Edit partner ${displayName}` : `تعديل شريك ${p.nameAr}`}
+                    onClick={() => startEditPartner(p)}
+                    className="text-bosla-tealText p-1.5 hover:bg-bosla-surfaceHover rounded-lg cursor-pointer"
+                    title={isEn ? 'Edit' : 'تعديل'}
+                  >
+                    <PencilLine className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={isEn ? `Delete partner ${displayName}` : `حذف شريك ${p.nameAr}`}
+                    onClick={() => {
+                      void apiFetch(`/admin/cms/partners/${p.id}`, { method: 'DELETE' }).then(() => {
+                        if (editingPartnerId === p.id) resetPartnerForm();
+                        return loadData();
+                      });
+                    }}
+                    className="text-bosla-danger p-1.5 hover:bg-bosla-surfaceHover rounded-lg cursor-pointer"
+                    title={isEn ? 'Delete' : 'حذف'}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      {/* Testimonials & FAQs CRUD */}
+      <div className="grid gap-6 md:grid-cols-2 items-start">
         {/* Testimonials */}
         <Card className="p-5 space-y-4">
           <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
@@ -723,63 +1048,7 @@ export function AdminCmsSettingsPanel({ courses }: { courses: any[] }) {
           </div>
         </Card>
 
-        {/* Partners */}
-        <Card className="p-5 space-y-4">
-          <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-[#8CA2FF]" />
-            {isEn
-              ? `Success Partners (${formatNumber(collections.partners.length)})`
-              : `شركاء النجاح (${collections.partners.length})`}
-          </h3>
-          <form onSubmit={handleAddPartner} className="space-y-2.5 text-xs">
-            <TextInput
-              aria-label={isEn ? 'Partner name' : 'اسم الشريك'}
-              placeholder={isEn ? 'Company or organization name' : 'اسم الشركة أو المؤسسة'}
-              value={pName}
-              onChange={(e) => setPName(e.target.value)}
-              required
-            />
-            <TextInput
-              aria-label={isEn ? 'Partnership description' : 'وصف الشراكة'}
-              placeholder={isEn ? 'Short description (optional)' : 'وصف مختصر (اختياري)'}
-              value={pDesc}
-              onChange={(e) => setPDesc(e.target.value)}
-            />
-            <Button type="submit" variant="outline" size="sm" className="w-full">
-              <Plus className="h-3.5 w-3.5" />
-              {isEn ? 'Add Partner' : 'إضافة شريك'}
-            </Button>
-          </form>
-          <div className="space-y-2 text-xs max-h-56 overflow-y-auto">
-            {collections.partners.map((p) => {
-              const displayName = isEn ? pick(p, 'name').text || p.nameAr : p.nameAr;
-              const displayDesc = isEn
-                ? pick(p, 'description').text || p.descriptionAr
-                : p.descriptionAr;
-              return (
-                <div
-                  key={p.id}
-                  className="rounded-lg border border-[#22307A] bg-[#0B1440] p-2.5 flex items-center justify-between gap-2"
-                >
-                  <div className="min-w-0">
-                    <p className="font-bold text-[#EEF0FF]">{displayName}</p>
-                    {displayDesc && <p className="text-[#A9B1E0] truncate">{displayDesc}</p>}
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={isEn ? `Delete partner ${displayName}` : `حذف شريك ${p.nameAr}`}
-                    onClick={() =>
-                      void apiFetch(`/admin/cms/partners/${p.id}`, { method: 'DELETE' }).then(loadData)
-                    }
-                    className="text-[#FF9CAA] p-1 hover:bg-[#18266E] rounded cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
+
 
         {/* FAQs */}
         <Card className="p-5 space-y-4">

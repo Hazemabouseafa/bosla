@@ -91,9 +91,9 @@ test.describe('BOSLA ArabyBot WhatsApp OTP — Admin Settings, Light/Dark RTL & 
     expect(savedJson.apiPublicKeyMasked).toContain('••••');
     expect(savedJson.apiSecretKeyMasked).toContain('••••');
 
-    // Reload & verify secrets stay masked and connection is still DISCONNECTED before ping
+    // Reload & verify secrets stay masked and invalid/unverified key blocks policy activation before valid ping
     await page.reload();
-    await expect(page.getByText('غير متصل').first()).toBeVisible();
+    await expect(page.getByText(/غير متصل|بيانات الربط غير صحيحة/).first()).toBeVisible();
     const publicValAfterReload = await page
       .locator('input[placeholder="ab_otp_..."]')
       .inputValue();

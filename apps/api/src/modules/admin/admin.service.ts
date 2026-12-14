@@ -28,6 +28,7 @@ import {
   isAdminRole,
   isBoslaPolicySlug,
   hasAnyRole,
+  cmsPartnerSaveSchema,
   cmsTestimonialUpsertSchema,
   instructorHomepageOrderSchema,
   learningPathSchema,
@@ -1846,44 +1847,53 @@ export class AdminService {
     return { deleted: true, id };
   }
 
-  async saveCmsPartner(input: {
-    id?: string;
-    nameAr: string;
-    nameEn?: string | null;
-    logoUrl?: string | null;
-    websiteUrl?: string | null;
-    descriptionAr?: string | null;
-    descriptionEn?: string | null;
-    isPublished?: boolean;
-    sortOrder?: number;
-  }) {
-    if (input.id) {
+  async saveCmsPartner(rawInput: unknown) {
+    const parsed = cmsPartnerSaveSchema.parse(rawInput ?? {});
+    const cleanOptional = (val: string | null | undefined) => {
+      if (val === undefined) return undefined;
+      if (val === null) return null;
+      const trimmed = val.trim();
+      return trimmed ? trimmed : null;
+    };
+
+    if (parsed.id) {
+      const existing = await this.prisma.cmsPartner.findUnique({
+        where: { id: parsed.id },
+      });
+      if (!existing) {
+        throw new NotFoundException('الشريك غير موجود');
+      }
       return this.prisma.cmsPartner.update({
-        where: { id: input.id },
+        where: { id: parsed.id },
         data: {
-          nameAr: input.nameAr,
-          ...(input.nameEn !== undefined ? { nameEn: input.nameEn ?? null } : {}),
-          logoUrl: input.logoUrl ?? null,
-          websiteUrl: input.websiteUrl ?? null,
-          descriptionAr: input.descriptionAr ?? null,
-          ...(input.descriptionEn !== undefined
-            ? { descriptionEn: input.descriptionEn ?? null }
+          ...(parsed.nameAr !== undefined ? { nameAr: parsed.nameAr } : {}),
+          ...(parsed.nameEn !== undefined ? { nameEn: cleanOptional(parsed.nameEn) } : {}),
+          ...(parsed.logoUrl !== undefined ? { logoUrl: cleanOptional(parsed.logoUrl) } : {}),
+          ...(parsed.websiteUrl !== undefined
+            ? { websiteUrl: cleanOptional(parsed.websiteUrl) }
             : {}),
-          isPublished: input.isPublished ?? true,
-          sortOrder: input.sortOrder ?? 0,
+          ...(parsed.descriptionAr !== undefined
+            ? { descriptionAr: cleanOptional(parsed.descriptionAr) }
+            : {}),
+          ...(parsed.descriptionEn !== undefined
+            ? { descriptionEn: cleanOptional(parsed.descriptionEn) }
+            : {}),
+          ...(parsed.isPublished !== undefined ? { isPublished: parsed.isPublished } : {}),
+          ...(parsed.sortOrder !== undefined ? { sortOrder: parsed.sortOrder } : {}),
         },
       });
     }
+
     return this.prisma.cmsPartner.create({
       data: {
-        nameAr: input.nameAr,
-        nameEn: input.nameEn ?? null,
-        logoUrl: input.logoUrl ?? null,
-        websiteUrl: input.websiteUrl ?? null,
-        descriptionAr: input.descriptionAr ?? null,
-        descriptionEn: input.descriptionEn ?? null,
-        isPublished: input.isPublished ?? true,
-        sortOrder: input.sortOrder ?? 0,
+        nameAr: parsed.nameAr!,
+        nameEn: cleanOptional(parsed.nameEn) ?? null,
+        logoUrl: cleanOptional(parsed.logoUrl) ?? null,
+        websiteUrl: cleanOptional(parsed.websiteUrl) ?? null,
+        descriptionAr: cleanOptional(parsed.descriptionAr) ?? null,
+        descriptionEn: cleanOptional(parsed.descriptionEn) ?? null,
+        isPublished: parsed.isPublished ?? true,
+        sortOrder: parsed.sortOrder ?? 0,
       },
     });
   }

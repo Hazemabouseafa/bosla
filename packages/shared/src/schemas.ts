@@ -548,6 +548,73 @@ export const managedImageUrlSchema = z.string().max(200).regex(
 );
 export const siteBrandSchema = z.object({ logoUrl: managedImageUrlSchema.nullable() });
 
+function isSafePartnerAssetUrl(value: string, options: { allowImagesSubpath: boolean }): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  if (managedImageUrlSchema.safeParse(trimmed).success) return true;
+  if (trimmed.startsWith('/')) {
+    if (trimmed.startsWith('//') || trimmed.includes('..')) return false;
+    return options.allowImagesSubpath
+      ? /^\/images\/[A-Za-z0-9/_.-]+\.(?:jpe?g|png|webp|gif|svg)$/i.test(trimmed)
+      : true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      !parsed.username &&
+      !parsed.password
+    );
+  } catch {
+    return false;
+  }
+}
+
+export const cmsPartnerSaveSchema = z
+  .object({
+    id: z.string().trim().min(1).max(120).optional(),
+    nameAr: z
+      .string()
+      .trim()
+      .min(2, 'يرجى كتابة اسم الشريك (حرفان على الأقل)')
+      .max(150)
+      .optional(),
+    nameEn: z.string().trim().max(150).nullable().optional(),
+    logoUrl: z
+      .string()
+      .trim()
+      .max(500)
+      .refine((v) => isSafePartnerAssetUrl(v, { allowImagesSubpath: true }), {
+        message: 'رابط شعار الشريك غير صالح (ارفع صورة أو أدخل رابط HTTPS أو /images/... صالح)',
+      })
+      .nullable()
+      .optional(),
+    websiteUrl: z
+      .string()
+      .trim()
+      .max(500)
+      .refine((v) => isSafePartnerAssetUrl(v, { allowImagesSubpath: false }), {
+        message: 'رابط موقع الشريك غير صالح',
+      })
+      .nullable()
+      .optional(),
+    descriptionAr: z.string().trim().max(500).nullable().optional(),
+    descriptionEn: z.string().trim().max(500).nullable().optional(),
+    isPublished: z.boolean().optional(),
+    sortOrder: z.coerce.number().int().min(0).max(9999).optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (!val.id && (!val.nameAr || val.nameAr.trim().length < 2)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['nameAr'],
+        message: 'يرجى كتابة اسم الشريك (حرفان على الأقل)',
+      });
+    }
+  });
+
+export type CmsPartnerSaveInput = z.infer<typeof cmsPartnerSaveSchema>;
+
 export const updateProfileSchema = z.object({
   avatarUrl: z.union([managedImageUrlSchema, z.string().url().max(500).refine((value) => {
     try {

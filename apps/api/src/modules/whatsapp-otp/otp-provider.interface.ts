@@ -25,6 +25,7 @@ export interface OtpProviderPingResult {
   ok: boolean;
   httpStatus: number | null;
   errorCode?: string;
+  networkDiagnostic?: string;
   messageAr: string;
   messageEn: string;
   invalidCredentials?: boolean;
@@ -227,6 +228,12 @@ export function mapArabyBotErrorToBilingualMessage(
       return {
         messageAr: 'انتهت مهلة الاتصال بخدمة التحقق عبر واتساب.',
         messageEn: 'Connection to WhatsApp verification service timed out.',
+        invalidCredentials: false,
+      };
+    case 'provider_unavailable':
+      return {
+        messageAr: 'تعذر الاتصال بخدمة ArabyBot عبر الشبكة حاليًا.',
+        messageEn: 'Network connection to ArabyBot service failed.',
         invalidCredentials: false,
       };
     default:

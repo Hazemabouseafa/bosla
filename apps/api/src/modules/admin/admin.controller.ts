@@ -476,8 +476,16 @@ export class AdminController {
   }
 
   @Post('cms/partners')
-  savePartner(@Body() body: any) {
+  savePartner(@Body() body: unknown) {
     return this.admin.saveCmsPartner(body);
+  }
+
+  @Put('cms/partners/:id')
+  @Patch('cms/partners/:id')
+  updatePartner(@Param('id') id: string, @Body() body: unknown) {
+    const payload =
+      body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+    return this.admin.saveCmsPartner({ ...payload, id });
   }
 
   @Delete('cms/partners/:id')

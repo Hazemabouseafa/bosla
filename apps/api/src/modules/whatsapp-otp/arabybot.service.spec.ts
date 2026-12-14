@@ -495,4 +495,159 @@ describe('ArabyBotSettingsService Env Bootstrap & One-Step Save (Unit)', () => {
     expect(saved.policies.requireOnRegister).toBe(true);
     expect(providerMock.ping).toHaveBeenCalledTimes(2);
   });
+
+  it('auto-pings on save even before policies are enabled, supports unsaved candidate testConnection, and self-heals DISCONNECTED rows', async () => {
+    const savedEnv = { ...process.env };
+    try {
+      delete process.env.ARABYBOT_PUBLIC_KEY;
+      delete process.env.ARABYBOT_SECRET_KEY;
+
+      let dbRow: any = null;
+      const prismaMock: any = {
+        systemIntegrationConfig: {
+          findUnique: vi.fn(async () => dbRow),
+          upsert: vi.fn(async (args: any) => {
+            dbRow = dbRow
+              ? { ...dbRow, ...args.update }
+              : { id: 'cfg_3', ...args.create, createdAt: new Date(), updatedAt: new Date() };
+            return dbRow;
+          }),
+        },
+        otpProviderEventLog: {
+          create: vi.fn(async () => ({})),
+        },
+        $transaction: vi.fn(async (fn: any) => fn(prismaMock)),
+      };
+      const auditMock: any = { log: vi.fn(async () => {}) };
+      let transientOutage = false;
+      const providerMock: any = {
+        ping: vi.fn(async (creds: any) => {
+          if (transientOutage) {
+            return {
+              ok: false,
+              httpStatus: null,
+              errorCode: 'provider_unavailable',
+              networkDiagnostic: 'ENETUNREACH',
+              invalidCredentials: false,
+              messageAr: 'تعذر الاتصال بخدمة ArabyBot عبر الشبكة حاليًا. (ENETUNREACH)',
+              messageEn: 'Network connection to ArabyBot service failed. (ENETUNREACH)',
+              latencyMs: 15,
+            };
+          }
+          if (creds.apiPublicKey === 'ab_otp_good_key') {
+            return {
+              ok: true,
+              httpStatus: 200,
+              messageAr: 'تم الاتصال بخدمة ArabyBot بنجاح.',
+              messageEn: 'Connected to ArabyBot OTP service successfully.',
+              latencyMs: 12,
+              appSnapshot: {
+                appName: 'bosla',
+                brandName: 'أكاديمية بوصلة',
+                defaultLang: 'ar',
+                codeLength: 6,
+                validitySeconds: 300,
+                providerStatus: 'active',
+              },
+            };
+          }
+          return {
+            ok: false,
+            httpStatus: 401,
+            invalidCredentials: true,
+            errorCode: 'invalid_key',
+            messageAr: 'مفتاح الربط غير صالح.',
+            messageEn: 'Invalid key.',
+            latencyMs: 10,
+          };
+        }),
+      };
+
+      const actor = { id: 'admin_1', role: 'SUPER_ADMIN', fullName: 'BOSLA Owner' } as any;
+      const settingsService = new ArabyBotSettingsService(prismaMock, auditMock, providerMock);
+
+      // 1. Save with all policies OFF -> automatically pings & connects immediately in 1 click
+      const savedConnected = await settingsService.updateSettingsForAdmin(actor, {
+        isEnabled: true,
+        apiPublicKey: 'ab_otp_good_key',
+        hmacEnabled: false,
+        policies: { requireOnRegister: false },
+      });
+      expect(savedConnected.connectionStatus).toBe('CONNECTED');
+      expect(savedConnected.providerSnapshot?.appName).toBe('bosla');
+
+      // 2. Saving during transient network outage with policies OFF stores DISCONNECTED + diagnostic without blocking
+      transientOutage = true;
+      const savedDuringOutage = await settingsService.updateSettingsForAdmin(actor, {
+        isEnabled: true,
+        apiPublicKey: 'ab_otp_good_key',
+        hmacEnabled: false,
+        timeoutMs: 9000,
+        policies: { requireOnRegister: false },
+      });
+      expect(savedDuringOutage.connectionStatus).toBe('DISCONNECTED');
+      expect(savedDuringOutage.lastVerifyMessageAr).toContain('ENETUNREACH');
+
+      // 3. Once network recovers, getPublicCapabilities() self-heals DISCONNECTED -> CONNECTED automatically
+      transientOutage = false;
+      (settingsService as any).autoVerifyLastAttemptAt.clear();
+      const healedCaps = await settingsService.getPublicCapabilities();
+      expect(healedCaps.enabled).toBe(true);
+      const afterHeal = await settingsService.resolveRuntimeConfig();
+      expect(afterHeal.connectionStatus).toBe('CONNECTED');
+
+      // 4. Direct testConnectionForAdmin with unsaved candidate credentials works & persists
+      const testedCandidate = await settingsService.testConnectionForAdmin(actor, undefined, {
+        apiPublicKey: 'ab_otp_good_key',
+        hmacEnabled: false,
+        timeoutMs: 7000,
+      });
+      expect(testedCandidate.ok).toBe(true);
+      expect(testedCandidate.connectionStatus).toBe('CONNECTED');
+
+      // 5. Env var overrides stale DISCONNECTED DB row cleanly when keys differ
+      dbRow = {
+        ...dbRow,
+        lastVerifyStatus: 'DISCONNECTED',
+        encryptedSecrets: {
+          apiPublicKeyEnc: encryptSecretAesGcm('ab_otp_old_disconnected_key', 'bosla-integrations-encryption-key-2026'),
+          apiSecretKeyEnc: null,
+        },
+      };
+      process.env.ARABYBOT_PUBLIC_KEY = 'ab_otp_good_key';
+      const overridden = await settingsService.resolveRuntimeConfig();
+      expect(overridden.credentialSource).toBe('env');
+      expect(overridden.apiPublicKey).toBe('ab_otp_good_key');
+      expect(overridden.connectionStatus).toBe('CONNECTED');
+    } finally {
+      process.env = savedEnv;
+    }
+  });
+
+  it('surfaces redacted underlying cause codes on network failures without exposing secrets', async () => {
+    const netTransport: OtpHttpTransport = async () => {
+      const inner: any = new Error(
+        'connect ENETUNREACH 2606:4700:3034::ac43:9451:443 for key ab_otp_secret_leak_check',
+      );
+      inner.code = 'ENETUNREACH';
+      const wrapper: any = new TypeError('fetch failed');
+      wrapper.cause = inner;
+      throw wrapper;
+    };
+
+    const service = new ArabyBotService(netTransport);
+    const ping = await service.ping({
+      apiPublicKey: 'ab_otp_secret_leak_check',
+      hmacEnabled: false,
+      timeoutMs: 5000,
+    });
+
+    expect(ping.ok).toBe(false);
+    expect(ping.errorCode).toBe('provider_unavailable');
+    expect(ping.networkDiagnostic).toBe('ENETUNREACH');
+    expect(ping.messageAr).toContain('ENETUNREACH');
+    expect(ping.messageEn).toContain('ENETUNREACH');
+    expect(ping.messageAr).not.toContain('ab_otp_secret_leak_check');
+    expect(ping.messageEn).not.toContain('ab_otp_secret_leak_check');
+  });
 });

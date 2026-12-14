@@ -86,6 +86,8 @@ export function AdminLiveSiteEditorPanel({
   const [conflictError, setConflictError] = useState<string | null>(null);
   const [uploadingImageKey, setUploadingImageKey] = useState<string | null>(null);
   const [copyingLocale, setCopyingLocale] = useState(false);
+  const [newPartner, setNewPartner] = useState({ nameAr: '', websiteUrl: '', logoUrl: '' });
+  const [savingNewPartner, setSavingNewPartner] = useState(false);
 
   const loadEditorState = useCallback(async () => {
     setLoading(true);
@@ -1478,6 +1480,185 @@ export function AdminLiveSiteEditorPanel({
                           }
                         />
                       </Field>
+                    </div>
+
+                    <div className="border-t border-slate-800 pt-4 space-y-3">
+                      <p className="text-xs font-extrabold text-slate-200">
+                        {isEn
+                          ? `Partner Logos (${(stateData?.partners || []).length})`
+                          : `لوجوهات الشركاء (${(stateData?.partners || []).length})`}
+                      </p>
+                      <div className="grid gap-2.5 sm:grid-cols-2 max-h-72 overflow-y-auto">
+                        {(stateData?.partners || []).map((pt: any) => (
+                          <div
+                            key={pt.id}
+                            className="rounded-xl border border-slate-800 bg-slate-900 p-2.5 flex items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div className="h-10 w-14 shrink-0 rounded-lg border border-slate-700 bg-white p-1 flex items-center justify-center overflow-hidden">
+                                {pt.logoUrl ? (
+                                  <img
+                                    src={pt.logoUrl}
+                                    alt={pt.nameAr}
+                                    className="max-h-full max-w-full object-contain"
+                                  />
+                                ) : (
+                                  <span className="text-[9px] font-bold text-slate-500">
+                                    {isEn ? 'No logo' : 'بلا لوجو'}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="font-bold text-slate-100 truncate">
+                                {isEn ? pt.nameEn || pt.nameAr : pt.nameAr}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <label className="cursor-pointer rounded-lg bg-[#5E22DC] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#3002A5] inline-flex items-center gap-1">
+                                <Upload className="h-3 w-3" />
+                                {uploadingImageKey === `admin_partner_${pt.id}`
+                                  ? '...'
+                                  : isEn
+                                    ? 'Upload'
+                                    : 'رفع لوجو'}
+                                <input
+                                  type="file"
+                                  accept="image/jpeg,image/png,image/webp,image/gif"
+                                  className="hidden"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    e.target.value = '';
+                                    if (!file) return;
+                                    setUploadingImageKey(`admin_partner_${pt.id}`);
+                                    try {
+                                      const url = await uploadLiveEditorImage(file);
+                                      await apiFetch('/admin/cms/partners', {
+                                        method: 'POST',
+                                        body: JSON.stringify({ id: pt.id, logoUrl: url }),
+                                      });
+                                      await loadEditorState();
+                                      pushToast(
+                                        isEn ? 'Partner logo uploaded' : 'تم رفع لوجو الشريك وحفظه بنجاح',
+                                        'success',
+                                      );
+                                    } catch (err: any) {
+                                      pushToast(
+                                        err?.message || (isEn ? 'Upload failed' : 'تعذر رفع اللوجو'),
+                                        'error',
+                                      );
+                                    } finally {
+                                      setUploadingImageKey(null);
+                                    }
+                                  }}
+                                />
+                              </label>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await apiFetch(`/admin/cms/partners/${pt.id}`, { method: 'DELETE' });
+                                  await loadEditorState();
+                                  pushToast(isEn ? 'Partner removed' : 'تم حذف الشريك', 'success');
+                                }}
+                                className="text-rose-400 p-1 hover:bg-slate-800 rounded cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-3 space-y-2">
+                        <p className="text-[11px] font-bold text-slate-200">
+                          {isEn ? 'Add Partner with Logo' : 'إضافة شريك جديد مع رفع اللوجو'}
+                        </p>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <TextInput
+                            placeholder={isEn ? 'Partner name' : 'اسم الشريك أو الشركة'}
+                            value={newPartner.nameAr}
+                            onChange={(e) => setNewPartner((p) => ({ ...p, nameAr: e.target.value }))}
+                          />
+                          <div className="flex items-center gap-1.5">
+                            <TextInput
+                              dir="ltr"
+                              placeholder={isEn ? 'Logo URL' : 'رابط اللوجو'}
+                              value={newPartner.logoUrl}
+                              onChange={(e) => setNewPartner((p) => ({ ...p, logoUrl: e.target.value }))}
+                            />
+                            <label className="shrink-0 cursor-pointer rounded-lg bg-[#5E22DC] px-2.5 py-2 text-[10px] font-bold text-white hover:bg-[#3002A5]">
+                              {uploadingImageKey === 'admin_new_partner'
+                                ? '...'
+                                : isEn
+                                  ? 'Upload'
+                                  : 'رفع'}
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp,image/gif"
+                                className="hidden"
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  e.target.value = '';
+                                  if (!file) return;
+                                  setUploadingImageKey('admin_new_partner');
+                                  try {
+                                    const url = await uploadLiveEditorImage(file);
+                                    setNewPartner((p) => ({ ...p, logoUrl: url }));
+                                    pushToast(
+                                      isEn ? 'Logo uploaded cleanly' : 'تم رفع اللوجو بنجاح',
+                                      'success',
+                                    );
+                                  } catch (err: any) {
+                                    pushToast(err?.message || 'تعذر رفع الصورة', 'error');
+                                  } finally {
+                                    setUploadingImageKey(null);
+                                  }
+                                }}
+                              />
+                            </label>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {newPartner.logoUrl && (
+                            <div className="h-10 w-16 rounded-lg border border-slate-700 bg-white p-1 flex items-center justify-center overflow-hidden">
+                              <img
+                                src={newPartner.logoUrl}
+                                alt="Logo preview"
+                                className="max-h-full max-w-full object-contain"
+                              />
+                            </div>
+                          )}
+                          <TextInput
+                            dir="ltr"
+                            className="flex-1"
+                            placeholder="https://partner-site.com (اختياري)"
+                            value={newPartner.websiteUrl}
+                            onChange={(e) => setNewPartner((p) => ({ ...p, websiteUrl: e.target.value }))}
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={!newPartner.nameAr.trim() || savingNewPartner}
+                            onClick={async () => {
+                              setSavingNewPartner(true);
+                              try {
+                                await apiFetch('/admin/cms/partners', {
+                                  method: 'POST',
+                                  body: JSON.stringify({ ...newPartner, isPublished: true }),
+                                });
+                                setNewPartner({ nameAr: '', websiteUrl: '', logoUrl: '' });
+                                await loadEditorState();
+                                pushToast(isEn ? 'Partner added' : 'تمت إضافة الشريك ولوجو العرض بنجاح', 'success');
+                              } catch (err: any) {
+                                pushToast(err?.message || 'تعذر إضافة الشريك', 'error');
+                              } finally {
+                                setSavingNewPartner(false);
+                              }
+                            }}
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            <span>{isEn ? 'Add Partner' : 'إضافة الشريك'}</span>
+                          </Button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 ) : (

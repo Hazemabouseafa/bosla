@@ -48,9 +48,10 @@ export class WhatsAppOtpAdminController {
   @ApiOperation({ summary: 'Test live connectivity against official ArabyBot /ping endpoint' })
   testConnection(
     @CurrentUser() admin: AuthenticatedContextUser,
+    @Body() body: unknown,
     @Req() req: Request,
   ) {
-    return this.settings.testConnectionForAdmin(admin, req.ip);
+    return this.settings.testConnectionForAdmin(admin, req.ip, body);
   }
 
   @Post('test-send')

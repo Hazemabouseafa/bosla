@@ -82,6 +82,7 @@ interface AdminWhatsAppSettingsPayload {
   lastVerifiedAt: string | null;
   lastSuccessfulTestAt: string | null;
   lastVerifyMessageAr: string | null;
+  lastVerifyMessageEn?: string | null;
   providerSnapshot: {
     appName: string | null;
     brandName: string | null;
@@ -405,6 +406,31 @@ export function AdminWhatsAppOtpSettingsPanel() {
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    const effectiveHasPublic = Boolean(
+      replacingPublicKey ? apiPublicKey.trim() : serverData?.hasPublicKey,
+    );
+    const effectiveHasSecret = Boolean(
+      replacingSecretKey ? apiSecretKey.trim() : serverData?.hasSecretKey,
+    );
+    if (isEnabled && !effectiveHasPublic) {
+      pushToast(
+        isEn
+          ? 'Enter your ArabyBot API Public Key (ab_otp_...) before enabling.'
+          : 'يرجى إدخال مفتاح API العام (ab_otp_...) قبل تفعيل الخدمة.',
+        'error',
+      );
+      return;
+    }
+    if (isEnabled && hmacEnabled && !effectiveHasSecret) {
+      pushToast(
+        isEn
+          ? 'HMAC signing is enabled — enter API Secret Key (sk_otp_...) or disable HMAC.'
+          : 'توقيع HMAC-SHA256 مفعّل؛ أدخل المفتاح السري (sk_otp_...) أو عطّل التوقيع.',
+        'error',
+      );
+      return;
+    }
+
     setSaving(true);
     try {
       const bodyPayload: Record<string, any> = {
@@ -439,12 +465,33 @@ export function AdminWhatsAppOtpSettingsPanel() {
         },
       );
       applyServerSettings(updated);
-      pushToast(
-        isEn
-          ? 'ArabyBot WhatsApp OTP settings saved successfully'
-          : 'تم حفظ إعدادات التحقق عبر واتساب وتشفير المفاتيح بنجاح',
-        'success',
-      );
+      void loadMonitoring();
+      if (
+        updated.isEnabled &&
+        (updated.connectionStatus === 'INVALID_CREDENTIALS' ||
+          updated.connectionStatus === 'DISCONNECTED')
+      ) {
+        pushToast(
+          (isEn
+            ? updated.lastVerifyMessageEn || updated.lastVerifyMessageAr
+            : updated.lastVerifyMessageAr) ||
+            (isEn
+              ? 'Settings saved, but ArabyBot connection failed.'
+              : 'تم حفظ الإعدادات ولكن تعذر الاتصال بـ ArabyBot.'),
+          'error',
+        );
+      } else {
+        pushToast(
+          isEn
+            ? updated.connectionStatus === 'CONNECTED'
+              ? 'ArabyBot settings saved and live connection verified'
+              : 'ArabyBot WhatsApp OTP settings saved successfully'
+            : updated.connectionStatus === 'CONNECTED'
+              ? 'تم حفظ الإعدادات والتحقق من الاتصال بنجاح عبر ArabyBot'
+              : 'تم حفظ إعدادات التحقق عبر واتساب وتشفير المفاتيح بنجاح',
+          'success',
+        );
+      }
     } catch (err: any) {
       pushToast(
         err?.message ||
@@ -457,8 +504,32 @@ export function AdminWhatsAppOtpSettingsPanel() {
   };
 
   const handleTestConnection = async () => {
+    if (replacingPublicKey && !apiPublicKey.trim() && !serverData?.hasPublicKey) {
+      pushToast(
+        isEn
+          ? 'Enter your ArabyBot API Public Key (ab_otp_...) first.'
+          : 'أدخل مفتاح API العام (ab_otp_...) قبل اختبار الاتصال.',
+        'error',
+      );
+      return;
+    }
+
     setPinging(true);
     try {
+      const testPayload: Record<string, any> = {
+        hmacEnabled,
+        timeoutMs: Number(timeoutMs),
+      };
+      if (replacingPublicKey && apiPublicKey.trim()) {
+        testPayload.apiPublicKey = apiPublicKey.trim();
+        testPayload.isEnabled = true;
+      } else if (serverData && isEnabled !== serverData.isEnabled) {
+        testPayload.isEnabled = isEnabled;
+      }
+      if (replacingSecretKey) {
+        testPayload.apiSecretKey = apiSecretKey.trim();
+      }
+
       const res = await apiFetch<{
         ok: boolean;
         messageAr: string;
@@ -467,6 +538,7 @@ export function AdminWhatsAppOtpSettingsPanel() {
         settings?: AdminWhatsAppSettingsPayload;
       }>('/admin/integrations/whatsapp-otp/test-connection', {
         method: 'POST',
+        body: JSON.stringify(testPayload),
       });
 
       if (res.settings) {
@@ -712,15 +784,38 @@ export function AdminWhatsAppOtpSettingsPanel() {
           </div>
 
           <div className="rounded-xl border border-bosla-line bg-bosla-abyss/45 p-3 space-y-1">
-            <div className="text-bosla-muted flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 text-bosla-tealText" />
-              <span>{isEn ? 'Secret Encryption & Status Note' : 'حالة التشفير وآخر رسالة فحص'}</span>
+            <div className="text-bosla-muted flex items-center justify-between gap-1.5">
+              <span className="flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 text-bosla-tealText" />
+                <span>{isEn ? 'Secret Encryption & Status Note' : 'حالة التشفير وآخر رسالة فحص'}</span>
+              </span>
+              {serverData?.credentialSource && serverData.credentialSource !== 'none' && (
+                <Badge tone="info">
+                  {serverData.credentialSource === 'env'
+                    ? isEn
+                      ? 'Env Secrets'
+                      : 'متغيرات البيئة'
+                    : isEn
+                      ? 'Encrypted DB'
+                      : 'قاعدة البيانات'}
+                </Badge>
+              )}
             </div>
-            <div className="text-bosla-ink truncate">
-              {serverData?.lastVerifyMessageAr || statusBadge.label}
+            <div className="text-bosla-ink leading-relaxed break-words">
+              {(isEn
+                ? serverData?.lastVerifyMessageEn || serverData?.lastVerifyMessageAr
+                : serverData?.lastVerifyMessageAr) || statusBadge.label}
             </div>
           </div>
         </div>
+
+        {(connectionStatus === 'DISCONNECTED' || connectionStatus === 'INVALID_CREDENTIALS') && (
+          <AlertBanner tone={connectionStatus === 'INVALID_CREDENTIALS' ? 'danger' : 'warning'}>
+            {(isEn
+              ? serverData?.lastVerifyMessageEn || serverData?.lastVerifyMessageAr
+              : serverData?.lastVerifyMessageAr) || statusBadge.label}
+          </AlertBanner>
+        )}
 
         {serverData && !serverData.encryptionKeyConfigured && (
           <AlertBanner tone="warning">

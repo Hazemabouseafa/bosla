@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { AdminOperationsService } from './admin-operations.service';
+import { AdminService } from './admin.service';
 
 describe('AdminOperationsService', () => {
   it('creates any role user and normalizes Egyptian phone number', async () => {
@@ -177,5 +178,53 @@ describe('AdminOperationsService', () => {
         ]),
       }),
     );
+  });
+
+  it('creates CMS partners with uploaded logos and updates partial logoUrl without wiping existing fields', async () => {
+    let row: any = {
+      id: 'pt_1',
+      nameAr: 'أمهات للدواجن',
+      nameEn: 'Ommat Poultry',
+      logoUrl: null,
+      websiteUrl: 'https://ommat.example.com',
+      descriptionAr: 'شريك تدريب',
+      descriptionEn: null,
+      isPublished: true,
+      sortOrder: 3,
+    };
+    const updateMock = vi.fn(async ({ where, data }: any) => {
+      if (where.id !== row.id) throw new Error('unexpected id');
+      row = { ...row, ...data };
+      return row;
+    });
+    const createMock = vi.fn(async ({ data }: any) => ({ id: 'pt_new', ...data }));
+    const findUniqueMock = vi.fn(async ({ where }: any) => (where.id === row.id ? row : null));
+    const adminSvc = new AdminService(
+      { cmsPartner: { findUnique: findUniqueMock, update: updateMock, create: createMock } } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    const updated = await adminSvc.saveCmsPartner({
+      id: 'pt_1',
+      logoUrl: '/api/v1/media/images/cover-123e4567-e89b-12d3-a456-426614174000.png',
+    });
+    expect(updated.logoUrl).toBe('/api/v1/media/images/cover-123e4567-e89b-12d3-a456-426614174000.png');
+    expect(updated.nameAr).toBe('أمهات للدواجن');
+    expect(updated.websiteUrl).toBe('https://ommat.example.com');
+    expect(updated.sortOrder).toBe(3);
+
+    await expect(
+      adminSvc.saveCmsPartner({ id: 'missing_pt', logoUrl: '/images/brand/partner-ommat.webp' }),
+    ).rejects.toThrow(NotFoundException);
+
+    const created = await adminSvc.saveCmsPartner({
+      nameAr: 'شركة الأعلاف الذكية',
+      logoUrl: '/api/v1/media/images/cover-123e4567-e89b-12d3-a456-426614174001.webp',
+      websiteUrl: '',
+    });
+    expect(created.id).toBe('pt_new');
+    expect(created.websiteUrl).toBeNull();
   });
 });

@@ -98,6 +98,21 @@ export const arabyBotSettingsUpdateSchema = z
 
 export type ArabyBotSettingsUpdateInput = z.infer<typeof arabyBotSettingsUpdateSchema>;
 
+export const arabyBotTestConnectionInputSchema = z.object({
+  isEnabled: z.boolean().optional(),
+  apiPublicKey: z.string().trim().max(300).optional(),
+  apiSecretKey: z.string().trim().max(300).optional(),
+  hmacEnabled: z.boolean().optional(),
+  timeoutMs: z.coerce
+    .number()
+    .int()
+    .min(ARABYBOT_TIMEOUT_MIN_MS, 'مهلة الاتصال لا تقل عن 3000 مللي ثانية')
+    .max(ARABYBOT_TIMEOUT_MAX_MS, 'مهلة الاتصال لا تزيد عن 30000 مللي ثانية')
+    .optional(),
+});
+
+export type ArabyBotTestConnectionInput = z.infer<typeof arabyBotTestConnectionInputSchema>;
+
 export const adminTestSendOtpSchema = z
   .object({
     countryCode: z.string().trim().default('+20'),

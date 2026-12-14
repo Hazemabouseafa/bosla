@@ -1,5 +1,7 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { createHmac } from 'node:crypto';
+import * as dns from 'node:dns';
+import * as https from 'node:https';
 import { ARABYBOT_OTP_BASE_URL, ARABYBOT_OTP_PROVIDER_KEY } from '@bosla/shared';
 import {
   ARABYBOT_HTTP_TRANSPORT,
@@ -57,6 +59,97 @@ function redactSecretsForLog(msg: string): string {
     .replace(/sha256=[A-Fa-f0-9]+/g, 'sha256=[REDACTED]');
 }
 
+function ipv4FirstDnsLookup(
+  hostname: string,
+  options: dns.LookupAllOptions | dns.LookupOneOptions | number,
+  callback: (...args: any[]) => void,
+): void {
+  const opts =
+    typeof options === 'number'
+      ? ({ family: options } as dns.LookupOneOptions)
+      : options && typeof options === 'object'
+        ? { ...options }
+        : ({} as dns.LookupOneOptions);
+
+  if ((opts as dns.LookupAllOptions).all) {
+    dns.lookup(hostname, { ...(opts as dns.LookupAllOptions), all: true }, (err, addresses) => {
+      if (!err && Array.isArray(addresses) && addresses.length > 0) {
+        const sorted = [...addresses].sort((a, b) => a.family - b.family);
+        callback(null, sorted);
+        return;
+      }
+      dns.lookup(hostname, { family: 4, all: true }, (err4, addrs4) => {
+        if (!err4 && Array.isArray(addrs4) && addrs4.length > 0) {
+          callback(null, addrs4);
+          return;
+        }
+        callback(err || err4 || new Error(`DNS lookup failed for ${hostname}`), []);
+      });
+    });
+    return;
+  }
+
+  dns.lookup(hostname, { ...(opts as dns.LookupOneOptions), family: 4 }, (err4, addr4, fam4) => {
+    if (!err4 && addr4) {
+      callback(null, addr4, fam4);
+      return;
+    }
+    dns.lookup(hostname, opts as dns.LookupOneOptions, callback);
+  });
+}
+
+function extractNetworkErrorDiagnostics(err: unknown): {
+  isTimeout: boolean;
+  diagnosticCode?: string;
+  logMessage: string;
+} {
+  const e = err as Record<string, any> | null | undefined;
+  const cause = e?.cause as Record<string, any> | undefined;
+  const nestedCodes: string[] = [];
+
+  if (typeof e?.code === 'string' && e.code.trim()) {
+    nestedCodes.push(e.code.trim());
+  }
+  if (typeof cause?.code === 'string' && cause.code.trim()) {
+    nestedCodes.push(cause.code.trim());
+  }
+  const aggErrors = Array.isArray(e?.errors)
+    ? e.errors
+    : Array.isArray(cause?.errors)
+      ? cause.errors
+      : [];
+  for (const item of aggErrors) {
+    if (typeof item?.code === 'string' && item.code.trim()) {
+      nestedCodes.push(item.code.trim());
+    }
+  }
+
+  const uniqueCodes = Array.from(new Set(nestedCodes));
+  const rawParts = [
+    typeof e?.message === 'string' ? e.message : '',
+    typeof cause?.message === 'string' ? cause.message : '',
+    ...aggErrors.map((item: any) => (typeof item?.message === 'string' ? item.message : '')),
+  ].filter(Boolean);
+
+  const combinedMsg = redactSecretsForLog(rawParts.join(' | ') || 'Unknown error');
+  const name = String(e?.name || '');
+  const isTimeout =
+    name === 'TimeoutError' ||
+    name === 'AbortError' ||
+    uniqueCodes.some((c) => /TIMEOUT|ETIMEDOUT/i.test(c)) ||
+    /timeout|aborted/i.test(combinedMsg);
+
+  const diagnosticCode =
+    uniqueCodes[0] || (isTimeout ? 'ETIMEDOUT' : undefined);
+  const codePrefix = uniqueCodes.length > 0 ? `[${uniqueCodes.join(',')}] ` : '';
+
+  return {
+    isTimeout,
+    diagnosticCode,
+    logMessage: `${codePrefix}${combinedMsg}`,
+  };
+}
+
 @Injectable()
 export class ArabyBotService implements OtpProviderPort {
   readonly providerKey = ARABYBOT_OTP_PROVIDER_KEY;
@@ -104,6 +197,91 @@ export class ArabyBotService implements OtpProviderPort {
     return headers;
   }
 
+  private executeHttpsRequest(params: {
+    url: URL;
+    method: 'GET' | 'POST';
+    headers: Record<string, string>;
+    body?: string;
+    timeoutMs: number;
+  }): Promise<OtpHttpResponse & { locationHeader?: string }> {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const bodyStr = params.body;
+      const requestHeaders: Record<string, string> = {
+        ...params.headers,
+        'User-Agent': 'BOSLA-Academy-API/1.0 (+https://bosla.academy)',
+      };
+      if (params.method === 'POST' && bodyStr !== undefined) {
+        requestHeaders['Content-Length'] = String(Buffer.byteLength(bodyStr, 'utf8'));
+      }
+
+      const requestOptions: https.RequestOptions = {
+        protocol: params.url.protocol,
+        hostname: params.url.hostname,
+        port: params.url.port || 443,
+        path: `${params.url.pathname}${params.url.search}`,
+        method: params.method,
+        headers: requestHeaders,
+        servername: params.url.hostname,
+        lookup: ipv4FirstDnsLookup as unknown as https.RequestOptions['lookup'],
+        timeout: params.timeoutMs,
+      };
+      const req = https.request(requestOptions, (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer | string) => {
+            chunks.push(typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk);
+          });
+          res.on('error', (err) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            reject(err);
+          });
+          res.on('end', () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            const rawLocation = Array.isArray(res.headers.location)
+              ? res.headers.location[0]
+              : res.headers.location;
+            resolve({
+              status: res.statusCode ?? 0,
+              bodyText: Buffer.concat(chunks).toString('utf8'),
+              locationHeader: typeof rawLocation === 'string' ? rawLocation : undefined,
+            });
+          });
+        },
+      );
+
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        const err = new Error(`ArabyBot HTTPS request timed out after ${params.timeoutMs}ms`);
+        err.name = 'TimeoutError';
+        req.destroy(err);
+        reject(err);
+      }, params.timeoutMs);
+
+      req.on('timeout', () => {
+        const err = new Error(`ArabyBot socket timeout after ${params.timeoutMs}ms`);
+        err.name = 'TimeoutError';
+        req.destroy(err);
+      });
+
+      req.on('error', (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(err);
+      });
+
+      if (params.method === 'POST' && bodyStr !== undefined) {
+        req.write(bodyStr, 'utf8');
+      }
+      req.end();
+    });
+  }
+
   /**
    * Executes a single non-retried HTTPS call against ArabyBot's official endpoint.
    * Never automatically retries POST requests to guarantee zero duplicate billed OTPs.
@@ -117,6 +295,7 @@ export class ArabyBotService implements OtpProviderPort {
     httpStatus: number | null;
     json: Record<string, any> | null;
     networkErrorCode?: 'provider_timeout' | 'provider_unavailable' | 'hmac_secret_missing';
+    networkDiagnostic?: string;
     latencyMs: number;
   }> {
     const startedAt = Date.now();
@@ -155,17 +334,36 @@ export class ArabyBotService implements OtpProviderPort {
           timeoutMs: params.creds.timeoutMs,
         });
       } else {
-        const res = await fetch(parsedUrl.toString(), {
+        const directRes = await this.executeHttpsRequest({
+          url: parsedUrl,
           method: params.method,
           headers,
           body: params.method === 'POST' ? rawBody : undefined,
-          redirect: 'error',
-          signal: AbortSignal.timeout(params.creds.timeoutMs),
+          timeoutMs: params.creds.timeoutMs,
         });
-        response = {
-          status: res.status,
-          bodyText: await res.text(),
-        };
+
+        // Follow at most 1 strictly verified same-origin HTTPS GET redirect if any CDN/proxy redirects
+        if (
+          params.method === 'GET' &&
+          directRes.status >= 300 &&
+          directRes.status < 400 &&
+          directRes.locationHeader
+        ) {
+          const redirectedUrl = assertSafeArabyBotUrl(
+            new URL(directRes.locationHeader, parsedUrl).toString(),
+          );
+          const remainingMs = Math.max(1500, params.creds.timeoutMs - (Date.now() - startedAt));
+          response = await this.executeHttpsRequest({
+            url: redirectedUrl,
+            method: 'GET',
+            headers,
+            timeoutMs: remainingMs,
+          });
+        } else if (directRes.status >= 300 && directRes.status < 400) {
+          throw new Error(`Unexpected redirect HTTP ${directRes.status} from OTP provider`);
+        } else {
+          response = directRes;
+        }
       }
 
       let parsedJson: Record<string, any> | null = null;
@@ -182,20 +380,16 @@ export class ArabyBotService implements OtpProviderPort {
         json: parsedJson,
         latencyMs: Date.now() - startedAt,
       };
-    } catch (err: any) {
-      const name = String(err?.name || '');
-      const msg = redactSecretsForLog(String(err?.message || 'Unknown error'));
-      const isTimeout =
-        name === 'TimeoutError' ||
-        name === 'AbortError' ||
-        /timeout|aborted/i.test(msg);
+    } catch (err: unknown) {
+      const diag = extractNetworkErrorDiagnostics(err);
       this.logger.warn(
-        `ArabyBot ${params.method} ${cleanPath} failed (${isTimeout ? 'timeout' : 'network'}): ${msg}`,
+        `ArabyBot ${params.method} ${cleanPath} failed (${diag.isTimeout ? 'timeout' : 'network'}): ${diag.logMessage}`,
       );
       return {
         httpStatus: null,
         json: null,
-        networkErrorCode: isTimeout ? 'provider_timeout' : 'provider_unavailable',
+        networkErrorCode: diag.isTimeout ? 'provider_timeout' : 'provider_unavailable',
+        networkDiagnostic: diag.diagnosticCode,
         latencyMs: Date.now() - startedAt,
       };
     }
@@ -222,13 +416,15 @@ export class ArabyBotService implements OtpProviderPort {
 
     if (res.networkErrorCode) {
       const mapped = mapArabyBotErrorToBilingualMessage(res.networkErrorCode);
+      const diagSuffix = res.networkDiagnostic ? ` (${res.networkDiagnostic})` : '';
       return {
         ok: false,
         httpStatus: null,
         errorCode: res.networkErrorCode,
+        networkDiagnostic: res.networkDiagnostic,
         invalidCredentials: false,
-        messageAr: mapped.messageAr,
-        messageEn: mapped.messageEn,
+        messageAr: `${mapped.messageAr}${diagSuffix}`,
+        messageEn: `${mapped.messageEn}${diagSuffix}`,
         latencyMs: res.latencyMs,
       };
     }

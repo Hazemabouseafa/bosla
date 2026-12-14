@@ -5,6 +5,7 @@ import {
   careerOpportunityUpsertSchema,
   careerPublishLocaleSchema,
   careersPolicyUpdateSchema,
+  cmsPartnerSaveSchema,
   courseIntroStateUpdateSchema,
   createCommunityPostSchema,
   createCourseSchema,
@@ -700,5 +701,37 @@ describe('Muse AI Assistant (Ask Sara) Validation & Security', () => {
     expect(getLiveEditorTemplatePageKey('course:broiler-101')).toBe('course-detail');
     expect(getLiveEditorTemplatePageKey('learn:broiler-101')).toBe('learn-player');
     expect(getLiveEditorTemplatePageKey('login')).toBeNull();
+  });
+
+  it('validates cmsPartnerSaveSchema for uploaded logos, partial logo updates, and blocks unsafe URLs', () => {
+    const validCreate = cmsPartnerSaveSchema.parse({
+      nameAr: 'شركة الدواجن الحديثة',
+      nameEn: 'Modern Poultry Co.',
+      logoUrl: '/api/v1/media/images/cover-123e4567-e89b-12d3-a456-426614174000.png',
+      websiteUrl: 'https://partner.example.com',
+      isPublished: true,
+      sortOrder: 2,
+    });
+    expect(validCreate.nameAr).toBe('شركة الدواجن الحديثة');
+    expect(validCreate.logoUrl).toContain('/api/v1/media/images/');
+
+    const partialLogoUpdate = cmsPartnerSaveSchema.parse({
+      id: 'partner_1',
+      logoUrl: '/images/brand/partner-ommat.webp',
+    });
+    expect(partialLogoUpdate.id).toBe('partner_1');
+
+    expect(() =>
+      cmsPartnerSaveSchema.parse({
+        nameAr: 'شريك ناقص',
+        logoUrl: 'javascript:alert(1)',
+      }),
+    ).toThrow();
+
+    expect(() =>
+      cmsPartnerSaveSchema.parse({
+        logoUrl: '/api/v1/media/images/cover-123e4567-e89b-12d3-a456-426614174000.png',
+      }),
+    ).toThrow();
   });
 });

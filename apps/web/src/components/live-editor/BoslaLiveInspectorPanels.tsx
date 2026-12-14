@@ -183,13 +183,13 @@ export function BoslaLiveInspectorPanels({
   const handleImageUpload = async (
     file: File | null,
     key: string,
-    onDone: (url: string) => void,
+    onDone: (url: string) => Promise<void> | void,
   ) => {
     if (!file) return;
     setUploadingKey(key);
     try {
       const url = await uploadLiveEditorImage(file);
-      onDone(url);
+      await onDone(url);
       pushToast('تم رفع الصورة بنجاح وتحديث المعاينة الحية', 'success');
     } catch (err: any) {
       pushToast(err?.message || 'تعذر رفع الصورة', 'error');
@@ -1808,18 +1808,64 @@ export function BoslaLiveInspectorPanels({
                 className="rounded-xl border border-white/12 bg-[#142660] p-2.5 text-xs space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-white truncate">{pt.nameAr}</span>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await apiFetch(`/admin/cms/partners/${pt.id}`, { method: 'DELETE' });
-                      await onReloadAdminSources();
-                      pushToast('تم حذف الشريك', 'success');
-                    }}
-                    className="text-[#FF9CAA] p-1 hover:bg-white/10 rounded cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="h-9 w-12 shrink-0 rounded-lg border border-white/15 bg-white p-1 flex items-center justify-center overflow-hidden">
+                      {pt.logoUrl ? (
+                        <img
+                          src={pt.logoUrl}
+                          alt={pt.nameAr}
+                          className="max-h-full max-w-full object-contain"
+                        />
+                      ) : (
+                        <span className="text-[9px] font-bold text-slate-500">
+                          {isEn ? 'No logo' : 'بلا شعار'}
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-bold text-white truncate">{pt.nameAr}</span>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <label className="cursor-pointer rounded-lg bg-[#5E22DC] px-2 py-1 text-[10px] font-bold text-white hover:bg-[#3002A5]">
+                      {uploadingKey === `partner_${pt.id}`
+                        ? isEn
+                          ? '...'
+                          : '...'
+                        : pt.logoUrl
+                          ? isEn
+                            ? 'Logo'
+                            : 'تغيير الشعار'
+                          : isEn
+                            ? 'Upload'
+                            : 'رفع شعار'}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] || null;
+                          e.target.value = '';
+                          void handleImageUpload(file, `partner_${pt.id}`, async (url) => {
+                            await apiFetch('/admin/cms/partners', {
+                              method: 'POST',
+                              body: JSON.stringify({ id: pt.id, logoUrl: url }),
+                            });
+                            await onReloadAdminSources();
+                          });
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await apiFetch(`/admin/cms/partners/${pt.id}`, { method: 'DELETE' });
+                        await onReloadAdminSources();
+                        pushToast('تم حذف الشريك', 'success');
+                      }}
+                      className="text-[#FF9CAA] p-1 hover:bg-white/10 rounded cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
                 {renderSidebarLink(
                   `partners.item.${pt.id}.website`,
@@ -1846,19 +1892,30 @@ export function BoslaLiveInspectorPanels({
                 onChange={(e) => setNewPartner((p) => ({ ...p, logoUrl: e.target.value }))}
               />
               <label className="shrink-0 cursor-pointer rounded-lg bg-[#5E22DC] px-2.5 py-2 text-[10px] font-bold text-white">
-                رفع
+                {uploadingKey === 'newPartner' ? (isEn ? '...' : 'جاري الرفع') : isEn ? 'Upload' : 'رفع'}
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
                   className="hidden"
-                  onChange={(e) =>
-                    void handleImageUpload(e.target.files?.[0] || null, 'newPartner', (url) =>
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    e.target.value = '';
+                    void handleImageUpload(file, 'newPartner', (url) =>
                       setNewPartner((p) => ({ ...p, logoUrl: url })),
-                    )
-                  }
+                    );
+                  }}
                 />
               </label>
             </div>
+            {newPartner.logoUrl && (
+              <div className="h-12 w-24 rounded-lg border border-white/15 bg-white p-1 flex items-center justify-center overflow-hidden">
+                <img
+                  src={newPartner.logoUrl}
+                  alt="Partner logo preview"
+                  className="max-h-full max-w-full object-contain"
+                />
+              </div>
+            )}
             <input
               dir="ltr"
               className={fieldCls}
