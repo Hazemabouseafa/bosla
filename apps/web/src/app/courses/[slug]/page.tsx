@@ -4,7 +4,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
-  CheckCircle2,
+  Check,
+  Play,
+  FileText,
   ChevronDown,
   Clock,
   FileDown,
@@ -25,6 +27,7 @@ import { serverApiGet } from '@/lib/api';
 import { getDifficultyLabel } from '@/lib/labels';
 import { buildLocalizedPageMetadata, getRequestI18n } from '@/i18n/server';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
+import { CurriculumToggle } from '@/components/learning/CurriculumToggle';
 import { SmartLearningCta } from '@/components/learning/SmartLearningCta';
 import { AlertBanner, Badge, Card } from '@/components/ui/primitives';
 
@@ -153,6 +156,16 @@ export default async function CourseDetailPage({
     locale,
   ).value;
 
+  const lessons = sections.flatMap((section) => section.lessons);
+  const videos = lessons.filter((lesson) => lesson.type === 'VIDEO').length;
+  const files = lessons.reduce((count, lesson) => count + (lesson.attachments?.length ?? 0), 0);
+  const quizzes = lessons.filter((lesson) => lesson.quizId || lesson.type === 'QUIZ').length;
+  const summary = [
+    isEn ? `${formatLocaleNumber(sections.length, locale)} sections` : `${formatLocaleNumber(sections.length, locale)} أقسام`,
+    t('courses.lessonsCount', { count: formatLocaleNumber(totalLessons, locale) }),
+    durationMinutes > 0 ? t('courses.durationMinutes', { count: formatLocaleNumber(durationMinutes, locale) }) : '',
+  ].filter(Boolean).join(' · ');
+
   const hasIncompleteEnCurriculum =
     isEn &&
     sections.some(
@@ -163,19 +176,18 @@ export default async function CourseDetailPage({
 
   return (
     <PublicPageLayout>
-      <section className="border-b border-bosla-line bg-bosla-surface">
-        <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:py-10">
-          <nav aria-label={isEn ? 'Breadcrumb' : 'مسار التنقل'} className="mb-4 flex items-center gap-2 text-sm text-bosla-muted">
-            <Link className="font-bold text-bosla-tealText hover:underline" href="/courses">{isEn ? 'All courses' : 'كل الكورسات'}</Link>
+      <div className="mx-auto grid max-w-[1200px] grid-cols-1 px-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_355px] lg:grid-rows-[auto_1fr] lg:gap-x-12 xl:gap-x-16">
+        <header className="relative isolate min-w-0 space-y-4 py-6 lg:col-start-1 lg:row-start-1 lg:py-10">
+          <div aria-hidden="true" className="absolute inset-0 -z-10 hidden bg-bosla-surface lg:block [box-shadow:0_0_0_100vmax_rgb(var(--bosla-rgb-surface))] [clip-path:inset(0_-100vmax)]" />
+          <nav aria-label={isEn ? 'Breadcrumb' : 'مسار التنقل'} className="flex items-center gap-2 text-sm font-semibold text-bosla-tealText">
+            <Link className="hover:underline" href="/courses">{isEn ? 'All courses' : 'كل الكورسات'}</Link>
             {categoryName && <><span aria-hidden="true">/</span><span>{categoryName}</span></>}
           </nav>
-          <div className="grid gap-5 lg:grid-cols-12 lg:gap-x-10">
-            <div className="min-w-0 space-y-2 lg:col-span-7 lg:self-end">
             <h1
               data-bosla-dynamic-source="course.title"
               data-bosla-dynamic-label={isEn ? 'Course Title (Catalog DB)' : 'عنوان الكورس (يُدار من إدارة الكورسات)'}
               data-bosla-admin-href="/admin/courses"
-              className="text-balance [overflow-wrap:anywhere] text-2xl font-extrabold leading-snug text-bosla-ink sm:text-4xl lg:text-[2.65rem] lg:leading-[1.35]"
+              className="text-balance [overflow-wrap:anywhere] text-2xl font-extrabold leading-snug text-bosla-ink sm:text-4xl lg:text-[2.4rem] lg:leading-[1.35]"
             >
               {courseTitle}
             </h1>
@@ -183,14 +195,34 @@ export default async function CourseDetailPage({
               data-bosla-dynamic-source="course.description"
               data-bosla-dynamic-label={isEn ? 'Course Description (Catalog DB)' : 'وصف الكورس (من إدارة الكورسات)'}
               data-bosla-admin-href="/admin/courses"
-              className="line-clamp-2 break-words text-sm leading-7 text-bosla-muted sm:line-clamp-3 sm:text-base"
+              className="line-clamp-3 break-words text-base leading-7 text-bosla-muted sm:text-lg"
             >
               {courseSubtitleOrDesc}
             </p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+            {reviews.length > 0 && (
+              <a href="#course-reviews" className="inline-flex items-center gap-1 hover:underline">
+                <strong>{average.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</strong>
+                <span className="flex text-amber-500" aria-hidden="true">
+                  {Array.from({ length: 5 }, (_, index) => (
+                    <Star key={index} className={`h-4 w-4 ${index < Math.round(average) ? 'fill-current' : ''}`} />
+                  ))}
+                </span>
+                <span className="text-bosla-tealText">({formatLocaleNumber(reviews.length, locale)} {isEn ? 'reviews' : 'تقييم'})</span>
+              </a>
+            )}
+            <span className="inline-flex items-center gap-1.5"><Layers className="h-4 w-4" />{getDifficultyLabel(course.difficulty, locale)}</span>
+            <a href="#course-curriculum" className="hover:underline">{t('courses.lessonsCount', { count: formatLocaleNumber(totalLessons, locale) })}</a>
+          </div>
+          <a href="#course-instructor" className="inline-flex items-center gap-2 text-sm">
+            <img src={course.instructor?.avatarUrl || '/images/brand/instructor-1.webp'} alt="" className="h-8 w-8 rounded-full object-cover" />
+            {isEn ? 'Created by' : 'تقديم'} <span className="font-bold text-bosla-tealText underline underline-offset-4">{course.instructor?.fullName}</span>
+          </a>
+        </header>
 
-            </div>
-            <div className="min-w-0 lg:col-span-5 lg:row-span-2 lg:self-center">
-              <div className="relative bosla-preserve-dark bosla-image-frame aspect-video overflow-hidden rounded-2xl bg-[#0B1440]">
+        <aside aria-label={isEn ? 'Course preview and enrollment' : 'معاينة الكورس والاشتراك'}
+          className="z-10 min-w-0 self-start lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:mt-8 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:rounded-xl lg:border lg:border-bosla-line lg:bg-bosla-void lg:shadow-xl">
+              <div className="relative bosla-preserve-dark bosla-image-frame aspect-video overflow-hidden rounded-xl lg:rounded-b-none bg-[#0B1440]">
                 <img
                   src={introPoster || version?.thumbnailUrl || '/images/brand/course-biosecurity.webp'}
                   alt={courseTitle}
@@ -203,52 +235,22 @@ export default async function CourseDetailPage({
                 />
                 {version?.introVideo?.status === 'READY' && (
                   <Link href={`/learn/${course.slug}?intro=1`}
-                    className="absolute inset-0 grid place-items-center bg-black/25 text-white transition-colors hover:bg-black/40">
-                    <span className="inline-flex items-center gap-2 rounded-full bg-slate-950/90 px-5 py-3.5 text-sm font-bold">
-                      <PlayCircle className="h-5 w-5" aria-hidden="true" />
+                    className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/35 text-white transition-colors hover:bg-black/40">
+                    <span className="flex flex-col items-center gap-3 text-sm font-bold text-white drop-shadow-lg">
+                      <span className="grid h-14 w-14 place-items-center rounded-full bg-white text-slate-950 shadow-lg"><Play className="ms-1 h-6 w-6 fill-current" aria-hidden="true" /></span>
                       {isEn ? 'Watch the introduction' : 'شاهد الفيديو التعريفي'}
                     </span>
                   </Link>
                 )}
               </div>
-              <div className="flex items-center gap-3 pt-3 text-bosla-ink">
-                <img
-                  src={course.instructor?.avatarUrl || '/images/brand/instructor-1.webp'}
-                  alt={course.instructor?.fullName}
-                  className="h-10 w-10 rounded-full border border-[#8CA2FF]/40 object-cover"
-                />
-                <div className="min-w-0">
-                  <p className="text-sm font-extrabold text-bosla-ink truncate">
-                    {course.instructor?.fullName}
-                  </p>
-                  <p className="text-xs sm:text-sm text-bosla-muted truncate">
-                    {instructorHeadline}
-                  </p>
-                </div>
-              </div>
-
-            </div>
-            <div className="min-w-0 space-y-4 lg:col-span-7">
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold text-bosla-muted">
-                {reviews.length > 0 && (
-                  <a href="#course-reviews" className="inline-flex items-center gap-1.5 text-bosla-ink hover:underline">
-                    <Star className="h-4 w-4 fill-current text-amber-500" aria-hidden="true" />
-                    {average.toLocaleString(locale, { maximumFractionDigits: 1 })} ({formatLocaleNumber(reviews.length, locale)} {isEn ? 'reviews' : 'تقييم'})
-                  </a>
-                )}
-                <span className="inline-flex items-center gap-1.5"><Layers className="h-4 w-4" />{getDifficultyLabel(course.difficulty, locale)}</span>
-                <a href="#course-curriculum" className="inline-flex items-center gap-1.5 hover:underline">
-                  <PlayCircle className="h-4 w-4" />{t('courses.lessonsCount', { count: formatLocaleNumber(totalLessons, locale) })}
-                </a>
-                {durationMinutes > 0 && <span className="inline-flex items-center gap-1.5"><Clock className="h-4 w-4" />{t('courses.durationMinutes', { count: formatLocaleNumber(durationMinutes, locale) })}</span>}
-              </div>
-              <div className="flex flex-wrap items-center gap-3 border-t border-bosla-line pt-4">
+          <div className="space-y-3 pt-4 lg:p-5">
+              <div className="flex flex-wrap items-center gap-3">
                 {course.isFree ? <strong className="text-xl text-bosla-success">{isEn ? 'Free course' : 'كورس مجاني'}</strong> : (
                   <>
                     {course.allowIndividualPurchase !== false && Number(displayedPrice) > 0 && (
                       <strong data-bosla-dynamic-source="course.price" data-bosla-admin-href="/admin/courses"
                         data-bosla-dynamic-label={isEn ? 'Course price' : 'سعر الكورس'}
-                        className="text-2xl font-extrabold text-bosla-ink"><bdi>{regionalPrice}</bdi></strong>
+                        className="text-3xl font-extrabold text-bosla-ink"><bdi>{regionalPrice}</bdi></strong>
                     )}
                     <Badge tone={course.includedInMembership === false ? 'warning' : 'info'}>
                       {course.includedInMembership === false
@@ -280,69 +282,55 @@ export default async function CourseDetailPage({
                 allowIndividualPurchase={(!isInternational || displayedPrice != null) && course.allowIndividualPurchase !== false}
                 communityEnabled={course.communitySettings?.isEnabled !== false}
               />
-
-            </div>
+            {totalLessons > 0 && <div className="border-t border-bosla-line pt-4">
+              <h2 className="mb-3 font-extrabold">{isEn ? 'This course includes' : 'ماذا يشمل الكورس؟'}</h2>
+              <ul className="grid grid-cols-2 gap-3 text-sm text-bosla-muted lg:grid-cols-1">
+                {durationMinutes > 0 && <li className="flex items-center gap-2"><Clock className="h-4 w-4" />{t('courses.durationMinutes', { count: formatLocaleNumber(durationMinutes, locale) })}</li>}
+                {videos > 0 && <li className="flex items-center gap-2"><PlayCircle className="h-4 w-4" />{formatLocaleNumber(videos, locale)} {isEn ? 'video lessons' : 'درس فيديو'}</li>}
+                {files > 0 && <li className="flex items-center gap-2"><FileText className="h-4 w-4" />{formatLocaleNumber(files, locale)} {isEn ? 'resources' : 'ملف مرفق'}</li>}
+                {quizzes > 0 && <li className="flex items-center gap-2"><FileQuestion className="h-4 w-4" />{formatLocaleNumber(quizzes, locale)} {isEn ? 'quizzes' : 'اختبار'}</li>}
+                {totalLessons > videos + quizzes && <li className="flex items-center gap-2"><FileText className="h-4 w-4" />{isEn ? 'Reading materials' : 'دروس نصية'}</li>}
+              </ul>
+            </div>}
           </div>
-        </div>
-      </section>
+        </aside>
 
-      <nav aria-label={isEn ? 'Course sections' : 'أقسام الكورس'} className="mx-auto flex max-w-7xl gap-6 overflow-x-auto whitespace-nowrap border-b border-bosla-line px-4 text-sm font-bold text-bosla-tealText sm:px-6">
-        <a className="py-4 hover:underline" href="#course-overview">{isEn ? 'Overview' : 'نظرة عامة'}</a>
-        <a className="py-4 hover:underline" href="#course-curriculum">{isEn ? 'Curriculum' : 'محتوى الكورس'}</a>
-        <a className="py-4 hover:underline" href="#course-instructor">{isEn ? 'Instructor' : 'المدرب'}</a>
-        {reviews.length > 0 && <a className="py-4 hover:underline" href="#course-reviews">{isEn ? 'Reviews' : 'التقييمات'}</a>}
-      </nav>
-      {/* Main Content */}
-      <section className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
-        <div className="min-w-0 lg:col-span-8 space-y-6">
+        <div className="min-w-0 space-y-8 py-7 lg:col-start-1 lg:row-start-2">
           {hasIncompleteEnCurriculum && (
             <AlertBanner tone="info">
               {t('courses.courseTranslationNotice')}
             </AlertBanner>
           )}
-
-          <Card id="course-overview" className="scroll-mt-24 p-4 sm:p-7">
-            <h2 className="text-xl font-extrabold text-bosla-ink mb-3">
-              {isEn ? 'About This Course' : 'عن هذا الكورس'}
-            </h2>
-            <p className="text-sm sm:text-base leading-[1.8] text-bosla-muted whitespace-pre-line">
-              {courseDesc}
-            </p>
-          </Card>
-
           {objectives.length > 0 && (
-            <Card className="p-4 sm:p-7">
+            <section className="rounded-xl border border-bosla-line p-5 sm:p-6">
               <h2 className="text-xl font-extrabold text-bosla-ink mb-4">
                 {t('courses.objectivesHeading')}
               </h2>
-              <ul className="grid gap-3 sm:grid-cols-2">
+              <ul className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
                 {objectives.map((obj, idx) => (
-                  <li key={idx} className="flex items-start gap-2.5 text-sm text-bosla-ink">
-                    <CheckCircle2 className="h-4 w-4 text-bosla-success shrink-0 mt-1" />
+                  <li key={idx} className="flex items-start gap-2.5 text-sm leading-6 text-bosla-ink">
+                    <Check className="h-4 w-4 text-bosla-success shrink-0 mt-1" />
                     <span>{obj}</span>
                   </li>
                 ))}
               </ul>
-            </Card>
+            </section>
           )}
-
-          {/* Interactive Collapsible Curriculum Modules */}
-          <Card id="course-curriculum" className="scroll-mt-24 p-4 sm:p-7">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-extrabold text-bosla-ink tabular-nums">
-                {isEn
-                  ? `${t('courses.curriculumHeading')} (${formatLocaleNumber(sections.length, locale)} modules)`
-                  : `محتوى الكورس (${formatLocaleNumber(sections.length, locale)} أقسام)`}
-              </h2>
+          <section id="course-curriculum" className="scroll-mt-28">
+            <h2 className="text-2xl font-extrabold">{isEn ? 'Course content' : 'محتوى الكورس'}</h2>
+            <div className="my-2 flex flex-wrap items-center justify-between gap-x-4">
+              <p className="text-sm text-bosla-muted">{summary}</p>
+              {sections.length > 1 && <CurriculumToggle isEn={isEn} />}
             </div>
-            <div className="space-y-3.5">
+            <div id="course-modules" className="divide-y divide-bosla-line overflow-hidden rounded-xl border border-bosla-line">
+              {!sections.length && <p className="p-4 text-sm text-bosla-muted">{isEn ? 'No lessons published yet.' : 'لم تُنشر دروس لهذا الكورس بعد.'}</p>}
               {sections.map((sec, sIdx) => (
                 <details
                   key={sec.id}
                   open={sIdx === 0}
-                  className="overflow-hidden rounded-xl border border-bosla-line bg-bosla-surface"
+                  className="overflow-hidden"
                 >
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-bosla-surfaceHover">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 bg-bosla-surface px-4 py-4 transition-colors hover:bg-bosla-surfaceHover">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <ChevronDown className="bosla-chevron h-4 w-4 text-bosla-tealText shrink-0" />
                       <h3 className="text-sm font-extrabold text-bosla-ink [overflow-wrap:anywhere] tabular-nums">
@@ -395,13 +383,11 @@ export default async function CourseDetailPage({
                           {lesson.isFreePreview && (
                             <Badge tone="success">{t('courses.freePreviewTag')}</Badge>
                           )}
-                          <span>
-                            {formatLocaleNumber(
-                              Math.max(1, Math.round((lesson.durationSeconds ?? 0) / 60)),
-                              locale,
-                            )}{' '}
-                            {isEn ? 'min' : 'د'}
-                          </span>
+                          {lesson.durationSeconds > 0 && (
+                            <span dir="ltr" className="tabular-nums">
+                              {Math.floor(lesson.durationSeconds / 60)}:{String(lesson.durationSeconds % 60).padStart(2, '0')}
+                            </span>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -409,11 +395,75 @@ export default async function CourseDetailPage({
                 </details>
               ))}
             </div>
-          </Card>
-
+          </section>
+          {requirements.length > 0 && (
+            <section>
+              <h3 className="text-xl font-extrabold text-bosla-ink mb-3">
+                {t('courses.requirementsHeading')}
+              </h3>
+              <ul className="space-y-2 text-sm text-bosla-muted">
+                {requirements.map((req, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="text-bosla-tealText font-extrabold">•</span>
+                    <span>{req}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <section id="course-overview" className="scroll-mt-28">
+            <h2 className="text-xl font-extrabold text-bosla-ink mb-3">
+              {isEn ? 'About This Course' : 'عن هذا الكورس'}
+            </h2>
+            <p className="text-sm sm:text-base leading-[1.8] text-bosla-muted whitespace-pre-line">
+              {courseDesc}
+            </p>
+          </section>
+          <section id="course-instructor" className="scroll-mt-28 space-y-4 border-t border-bosla-line pt-6">
+            <h2 className="text-xl font-extrabold">{isEn ? 'Instructor' : 'عن المدرب'}</h2>
+            <div className="flex items-center gap-4">
+              <img src={course.instructor?.avatarUrl || '/images/brand/instructor-1.webp'} alt="" className="h-20 w-20 rounded-full object-cover" />
+              <div>
+                <h3 className="text-lg font-bold text-bosla-tealText">{course.instructor?.fullName}</h3>
+                <p className="text-sm text-bosla-muted">{instructorHeadline}</p>
+              </div>
+            </div>
+            {instructorBioOrHeadline !== instructorHeadline && <p className="leading-8 text-bosla-muted">{instructorBioOrHeadline}</p>}
+          </section>
+          {course.instructorAssignments?.length > 0 && (
+            <Card className="p-6 space-y-3">
+              <h3 className="text-base font-extrabold text-bosla-ink tabular-nums">
+                {isEn
+                  ? `Certified Training Team (${formatLocaleNumber(course.instructorAssignments.length, locale)})`
+                  : `فريق التدريب المعتمد للبرنامج (${formatLocaleNumber(course.instructorAssignments.length, locale)})`}
+              </h3>
+              <div className="space-y-2.5">
+                {course.instructorAssignments.map((a: any) => (
+                  <div
+                    key={a.id}
+                    className="flex items-center gap-3 rounded-xl border border-[#8CA2FF]/16 bg-bosla-surface p-3"
+                  >
+                    <img
+                      src={a.instructor?.avatarUrl || '/images/brand/instructor-1.webp'}
+                      alt={a.instructor?.fullName}
+                      className="h-10 w-10 rounded-full object-cover border border-[#8CA2FF]/35 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-extrabold text-bosla-ink truncate">
+                        {a.instructor?.fullName}
+                      </p>
+                      <p className="text-xs text-bosla-tealText truncate">
+                        {resolveLocalizedField(a.roleTitleAr || '', a.roleTitleEn, locale).value}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
           {/* Reviews */}
           {course.reviews?.length > 0 && (
-            <Card id="course-reviews" className="scroll-mt-24 p-4 sm:p-7">
+            <section id="course-reviews" className="scroll-mt-28 border-t border-bosla-line pt-6">
               <h2 className="text-xl font-extrabold text-bosla-ink mb-4 tabular-nums">
                 {isEn
                   ? `Trainee Ratings & Reviews (${formatLocaleNumber(course.reviews.length, locale)})`
@@ -458,59 +508,8 @@ export default async function CourseDetailPage({
                   </div>
                 ))}
               </div>
-            </Card>
+            </section>
           )}
-        </div>
-
-        {/* Sidebar */}
-        <aside className="min-w-0 lg:col-span-4 space-y-6">
-          {course.instructorAssignments?.length > 0 && (
-            <Card className="p-6 space-y-3">
-              <h3 className="text-base font-extrabold text-bosla-ink tabular-nums">
-                {isEn
-                  ? `Certified Training Team (${formatLocaleNumber(course.instructorAssignments.length, locale)})`
-                  : `فريق التدريب المعتمد للبرنامج (${formatLocaleNumber(course.instructorAssignments.length, locale)})`}
-              </h3>
-              <div className="space-y-2.5">
-                {course.instructorAssignments.map((a: any) => (
-                  <div
-                    key={a.id}
-                    className="flex items-center gap-3 rounded-xl border border-[#8CA2FF]/16 bg-bosla-surface p-3"
-                  >
-                    <img
-                      src={a.instructor?.avatarUrl || '/images/brand/instructor-1.webp'}
-                      alt={a.instructor?.fullName}
-                      className="h-10 w-10 rounded-full object-cover border border-[#8CA2FF]/35 shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <p className="text-sm font-extrabold text-bosla-ink truncate">
-                        {a.instructor?.fullName}
-                      </p>
-                      <p className="text-xs text-bosla-tealText truncate">
-                        {resolveLocalizedField(a.roleTitleAr || '', a.roleTitleEn, locale).value}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          )}
-          {requirements.length > 0 && (
-            <Card className="p-6">
-              <h3 className="text-base font-extrabold text-bosla-ink mb-3">
-                {t('courses.requirementsHeading')}
-              </h3>
-              <ul className="space-y-2 text-sm text-bosla-muted">
-                {requirements.map((req, idx) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <span className="text-bosla-tealText font-extrabold">•</span>
-                    <span>{req}</span>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-
           {(course.learningPathLinks?.length > 0 || course.diplomaLinks?.length > 0) && (
             <Card className="p-6 space-y-3">
               <h3 className="text-base font-extrabold text-bosla-ink">
@@ -556,20 +555,8 @@ export default async function CourseDetailPage({
               ))}
             </Card>
           )}
-
-          <Card id="course-instructor" className="scroll-mt-24 p-6 space-y-3">
-            <h3 className="text-base font-extrabold text-bosla-ink">
-              {isEn ? 'About the Instructor' : 'عن المدرب'}
-            </h3>
-            <p className="text-sm font-bold text-bosla-tealText">
-              {course.instructor?.fullName}
-            </p>
-            <p className="text-sm leading-[1.8] text-bosla-muted">
-              {instructorBioOrHeadline}
-            </p>
-          </Card>
-        </aside>
-      </section>
+        </div>
+      </div>
     </PublicPageLayout>
   );
 }

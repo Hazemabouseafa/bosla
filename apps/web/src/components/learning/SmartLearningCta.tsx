@@ -354,7 +354,7 @@ export function SmartLearningCta({
 
   const couponBar = canBuyStandalone && !hasAccess && (
     <div className="flex flex-wrap items-center gap-2 pt-1 max-w-md">
-      <div className="relative flex-1 min-w-[180px]">
+      <div className="relative min-w-0 basis-full">
         <input
           dir="ltr"
           data-testid={`direct-coupon-input-${kind}`}
@@ -394,8 +394,8 @@ export function SmartLearningCta({
     const primaryLinkClass = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-bosla-primary px-5 font-semibold text-bosla-ctaInk hover:bg-bosla-primaryHover';
 
     return (
-      <div className="max-w-xl space-y-3 pt-2">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="space-y-3">
+        <div className="flex flex-col gap-2 [&>a]:w-full [&>button]:w-full">
           {showPurchase && (
             <>
               <Button id="direct-buy-course-btn" type="button" variant="primary"

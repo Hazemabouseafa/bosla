@@ -28,7 +28,6 @@ import { CourseCommunityPanel } from '@/components/community/CourseCommunityPane
 import { LessonQaSection } from '@/components/community/LessonQaSection';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { BoslaHlsPlayer } from '@/components/player/BoslaHlsPlayer';
-import { ProgressRingSvg } from '@/components/svg/ProgressRingSvg';
 import {
   PaymentGatewaySelector,
   useAvailablePaymentGateways,
@@ -68,7 +67,9 @@ export default function CoursePlayerPage() {
   const [introViewActive, setIntroViewActive] = useState(false);
   const [introPlaying, setIntroPlaying] = useState(false);
   const [returnQuery, setReturnQuery] = useState('');
-  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [outlineOpen, setOutlineOpen] = useState<boolean | null>(null);
+  const [widePlayer, setWidePlayer] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
   const [lessonSearch, setLessonSearch] = useState('');
   const [introActionBusy, setIntroActionBusy] = useState(false);
 
@@ -243,6 +244,22 @@ export default function CoursePlayerPage() {
             user.role === 'ADMIN' ||
             user.role === 'SUPER_ADMIN'))),
   );
+
+  const showIntro = introViewActive && canPlayIntroVideo;
+  const showOutline = outlineOpen ?? Boolean(!showIntro && currentLesson?.hasAccess && currentLesson.videoAssetId);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || !list.clientHeight || term) return;
+    const active = list.querySelector<HTMLElement>('[aria-current="step"]');
+    if (!active) return;
+    const section = active.closest('details');
+    if (section) section.open = true;
+    const offset = active.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    if (offset < 0 || offset + active.offsetHeight > list.clientHeight) {
+      list.scrollTop += offset - list.clientHeight / 3;
+    }
+  }, [currentLesson?.id, showIntro, showOutline, widePlayer, term, activeTab]);
 
   const handlePersistIntroOutcome = useCallback(
     async (action: 'SKIPPED' | 'WATCHED') => {
@@ -507,101 +524,54 @@ export default function CoursePlayerPage() {
 
   return (
     <PublicPageLayout>
-      {/* Masterclass Theatre Top Navigation & Progress Header */}
-      <section className="relative overflow-hidden bg-[#050A24] text-[#EEF0FF] border-b border-[#8CA2FF]/16">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bosla-blueprint-grid opacity-30"
-        />
-        <div className="relative mx-auto max-w-7xl px-4 py-3 sm:px-6 sm:py-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-1.5 min-w-0">
-              <Link
-                href={`/courses/${data.course.slug}`}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#8CA2FF] hover:underline"
-              >
-                {isRtl ? <ArrowRight className="h-3.5 w-3.5" /> : <ArrowLeft className="h-3.5 w-3.5" />}
-                {isEn ? 'Back to course page' : 'العودة إلى صفحة الكورس'}
-              </Link>
-              <h1 className="text-lg font-extrabold sm:text-2xl text-[#EEF0FF]">
-                {pick(data.course, 'title').text}
-              </h1>
-            </div>
-
-            <div className="hidden sm:flex flex-wrap items-center gap-3">
-              <div className="rounded-xl border border-[#8CA2FF]/22 bg-[#0B1440]/90 px-3.5 py-2 text-xs tabular-nums">
-                <span className="text-[#A9B1E0]">
-                  {isEn ? 'Completion: ' : 'نسبة الإنجاز: '}
-                </span>
-                <strong className="text-[#8CA2FF] font-extrabold">
-                  {formatNumber(courseProgressPercent)}% ({formatNumber(completedCount)}/{formatNumber(allLessons.length)})
-                </strong>
-              </div>
-              <Badge tone={data.access.allowed ? 'success' : 'warning'}>
-                {data.access.allowed
-                  ? isEn
-                    ? 'Membership / Access Active'
-                    : 'العضوية / الصلاحية مفعّلة'
-                  : isEn
-                    ? 'Free Preview Mode Only'
-                    : 'وضع المعاينة المجانية فقط'}
-              </Badge>
-            </div>
-          </div>
-
-          {/* Learning / Course Community Switcher */}
-          <div className="flex flex-wrap items-center gap-2 sm:border-t sm:border-[#8CA2FF]/14 sm:pt-3">
-            <Button
-              type="button"
-              variant={activeTab === 'lesson' ? 'primary' : 'glass'}
-              size="sm"
-              onClick={() => setActiveTab('lesson')}
-            >
-              <BookOpen className="h-4 w-4" />
-              {isEn ? 'Lessons' : 'الدروس'}
-            </Button>
+      <header className="border-b border-bosla-line bg-bosla-surface">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2 sm:px-6">
+          <h1 className="min-w-0 max-w-full flex-auto text-base font-extrabold text-bosla-ink sm:flex-1 sm:text-lg">
+            <Link href={`/courses/${data.course.slug}`} className="flex items-center gap-2 hover:underline">
+              {isRtl ? <ArrowRight size={18} /> : <ArrowLeft size={18} />}
+              <span className="truncate">{pick(data.course, 'title').text}</span>
+            </Link>
+          </h1>
+          <div className="flex flex-wrap items-center gap-x-4 text-sm font-bold text-bosla-tealText">
             {canPlayIntroVideo && !introViewActive && (
-              <Button
-                type="button"
-                variant="glass"
-                size="sm"
-                data-testid="watch-course-intro-btn"
+              <button type="button" data-testid="watch-course-intro-btn" className="inline-flex min-h-11 items-center gap-2 hover:underline"
                 onClick={() => {
                   setActiveTab('lesson');
                   setOutlineOpen(false);
                   setIntroPlaying(false);
                   setIntroViewActive(true);
-                  playerContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }}
-              >
-                <PlayCircle className="h-4 w-4 text-[#8CA2FF]" />
+                }}>
+                <PlayCircle size={17} />
                 {t('player.introWatchBtn')}
-              </Button>
+              </button>
             )}
-            <Button
-              type="button"
-              variant={activeTab === 'community' ? 'primary' : 'glass'}
-              size="sm"
-              onClick={() => setActiveTab('community')}
-            >
-              <Users className="h-4 w-4" />
-              {isEn ? 'Course community' : 'مجتمع الكورس'}
-            </Button>
-            {activeTab === 'community' && <Link href={`/courses/${data.course.slug}/community`} className="ms-auto">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="text-[#A9B1E0] hover:bg-[#18266E] hover:text-[#EEF0FF]"
-              >
-                {isEn ? 'Open Full Community Page ↗' : 'فتح صفحة المجتمع الكاملة ↗'}
-              </Button>
-            </Link>}
+            {activeTab === 'community' ? (
+              <>
+                <button type="button" className="min-h-11 hover:underline" onClick={() => setActiveTab('lesson')}>
+                  {isEn ? 'Back to lessons' : 'العودة للدروس'}
+                </button>
+                <Link href={`/courses/${data.course.slug}/community`} className="hover:underline">
+                  {isEn ? 'Full community' : 'صفحة المجتمع الكاملة'}
+                </Link>
+              </>
+            ) : (
+              <button type="button" onClick={() => setActiveTab('community')} className="inline-flex min-h-11 items-center gap-2 hover:underline">
+                <Users size={17} />
+                {isEn ? 'Course community' : 'مجتمع الكورس'}
+              </button>
+            )}
           </div>
+          {activeTab === 'lesson' && allLessons.length > 0 && (
+            <button type="button" aria-controls="course-outline" aria-expanded={!widePlayer}
+              onClick={() => setWidePlayer(!widePlayer)}
+              className="hidden min-h-11 items-center gap-2 rounded-lg border border-bosla-line px-3 text-sm font-bold text-bosla-ink hover:text-bosla-tealText lg:flex">
+              <BookOpen size={16} />
+              {widePlayer ? (isEn ? 'Show lessons' : 'عرض الدروس') : (isEn ? 'Hide lessons' : 'إخفاء الدروس')}
+            </button>
+          )}
         </div>
-      </section>
-
-      <section className="mx-auto max-w-7xl px-4 py-3 sm:px-6 sm:py-6 space-y-6">
+      </header>
+      <section className="mx-auto max-w-[1600px] px-4 pb-8 sm:px-6 sm:pt-4">
         {activeTab === 'community' ? (
           <CourseCommunityPanel
             courseSlug={data.course.slug}
@@ -619,116 +589,8 @@ export default function CoursePlayerPage() {
             onEnrolled={() => void loadPlayer({ silent: true })}
           />
         ) : (
-        <div className="grid gap-3 lg:gap-6 lg:grid-cols-12">
-          {allLessons.length > 0 && (
-            <button type="button" aria-controls="course-outline" aria-expanded={outlineOpen}
-              onClick={() => setOutlineOpen((open) => !open)}
-              className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-bosla-line px-4 text-sm font-bold text-bosla-ink lg:hidden">
-              <BookOpen className="h-4 w-4" />
-              {isEn ? 'Course lessons' : 'دروس الكورس'}
-              <span className="ms-auto tabular-nums">{formatNumber(currentLessonIndex + 1)} / {formatNumber(allLessons.length)}</span>
-              <ChevronDown className={outlineOpen ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} />
-            </button>
-          )}
-          {/* Sticky Syllabus Sidebar */}
-          <aside id="course-outline" className={`${outlineOpen ? "block" : "hidden"} min-w-0 lg:block lg:order-1 lg:col-span-4 lg:sticky lg:top-24 lg:self-start`}>
-            <Card spotlight className="p-4 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between gap-3 border-b border-[#8CA2FF]/16 pb-3.5">
-                <div className="space-y-1 min-w-0">
-                  <h2 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
-                    <BookOpen className="h-4 w-4 text-[#8CA2FF]" />
-                    {t('player.lessonCurriculum')}
-                  </h2>
-                  <p className="text-xs text-[#A9B1E0] tabular-nums">
-                    {isEn
-                      ? `Completed ${formatNumber(completedCount)} of ${formatNumber(allLessons.length)} lessons`
-                      : `مكتمل ${formatNumber(completedCount)} من ${formatNumber(allLessons.length)} دروس`}
-                  </p>
-                </div>
-                <ProgressRingSvg
-                  percent={courseProgressPercent}
-                  size={62}
-                  strokeWidth={6}
-                  tone={courseProgressPercent === 100 ? 'emerald' : 'accent'}
-                />
-              </div>
-
-              {allLessons.length > 4 && (
-                <input type="search" className={inputClassName} value={lessonSearch}
-                  onChange={(event) => setLessonSearch(event.target.value)}
-                  aria-label={isEn ? 'Search lessons' : 'بحث في الدروس'}
-                  placeholder={isEn ? 'Search lessons or sections' : 'ابحث باسم الدرس أو القسم'} />
-              )}
-              {term && !visibleSections.length && (
-                <p role="status" className="text-sm text-bosla-ink">{isEn ? 'No matching lessons' : 'مفيش دروس بالاسم ده'}</p>
-              )}
-              <div className="space-y-2.5 max-h-[55vh] overflow-y-auto pe-1">
-                {visibleSections.map((sec: { id: string; index: number; titleAr: string; lessons: typeof allLessons }) => (
-                  <details
-                    key={sec.id + (term ? "-search" : "")}
-                    open={Boolean(term) || sec.lessons.some((item) => item.id === currentLesson?.id)}
-                    className="rounded-xl border border-[#8CA2FF]/16 bg-[#0B1440]/85 overflow-hidden"
-                  >
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-extrabold text-[#EEF0FF] hover:bg-[#18266E]/45">
-                      <span className="flex items-center gap-1.5 min-w-0 truncate tabular-nums">
-                        <ChevronDown className="bosla-chevron h-3.5 w-3.5 text-[#8CA2FF] shrink-0" />
-                        <span className="truncate">
-                          {formatNumber(sec.index + 1)}. {pick(sec, 'title').text}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-[11px] font-medium text-[#A9B1E0] tabular-nums">
-                        {formatNumber(sec.lessons?.length ?? 0)}
-                      </span>
-                    </summary>
-                    <div className="space-y-1 p-1.5 border-t border-[#8CA2FF]/12 bg-[#070D2B]/40">
-                      {sec.lessons.map((lesson: any) => {
-                        const isDone = Boolean(
-                          progressMap.get(lesson.stableKey)?.isCompleted,
-                        );
-                        const isActive = !introViewActive && currentLesson?.id === lesson.id;
-                        return (
-                          <button
-                            key={lesson.id}
-                            type="button"
-                            aria-current={isActive ? 'step' : undefined}
-                            onClick={() => jumpToLessonAndSeek(lesson.id, null)}
-                            className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-start text-sm font-semibold transition-colors cursor-pointer ${
-                              isActive
-                                ? 'border-[#8CA2FF]/65 bg-[#18266E] text-[#EEF0FF]'
-                                : 'border-transparent hover:bg-[#0F1A4A] text-[#A9B1E0] hover:text-[#EEF0FF]'
-                            }`}
-                          >
-                            <span className="flex items-center gap-2 min-w-0">
-                              {isDone ? (
-                                <CheckCircle2 className="h-4 w-4 text-[#77E2B5] shrink-0" />
-                              ) : lesson.hasAccess ? (
-                                <PlayCircle
-                                  className={`h-4 w-4 shrink-0 ${
-                                    isActive ? 'text-[#8CA2FF]' : 'text-[#A9B1E0]'
-                                  }`}
-                                />
-                              ) : (
-                                <Lock className="h-4 w-4 text-[#A9B1E0] shrink-0" />
-                              )}
-                              <span className="break-words">{pick(lesson, 'title').text}</span>
-                            </span>
-                            {lesson.isFreePreview && !data.access.allowed && (
-                              <span className="shrink-0 text-[10px] font-bold text-[#77E2B5]">
-                                {isEn ? 'Free' : 'مجاني'}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </details>
-                ))}
-              </div>
-
-            </Card>
-          </aside>
-          {/* Active Lesson Stage */}
-          <div ref={playerContainerRef} tabIndex={-1} className="min-w-0 scroll-mt-24 order-1 lg:order-2 lg:col-span-8 space-y-6">
+        <div className={`grid items-start gap-4 lg:gap-6 ${widePlayer || !allLessons.length ? "grid-cols-1" : "lg:grid-cols-[minmax(0,1fr)_clamp(320px,26vw,390px)]"}`}>
+          <div ref={playerContainerRef} tabIndex={-1} className="min-w-0 scroll-mt-24 focus:outline-none">
             {isEn &&
               Boolean(
                 pick(data.course, 'title').isFallback ||
@@ -740,7 +602,7 @@ export default function CoursePlayerPage() {
                 <AlertBanner tone="info">{t('courses.courseTranslationNotice')}</AlertBanner>
               )}
 
-            {introViewActive && canPlayIntroVideo ? (
+            {showIntro ? (
               <Card
                 data-testid="course-intro-player-stage"
                 className="-mx-4 overflow-hidden max-sm:rounded-none border-[#8CA2FF]/35 bg-[#0B1440] sm:mx-0"
@@ -864,10 +726,9 @@ export default function CoursePlayerPage() {
               </Card>
             ) : (
               <>
-                <Card className={`overflow-hidden border-[#8CA2FF]/20 ${currentLesson.videoAssetId ? "-mx-4 max-sm:rounded-none sm:mx-0" : ""}`}>
                   {/* Theatre Video Player Stage */}
                   {currentLesson.videoAssetId && (
-                    <div className="bosla-image-frame bg-[#050A24]">
+                    <div className="-mx-4 sm:mx-0">
                       <BoslaHlsPlayer
                         key={currentLesson.id}
                         lessonId={currentLesson.id}
@@ -902,42 +763,118 @@ export default function CoursePlayerPage() {
                       />
                     </div>
                   )}
-
-                  <div className="p-5 sm:p-6 space-y-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge tone="info">
-                            {currentLesson.type === 'VIDEO'
-                              ? isEn
-                                ? 'Applied Video Lesson'
-                                : 'درس فيديو تطبيقي'
-                              : currentLesson.type === 'QUIZ'
-                              ? isEn
-                                ? 'Interactive Quiz'
-                                : 'اختبار تفاعلي'
-                              : isEn
-                                ? 'Reading Lesson'
-                                : 'درس مقروء'}
-                          </Badge>
-                          <span className="text-xs font-semibold text-[#A9B1E0] tabular-nums">
-                            {isEn
-                              ? `Lesson ${formatNumber(currentLessonIndex + 1)} of ${formatNumber(allLessons.length)}`
-                              : `الدرس ${formatNumber(currentLessonIndex + 1)} من ${formatNumber(allLessons.length)}`}
-                          </span>
-                          {currentProgress?.isCompleted && (
-                            <Badge tone="success">
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                              {isEn ? 'Completed' : 'مكتمل'}
-                            </Badge>
-                          )}
-                        </div>
-                        <h2 className="mt-2 text-xl font-extrabold text-[#EEF0FF]">
-                          {pick(currentLesson, 'title').text}
-                        </h2>
-                      </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-bosla-line py-3">
+                  <div className="min-w-0 basis-full sm:flex-1" aria-live="polite">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-bosla-muted">
+                      {isEn ? `Lesson ${formatNumber(currentLessonIndex + 1)} of ${formatNumber(allLessons.length)}`
+                        : `الدرس ${formatNumber(currentLessonIndex + 1)} من ${formatNumber(allLessons.length)}`}
+                      {currentProgress?.isCompleted && <Badge tone="success">{isEn ? 'Completed' : 'مكتمل'}</Badge>}
                     </div>
+                    <h2 className="mt-1 break-words text-lg font-extrabold text-bosla-ink sm:text-xl">{pick(currentLesson, 'title').text}</h2>
+                  </div>
+                  <nav aria-label={isEn ? 'Lesson navigation' : 'التنقل بين الدروس'} className="flex w-full items-center justify-between gap-2 sm:w-auto">
+                    <Button variant="outline" size="sm" className="min-h-11" disabled={!prevLesson} title={prevLesson ? pick(prevLesson, 'title').text : undefined}
+                      onClick={() => prevLesson && jumpToLessonAndSeek(prevLesson.id, null)}>
+                      {isRtl ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}
+                      {t('player.prevLesson')}
+                    </Button>
+                    {nextLesson && (
+                      <Button variant="primary" size="sm" className="min-h-11" title={pick(nextLesson, 'title').text} onClick={() => jumpToLessonAndSeek(nextLesson.id, null)}>
+                        {!nextLesson.hasAccess && <Lock size={14} />}
+                        {t('player.nextLesson')}
+                        {isRtl ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}
+                      </Button>
+                    )}
+                  </nav>
+                </div>
+              </>
+            )}
+          </div>
 
+          {allLessons.length > 0 && (
+            <aside className={`min-w-0 self-start overflow-hidden rounded-xl border border-bosla-line bg-bosla-surface lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:row-span-2 ${widePlayer ? 'lg:hidden' : ''}`}>
+              <div className="space-y-2 p-4">
+                <h2 className="hidden text-base font-extrabold text-bosla-ink lg:block">{t('player.lessonCurriculum')}</h2>
+                <button type="button" aria-controls="course-outline" aria-expanded={showOutline}
+                  onClick={() => setOutlineOpen(!showOutline)}
+                  className="flex min-h-11 w-full items-center gap-2 font-extrabold text-bosla-ink lg:hidden">
+                  <BookOpen size={18} />
+                  {isEn ? 'Course lessons' : 'دروس الكورس'}
+                  <ChevronDown className={`ms-auto h-5 w-5 ${showOutline ? 'rotate-180' : ''}`} />
+                </button>
+                <div className="flex justify-between text-xs font-semibold text-bosla-muted">
+                  <span>{isEn ? 'Completed' : 'الدروس المكتملة'} <bdi dir="ltr">{formatNumber(completedCount)} / {formatNumber(allLessons.length)}</bdi></span>
+                  <strong className="text-bosla-tealText">{formatNumber(courseProgressPercent)}%</strong>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-bosla-line">
+                  <div className="h-full bg-bosla-tealText" style={{ width: `${courseProgressPercent}%` }} />
+                </div>
+              </div>
+              <div id="course-outline" className={`${showOutline ? 'block' : 'hidden'} lg:block`}>
+                {allLessons.length > 4 && (
+                  <div className="px-4 pb-3">
+                    <input type="search" className={inputClassName} value={lessonSearch}
+                      onChange={(event) => setLessonSearch(event.target.value)}
+                      aria-label={isEn ? 'Search lessons' : 'بحث في الدروس'}
+                      placeholder={isEn ? 'Search lessons or sections' : 'ابحث باسم الدرس أو القسم'} />
+                  </div>
+                )}
+                {term && !visibleSections.length && (
+                  <p role="status" className="p-4 text-sm text-bosla-muted">{isEn ? 'No matching lessons' : 'لا توجد دروس مطابقة'}</p>
+                )}
+                <div ref={listRef} className="max-h-[52svh] overflow-y-auto lg:max-h-[calc(100dvh-17rem)]">
+                  {visibleSections.map((sec: { id: string; index: number; titleAr: string; lessons: typeof allLessons }) => (
+                    <details key={sec.id + (term ? '-search' : '')}
+                      open={Boolean(term) || sec.lessons.some((item) => item.id === currentLesson?.id)}
+                      className="border-t border-bosla-line">
+                      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 bg-bosla-line/30 px-4 py-3 text-sm font-extrabold text-bosla-ink">
+                        <ChevronDown className="bosla-chevron h-4 w-4 shrink-0" />
+                        <span className="min-w-0 flex-1 break-words">{formatNumber(sec.index + 1)}. {pick(sec, 'title').text}</span>
+                        <span dir="ltr" className="text-xs font-medium text-bosla-muted">
+                          {formatNumber(sec.lessons.filter(item => progressMap.get(item.stableKey)?.isCompleted).length)} / {formatNumber(sec.lessons.length)}
+                        </span>
+                      </summary>
+                      {sec.lessons.map((lesson) => {
+                        const done = progressMap.get(lesson.stableKey)?.isCompleted;
+                        const active = !showIntro && currentLesson?.id === lesson.id;
+                        const Icon = !lesson.hasAccess ? Lock : done ? CheckCircle2 : lesson.type === 'QUIZ' ? FileQuestion : lesson.videoAssetId ? PlayCircle : BookOpen;
+                        return (
+                          <button key={lesson.id} type="button" aria-current={active ? 'step' : undefined}
+                            onClick={() => {
+                              if (!active) jumpToLessonAndSeek(lesson.id, null);
+                              else {
+                                setOutlineOpen(false);
+                                setLessonSearch('');
+                                playerContainerRef.current?.scrollIntoView({ block: 'start' });
+                              }
+                            }}
+                            className={`flex min-h-14 w-full items-start gap-3 border-s-4 px-4 py-3 text-start text-sm text-bosla-ink transition-colors ${active ? 'border-bosla-tealText bg-bosla-tealText/10 font-bold' : 'border-transparent hover:bg-bosla-line/30'}`}>
+                            <Icon className="mt-0.5 h-4 w-4 shrink-0 text-bosla-tealText" />
+                            <span className="min-w-0 break-words">
+                              {pick(lesson, 'title').text}
+                              <span className="mt-1 flex flex-wrap gap-x-2 text-xs font-medium text-bosla-muted">
+                                {lesson.type === 'QUIZ' ? (isEn ? 'Quiz' : 'اختبار') : lesson.videoAssetId ? (isEn ? 'Video' : 'فيديو') : (isEn ? 'Reading' : 'قراءة')}
+                                {lesson.durationSeconds > 0 && <span dir="ltr">{Math.floor(lesson.durationSeconds / 60)}:{String(lesson.durationSeconds % 60).padStart(2, '0')}</span>}
+                                {done && <span>{isEn ? 'Completed' : 'مكتمل'}</span>}
+                                {!lesson.hasAccess && <span>{isEn ? 'Locked' : 'مغلق'}</span>}
+                                {lesson.isFreePreview && !data.access.allowed && <span>{isEn ? 'Free' : 'مجاني'}</span>}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </details>
+                  ))}
+                </div>
+              </div>
+            </aside>
+          )}
+
+          <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-2">
+            {!showIntro && currentLesson?.hasAccess && (
+              <>
+                <Card className="overflow-hidden">
+                  <div className="p-5 sm:p-6 space-y-5">
                     <nav aria-label={isEn ? 'On this lesson' : 'في هذا الدرس'} className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-bosla-line pb-3 text-sm">
                       <a
                         href="#lesson-qa"
@@ -1116,25 +1053,6 @@ export default function CoursePlayerPage() {
                   )}
 
                   {/* Mark completed & Prev/Next Lesson Navigation */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-bosla-line pt-4">
-                    <div className="flex items-center gap-2">
-                      {prevLesson && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => jumpToLessonAndSeek(prevLesson.id, null)}
-                        >
-                          {isRtl ? (
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          ) : (
-                            <ArrowLeft className="h-3.5 w-3.5" />
-                          )}
-                          {t('player.prevLesson')}
-                        </Button>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
                       {!currentLesson.quiz && !currentProgress?.isCompleted && (
                         <Button
                           type="button"
@@ -1146,24 +1064,6 @@ export default function CoursePlayerPage() {
                           {isEn ? 'Mark This Lesson Completed' : 'تحديد هذا الدرس كمكتمل'}
                         </Button>
                       )}
-                      {nextLesson && (
-                        <Button
-                          type="button"
-                          variant="primary"
-                          size="sm"
-                          onClick={() => jumpToLessonAndSeek(nextLesson.id, null)}
-                        >
-                          {t('player.nextLesson')}
-                          {isRtl ? (
-                            <ArrowLeft className="h-3.5 w-3.5" />
-                          ) : (
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          )}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-
                   {/* Attachments */}
                   {currentLesson.attachments?.length > 0 && (
                     <div id="lesson-attachments" className="border-t border-[#22307A] pt-4 space-y-2">

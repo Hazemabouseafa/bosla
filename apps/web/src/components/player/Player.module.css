@@ -48,11 +48,18 @@
   outline: 2px solid #afc6ff;
   outline-offset: 1px;
 }
-.controls input { width: 100%; height: 32px; margin: 0; }
+.timeline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+.controls input { min-width: 0; width: 100%; height: 32px; margin: 0; }
 .settings { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .settings label { min-width: 0; max-width: 145px; padding-block: 0; }
 .settings select { min-width: 0; max-width: 100%; height: 42px; text-overflow: ellipsis; }
-@container (max-width: 780px) {
+@container (max-width: 900px) {
   .controls { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; padding: 0 10px 8px; }
   .timeline { grid-area: 1 / 1 / 2 / -1; }
   .settings { grid-area: 3 / 1 / 4 / -1; }
@@ -83,8 +90,8 @@
 .player[data-expanded='true'] { position: fixed; inset: 0; height: 100dvh; z-index: 9999; }
 .player:is(:fullscreen, [data-expanded='true']) .stage { flex: 1; min-height: 0; max-height: none; }
 .player:is(:fullscreen, [data-expanded='true']) [data-testid='player-captions-notice'] { display: none; }
-@media (max-height: 500px) {
+@media (max-height: 500px) and (min-width: 760px) {
   .player:is(:fullscreen, [data-expanded='true']) .controls { grid-template-columns: auto minmax(0,1fr) auto auto; gap: 4px; padding-block: 3px; }
   .player:is(:fullscreen, [data-expanded='true']) .timeline { grid-area: auto; }
-  .player:is(:fullscreen, [data-expanded='true']) .settings { grid-area: auto; max-width: 42vw; }
+  .player:is(:fullscreen, [data-expanded='true']) .settings { grid-area: auto; max-width: 39vw; }
 }

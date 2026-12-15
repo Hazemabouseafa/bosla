@@ -14,6 +14,7 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
+  RotateCw,
   Settings,
   Volume2,
   VolumeX,
@@ -745,6 +746,18 @@ export function BoslaHlsPlayer({
     }
   }, [activeCaptionId, captions, loading]);
 
+  const seek = (seconds: number) => {
+    const video = videoRef.current;
+    if (!video || !Number.isFinite(video.duration) || video.readyState === 0) return;
+    const next = Math.max(0, Math.min(seconds, video.duration));
+    video.currentTime = next;
+    savedPositionRef.current = next;
+    setCurrentTime(Math.floor(next));
+    setShowResumeBanner(false);
+  };
+
+  const seekBy = (delta: number) => seek((videoRef.current?.currentTime ?? 0) + delta);
+
   const togglePlay = () => {
     const vid = videoRef.current;
     if (!vid) return;
@@ -887,6 +900,26 @@ export function BoslaHlsPlayer({
   return (
     <div
       ref={containerRef}
+      tabIndex={0}
+      role="group"
+      aria-label={isEn ? 'Video player' : 'مشغل الفيديو'}
+      onKeyDown={(event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || loading || error || isProcessingStage) return;
+        if ((event.target as HTMLElement).closest('input, select, textarea, [contenteditable]')) return;
+        switch (event.key.toLowerCase()) {
+          case 'arrowleft': seekBy(-10); break;
+          case 'arrowright': seekBy(10); break;
+          case ' ':
+            if (event.target !== event.currentTarget) return;
+            togglePlay();
+            break;
+          case 'k': togglePlay(); break;
+          case 'm': toggleMute(); break;
+          case 'f': void toggleFullscreen(); break;
+          default: return;
+        }
+        event.preventDefault();
+      }}
       data-expanded={expanded}
       onContextMenu={(e) => e.preventDefault()}
       className={`${styles.player} bosla-preserve-dark relative overflow-hidden sm:rounded-2xl select-none`}
@@ -1149,8 +1182,8 @@ export function BoslaHlsPlayer({
       </div>
 
       {/* Custom Accessible Control Bar */}
-      <div className={styles.controls}>
-        <div className="flex items-center gap-2">
+      <div className={styles.controls} dir="ltr">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={togglePlay}
@@ -1169,6 +1202,21 @@ export function BoslaHlsPlayer({
             {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
           </button>
 
+          {([-10, 10] as const).map((delta) => {
+            const Icon = delta < 0 ? RotateCcw : RotateCw;
+            const label = delta < 0
+              ? (isEn ? 'Back 10 seconds' : 'ترجيع 10 ثوانٍ')
+              : (isEn ? 'Forward 10 seconds' : 'تقديم 10 ثوانٍ');
+            return (
+              <button key={delta} type="button" title={label} aria-label={label}
+                disabled={Boolean(isProcessingStage || loading || error)}
+                onClick={() => seekBy(delta)}
+                className="relative grid place-items-center rounded-lg text-white hover:bg-slate-700 disabled:opacity-40">
+                <Icon size={25} strokeWidth={1.6} />
+                <span className="absolute pt-0.5 text-[10px] font-bold">10</span>
+              </button>
+            );
+          })}
           <button
             type="button"
             onClick={toggleMute}
@@ -1185,32 +1233,23 @@ export function BoslaHlsPlayer({
           >
             {isMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </button>
-
-          <span dir="ltr" className="text-slate-300 font-semibold tabular-nums">
-            {formatTime(currentTime)} / {formatTime(totalDuration)}
-          </span>
         </div>
 
         <div className={styles.timeline} dir="ltr">
+          <span>{formatTime(currentTime)}</span>
           <input
             type="range"
             min={0}
             max={Math.max(totalDuration, 1)}
             value={Math.min(currentTime, Math.max(totalDuration, 1))}
-            onChange={(e) => {
-              const next = Number(e.target.value);
-              setCurrentTime(next);
-              savedPositionRef.current = next;
-              if (videoRef.current) {
-                videoRef.current.currentTime = next;
-              }
-            }}
+            onChange={(event) => seek(Number(event.target.value))}
             aria-label={isEn ? 'Video progress' : 'شريط تقدم الفيديو'}
             className="h-1.5 w-full cursor-pointer accent-amber-500"
           />
+          <span>{formatTime(totalDuration)}</span>
         </div>
 
-        <div className={styles.settings}>
+        <div className={styles.settings} dir={isEn ? "ltr" : "rtl"}>
           {/* Subtitles / Captions Selector */}
           {captions.length > 0 && (
             <label className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-2 py-1 text-slate-200">
