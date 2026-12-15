@@ -2,12 +2,14 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
+import styles from './Player.module.css';
 import {
   AlertTriangle,
   Captions,
   Gauge,
   Loader2,
   Maximize,
+  Minimize,
   Pause,
   Play,
   RefreshCw,
@@ -747,8 +749,9 @@ export function BoslaHlsPlayer({
     const vid = videoRef.current;
     if (!vid) return;
     if (vid.paused) {
+      setShowResumeBanner(false);
       lastTickEpochRef.current = Date.now();
-      void vid.play();
+      void vid.play().catch(() => setIsPlaying(false));
     } else {
       vid.pause();
     }
@@ -806,14 +809,63 @@ export function BoslaHlsPlayer({
     void vid.play().catch(() => {});
   };
 
-  const toggleFullscreen = () => {
-    const el = containerRef.current ?? videoRef.current;
-    if (!el) return;
-    if (document.fullscreenElement) {
-      void document.exitFullscreen();
-    } else {
-      void el.requestFullscreen();
+  const [aspect, setAspect] = useState(16 / 9);
+  const [expanded, setExpanded] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const updateAspect = (event: React.SyntheticEvent<HTMLVideoElement>) => {
+    const { videoWidth, videoHeight } = event.currentTarget;
+    if (videoWidth && videoHeight) setAspect(videoWidth / videoHeight);
+  };
+
+  useEffect(() => {
+    const el = containerRef.current;
+    const sync = () => setFullscreen(document.fullscreenElement === el);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+
+  // Keep the same video element, controls and watermark when native fullscreen is unavailable.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!expanded || !el) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setExpanded(false);
+    };
+    document.addEventListener('keydown', close);
+    if (typeof el.showPopover === 'function') {
+      el.setAttribute('popover', 'manual');
+      try {
+        el.showPopover();
+      } catch {
+        el.removeAttribute('popover');
+      }
     }
+    return () => {
+      el.removeAttribute('popover');
+      document.body.style.overflow = previous;
+      document.removeEventListener('keydown', close);
+    };
+  }, [expanded]);
+
+  const toggleFullscreen = async () => {
+    const el = containerRef.current;
+    if (!el) return;
+    if (expanded) return setExpanded(false);
+    if (document.fullscreenElement === el) {
+      await document.exitFullscreen().catch(() => {});
+      return;
+    }
+    if (document.fullscreenEnabled && el.requestFullscreen) {
+      try {
+        await el.requestFullscreen();
+        return;
+      } catch {
+        // Some mobile browsers only support native fullscreen for the video itself.
+      }
+    }
+    setExpanded(true);
   };
 
   const formatTime = (secs: number) => {
@@ -825,9 +877,7 @@ export function BoslaHlsPlayer({
 
   const autoQualityLabel = activeAutoHeight
     ? `${t('player.qualityAuto')} (${formatNumber(activeAutoHeight)}p)`
-    : isEn
-      ? 'Auto'
-      : 'تلقائي (Auto)';
+    : t('player.qualityAuto');
 
   const isProcessingStage =
     readiness &&
@@ -837,14 +887,16 @@ export function BoslaHlsPlayer({
   return (
     <div
       ref={containerRef}
+      data-expanded={expanded}
       onContextMenu={(e) => e.preventDefault()}
-      className="relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 text-white shadow-xl select-none"
+      className={`${styles.player} bosla-preserve-dark relative overflow-hidden sm:rounded-2xl select-none`}
     >
-      <div className="relative aspect-video w-full bg-slate-950">
+      <div className={styles.stage} style={{ aspectRatio: aspect }}>
         <video
           ref={videoRef}
-          width={1280}
-          height={720}
+          onLoadedMetadata={updateAspect}
+          onResize={updateAspect}
+          onClick={togglePlay}
           preload="metadata"
           poster={posterUrl || undefined}
           className="h-full w-full object-contain"
@@ -925,6 +977,15 @@ export function BoslaHlsPlayer({
             );
           })}
         </video>
+        {!loading && !recoveringMessage && !error && !isProcessingStage && !isPlaying && !showResumeBanner && (
+          <button type="button" onClick={togglePlay}
+            aria-label={isEn ? 'Play video' : 'تشغيل الفيديو'}
+            className="absolute inset-0 grid w-full cursor-pointer place-items-center bg-black/15 hover:bg-black/25">
+            <span className="grid h-14 w-14 place-items-center rounded-full border border-white/60 bg-slate-950/80 text-white shadow-lg">
+              <Play aria-hidden="true" className="h-6 w-6 fill-current" />
+            </span>
+          </button>
+        )}
 
         {/* Stage 1: Video Uploaded / Transcoding in progress (Prevent premature playback) */}
         {isProcessingStage && (
@@ -1088,12 +1149,12 @@ export function BoslaHlsPlayer({
       </div>
 
       {/* Custom Accessible Control Bar */}
-      <div className="relative flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 bg-slate-900 px-4 py-2.5 text-xs">
+      <div className={styles.controls}>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={togglePlay}
-            disabled={Boolean(isProcessingStage)}
+            disabled={Boolean(isProcessingStage || loading || error)}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-900 text-white hover:bg-indigo-800 disabled:opacity-40"
             aria-label={
               isPlaying
@@ -1130,7 +1191,7 @@ export function BoslaHlsPlayer({
           </span>
         </div>
 
-        <div className="flex flex-1 items-center px-2">
+        <div className={styles.timeline} dir="ltr">
           <input
             type="range"
             min={0}
@@ -1149,7 +1210,7 @@ export function BoslaHlsPlayer({
           />
         </div>
 
-        <div className="relative flex flex-wrap items-center gap-2">
+        <div className={styles.settings}>
           {/* Subtitles / Captions Selector */}
           {captions.length > 0 && (
             <label className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-2 py-1 text-slate-200">
@@ -1217,18 +1278,16 @@ export function BoslaHlsPlayer({
               ))}
             </select>
           </label>
-
-
-
+        </div>
           <button
             type="button"
-            onClick={toggleFullscreen}
+            onClick={() => void toggleFullscreen()}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700"
-            aria-label={isEn ? 'Fullscreen' : 'ملء الشاشة'}
+            aria-pressed={expanded || fullscreen}
+            aria-label={expanded || fullscreen ? (isEn ? 'Exit fullscreen' : 'الخروج من ملء الشاشة') : (isEn ? 'Fullscreen' : 'ملء الشاشة')}
           >
-            <Maximize className="h-4 w-4" />
+            {expanded || fullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
           </button>
-        </div>
       </div>
 
       {captions.length === 0 && !isProcessingStage && !error && (

@@ -513,7 +513,7 @@ export default function CoursePlayerPage() {
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bosla-blueprint-grid opacity-30"
         />
-        <div className="relative mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-5">
+        <div className="relative mx-auto max-w-7xl px-4 py-3 sm:px-6 sm:py-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1.5 min-w-0">
               <Link
@@ -523,12 +523,12 @@ export default function CoursePlayerPage() {
                 {isRtl ? <ArrowRight className="h-3.5 w-3.5" /> : <ArrowLeft className="h-3.5 w-3.5" />}
                 {isEn ? 'Back to course page' : 'العودة إلى صفحة الكورس'}
               </Link>
-              <h1 className="text-2xl font-extrabold sm:text-3xl text-[#EEF0FF]">
+              <h1 className="text-lg font-extrabold sm:text-2xl text-[#EEF0FF]">
                 {pick(data.course, 'title').text}
               </h1>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="hidden sm:flex flex-wrap items-center gap-3">
               <div className="rounded-xl border border-[#8CA2FF]/22 bg-[#0B1440]/90 px-3.5 py-2 text-xs tabular-nums">
                 <span className="text-[#A9B1E0]">
                   {isEn ? 'Completion: ' : 'نسبة الإنجاز: '}
@@ -550,7 +550,7 @@ export default function CoursePlayerPage() {
           </div>
 
           {/* Learning / Course Community Switcher */}
-          <div className="flex flex-wrap items-center gap-2 border-t border-[#8CA2FF]/14 pt-4">
+          <div className="flex flex-wrap items-center gap-2 sm:border-t sm:border-[#8CA2FF]/14 sm:pt-3">
             <Button
               type="button"
               variant={activeTab === 'lesson' ? 'primary' : 'glass'}
@@ -601,7 +601,7 @@ export default function CoursePlayerPage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-6">
+      <section className="mx-auto max-w-7xl px-4 py-3 sm:px-6 sm:py-6 space-y-6">
         {activeTab === 'community' ? (
           <CourseCommunityPanel
             courseSlug={data.course.slug}
@@ -743,9 +743,9 @@ export default function CoursePlayerPage() {
             {introViewActive && canPlayIntroVideo ? (
               <Card
                 data-testid="course-intro-player-stage"
-                className="overflow-hidden border-[#8CA2FF]/35 bg-[#0B1440]"
+                className="-mx-4 overflow-hidden max-sm:rounded-none border-[#8CA2FF]/35 bg-[#0B1440] sm:mx-0"
               >
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#22307A] px-5 py-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#22307A] px-3 py-2 sm:px-5 sm:py-3.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="info">{t('player.introBadge')}</Badge>
                     {data.introVideo?.singleLanguageOnly && (
@@ -791,7 +791,7 @@ export default function CoursePlayerPage() {
                   />
                   ) : (
                     <button type="button" onClick={() => setIntroPlaying(true)}
-                      className="relative grid aspect-video w-full cursor-pointer place-items-center overflow-hidden bg-slate-950 text-white">
+                      className="bosla-preserve-dark relative grid aspect-video w-full cursor-pointer place-items-center overflow-hidden bg-slate-950 text-white">
                       <img src={data.introVideo.posterUrl || data.course.thumbnailUrl || '/images/brand/course-biosecurity.webp'} alt=""
                         className="absolute inset-0 h-full w-full object-cover" />
                       <span className="absolute inset-0 bg-black/40" aria-hidden="true" />
@@ -864,13 +864,14 @@ export default function CoursePlayerPage() {
               </Card>
             ) : (
               <>
-                <Card className="overflow-hidden border-[#8CA2FF]/20">
+                <Card className={`overflow-hidden border-[#8CA2FF]/20 ${currentLesson.videoAssetId ? "-mx-4 max-sm:rounded-none sm:mx-0" : ""}`}>
                   {/* Theatre Video Player Stage */}
                   {currentLesson.videoAssetId && (
                     <div className="bosla-image-frame bg-[#050A24]">
                       <BoslaHlsPlayer
                         key={currentLesson.id}
                         lessonId={currentLesson.id}
+                        posterUrl={currentLesson.videoAsset?.posterUrl || data.course.thumbnailUrl}
                         videoAssetId={currentLesson.videoAssetId}
                         initialVideoStatus={currentLesson.videoAsset?.status}
                         canRetranscode={Boolean(
