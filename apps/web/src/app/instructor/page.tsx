@@ -1,5 +1,7 @@
 'use client';
 
+import { DeleteCourseButton } from '@/components/ui/ConfirmRemoval';
+
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -71,6 +73,16 @@ export default function InstructorDashboardPage() {
       setSection(sec);
     }
   }, []);
+
+  async function deleteCourse(courseId: string) {
+    try {
+      await apiFetch(`/instructor/courses/${courseId}`, { method: 'DELETE' });
+      setCourses((items) => items.filter((item) => item.id !== courseId));
+      pushToast(isEn ? 'Course deleted' : 'تم حذف الكورس', 'info');
+    } catch (error) {
+      pushToast(error instanceof Error ? error.message : (isEn ? 'Could not delete course' : 'تعذّر حذف الكورس'), 'error');
+    }
+  }
 
   const loadData = useCallback(async () => {
     if (!user) return;
@@ -211,12 +223,76 @@ export default function InstructorDashboardPage() {
               <span>{isEn ? 'Student Portal' : 'واجهة المتدرب'}</span>
             </Button>
           </Link>
-          <DashboardTour isEn={isEn} steps={[
-            { target: 'instructor-create', title: isEn ? 'Create a course' : 'أنشئ كورس', detail: isEn ? 'Use the course wizard to add course details, lessons, and material.' : 'افتح معالج الكورس علشان تضيف بياناته ودروسه ومواده.' },
-            { target: 'instructor-videos', title: isEn ? 'Video library' : 'مكتبة الفيديو', detail: isEn ? 'Upload lesson videos and follow their processing here.' : 'ارفع فيديوهات الدروس وتابع حالة معالجتها من هنا.' },
-            { target: 'instructor-live', title: isEn ? 'Live training' : 'التدريب المباشر', detail: isEn ? 'Schedule a session, then open the room and turn on your camera and microphone.' : 'حدّد موعد الجلسة وافتح غرفة البث وشغّل الكاميرا والمايك.' },
-            { target: 'instructor-profile', title: isEn ? 'Profile photo' : 'صورة البروفايل', detail: isEn ? 'Update the image associated with your instructor account.' : 'غيّر صورة الحساب الخاصة بيك من صفحة الملف الشخصي.' },
-          ]} />
+          <DashboardTour
+            isEn={isEn}
+            tourKey="instructor"
+            onBeforeStart={() => setSection('courses')}
+            steps={[
+              {
+                title: isEn ? 'Welcome to the BOSLA Instructor Portal' : 'أهلاً بك في لوحة تحكم المدرب بـ BOSLA',
+                detail: isEn
+                  ? 'Explore your teaching workspace in a quick guided tour: create courses in 4 steps, upload lessons, host live sessions, and manage your profile.'
+                  : 'جولة إرشادية سريعة تتعرف خلالها على إنشاء الكورسات في 4 خطوات، مكتبة الفيديوهات، التدريب المباشر، ومتابعة حالة الكورسات.',
+              },
+              {
+                selector: '#dashboard-sidebar-nav nav',
+                side: isEn ? 'right' : 'left',
+                align: 'start',
+                title: isEn ? 'Instructor Navigation Menu' : 'أقسام لوحة المدرب',
+                detail: isEn
+                  ? 'Switch smoothly between Courses, Course Communities, Admin Tasks & Chat, Recommendation Letters, and Financial Statements.'
+                  : 'تنقّل بين إدارة الكورسات، مجتمعات الأسئلة، المهام والتواصل مع الإدارة العليا، خطابات التوصية، وكشف الحساب المالي.',
+              },
+              {
+                target: 'instructor-create',
+                side: 'bottom',
+                title: isEn ? 'Create a Course (4 Steps)' : 'إنشاء كورس جديد (4 خطوات)',
+                detail: isEn
+                  ? 'Launch the guided course wizard to define syllabus, upload lessons, configure previews, and submit directly for publishing review.'
+                  : 'افتح معالج الكورس لإضافة التفاصيل والأقسام والدروس والمرفقات مع حفظ المسودة تلقائياً وإرسالها لمراجعة النشر.',
+              },
+              {
+                target: 'instructor-metrics',
+                side: 'bottom',
+                title: isEn ? 'Live Course Performance Metrics' : 'إحصائيات كورساتك الحية',
+                detail: isEn
+                  ? 'Keep an instant view of your total courses, published courses, courses awaiting admin review, and active drafts.'
+                  : 'تابع فوراً إجمالي كورساتك، الكورسات المنشورة، الكورسات قيد المراجعة الإدارية، والمسودات قيد الإعداد.',
+              },
+              {
+                target: 'instructor-videos',
+                side: 'bottom',
+                title: isEn ? 'Video Library & HLS Processing' : 'مكتبة الفيديوهات والمعالجة',
+                detail: isEn
+                  ? 'Upload high-resolution lesson videos using resumable chunked uploads and track automated HLS stream encoding status.'
+                  : 'ارفع فيديوهات الدروس بالرفع المجزأ السريع وتابع حالة التشفير والمعالجة للبث الآمن HLS من هنا.',
+              },
+              {
+                target: 'instructor-live',
+                side: 'bottom',
+                title: isEn ? 'Live Training Broadcasts' : 'التدريب والبث المباشر',
+                detail: isEn
+                  ? 'Schedule interactive live sessions for your learners, then open the broadcast room with camera, microphone, and screen sharing.'
+                  : 'حدّد مواعيد جلسات التفاعل المباشر مع المتدربين وافتح غرفة البث بالكاميرا والمايك من هذه الصفحة.',
+              },
+              {
+                target: 'instructor-courses-list',
+                side: 'top',
+                title: isEn ? 'Course Catalog & Editing' : 'قائمة الكورسات وإدارة المحتوى',
+                detail: isEn
+                  ? 'Inspect status badges, video readiness, preview lessons, and open any course card directly to edit or submit for review.'
+                  : 'راجع حالة كل كورس وجاهزية فيديوهاته وعدد الدروس، وافتح أي بطاقة كورس للتعديل أو الإرسال للمراجعة.',
+              },
+              {
+                target: 'instructor-profile',
+                side: 'bottom',
+                title: isEn ? 'Instructor Profile & Photo' : 'الملف الشخصي وصورة المدرب',
+                detail: isEn
+                  ? 'Update your profile picture and bio shown to prospective learners across academy course cards and detail pages.'
+                  : 'حدّث صورتك الشخصية وبياناتك التعريفية لتظهر باحترافية للمتدربين في صفحات الكورسات والملف التعريفي.',
+              },
+            ]}
+          />
           <Link href="/instructor/live-training" data-bosla-tour="instructor-live" className="inline-flex min-h-10 items-center rounded-xl border border-bosla-line px-3 text-xs font-bold text-bosla-ink">
             {isEn ? 'Live training' : 'التدريب المباشر'}
           </Link>
@@ -289,6 +365,7 @@ export default function InstructorDashboardPage() {
         <div className="space-y-6">
           <div
             className="grid gap-4 sm:grid-cols-4"
+            data-bosla-tour="instructor-metrics"
             data-bosla-dynamic-source="instructor.metrics"
             data-bosla-dynamic-label={
               isEn
@@ -333,7 +410,7 @@ export default function InstructorDashboardPage() {
             />
           )}
 
-          <div className="space-y-4">
+          <div className="space-y-4" data-bosla-tour="instructor-courses-list">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-extrabold text-bosla-ink">
                 {isEn
@@ -506,7 +583,10 @@ export default function InstructorDashboardPage() {
                           </Button>
                         </Link>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {c.instructorId === user.id && (
+                            <DeleteCourseButton name={pick(ver, 'title').text || c.slug} onConfirm={() => deleteCourse(c.id)} />
+                          )}
                           {isPublished ? (
                             <Link href={`/courses/${c.slug}`} target="_blank">
                               <Button variant="secondary" size="sm">

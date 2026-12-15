@@ -1,5 +1,8 @@
 'use client';
 
+import { ConfirmRemoval } from '@/components/ui/ConfirmRemoval';
+
+import { BoslaHlsPlayer } from '@/components/player/BoslaHlsPlayer';
 import { TextInput, SelectInput, TextArea } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -23,7 +26,6 @@ import {
   Save,
   Send,
   Sparkles,
-  Trash2,
   Unlock,
   Upload,
 } from 'lucide-react';
@@ -165,6 +167,9 @@ export function CourseWizardEditor({
   const [coverFitMode, setCoverFitMode] = useState<'COVER' | 'CONTAIN'>('COVER');
   const [posterUrl, setPosterUrl] = useState('');
   const [introVideoAssetId, setIntroVideoAssetId] = useState('');
+  const [introPreview, setIntroPreview] = useState<{ courseId: string; assetId: string } | null>(null);
+  const [preparingIntro, setPreparingIntro] = useState(false);
+  const [refreshingIntro, setRefreshingIntro] = useState(false);
   const [coverUploading, setCoverUploading] = useState(false);
   const [showIntroUploader, setShowIntroUploader] = useState(false);
 
@@ -970,6 +975,7 @@ export function CourseWizardEditor({
         { method: 'DELETE' },
       );
       setCourse(updated);
+      setAttachmentDrawerLesson(null);
       pushToast(isEn ? 'Lesson deleted' : 'تم حذف الدرس', 'info');
     } catch (err: any) {
       pushToast(err?.message || (isEn ? 'Failed to delete lesson' : 'تعذر حذف الدرس'), 'error');
@@ -984,6 +990,10 @@ export function CourseWizardEditor({
         { method: 'DELETE' },
       );
       setCourse(updated);
+      setAttachmentDrawerLesson(null);
+      if (!updated.draftVersion?.sections?.some((section: { id: string }) => section.id === activeSectionIdForLesson)) {
+        setActiveSectionIdForLesson(updated.draftVersion?.sections?.[0]?.id ?? '');
+      }
       pushToast(isEn ? 'Section deleted' : 'تم حذف القسم', 'info');
     } catch (err: any) {
       pushToast(err?.message || (isEn ? 'Failed to delete section' : 'تعذر حذف القسم'), 'error');
@@ -1707,18 +1717,10 @@ export function CourseWizardEditor({
                   </label>
 
                   {thumbnailUrl && (
-                    <Button
-                      type="button"
-                      variant="danger"
-                      size="sm"
-                      onClick={() => {
-                        setThumbnailUrl('');
-                        markDirty();
-                      }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      {isEn ? 'Remove Image' : 'حذف الصورة'}
-                    </Button>
+                    <ConfirmRemoval label={isEn ? 'Remove image' : 'حذف الصورة'}
+                      name={isEn ? 'Course cover' : 'صورة غلاف الكورس'}
+                      consequence={isEn ? 'Removes the cover from this draft.' : 'ستُزال صورة الغلاف من المسودة.'}
+                      onConfirm={() => { setThumbnailUrl(''); markDirty(); }} />
                   )}
                 </div>
 
@@ -1851,19 +1853,11 @@ export function CourseWizardEditor({
                             : 'رفع فيديو مقدمة جديد'}
                     </Button>
                     {introVideoAssetId && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        data-testid="wizard-remove-intro-video-btn"
-                        className="text-rose-300 hover:bg-rose-500/15 hover:text-rose-200"
-                        onClick={() => {
-                          setIntroVideoAssetId('');
-                          markDirty();
-                        }}
-                      >
-                        {isEn ? 'Remove Intro Video' : 'إزالة فيديو المقدمة'}
-                      </Button>
+                      <ConfirmRemoval label={isEn ? 'Remove intro video' : 'إزالة فيديو المقدمة'}
+                        name={isEn ? 'Course introduction' : 'الفيديو التعريفي للكورس'}
+                        testId="wizard-remove-intro-video-btn"
+                        consequence={isEn ? 'Unlinks the video from the draft. The original file is kept.' : 'سيُفصل الفيديو عن المسودة مع الاحتفاظ بالملف الأصلي.'}
+                        onConfirm={() => { setIntroVideoAssetId(''); markDirty(); }} />
                     )}
                   </div>
                 </div>
@@ -1884,8 +1878,19 @@ export function CourseWizardEditor({
                   />
                 )}
 
+                {introPreview?.assetId === introVideoAssetId && (
+                  <div className="space-y-2">
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setIntroPreview(null)}>
+                      {isEn ? 'Close preview' : 'إغلاق المعاينة'}
+                    </Button>
+                    <BoslaHlsPlayer key={introPreview.assetId} playbackMode="intro" draftPreview startPlaying
+                      courseId={introPreview.courseId} lessonId={`intro:${introPreview.courseId}`}
+                      videoAssetId={introPreview.assetId} initialVideoStatus="READY" posterUrl={thumbnailUrl} />
+                  </div>
+                )}
+
                 {introVideoAssetId && (() => {
-                  const selIntro = videos.find((v) => v.id === introVideoAssetId) ?? (course?.draftVersion ?? course?.publishedVersion)?.introVideo;
+                  const selIntro = videos.find((v) => v.id === introVideoAssetId) ?? [course?.draftVersion?.introVideo, course?.publishedVersion?.introVideo].find((asset) => asset?.id === introVideoAssetId);
                   if (!selIntro) return null;
                   const tone = selIntro.status === 'READY' ? 'success' : selIntro.status === 'FAILED' ? 'danger' : 'warning';
                   return (
@@ -1905,6 +1910,36 @@ export function CourseWizardEditor({
                           {pick(selIntro, 'title').text || selIntro.titleAr}
                         </span>
                       </div>
+                      {selIntro.status !== 'READY' && (
+                        <Button type="button" size="sm" variant="outline" loading={refreshingIntro}
+                          onClick={async () => {
+                            setRefreshingIntro(true);
+                            try {
+                              const response = await apiFetch<any>('/instructor/videos');
+                              setVideos(Array.isArray(response) ? response : response?.items ?? []);
+                            } catch {
+                              pushToast(isEn ? 'Could not refresh video status.' : 'تعذّر تحديث حالة الفيديو.', 'error');
+                            } finally {
+                              setRefreshingIntro(false);
+                            }
+                          }}>
+                          {isEn ? 'Refresh video status' : 'حدّث حالة الفيديو'}
+                        </Button>
+                      )}
+                      {selIntro.status === 'READY' && (
+                        <Button type="button" size="sm" variant="outline" loading={preparingIntro}
+                          onClick={async () => {
+                            setPreparingIntro(true);
+                            try {
+                              const savedId = await performServerSave();
+                              if (savedId) setIntroPreview({ courseId: savedId, assetId: introVideoAssetId });
+                            } finally {
+                              setPreparingIntro(false);
+                            }
+                          }}>
+                          {isEn ? 'Save and preview video' : 'احفظ وعاين الفيديو'}
+                        </Button>
+                      )}
                       {selIntro.processingError && (
                         <span className="text-rose-300 font-medium">{selIntro.processingError}</span>
                       )}
@@ -2508,15 +2543,13 @@ export function CourseWizardEditor({
                           {isEn ? 'lessons' : 'دروس'}
                         </Badge>
                       </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        aria-label={isEn ? 'Delete section' : 'حذف القسم'}
-                        onClick={() => void handleDeleteSection(sec.id)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-rose-400" />
-                      </Button>
+                      <ConfirmRemoval label={isEn ? 'Delete section' : 'حذف القسم'}
+                        name={pick(sec, 'title').text || sec.titleAr}
+                        disabled={autoSaveState === 'SAVING'}
+                        consequence={isEn
+                          ? `Removes this section and its lessons (${sec.lessons?.length ?? 0}) from the draft. Published content stays unchanged until you publish again.`
+                          : `سيُحذف القسم وكل دروسه (${formatNumber(sec.lessons?.length ?? 0)}) من المسودة. لن تتغير النسخة المنشورة حتى إعادة النشر.`}
+                        onConfirm={() => handleDeleteSection(sec.id)} />
                     </div>
 
                     <div className="space-y-2">
@@ -2670,15 +2703,15 @@ export function CourseWizardEditor({
                                 {formatNumber(lesson.attachments?.length ?? 0)})
                               </Button>
 
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                aria-label={isEn ? 'Delete lesson' : 'حذف الدرس'}
-                                onClick={() => void handleDeleteLesson(lesson.id)}
-                              >
-                                <Trash2 className="h-3.5 w-3.5 text-rose-400" />
-                              </Button>
+                              <ConfirmRemoval
+                                label={lesson.type === 'VIDEO' ? (isEn ? 'Delete episode' : 'حذف الحلقة')
+                                  : (isEn ? 'Delete lesson' : 'حذف الدرس')}
+                                name={pick(lesson, 'title').text || lesson.titleAr}
+                                disabled={autoSaveState === 'SAVING'}
+                                consequence={isEn
+                                  ? 'Removes this lesson and its attachments from the draft. The original video and published version stay unchanged.'
+                                  : 'سيُحذف الدرس ومرفقاته من المسودة فقط. ملف الفيديو الأصلي والنسخة المنشورة لن يتغيرا.'}
+                                onConfirm={() => handleDeleteLesson(lesson.id)} />
                             </div>
                           </div>
                         );
@@ -2707,6 +2740,25 @@ export function CourseWizardEditor({
                     {isEn ? 'Close' : 'إغلاق'}
                   </Button>
                 </div>
+                {attachmentDrawerLesson.attachments?.map((file: { id: string; titleAr: string }) => (
+                  <div key={file.id} className="flex flex-wrap items-center justify-between gap-2">
+                    <bdi className="break-all text-sm">{file.titleAr}</bdi>
+                    <ConfirmRemoval label={isEn ? 'Delete attachment' : 'حذف المرفق'} name={file.titleAr}
+                      consequence={isEn ? 'Removes this file from the draft lesson.' : 'سيُحذف المرفق من درس المسودة.'}
+                      onConfirm={async () => {
+                        if (!courseId) return;
+                        try {
+                          await apiFetch(`/instructor/attachments/${file.id}`, { method: 'DELETE' });
+                          setAttachmentDrawerLesson(null);
+                          const updated = await apiFetch(`/instructor/courses/${courseId}`);
+                          setCourse(updated);
+                          pushToast(isEn ? 'Attachment deleted' : 'تم حذف المرفق', 'info');
+                        } catch (error) {
+                          pushToast(error instanceof Error ? error.message : (isEn ? 'Unable to delete attachment' : 'تعذّر حذف المرفق'), 'error');
+                        }
+                      }} />
+                  </div>
+                ))}
                 <form
                   onSubmit={handleUploadLessonAttachment}
                   className="grid gap-3 sm:grid-cols-3 items-end"

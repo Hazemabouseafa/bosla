@@ -185,12 +185,14 @@ export class VideoController {
   getCourseIntroReadiness(
     @CurrentUser() user: AuthenticatedContextUser,
     @Param('courseId') courseId: string,
+    @Query('draft') draft?: string,
   ) {
     return this.videoService.getCourseIntroPlaybackReadiness({
       userId: user.id,
       userRole: user.role,
       userRoles: user.roles,
       courseId,
+      draftPreview: draft === '1',
     });
   }
 
@@ -200,12 +202,14 @@ export class VideoController {
   createIntroPlaybackSession(
     @CurrentUser() user: AuthenticatedContextUser,
     @Param('courseId') courseId: string,
+    @Query('draft') draft?: string,
   ) {
     return this.videoService.createIntroPlaybackSession({
       userId: user.id,
       userRole: user.role,
       userRoles: user.roles,
       courseId,
+      draftPreview: draft === '1',
       authSessionId: user.sessionId,
     });
   }
@@ -216,13 +220,15 @@ export class VideoController {
   refreshIntroPlaybackSession(
     @CurrentUser() user: AuthenticatedContextUser,
     @Param('courseId') courseId: string,
-    @Body() body: { playbackSessionId?: string },
+    @Query('draft') draft?: string,
+    @Body() body?: { playbackSessionId?: string },
   ) {
     return this.videoService.createIntroPlaybackSession({
       userId: user.id,
       userRole: user.role,
       userRoles: user.roles,
       courseId,
+      draftPreview: draft === '1',
       authSessionId: user.sessionId,
       existingPlaybackSessionId: body?.playbackSessionId,
     });

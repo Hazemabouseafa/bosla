@@ -1,5 +1,6 @@
 'use client';
 
+import { normalizeSearch } from '@/lib/learning-navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -151,24 +152,16 @@ export default function StudentDashboardPage() {
   }, [catalogCourses, pick]);
 
   const filteredCatalogCourses = useMemo(() => {
-    const term = libraryQuery.trim().toLowerCase();
+    const term = normalizeSearch(libraryQuery);
     return catalogCourses.filter((c) => {
       if (libraryCategory !== 'ALL' && c?.category?.slug !== libraryCategory) {
         return false;
       }
       if (!term) return true;
-      const titleAr = (c?.publishedVersion?.titleAr || c?.slug || '').toLowerCase();
-      const titleEn = (c?.publishedVersion?.titleEn || '').toLowerCase();
-      const descAr = (c?.publishedVersion?.subtitleAr || c?.publishedVersion?.descriptionAr || '').toLowerCase();
-      const descEn = (c?.publishedVersion?.subtitleEn || c?.publishedVersion?.descriptionEn || '').toLowerCase();
-      const inst = (c?.instructor?.fullName || '').toLowerCase();
-      return (
-        titleAr.includes(term) ||
-        titleEn.includes(term) ||
-        descAr.includes(term) ||
-        descEn.includes(term) ||
-        inst.includes(term)
-      );
+      const version = c?.publishedVersion;
+      const text = normalizeSearch([c?.slug, version?.titleAr, version?.titleEn, version?.subtitleAr,
+        version?.subtitleEn, version?.descriptionAr, version?.descriptionEn, c?.instructor?.fullName].join(' '));
+      return term.split(' ').every((word) => text.includes(word));
     });
   }, [catalogCourses, libraryQuery, libraryCategory]);
 
@@ -347,11 +340,76 @@ export default function StudentDashboardPage() {
               {t('settings.title')}
             </Button>
           </Link>
-          <DashboardTour isEn={isEn} steps={[
-            { target: 'student-catalog', title: isEn ? 'Find a course' : 'اختار كورس', detail: isEn ? 'Open the catalog to compare courses and see how to enroll.' : 'افتح الكتالوج علشان تقارن الكورسات وتشوف طريقة الاشتراك.' },
-            { target: 'student-learning', title: isEn ? 'Your learning library' : 'مكتبة التعلّم', detail: isEn ? 'Use these tabs to open your courses, paths, diplomas, and certificates.' : 'التبويبات دي بتوصّلك لكورساتك ومساراتك ودبلوماتك وشهاداتك.' },
-            { target: 'student-plans', title: isEn ? 'Membership plans' : 'خطط الاشتراك', detail: isEn ? 'Compare plans and see which courses each membership unlocks.' : 'قارن الخطط واعرف الكورسات اللي بتفتحها كل عضوية.' },
-          ]} />
+          <DashboardTour
+            isEn={isEn}
+            tourKey="student"
+            onBeforeStart={() => setActiveTab('overview')}
+            steps={[
+              {
+                title: isEn ? 'Welcome to Your BOSLA Student Dashboard' : 'أهلاً بك في لوحة تحكم المتدرب بـ BOSLA',
+                detail: isEn
+                  ? 'Let us take a quick guided tour of your learning workspace, courses, progress indicators, memberships, and certificates.'
+                  : 'جولة تفاعلية سريعة تتعرف خلالها على مساحتك التعليمية، استئناف الدروس، الكورسات، خطط الاشتراك، والشهادات.',
+              },
+              {
+                selector: '#dashboard-sidebar-nav nav',
+                side: isEn ? 'right' : 'left',
+                align: 'start',
+                title: isEn ? 'Workspace Navigation Menu' : 'قائمة التنقل الرئيسية',
+                detail: isEn
+                  ? 'Jump quickly between Overview, Course Library, Paths & Diplomas, Security & Account Settings, and the Q&A Community.'
+                  : 'تنقّل بسرعة بين النظرة العامة، مكتبة الكورسات، المسارات والدبلومات، إعدادات الأمان والحساب، ومجتمع الأسئلة.',
+              },
+              {
+                target: 'student-spotlight',
+                side: 'bottom',
+                title: isEn ? 'Quick Resume & Membership Status' : 'بطاقة الاستئناف السريع والاشتراك',
+                detail: isEn
+                  ? 'See your active membership status, unlocked courses, and jump right back into your latest lesson from the exact timestamp.'
+                  : 'تابع حالة اشتراكك وعدد الدروس المكتملة، واستكمل آخر درس شاهدته من نفس الثانية بضغطة واحدة.',
+              },
+              {
+                target: 'student-learning',
+                side: 'bottom',
+                title: isEn ? 'Your Learning Library Tabs' : 'تبويبات مكتبة التعلّم',
+                detail: isEn
+                  ? 'Switch between your activity Overview, full Course Library, Learning Paths & Diplomas, and your Events, Certificates & Billing.'
+                  : 'استعرض النظرة العامة، أو افتح مكتبة الكورسات، أو المسارات والدبلومات، أو الفعاليات والشهادات والمدفوعات.',
+              },
+              {
+                target: 'student-kpis',
+                side: 'top',
+                title: isEn ? 'Live Learning Metrics' : 'مؤشرات التعلّم والإنجاز',
+                detail: isEn
+                  ? 'Track your overall lesson completion progress, total courses unlocked for your account, certificates, and passkey security.'
+                  : 'راقب نسبة تقدمك، الكورسات المفتوحة لحسابك، الشهادات المعتمدة، ومفاتيح الأمان في لمحة واحدة.',
+              },
+              {
+                target: 'student-my-courses',
+                side: 'top',
+                title: isEn ? 'My Courses & Resume Learning' : 'كورساتي واستئناف التعلّم',
+                detail: isEn
+                  ? 'Open any enrolled or free course directly in our protected video player and pick up right where you paused.'
+                  : 'افتح أي كورس مسجل أو مجاني مباشرة في المشغّل المحمي وأكمل من النقطة التي توقفت عندها.',
+              },
+              {
+                target: 'student-catalog',
+                side: 'bottom',
+                title: isEn ? 'Browse All Academy Courses' : 'تصفح كتالوج الكورسات',
+                detail: isEn
+                  ? 'Open the full catalog to compare specialized courses in veterinary medicine, animal production, and agribusiness.'
+                  : 'افتح الكتالوج الكامل لاستكشاف ومقارنة الدورات التطبيقية في الطب البيطري والإنتاج الحيواني والأجريبيزنس.',
+              },
+              {
+                target: 'student-plans',
+                side: 'bottom',
+                title: isEn ? 'Membership Plans & Upgrade' : 'خطط الاشتراك والعضوية',
+                detail: isEn
+                  ? 'Compare monthly and annual plans to see which curated courses, learning paths, and diplomas each membership unlocks.'
+                  : 'قارن باقات العضوية الشهرية والسنوية واعرف الكورسات والمسارات الشاملة التي تفتحها كل باقة.',
+              },
+            ]}
+          />
           <Button asChild variant="outline" size="sm">
             <Link href="/pricing" data-bosla-tour="student-plans">
               {isEn ? 'Upgrade membership' : 'الترقية للعضوية'}
@@ -399,7 +457,7 @@ export default function StudentDashboardPage() {
           ...(data?.continueWatching ?? []),
           ...((data?.enrolledCourses ?? []).filter((c: any) => !watchedIds.has(c.courseId))),
         ];
-        const resumeCourse = mergedCourses[0] ?? null;
+        const resumeCourse = mergedCourses.find((course) => course.totalLessons > course.completedLessons) ?? mergedCourses[0] ?? null;
         const certsCount = Number(data?.certificates?.length ?? 0);
         const entitledIds = new Set<string>(membership?.entitledCourseIds ?? []);
         const entitledCount = Number(membership?.entitledCourseIds?.length ?? 0);
@@ -475,6 +533,7 @@ export default function StudentDashboardPage() {
         {/* Personalized Trainee Welcome Spotlight */}
         <section
           data-sc-spotlight=""
+          data-bosla-tour="student-spotlight"
           className="bosla-liquid-glass-portal rounded-3xl p-5 sm:p-6"
         >
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
@@ -512,8 +571,8 @@ export default function StudentDashboardPage() {
                 <p className="text-xs sm:text-sm text-bosla-muted leading-relaxed max-w-2xl">
                   {resumeCourse
                     ? isEn
-                      ? `Completed ${formatNumber(resumeCourse.completedLessons)} of ${formatNumber(resumeCourse.totalLessons)} lessons (${formatNumber(resumeCourse.progressPercent)}%). Resume right where you left off in our secure player.`
-                      : `أنجزت ${formatNumber(resumeCourse.completedLessons)} من أصل ${formatNumber(resumeCourse.totalLessons)} درساً (${formatNumber(resumeCourse.progressPercent)}%). عد من نفس الثانية عبر المشغل المحمي.`
+                      ? `Completed ${formatNumber(resumeCourse.completedLessons)} of ${formatNumber(resumeCourse.totalLessons)} lessons (${formatNumber(resumeCourse.progressPercent)}%).`
+                      : `أنجزت ${formatNumber(resumeCourse.completedLessons)} من أصل ${formatNumber(resumeCourse.totalLessons)} درساً (${formatNumber(resumeCourse.progressPercent)}%).`
                     : isEn
                       ? 'Start by picking your first course or structured learning path from the available library.'
                       : 'ابدأ باختيار أول كورس أو مسار تعليمي من المكتبة المتاحة لك داخل البوابة.'}
@@ -524,7 +583,8 @@ export default function StudentDashboardPage() {
             {resumeCourse && (
               <Link href={`/learn/${resumeCourse.slug}`} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-bosla-primary px-4 font-semibold text-bosla-ctaInk">
                 <PlayCircle className="h-4 w-4" />
-                {t('learn.continueWatching')}
+                {resumeCourse.progressPercent === 100 ? (isEn ? 'Review course' : 'راجع الكورس')
+                  : resumeCourse.lastWatchedAt ? t('learn.continueWatching') : (isEn ? 'Start course' : 'ابدأ الكورس')}
               </Link>
             )}
           </div>
@@ -673,6 +733,8 @@ export default function StudentDashboardPage() {
                   );
                   const isEntitled = Boolean(course.isFree) || entitledIds.has(course.id);
                   const courseProgress = mergedCourses.find((m: any) => m.courseId === course.id);
+                  const canStart = isEntitled || Boolean(courseProgress);
+                  const courseHref = canStart ? `/learn/${course.slug}` : `/courses/${course.slug}`;
                   const cTitle =
                     pick(course.publishedVersion, 'title').text || course.slug;
                   const cSub =
@@ -681,7 +743,7 @@ export default function StudentDashboardPage() {
                   const catName = pick(course.category, 'name').text;
                   return (
                     <Card key={course.id} spotlight className="group bosla-card-hover flex flex-col overflow-hidden p-0">
-                      <Link href={`/courses/${course.slug}`} className="bosla-image-frame relative h-44 overflow-hidden bg-[#0B1440]">
+                      <Link href={courseHref} className="bosla-image-frame relative h-44 overflow-hidden bg-[#0B1440]">
                         <img
                           src={course.publishedVersion?.thumbnailUrl || '/images/brand/course-biosecurity.webp'}
                           alt={cTitle}
@@ -702,7 +764,7 @@ export default function StudentDashboardPage() {
                           <span className="text-xs font-semibold text-[var(--bosla-accent)]">
                             {catName}
                           </span>
-                          <Link href={`/courses/${course.slug}`}>
+                          <Link href={courseHref}>
                             <h3 className="text-base font-bold text-bosla-ink group-hover:text-[var(--bosla-accent)] transition-colors line-clamp-2">
                               {cTitle}
                             </h3>
@@ -739,23 +801,21 @@ export default function StudentDashboardPage() {
                             </div>
                           )}
                           <div className="flex items-center gap-2">
-                            <Link href={`/learn/${course.slug}`} className="flex-1">
-                              <Button variant="primary" size="sm" className="w-full">
-                                <PlayCircle className="h-4 w-4" />
-                                {courseProgress?.progressPercent > 0
-                                  ? isEn
-                                    ? 'Resume Lesson'
-                                    : 'متابعة الدرس'
-                                  : isEn
-                                    ? 'Open Player'
-                                    : 'فتح المشغل'}
-                              </Button>
-                            </Link>
-                            <Link href={`/courses/${course.slug}`}>
-                              <Button variant="outline" size="sm">
+                            <Button asChild variant="primary" size="sm" className="flex-1">
+                              <Link href={courseHref}>
+                                {canStart && <PlayCircle className="h-4 w-4" />}
+                                {!canStart ? (isEn ? 'View course' : 'تفاصيل الكورس')
+                                  : courseProgress?.progressPercent === 100 ? (isEn ? 'Review course' : 'راجع الكورس')
+                                  : courseProgress?.lastWatchedAt || courseProgress?.progressPercent > 0
+                                    ? (isEn ? 'Resume lesson' : 'كمّل الدرس')
+                                    : (isEn ? 'Start course' : 'ابدأ الكورس')}
+                              </Link>
+                            </Button>
+                            {canStart && (
+                              <Link href={`/courses/${course.slug}`} className="px-2 py-3 text-sm font-semibold text-bosla-ink hover:underline">
                                 {isEn ? 'Details' : 'التفاصيل'}
-                              </Button>
-                            </Link>
+                              </Link>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -967,7 +1027,7 @@ export default function StudentDashboardPage() {
           {/* CENTER MAIN COLUMN */}
           <div className="min-w-0 space-y-6">
             {/* 3 Bento KPI Cards */}
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div data-bosla-tour="student-kpis" className="grid gap-4 sm:grid-cols-3">
               <BentoKpiCard
                 value={`${formatNumber(avgProgressPercent)}%`}
                 label={isEn ? 'Overall Course Progress' : 'إجمالي التقدم في الكورسات'}
@@ -1009,7 +1069,7 @@ export default function StudentDashboardPage() {
             </div>
 
             {/* 3 Illustrated Bento Course Cards */}
-            <div className="space-y-3">
+            <div data-bosla-tour="student-my-courses" className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-extrabold text-bosla-ink">
                   {isEn

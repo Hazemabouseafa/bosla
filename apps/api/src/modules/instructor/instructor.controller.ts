@@ -57,6 +57,15 @@ export class InstructorController {
     return this.instructorService.listCourses(user.id, user.role, user.roles);
   }
 
+  @Delete('courses/:courseId')
+  deleteCourse(
+    @CurrentUser() user: AuthenticatedContextUser,
+    @Param('courseId') courseId: string,
+    @Req() req: Request,
+  ) {
+    return this.instructorService.deleteCourse(user.id, courseId, user.role, user.roles, req.ip);
+  }
+
   @Get('courses/:courseId')
   @ApiOperation({ summary: 'Get full draft/published details of an owned course' })
   getCourseDetail(

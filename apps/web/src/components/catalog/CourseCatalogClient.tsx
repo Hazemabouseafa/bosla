@@ -1,5 +1,6 @@
 'use client';
 
+import { normalizeSearch } from '@/lib/learning-navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Bookmark, Clock, PlayCircle, Search, SlidersHorizontal } from 'lucide-react';
@@ -172,20 +173,29 @@ export function CourseCatalogClient({
     }
   };
 
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    for (const [key, value] of Object.entries({
+      q: search, category: category === 'all' ? '' : category,
+      difficulty: difficulty === 'all' ? '' : difficulty, free: freeOnly ? 'true' : '',
+    })) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    if (url.href !== window.location.href) window.history.replaceState(null, '', url);
+  }, [search, category, difficulty, freeOnly]);
+
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = normalizeSearch(search);
     return courses.filter((c) => {
       if (category !== 'all' && c.category?.slug !== category) return false;
       if (difficulty !== 'all' && c.difficulty !== difficulty) return false;
       if (freeOnly && !c.isFree) return false;
       if (!q) return true;
-      return (
-        (c.publishedVersion?.titleAr || '').toLowerCase().includes(q) ||
-        (c.publishedVersion?.titleEn || '').toLowerCase().includes(q) ||
-        (c.publishedVersion?.descriptionAr || '').toLowerCase().includes(q) ||
-        (c.publishedVersion?.descriptionEn || '').toLowerCase().includes(q) ||
-        c.instructor.fullName.toLowerCase().includes(q)
-      );
+      const version = c.publishedVersion;
+      const text = normalizeSearch([version?.titleAr, version?.titleEn, version?.subtitleAr,
+        version?.subtitleEn, version?.descriptionAr, version?.descriptionEn, c.instructor.fullName].join(' '));
+      return q.split(' ').every((word) => text.includes(word));
     });
   }, [courses, search, category, difficulty, freeOnly]);
 
@@ -201,6 +211,7 @@ export function CourseCatalogClient({
               <Search className="pointer-events-none absolute start-3.5 top-3.5 h-4 w-4 text-bosla-tealText" />
               <input
                 id="catalog-search"
+                maxLength={100}
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -210,8 +221,8 @@ export function CourseCatalogClient({
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3 lg:w-[540px]">
-            <div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:w-[540px]">
+            <div className="col-span-2 lg:col-span-1">
               <label htmlFor="cat-filter" className="mb-1.5 block text-xs font-extrabold text-bosla-ink">
                 {isEn ? 'Specialization' : 'التخصص'}
               </label>
@@ -271,33 +282,19 @@ export function CourseCatalogClient({
           </div>
         </div>
 
-        {/* Category Filter Pills */}
-        <div className="mt-4 flex flex-wrap gap-2 border-t border-[#22307A] pt-4">
-          <button
-            type="button"
-            onClick={() => setCategory('all')}
-            className={`min-h-[44px] rounded-full px-4 py-1.5 text-sm font-bold transition-colors cursor-pointer tabular-nums ${
-              category === 'all'
-                ? 'bg-[#6B21A8] text-white'
-                : 'border border-[#22307A] bg-[#0B1440] text-[#EEF0FF] hover:border-[#C084FC]/50'
-            }`}
-          >
-            {t('common.all')} ({formatNumber(courses.length)})
-          </button>
-          {categories.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setCategory(cat.slug)}
-              className={`min-h-[44px] rounded-full px-4 py-1.5 text-sm font-bold transition-colors cursor-pointer ${
-                category === cat.slug
-                  ? 'border border-[#8C68FF] bg-[#5E22DC] text-white'
-                  : 'border border-[#22307A] bg-[#0B1440] text-[#EEF0FF] hover:border-[#C084FC]/50'
-              }`}
-            >
-              {isEn ? cat.nameEn || cat.nameAr : cat.nameAr}
+        <div className="mt-4 flex min-h-11 items-center justify-between gap-3 border-t border-bosla-line pt-3 text-sm text-bosla-ink">
+          <span role="status">{isEn ? 'Courses found' : 'عدد الكورسات'} · {formatNumber(filtered.length)}</span>
+          {(search || category !== 'all' || difficulty !== 'all' || freeOnly) && (
+            <button type="button" className="min-h-11 cursor-pointer font-bold text-bosla-tealText hover:underline"
+              onClick={() => {
+                setSearch('');
+                setCategory('all');
+                setDifficulty('all');
+                setFreeOnly(false);
+              }}>
+              {isEn ? 'Clear filters' : 'مسح الفلاتر'}
             </button>
-          ))}
+          )}
         </div>
       </Card>
 
@@ -309,19 +306,7 @@ export function CourseCatalogClient({
               ? 'Try clearing filters or searching with different keywords.'
               : 'جرب إزالة بعض المرشحات أو البحث بكلمات أخرى في مكتبة بوصلة.'
           }
-          action={
-            <Button
-              variant="outline"
-              onClick={() => {
-                setSearch('');
-                setCategory('all');
-                setDifficulty('all');
-                setFreeOnly(false);
-              }}
-            >
-              {isEn ? 'Reset Filters' : 'إعادة ضبط الفلاتر'}
-            </Button>
-          }
+
         />
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

@@ -264,7 +264,7 @@ export default async function CourseDetailPage({
               data-sc-spotlight=""
               className="bosla-liquid-glass-portal overflow-hidden rounded-3xl p-3"
             >
-              <div className="bosla-image-frame aspect-[16/9] overflow-hidden rounded-2xl bg-[#0B1440]">
+              <div className="relative bosla-image-frame aspect-[16/9] overflow-hidden rounded-2xl bg-[#0B1440]">
                 <img
                   src={version?.thumbnailUrl || '/images/brand/course-biosecurity.webp'}
                   alt={courseTitle}
@@ -275,6 +275,15 @@ export default async function CourseDetailPage({
                     version?.coverFitMode === 'CONTAIN' ? 'object-contain p-2' : 'object-cover'
                   }`}
                 />
+                {version?.introVideo?.status === 'READY' && (
+                  <Link href={`/learn/${course.slug}?intro=1`}
+                    className="absolute inset-0 grid place-items-center bg-black/30 text-white hover:bg-black/45">
+                    <span className="inline-flex items-center gap-2 rounded-full bg-slate-950/90 px-4 py-3 text-sm font-bold">
+                      <PlayCircle className="h-5 w-5" aria-hidden="true" />
+                      {isEn ? 'Watch the introduction' : 'شاهد الفيديو التعريفي'}
+                    </span>
+                  </Link>
+                )}
               </div>
               <div className="flex items-center gap-3 p-3.5 text-[#EEF0FF]">
                 <img
@@ -368,7 +377,7 @@ export default async function CourseDetailPage({
                     {sec.lessons.map((lesson: any) => (
                       <div
                         key={lesson.id}
-                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm"
+                        className="relative flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm"
                       >
                         <div className="flex items-center gap-2.5">
                           {lesson.isFreePreview || course.isFree ? (
@@ -376,9 +385,14 @@ export default async function CourseDetailPage({
                           ) : (
                             <Lock className="h-4 w-4 text-[#A9B1E0] shrink-0" />
                           )}
-                          <span className="font-semibold text-[#EEF0FF]">
-                            {resolveLocalizedField(lesson.titleAr, lesson.titleEn, locale).value}
-                          </span>
+                          {lesson.isFreePreview || course.isFree ? (
+                            <Link href={`/learn/${course.slug}?lesson=${encodeURIComponent(lesson.id)}`}
+                              className="font-bold text-bosla-tealText underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:underline">
+                              {resolveLocalizedField(lesson.titleAr, lesson.titleEn, locale).value}
+                            </Link>
+                          ) : (
+                            <span className="font-semibold text-[#EEF0FF]">{resolveLocalizedField(lesson.titleAr, lesson.titleEn, locale).value}</span>
+                          )}
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-xs text-[#A9B1E0] tabular-nums">
                           {lesson.quizId && (

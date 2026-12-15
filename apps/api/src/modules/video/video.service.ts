@@ -635,6 +635,7 @@ export class VideoService {
     userRole?: UserRole | null;
     userRoles?: readonly SystemRoleCode[];
     courseId: string;
+    draftPreview?: boolean;
     requireActiveStreamAccess?: boolean;
   }) {
     const course = await this.prisma.course.findUnique({
@@ -663,7 +664,12 @@ export class VideoService {
     }
 
     // Learners MUST ONLY ever see the published version's intro video — never draft versions
-    const introAsset = isCourseActivelyPublished
+    if (params.draftPreview && !isOwnerOrAdmin) {
+      throw new ForbiddenException();
+    }
+    const introAsset = params.draftPreview
+      ? course.draftVersion?.introVideo ?? null
+      : isCourseActivelyPublished
       ? course.publishedVersion?.introVideo ??
         (isOwnerOrAdmin ? course.draftVersion?.introVideo ?? null : null)
       : isOwnerOrAdmin
@@ -716,6 +722,7 @@ export class VideoService {
     userRole?: UserRole | null;
     userRoles?: readonly SystemRoleCode[];
     courseId: string;
+    draftPreview?: boolean;
     authSessionId?: string;
     existingPlaybackSessionId?: string | null;
   }) {
@@ -828,6 +835,7 @@ export class VideoService {
     userRole?: UserRole | null;
     userRoles?: readonly SystemRoleCode[];
     courseId: string;
+    draftPreview?: boolean;
   }) {
     const resolved = await this.resolveCourseIntroAssetForCaller({
       ...params,

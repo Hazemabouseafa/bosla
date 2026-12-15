@@ -78,6 +78,8 @@ const isPreparing = (status?: string | null) => ['QUEUED', 'UPLOADED_QUEUED', 'P
 export function BoslaHlsPlayer({
   lessonId,
   playbackMode = 'lesson',
+  draftPreview = false,
+  startPlaying = false,
   courseId,
   posterUrl,
   videoAssetId,
@@ -93,6 +95,8 @@ export function BoslaHlsPlayer({
 }: {
   lessonId: string;
   playbackMode?: 'lesson' | 'intro';
+  draftPreview?: boolean;
+  startPlaying?: boolean;
   courseId?: string;
   posterUrl?: string | null;
   videoAssetId?: string | null;
@@ -113,6 +117,8 @@ export function BoslaHlsPlayer({
   const i18nRef = useRef({ isEn, formatNumber, formatApiError });
   i18nRef.current = { isEn, formatNumber, formatApiError };
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const attemptedStart = useRef(false);
+  const introQuery = draftPreview ? '?draft=1' : '';
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hlsRef = useRef<Hls | null>(null);
   const initializationRef = useRef(0);
@@ -252,7 +258,7 @@ export function BoslaHlsPlayer({
     try {
       const endpoint =
         playbackMode === 'intro' && courseId
-          ? `/learning/courses/${courseId}/intro/playback-session/refresh`
+          ? `/learning/courses/${courseId}/intro/playback-session/refresh${introQuery}`
           : `/lessons/${lessonId}/playback-session/refresh`;
       const refreshed = await apiFetch<PlaybackSessionResponse>(endpoint, {
         method: 'POST',
@@ -281,13 +287,13 @@ export function BoslaHlsPlayer({
       // Fall back to existing token or full session re-creation
     }
     return null;
-  }, [courseId, lessonId, playbackMode]);
+  }, [courseId, introQuery, lessonId, playbackMode]);
 
   const checkReadiness = useCallback(async (): Promise<ReadinessResponse | null> => {
     try {
       const endpoint =
         playbackMode === 'intro' && courseId
-          ? `/learning/courses/${courseId}/intro/playback-readiness`
+          ? `/learning/courses/${courseId}/intro/playback-readiness${introQuery}`
           : `/learning/lessons/${lessonId}/playback-readiness`;
       const raw = await apiFetch<ReadinessResponse & { playbackReady?: boolean }>(endpoint);
       const res: ReadinessResponse = {
@@ -304,7 +310,7 @@ export function BoslaHlsPlayer({
     } catch {
       return null;
     }
-  }, [courseId, lessonId, playbackMode]);
+  }, [courseId, introQuery, lessonId, playbackMode]);
 
   const initializePlayer = useCallback(
     async (resumePositionSeconds?: number) => {
@@ -338,7 +344,7 @@ export function BoslaHlsPlayer({
       try {
         const sessionEndpoint =
           playbackMode === 'intro' && courseId
-            ? `/learning/courses/${courseId}/intro/playback-session`
+            ? `/learning/courses/${courseId}/intro/playback-session${introQuery}`
             : `/lessons/${lessonId}/playback-session`;
         const playbackRes = await apiFetch<PlaybackSessionResponse>(sessionEndpoint, {
           method: 'POST',
@@ -569,7 +575,7 @@ export function BoslaHlsPlayer({
         setLoading(false);
       }
     },
-    [checkReadiness, courseId, initialWatchedSeconds, lessonId, playbackMode, refreshPlaybackToken],
+    [checkReadiness, courseId, introQuery, initialWatchedSeconds, lessonId, playbackMode, refreshPlaybackToken],
   );
 
   useEffect(() => {
@@ -846,6 +852,11 @@ export function BoslaHlsPlayer({
           controlsList="nodownload noplaybackrate"
           disablePictureInPicture
           crossOrigin="use-credentials"
+          onCanPlay={(event) => {
+            if (!startPlaying || attemptedStart.current) return;
+            attemptedStart.current = true;
+            void event.currentTarget.play().catch(() => {});
+          }}
           onPlaying={() => setRecoveringMessage(null)}
           onError={() => {
             if (hlsRef.current || !videoRef.current?.error) return;

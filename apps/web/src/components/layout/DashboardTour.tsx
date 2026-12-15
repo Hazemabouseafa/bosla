@@ -1,96 +1,164 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { CircleHelp, X } from 'lucide-react';
+import { driver, type DriveStep, type Driver } from 'driver.js';
+import 'driver.js/dist/driver.css';
+import { CircleHelp } from 'lucide-react';
 
-type TourStep = { target: string; title: string; detail: string };
-type Spotlight = { top: number; left: number; width: number; height: number };
+export type TourStep = {
+  target?: string;
+  selector?: string;
+  title: string;
+  detail: string;
+  side?: 'top' | 'right' | 'bottom' | 'left';
+  align?: 'start' | 'center' | 'end';
+};
 
-export function DashboardTour({ steps, isEn }: { steps: TourStep[]; isEn: boolean }) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
-  const [index, setIndex] = useState(-1);
-  const [spot, setSpot] = useState<Spotlight | null>(null);
-  const step = steps[index];
+function isElementVisible(el: HTMLElement | null): el is HTMLElement {
+  if (!el) return false;
+  if (el.getClientRects().length === 0) return false;
+  const style = window.getComputedStyle(el);
+  return style.display !== 'none' && style.visibility !== 'hidden';
+}
 
-  function start() {
-    dialog.current?.showModal();
-    setIndex(0);
-  }
-
-  function close() {
-    dialog.current?.close();
-    setIndex(-1);
-    trigger.current?.focus();
-  }
+export function DashboardTour({
+  steps,
+  isEn,
+  tourKey = 'default',
+  onBeforeStart,
+}: {
+  steps: TourStep[];
+  isEn: boolean;
+  tourKey?: string;
+  onBeforeStart?: () => void | Promise<void>;
+}) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const driverRef = useRef<Driver | null>(null);
+  const storageKey = `bosla_driver_tour_seen_${tourKey}`;
+  const [hasSeen, setHasSeen] = useState(true);
 
   useEffect(() => {
-    if (!step) return;
-    title.current?.focus({ preventScroll: true });
-    const anchor = document.querySelector<HTMLElement>(`[data-bosla-tour="${step.target}"]`);
-    if (!anchor?.getClientRects().length) {
-      setSpot(null);
-      return;
+    try {
+      setHasSeen(localStorage.getItem(storageKey) === 'true');
+    } catch {
+      setHasSeen(false);
     }
-    const update = () => {
-      const { top, bottom, left, right } = anchor.getBoundingClientRect();
-      const clipped = {
-        top: Math.max(4, top - 5), left: Math.max(4, left - 5),
-        bottom: Math.min(window.innerHeight - 4, bottom + 5),
-        right: Math.min(window.innerWidth - 4, right + 5),
-      };
-      setSpot(clipped.bottom > clipped.top && clipped.right > clipped.left
-        ? { top: clipped.top, left: clipped.left,
-            width: clipped.right - clipped.left, height: clipped.bottom - clipped.top }
-        : null);
-    };
-    anchor.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
-    update();
-    const resize = new ResizeObserver(update);
-    resize.observe(anchor);
-    window.addEventListener('resize', update);
-    window.addEventListener('scroll', update, true);
-    return () => {
-      resize.disconnect();
-      window.removeEventListener('resize', update);
-      window.removeEventListener('scroll', update, true);
-    };
-  }, [step?.target]);
+  }, [storageKey]);
 
-  const showTop = spot && spot.top > 270;
+  useEffect(() => {
+    return () => {
+      driverRef.current?.destroy();
+      driverRef.current = null;
+    };
+  }, [isEn]);
+
+  const markSeen = () => {
+    setHasSeen(true);
+    try {
+      localStorage.setItem(storageKey, 'true');
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
+  async function start() {
+    driverRef.current?.destroy();
+
+    if (onBeforeStart) {
+      await onBeforeStart();
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
+    }
+
+    const driverSteps: DriveStep[] = [];
+    for (const s of steps) {
+      if (!s.target && !s.selector) {
+        driverSteps.push({
+          popover: {
+            title: s.title,
+            description: s.detail,
+            align: 'center',
+          },
+        });
+        continue;
+      }
+
+      const el = s.selector
+        ? document.querySelector<HTMLElement>(s.selector)
+        : document.querySelector<HTMLElement>(`[data-bosla-tour="${s.target}"]`);
+
+      if (!isElementVisible(el)) continue;
+
+      driverSteps.push({
+        element: el,
+        popover: {
+          title: s.title,
+          description: s.detail,
+          side: s.side ?? 'bottom',
+          align: s.align ?? 'center',
+        },
+      });
+    }
+
+    if (driverSteps.length === 0) return;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const instance = driver({
+      animate: !prefersReducedMotion,
+      duration: 160,
+      overlayColor: '#050A24',
+      overlayOpacity: 0.68,
+      stagePadding: 8,
+      stageRadius: 14,
+      smoothScroll: false,
+      scrollIntoView: { block: 'center', inline: 'nearest' },
+      allowClose: true,
+      allowKeyboardControl: true,
+      showProgress: true,
+      popoverClass: isEn
+        ? 'bosla-driver-popover bosla-driver-ltr'
+        : 'bosla-driver-popover bosla-driver-rtl',
+      progressText: isEn ? '{{current}} of {{total}}' : '{{current}} من {{total}}',
+      nextBtnText: isEn ? 'Next' : 'التالي',
+      prevBtnText: isEn ? 'Back' : 'السابق',
+      doneBtnText: isEn ? 'Finish' : 'إنهاء',
+      closeBtnLabel: isEn ? 'Close tour' : 'إغلاق الجولة',
+      onDoneClick: (_el, _step, opts) => {
+        markSeen();
+        opts.driver.destroy();
+      },
+      onDestroyed: () => {
+        markSeen();
+        driverRef.current = null;
+        requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
+      },
+      steps: driverSteps,
+    });
+
+    driverRef.current = instance;
+    instance.drive();
+  }
+
   return (
-    <>
-      <button ref={trigger} type="button" onClick={start}
-        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-bosla-line px-3 text-xs font-bold text-bosla-ink hover:bg-[var(--bosla-surface-raised)]">
-        <CircleHelp className="h-4 w-4" aria-hidden="true" />
-        {isEn ? 'Start tour' : 'ابدأ الجولة'}
-      </button>
-      <dialog ref={dialog} aria-labelledby="bosla-tour-heading" onCancel={(event) => { event.preventDefault(); close(); }}
-        className="bosla-dashboard-tour fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-hidden bg-transparent p-0 text-bosla-ink backdrop:bg-transparent">
-        {step && <>
-          {spot ? <div aria-hidden="true" className="pointer-events-none fixed rounded-xl border-2 border-violet-300 shadow-[0_0_0_200vmax_rgba(5,8,22,.76)]" style={spot} />
-            : <div className="absolute inset-0 bg-slate-950/75" aria-hidden="true" />}
-          <section className={`absolute inset-x-4 mx-auto max-w-md rounded-2xl border border-bosla-line bg-bosla-surface p-5 shadow-2xl ${showTop ? 'top-4' : 'bottom-4'}`}>
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-bold text-bosla-muted">{index + 1} / {steps.length}</p>
-              <button type="button" onClick={close} aria-label={isEn ? 'Close tour' : 'أغلق الجولة'}
-                className="grid size-10 place-items-center rounded-lg hover:bg-[var(--bosla-surface-raised)]"><X className="size-5" /></button>
-            </div>
-            <h2 ref={title} id="bosla-tour-heading" tabIndex={-1} className="text-xl font-extrabold">{step.title}</h2>
-            <p className="mt-2 text-sm leading-7 text-bosla-muted">{step.detail}</p>
-            <div className="mt-4 flex items-center justify-between gap-3">
-              <button type="button" onClick={() => index === 0 ? close() : setIndex(index - 1)} className="min-h-11 px-2 text-sm font-bold">
-                {index === 0 ? (isEn ? 'Skip' : 'تخطّي') : (isEn ? 'Back' : 'السابق')}
-              </button>
-              <button type="button" onClick={() => index + 1 < steps.length ? setIndex(index + 1) : close()}
-                className="min-h-11 rounded-xl bg-[var(--bosla-accent)] px-5 text-sm font-bold text-white">
-                {index + 1 === steps.length ? (isEn ? 'Finish' : 'إنهاء') : (isEn ? 'Next' : 'التالي')}
-              </button>
-            </div>
-          </section>
-        </>}
-      </dialog>
-    </>
+    <button
+      ref={triggerRef}
+      type="button"
+      data-testid="dashboard-tour-trigger"
+      onClick={() => void start()}
+      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-bosla-borderActive/60 bg-bosla-surface px-3 text-xs font-bold text-bosla-ink hover:bg-[var(--bosla-surface-raised)] hover:border-bosla-borderActive transition-colors cursor-pointer whitespace-nowrap"
+    >
+      <CircleHelp className="h-4 w-4 text-[var(--bosla-accent)] shrink-0" aria-hidden="true" />
+      <span>{isEn ? 'Start tour' : 'ابدأ الجولة'}</span>
+      {!hasSeen && (
+        <span
+          aria-hidden="true"
+          className="h-2 w-2 rounded-full bg-[#5E22DC] dark:bg-[#C084FC]"
+        />
+      )}
+    </button>
   );
 }

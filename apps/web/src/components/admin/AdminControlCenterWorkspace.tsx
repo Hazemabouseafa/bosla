@@ -1,5 +1,7 @@
 'use client';
 
+import { DeleteCourseButton } from '@/components/ui/ConfirmRemoval';
+
 import { TextInput } from '@/components/ui/FormControls';
 import { DataTable, DataTableEmptyRow } from '@/components/ui/DataTable';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -144,7 +146,6 @@ export function AdminControlCenterWorkspace({
   const [courseWorkspace, setCourseWorkspace] = useState<'catalog' | 'review' | null>(null);
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState<string>('ALL');
-  const [confirmDeleteCourseId, setConfirmDeleteCourseId] = useState<string | null>(null);
 
   // Editorial review state
   const [reviewComments, setReviewComments] = useState<Record<string, string>>({});
@@ -418,7 +419,6 @@ export function AdminControlCenterWorkspace({
   const handleDeleteCourse = async (courseId: string) => {
     try {
       await apiFetch(`/admin/courses/${courseId}`, { method: 'DELETE' });
-      setConfirmDeleteCourseId(null);
       setSelectedCourseIds((prev) => prev.filter((id) => id !== courseId));
       pushToast(isEn ? 'Course deleted' : 'تم حذف الكورس بنجاح', 'info');
       await loadEverything();
@@ -1236,7 +1236,6 @@ export function AdminControlCenterWorkspace({
                     const canDelete =
                       (c._count?.enrollments ?? 0) === 0 &&
                       (c._count?.certificates ?? 0) === 0;
-                    const confirmingDelete = confirmDeleteCourseId === c.id;
                     const isChecked = selectedCourseIds.includes(c.id);
 
                     return (
@@ -1346,34 +1345,9 @@ export function AdminControlCenterWorkspace({
                             </Button>
                           )}
 
-                          {canDelete &&
-                            (confirmingDelete ? (
-                              <div className="flex items-center gap-1.5">
-                                <Button
-                                  variant="danger"
-                                  size="sm"
-                                  onClick={() => void handleDeleteCourse(c.id)}
-                                >
-                                  تأكيد الحذف
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => setConfirmDeleteCourseId(null)}
-                                >
-                                  إلغاء
-                                </Button>
-                              </div>
-                            ) : (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setConfirmDeleteCourseId(c.id)}
-                              >
-                                <Trash2 className="h-3.5 w-3.5 text-[#FF9CAA]" />
-                                حذف
-                              </Button>
-                            ))}
+                          {canDelete && (
+                            <DeleteCourseButton name={title} onConfirm={() => handleDeleteCourse(c.id)} />
+                          )}
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#8CA2FF]/15">

@@ -1,3 +1,4 @@
+import { deleteUnusedCourse } from './course-deletion';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -205,6 +206,18 @@ export class InstructorService {
         },
       },
       orderBy: { updatedAt: 'desc' },
+    });
+  }
+
+  deleteCourse(
+    instructorId: string,
+    courseId: string,
+    role: UserRole,
+    roles?: readonly SystemRoleCode[],
+    ip?: string,
+  ) {
+    return deleteUnusedCourse(this.prisma, courseId, {
+      id: instructorId, role, isAdmin: isAdminRole(role, roles), ip,
     });
   }
 
@@ -717,7 +730,7 @@ export class InstructorService {
     const isAdmin = isAdminRole(userRole, userRoles);
     const course = await this.prisma.course.findUnique({
       where: { id: courseId },
-      select: { id: true, instructorId: true },
+      select: { id: true, instructorId: true, draftVersionId: true },
     });
     if (!course) throw new NotFoundException('الكورس غير موجود');
     if (!isAdmin && course.instructorId !== instructorId) {
@@ -735,29 +748,41 @@ export class InstructorService {
       throw new ForbiddenException('لا يمكنك حذف قسم تابع لكورس آخر');
     }
 
+    if (course.draftVersionId !== sectionMeta.courseVersion.id) {
+      throw new BadRequestException('تغيّرت نسخة الكورس. حدّث الصفحة قبل الحذف.');
+    }
     const { workingVersion } = await this.ensureEditableDraftVersion(
       instructorId,
       courseId,
       userRole,
       userRoles,
     );
-    const editableSection =
-      (await this.prisma.courseSection.findFirst({
-        where: { id: sectionId, courseVersionId: workingVersion.id },
-      })) ??
-      (await this.prisma.courseSection.findFirst({
-        where: {
-          courseVersionId: workingVersion.id,
-          sortOrder: sectionMeta.sortOrder,
-          titleAr: sectionMeta.titleAr,
-        },
-      }));
-    if (!editableSection) {
-      throw new NotFoundException('القسم غير موجود في نسخة المسودة الحالية');
-    }
-    await this.prisma.courseSection.delete({
-      where: { id: editableSection.id },
+    const matches = await this.prisma.courseSection.findMany({
+      where: {
+        courseVersionId: workingVersion.id,
+        ...(workingVersion.id === course.draftVersionId
+          ? { id: sectionId }
+          : { sortOrder: sectionMeta.sortOrder, titleAr: sectionMeta.titleAr }),
+      },
+      take: 2,
     });
+    if (matches.length !== 1) {
+      throw new BadRequestException('تعذّر تحديد العنصر في المسودة. حدّث الصفحة قبل الحذف.');
+    }
+    const [editableSection] = matches;
+    await this.prisma.$transaction(async (tx) => {
+      const draft = await tx.course.findUniqueOrThrow({
+        where: { id: courseId }, select: { draftVersionId: true, publishedVersionId: true },
+      });
+      if (draft.draftVersionId !== workingVersion.id || draft.publishedVersionId === workingVersion.id) {
+        throw new BadRequestException('تغيّرت نسخة الكورس. حدّث الصفحة قبل الحذف.');
+      }
+      await tx.courseSection.delete({ where: { id: editableSection.id } });
+      await tx.courseSection.updateMany({
+        where: { courseVersionId: workingVersion.id, sortOrder: { gt: editableSection.sortOrder } },
+        data: { sortOrder: { decrement: 1 } },
+      });
+    }, { isolationLevel: 'Serializable' });
     return this.getCourseDetail(instructorId, courseId, userRole, userRoles);
   }
 
@@ -957,7 +982,7 @@ export class InstructorService {
     const isAdmin = isAdminRole(userRole, userRoles);
     const course = await this.prisma.course.findUnique({
       where: { id: courseId },
-      select: { id: true, instructorId: true },
+      select: { id: true, instructorId: true, draftVersionId: true },
     });
     if (!course) throw new NotFoundException('الكورس غير موجود');
     if (!isAdmin && course.instructorId !== instructorId) {
@@ -975,28 +1000,41 @@ export class InstructorService {
       throw new ForbiddenException('لا يمكنك حذف درس تابع لكورس آخر');
     }
 
+    if (course.draftVersionId !== targetLesson.section.courseVersion.id) {
+      throw new BadRequestException('تغيّرت نسخة الكورس. حدّث الصفحة قبل الحذف.');
+    }
     const { workingVersion } = await this.ensureEditableDraftVersion(
       instructorId,
       courseId,
       userRole,
       userRoles,
     );
-    const editableLesson =
-      (await this.prisma.lesson.findFirst({
-        where: { id: lessonId, section: { courseVersionId: workingVersion.id } },
-      })) ??
-      (await this.prisma.lesson.findFirst({
-        where: {
-          stableKey: targetLesson.stableKey,
-          section: { courseVersionId: workingVersion.id },
-        },
-      }));
-    if (!editableLesson) {
-      throw new NotFoundException('الدرس غير موجود في نسخة المسودة الحالية');
-    }
-    await this.prisma.lesson.delete({
-      where: { id: editableLesson.id },
+    const matches = await this.prisma.lesson.findMany({
+      where: {
+        section: { courseVersionId: workingVersion.id },
+        ...(workingVersion.id === course.draftVersionId
+          ? { id: lessonId }
+          : { stableKey: targetLesson.stableKey }),
+      },
+      take: 2,
     });
+    if (matches.length !== 1) {
+      throw new BadRequestException('تعذّر تحديد العنصر في المسودة. حدّث الصفحة قبل الحذف.');
+    }
+    const [editableLesson] = matches;
+    await this.prisma.$transaction(async (tx) => {
+      const draft = await tx.course.findUniqueOrThrow({
+        where: { id: courseId }, select: { draftVersionId: true, publishedVersionId: true },
+      });
+      if (draft.draftVersionId !== workingVersion.id || draft.publishedVersionId === workingVersion.id) {
+        throw new BadRequestException('تغيّرت نسخة الكورس. حدّث الصفحة قبل الحذف.');
+      }
+      await tx.lesson.delete({ where: { id: editableLesson.id } });
+      await tx.lesson.updateMany({
+        where: { sectionId: editableLesson.sectionId, sortOrder: { gt: editableLesson.sortOrder } },
+        data: { sortOrder: { decrement: 1 } },
+      });
+    }, { isolationLevel: 'Serializable' });
     return this.getCourseDetail(instructorId, courseId, userRole, userRoles);
   }
 
@@ -1653,7 +1691,14 @@ export class InstructorService {
       throw new ForbiddenException('غير مصرح لك بحذف هذا المرفق');
     }
 
+    const versionId = attachment.lesson.section.courseVersion.id;
+    if (versionId !== course.draftVersionId || versionId === course.publishedVersionId) {
+      throw new BadRequestException('احفظ مسودة جديدة قبل حذف مرفقات النسخة المنشورة');
+    }
     await this.prisma.lessonAttachment.delete({ where: { id: attachmentId } });
+    // Cloned versions share the same file.
+    const shared = await this.prisma.lessonAttachment.count({ where: { storageKey: attachment.storageKey } });
+    if (shared) return { deleted: true, id: attachmentId };
     try {
       const normalizedKey = attachment.storageKey.replace(/^attachments\//, '');
       const absPath = this.storage.resolveSafeSubpath(

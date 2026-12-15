@@ -87,6 +87,30 @@ describe('Course Intro Stream Authorization (Unit)', () => {
     return { service, storage, membership };
   }
 
+  it('selects the draft intro only for authorized staff when explicitly requested', async () => {
+    const { service } = await buildHarness({
+      accessAllowed: true,
+      course: {
+        id: 'course-1',
+        instructorId: 'owner-1',
+        status: 'PUBLISHED',
+        publishedVersionId: 'published',
+        publishedVersion: { introVideo: { id: 'va-published', status: 'READY', hlsMasterPath: 'va-published/master.m3u8' } },
+        draftVersion: { introVideo: { id: 'va-draft', status: 'READY', hlsMasterPath: 'va-draft/master.m3u8' } },
+      },
+    });
+
+    await expect(service.getCourseIntroPlaybackReadiness({
+      courseId: 'course-1', userId: 'owner-1', draftPreview: true,
+    })).resolves.toMatchObject({ videoAssetId: 'va-draft', readyForPlayback: true });
+    await expect(service.getCourseIntroPlaybackReadiness({
+      courseId: 'course-1', userId: 'student-1',
+    })).resolves.toMatchObject({ videoAssetId: 'va-published', readyForPlayback: true });
+    await expect(service.getCourseIntroPlaybackReadiness({
+      courseId: 'course-1', userId: 'student-1', draftPreview: true,
+    })).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
   it('allows active published intro stream for entitled student and rewrites manifest token', async () => {
     const { service, storage, membership } = await buildHarness({
       accessAllowed: true,

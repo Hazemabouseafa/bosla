@@ -1,5 +1,6 @@
 'use client';
 
+import { chooseLesson, normalizeSearch } from '@/lib/learning-navigation';
 import { TextArea, TextInput } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -65,6 +66,10 @@ export default function CoursePlayerPage() {
   const autoEnrolledCourseRef = useRef<string | null>(null);
   const introInitCourseRef = useRef<string | null>(null);
   const [introViewActive, setIntroViewActive] = useState(false);
+  const [introPlaying, setIntroPlaying] = useState(false);
+  const [returnQuery, setReturnQuery] = useState('');
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [lessonSearch, setLessonSearch] = useState('');
   const [introActionBusy, setIntroActionBusy] = useState(false);
 
   // Quiz state
@@ -94,6 +99,7 @@ export default function CoursePlayerPage() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const sp = new URLSearchParams(window.location.search);
+    setReturnQuery(window.location.search);
     const lessonParam = sp.get('lesson');
     const tParam = sp.get('t');
     const questionParam = sp.get('question');
@@ -151,10 +157,11 @@ export default function CoursePlayerPage() {
           introInitCourseRef.current !== res.course.id
         ) {
           introInitCourseRef.current = res.course.id;
+          const search = new URLSearchParams(window.location.search);
           const shouldAutoShowIntro = Boolean(
             res?.access?.allowed &&
               res?.introVideo?.status === 'READY' &&
-              !res?.introState?.seenOrSkipped,
+              (search.get('intro') === '1' || (!search.has('lesson') && !search.has('tab') && !res?.progress?.length && !res?.introState?.seenOrSkipped)),
           );
           setIntroViewActive(shouldAutoShowIntro);
         }
@@ -168,10 +175,8 @@ export default function CoursePlayerPage() {
           setRevComment(res.myReview.commentAr || '');
         }
         setSelectedLessonId((prev) => {
-          if (prev) return prev;
           const all = (res.sections ?? []).flatMap((s: any) => s.lessons ?? []);
-          const firstAccessible = all.find((l: any) => l.hasAccess);
-          return firstAccessible?.id ?? all[0]?.id ?? null;
+          return chooseLesson(all, res.progress ?? [], prev);
         });
       } catch (err: any) {
         setError(
@@ -209,6 +214,16 @@ export default function CoursePlayerPage() {
     () => (data?.sections ?? []).flatMap((s: any) => s.lessons ?? []),
     [data?.sections],
   );
+
+  const term = normalizeSearch(lessonSearch);
+  const visibleSections = (data?.sections ?? []).map((section: {
+    id: string; titleAr: string; titleEn?: string; lessons: typeof allLessons;
+  }, index: number) => ({
+    ...section, index,
+    lessons: !term || normalizeSearch(pick(section, 'title').text).includes(term)
+      ? section.lessons
+      : section.lessons.filter((item) => normalizeSearch(pick(item, 'title').text).includes(term)),
+  })).filter((section: { lessons: typeof allLessons }) => section.lessons.length);
 
   const currentLesson = useMemo(
     () => allLessons.find((l) => l.id === selectedLessonId) ?? allLessons[0] ?? null,
@@ -283,6 +298,11 @@ export default function CoursePlayerPage() {
     seconds: number | null,
   ) => {
     setActiveTab('lesson');
+    setIntroViewActive(false);
+    setIntroPlaying(false);
+    setOutlineOpen(false);
+    setLessonSearch('');
+    if (seconds === null) setSeekToSeconds(null);
     setSelectedLessonId(targetLessonId);
     setQuizResult(null);
     setAnswers({});
@@ -291,7 +311,10 @@ export default function CoursePlayerPage() {
       setSeekToSeconds(Math.max(0, Math.floor(seconds)));
       setSeekTriggerKey((k) => k + 1);
     }
-    playerContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    requestAnimationFrame(() => {
+      playerContainerRef.current?.focus({ preventScroll: true });
+      playerContainerRef.current?.scrollIntoView({ block: 'start' });
+    });
   };
 
   const markArticleCompleted = async () => {
@@ -473,7 +496,7 @@ export default function CoursePlayerPage() {
             {error || (isEn ? 'Unable to open course' : 'تعذر فتح الكورس')}
           </AlertBanner>
           {!user && (
-            <Link href={`/login?next=${encodeURIComponent(`/learn/${slug}`)}`}>
+            <Link href={`/login?next=${encodeURIComponent(`/learn/${slug}${returnQuery}`)}`}>
               <Button variant="primary">{isEn ? 'Sign In' : 'تسجيل الدخول'}</Button>
             </Link>
           )}
@@ -535,7 +558,7 @@ export default function CoursePlayerPage() {
               onClick={() => setActiveTab('lesson')}
             >
               <BookOpen className="h-4 w-4" />
-              {isEn ? 'Lesson & Learning Content' : 'الدرس ومحتوى التعلم'}
+              {isEn ? 'Lessons' : 'الدروس'}
             </Button>
             {canPlayIntroVideo && !introViewActive && (
               <Button
@@ -545,6 +568,8 @@ export default function CoursePlayerPage() {
                 data-testid="watch-course-intro-btn"
                 onClick={() => {
                   setActiveTab('lesson');
+                  setOutlineOpen(false);
+                  setIntroPlaying(false);
                   setIntroViewActive(true);
                   playerContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }}
@@ -560,9 +585,9 @@ export default function CoursePlayerPage() {
               onClick={() => setActiveTab('community')}
             >
               <Users className="h-4 w-4" />
-              {isEn ? 'Course Community & Discussions' : 'مجتمع الكورس والمناقشات'}
+              {isEn ? 'Course community' : 'مجتمع الكورس'}
             </Button>
-            <Link href={`/courses/${data.course.slug}/community`} className="ms-auto">
+            {activeTab === 'community' && <Link href={`/courses/${data.course.slug}/community`} className="ms-auto">
               <Button
                 type="button"
                 variant="ghost"
@@ -571,7 +596,7 @@ export default function CoursePlayerPage() {
               >
                 {isEn ? 'Open Full Community Page ↗' : 'فتح صفحة المجتمع الكاملة ↗'}
               </Button>
-            </Link>
+            </Link>}
           </div>
         </div>
       </section>
@@ -594,9 +619,116 @@ export default function CoursePlayerPage() {
             onEnrolled={() => void loadPlayer({ silent: true })}
           />
         ) : (
-        <div className="grid gap-6 lg:grid-cols-12">
+        <div className="grid gap-3 lg:gap-6 lg:grid-cols-12">
+          {allLessons.length > 0 && (
+            <button type="button" aria-controls="course-outline" aria-expanded={outlineOpen}
+              onClick={() => setOutlineOpen((open) => !open)}
+              className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-bosla-line px-4 text-sm font-bold text-bosla-ink lg:hidden">
+              <BookOpen className="h-4 w-4" />
+              {isEn ? 'Course lessons' : 'دروس الكورس'}
+              <span className="ms-auto tabular-nums">{formatNumber(currentLessonIndex + 1)} / {formatNumber(allLessons.length)}</span>
+              <ChevronDown className={outlineOpen ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} />
+            </button>
+          )}
+          {/* Sticky Syllabus Sidebar */}
+          <aside id="course-outline" className={`${outlineOpen ? "block" : "hidden"} min-w-0 lg:block lg:order-1 lg:col-span-4 lg:sticky lg:top-24 lg:self-start`}>
+            <Card spotlight className="p-4 sm:p-5 space-y-4">
+              <div className="flex items-center justify-between gap-3 border-b border-[#8CA2FF]/16 pb-3.5">
+                <div className="space-y-1 min-w-0">
+                  <h2 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
+                    <BookOpen className="h-4 w-4 text-[#8CA2FF]" />
+                    {t('player.lessonCurriculum')}
+                  </h2>
+                  <p className="text-xs text-[#A9B1E0] tabular-nums">
+                    {isEn
+                      ? `Completed ${formatNumber(completedCount)} of ${formatNumber(allLessons.length)} lessons`
+                      : `مكتمل ${formatNumber(completedCount)} من ${formatNumber(allLessons.length)} دروس`}
+                  </p>
+                </div>
+                <ProgressRingSvg
+                  percent={courseProgressPercent}
+                  size={62}
+                  strokeWidth={6}
+                  tone={courseProgressPercent === 100 ? 'emerald' : 'accent'}
+                />
+              </div>
+
+              {allLessons.length > 4 && (
+                <input type="search" className={inputClassName} value={lessonSearch}
+                  onChange={(event) => setLessonSearch(event.target.value)}
+                  aria-label={isEn ? 'Search lessons' : 'بحث في الدروس'}
+                  placeholder={isEn ? 'Search lessons or sections' : 'ابحث باسم الدرس أو القسم'} />
+              )}
+              {term && !visibleSections.length && (
+                <p role="status" className="text-sm text-bosla-ink">{isEn ? 'No matching lessons' : 'مفيش دروس بالاسم ده'}</p>
+              )}
+              <div className="space-y-2.5 max-h-[55vh] overflow-y-auto pe-1">
+                {visibleSections.map((sec: { id: string; index: number; titleAr: string; lessons: typeof allLessons }) => (
+                  <details
+                    key={sec.id + (term ? "-search" : "")}
+                    open={Boolean(term) || sec.lessons.some((item) => item.id === currentLesson?.id)}
+                    className="rounded-xl border border-[#8CA2FF]/16 bg-[#0B1440]/85 overflow-hidden"
+                  >
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-extrabold text-[#EEF0FF] hover:bg-[#18266E]/45">
+                      <span className="flex items-center gap-1.5 min-w-0 truncate tabular-nums">
+                        <ChevronDown className="bosla-chevron h-3.5 w-3.5 text-[#8CA2FF] shrink-0" />
+                        <span className="truncate">
+                          {formatNumber(sec.index + 1)}. {pick(sec, 'title').text}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-[11px] font-medium text-[#A9B1E0] tabular-nums">
+                        {formatNumber(sec.lessons?.length ?? 0)}
+                      </span>
+                    </summary>
+                    <div className="space-y-1 p-1.5 border-t border-[#8CA2FF]/12 bg-[#070D2B]/40">
+                      {sec.lessons.map((lesson: any) => {
+                        const isDone = Boolean(
+                          progressMap.get(lesson.stableKey)?.isCompleted,
+                        );
+                        const isActive = !introViewActive && currentLesson?.id === lesson.id;
+                        return (
+                          <button
+                            key={lesson.id}
+                            type="button"
+                            aria-current={isActive ? 'step' : undefined}
+                            onClick={() => jumpToLessonAndSeek(lesson.id, null)}
+                            className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-start text-sm font-semibold transition-colors cursor-pointer ${
+                              isActive
+                                ? 'border-[#8CA2FF]/65 bg-[#18266E] text-[#EEF0FF]'
+                                : 'border-transparent hover:bg-[#0F1A4A] text-[#A9B1E0] hover:text-[#EEF0FF]'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              {isDone ? (
+                                <CheckCircle2 className="h-4 w-4 text-[#77E2B5] shrink-0" />
+                              ) : lesson.hasAccess ? (
+                                <PlayCircle
+                                  className={`h-4 w-4 shrink-0 ${
+                                    isActive ? 'text-[#8CA2FF]' : 'text-[#A9B1E0]'
+                                  }`}
+                                />
+                              ) : (
+                                <Lock className="h-4 w-4 text-[#A9B1E0] shrink-0" />
+                              )}
+                              <span className="break-words">{pick(lesson, 'title').text}</span>
+                            </span>
+                            {lesson.isFreePreview && !data.access.allowed && (
+                              <span className="shrink-0 text-[10px] font-bold text-[#77E2B5]">
+                                {isEn ? 'Free' : 'مجاني'}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </details>
+                ))}
+              </div>
+
+            </Card>
+          </aside>
           {/* Active Lesson Stage */}
-          <div ref={playerContainerRef} className="order-1 lg:order-2 lg:col-span-8 space-y-6">
+          <div ref={playerContainerRef} tabIndex={-1} className="min-w-0 scroll-mt-24 order-1 lg:order-2 lg:col-span-8 space-y-6">
             {isEn &&
               Boolean(
                 pick(data.course, 'title').isFallback ||
@@ -634,8 +766,10 @@ export default function CoursePlayerPage() {
                   </Button>
                 </div>
                 <div className="bosla-image-frame bg-[#050A24]">
+                  {introPlaying ? (
                   <BoslaHlsPlayer
                     playbackMode="intro"
+                    startPlaying
                     courseId={data.course.id}
                     lessonId={`intro:${data.course.id}`}
                     posterUrl={data.introVideo.posterUrl}
@@ -655,6 +789,18 @@ export default function CoursePlayerPage() {
                     }}
                     onIntroEnded={() => void handlePersistIntroOutcome('WATCHED')}
                   />
+                  ) : (
+                    <button type="button" onClick={() => setIntroPlaying(true)}
+                      className="relative grid aspect-video w-full cursor-pointer place-items-center overflow-hidden bg-slate-950 text-white">
+                      <img src={data.introVideo.posterUrl || data.course.thumbnailUrl || '/images/brand/course-biosecurity.webp'} alt=""
+                        className="absolute inset-0 h-full w-full object-cover" />
+                      <span className="absolute inset-0 bg-black/40" aria-hidden="true" />
+                      <span className="relative inline-flex items-center gap-2 rounded-full bg-slate-950/90 px-5 py-3 font-bold">
+                        <PlayCircle className="h-6 w-6" aria-hidden="true" />
+                        {isEn ? 'Play course introduction' : 'شغّل الفيديو التعريفي'}
+                      </span>
+                    </button>
+                  )}
                 </div>
               </Card>
             ) : !currentLesson ? (
@@ -723,6 +869,7 @@ export default function CoursePlayerPage() {
                   {currentLesson.videoAssetId && (
                     <div className="bosla-image-frame bg-[#050A24]">
                       <BoslaHlsPlayer
+                        key={currentLesson.id}
                         lessonId={currentLesson.id}
                         videoAssetId={currentLesson.videoAssetId}
                         initialVideoStatus={currentLesson.videoAsset?.status}
@@ -732,7 +879,7 @@ export default function CoursePlayerPage() {
                               user.role === 'ADMIN' ||
                               user.role === 'SUPER_ADMIN'),
                         )}
-                        initialWatchedSeconds={currentProgress?.watchedSeconds ?? 0}
+                        initialWatchedSeconds={currentProgress?.isCompleted ? 0 : currentProgress?.watchedSeconds ?? 0}
                         durationSeconds={currentLesson.durationSeconds ?? 0}
                         seekToSeconds={seekToSeconds}
                         seekTriggerKey={seekTriggerKey}
@@ -975,7 +1122,7 @@ export default function CoursePlayerPage() {
                           type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => jumpToLessonAndSeek(prevLesson.id, 0)}
+                          onClick={() => jumpToLessonAndSeek(prevLesson.id, null)}
                         >
                           {isRtl ? (
                             <ArrowRight className="h-3.5 w-3.5" />
@@ -1003,7 +1150,7 @@ export default function CoursePlayerPage() {
                           type="button"
                           variant="primary"
                           size="sm"
-                          onClick={() => jumpToLessonAndSeek(nextLesson.id, 0)}
+                          onClick={() => jumpToLessonAndSeek(nextLesson.id, null)}
                         >
                           {t('player.nextLesson')}
                           {isRtl ? (
@@ -1369,115 +1516,7 @@ export default function CoursePlayerPage() {
             )}
           </div>
 
-          {/* Sticky Syllabus Sidebar */}
-          <aside className="order-2 lg:order-1 lg:col-span-4 space-y-4 lg:sticky lg:top-24 lg:self-start">
-            <Card spotlight className="p-4 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between gap-3 border-b border-[#8CA2FF]/16 pb-3.5">
-                <div className="space-y-1 min-w-0">
-                  <h2 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
-                    <BookOpen className="h-4 w-4 text-[#8CA2FF]" />
-                    {t('player.lessonCurriculum')}
-                  </h2>
-                  <p className="text-xs text-[#A9B1E0] tabular-nums">
-                    {isEn
-                      ? `Completed ${formatNumber(completedCount)} of ${formatNumber(allLessons.length)} lessons`
-                      : `مكتمل ${formatNumber(completedCount)} من ${formatNumber(allLessons.length)} دروس`}
-                  </p>
-                </div>
-                <ProgressRingSvg
-                  percent={courseProgressPercent}
-                  size={62}
-                  strokeWidth={6}
-                  tone={courseProgressPercent === 100 ? 'emerald' : 'accent'}
-                />
-              </div>
 
-              <div className="space-y-2.5 max-h-[60vh] overflow-y-auto pe-1">
-                {(data.sections ?? []).map((sec: any, sIdx: number) => (
-                  <details
-                    key={sec.id}
-                    open
-                    className="rounded-xl border border-[#8CA2FF]/16 bg-[#0B1440]/85 overflow-hidden"
-                  >
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-extrabold text-[#EEF0FF] hover:bg-[#18266E]/45">
-                      <span className="flex items-center gap-1.5 min-w-0 truncate tabular-nums">
-                        <ChevronDown className="bosla-chevron h-3.5 w-3.5 text-[#8CA2FF] shrink-0" />
-                        <span className="truncate">
-                          {formatNumber(sIdx + 1)}. {pick(sec, 'title').text}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-[11px] font-medium text-[#A9B1E0] tabular-nums">
-                        {formatNumber(sec.lessons?.length ?? 0)}
-                      </span>
-                    </summary>
-                    <div className="space-y-1 p-1.5 border-t border-[#8CA2FF]/12 bg-[#070D2B]/40">
-                      {sec.lessons.map((lesson: any) => {
-                        const isDone = Boolean(
-                          progressMap.get(lesson.stableKey)?.isCompleted,
-                        );
-                        const isActive = currentLesson?.id === lesson.id;
-                        return (
-                          <button
-                            key={lesson.id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedLessonId(lesson.id);
-                              setQuizResult(null);
-                              setAnswers({});
-                            }}
-                            className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-start text-xs font-semibold transition-colors cursor-pointer ${
-                              isActive
-                                ? 'border-[#8CA2FF]/65 bg-[#18266E] text-[#EEF0FF]'
-                                : 'border-transparent hover:bg-[#0F1A4A] text-[#A9B1E0] hover:text-[#EEF0FF]'
-                            }`}
-                          >
-                            <span className="flex items-center gap-2 min-w-0">
-                              {isDone ? (
-                                <CheckCircle2 className="h-4 w-4 text-[#77E2B5] shrink-0" />
-                              ) : lesson.hasAccess ? (
-                                <PlayCircle
-                                  className={`h-4 w-4 shrink-0 ${
-                                    isActive ? 'text-[#8CA2FF]' : 'text-[#A9B1E0]'
-                                  }`}
-                                />
-                              ) : (
-                                <Lock className="h-4 w-4 text-[#A9B1E0] shrink-0" />
-                              )}
-                              <span className="truncate">{pick(lesson, 'title').text}</span>
-                            </span>
-                            {lesson.isFreePreview && !data.access.allowed && (
-                              <span className="shrink-0 text-[10px] font-bold text-[#77E2B5]">
-                                {isEn ? 'Free' : 'مجاني'}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </details>
-                ))}
-              </div>
-
-              {nextLesson && (
-                <div className="border-t border-[#8CA2FF]/16 pt-3">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => {
-                      setSelectedLessonId(nextLesson.id);
-                      setQuizResult(null);
-                      setAnswers({});
-                    }}
-                  >
-                    <PlayCircle className="h-4 w-4" />
-                    {t('player.nextLesson')}
-                  </Button>
-                </div>
-              )}
-            </Card>
-          </aside>
         </div>
         )}
       </section>

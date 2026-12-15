@@ -1,3 +1,4 @@
+import { deleteUnusedCourse } from '../instructor/course-deletion';
 import {
   BadRequestException,
   ConflictException,
@@ -816,68 +817,8 @@ export class AdminService {
     return updated;
   }
 
-  async deleteCourse(adminId: string, courseId: string, ip?: string) {
-    const course = await this.prisma.course.findUnique({
-      where: { id: courseId },
-      include: {
-        _count: {
-          select: {
-            enrollments: true,
-            certificates: true,
-            learningPathLinks: true,
-            diplomaLinks: true,
-            planCourseAssignments: true,
-            directPurchases: true,
-            orderItems: true,
-            commissions: true,
-            payments: true,
-            expenses: true,
-            reviews: true,
-          },
-        },
-      },
-    });
-    if (!course) throw new NotFoundException('الكورس غير موجود');
-
-    if (
-      course._count.enrollments > 0 ||
-      course._count.certificates > 0 ||
-      course._count.learningPathLinks > 0 ||
-      course._count.diplomaLinks > 0 ||
-      course._count.planCourseAssignments > 0 ||
-      course._count.directPurchases > 0 ||
-      course._count.orderItems > 0 ||
-      course._count.commissions > 0 ||
-      course._count.payments > 0 ||
-      course._count.expenses > 0 ||
-      course._count.reviews > 0
-    ) {
-      throw new BadRequestException(
-        'لا يمكن حذف كورس مرتبط بمشتريات أو طلبات مالية أو عمولات أو طلاب مسجلين أو شهادات أو مسارات؛ يمكنك إيقاف نشره أو أرشفته بدلاً من ذلك.',
-      );
-    }
-
-    await this.prisma.$transaction(async (tx) => {
-      await tx.course.update({
-        where: { id: courseId },
-        data: { draftVersionId: null, publishedVersionId: null },
-      });
-      await tx.editorialReviewLog.deleteMany({ where: { courseId } });
-      await tx.courseVersion.deleteMany({ where: { courseId } });
-      await tx.course.delete({ where: { id: courseId } });
-    });
-
-    await this.audit.log({
-      actorId: adminId,
-      actorRole: 'ADMIN',
-      action: 'ADMIN_COURSE_DELETED',
-      entityType: 'Course',
-      entityId: courseId,
-      metadata: { slug: course.slug },
-      ipAddress: ip,
-    });
-
-    return { deleted: true, id: courseId };
+  deleteCourse(adminId: string, courseId: string, ip?: string, role: UserRole = 'ADMIN') {
+    return deleteUnusedCourse(this.prisma, courseId, { id: adminId, role, isAdmin: true, ip });
   }
 
   // ============================================================

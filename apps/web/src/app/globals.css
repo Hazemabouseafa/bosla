@@ -2136,3 +2136,173 @@ html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope)
 
 .bosla-toast [data-icon] { flex: none; color: rgb(var(--bosla-toast-accent)); }
 .bosla-toast-viewport [data-sonner-toaster] { z-index: var(--z-toast); }
+
+/* ============================================================================
+   BOSLA Driver.js Guided Tour Theme (RTL/LTR + Light/Dark Dashboard Contrast)
+   ============================================================================ */
+.driver-fade .driver-popover.bosla-driver-popover {
+  animation: none !important;
+  opacity: 1 !important;
+}
+
+.driver-popover.bosla-driver-popover {
+  font-family: inherit;
+  background-color: #ffffff;
+  color: #0c1444;
+  border: 1px solid #d9e2f3;
+  border-radius: 16px;
+  padding: 18px 20px;
+  min-width: min(290px, calc(100vw - 32px));
+  max-width: min(370px, calc(100vw - 28px));
+  box-shadow: 0 22px 50px -12px rgba(12, 20, 68, 0.28);
+}
+
+html[data-bosla-dash-theme='dark'] .driver-popover.bosla-driver-popover {
+  background-color: #0f1a4a;
+  color: #eef0ff;
+  border-color: #3948a8;
+  box-shadow: 0 24px 54px -10px rgba(4, 8, 28, 0.72);
+}
+
+.driver-popover.bosla-driver-popover.bosla-driver-rtl {
+  direction: rtl;
+  text-align: right;
+}
+
+.driver-popover.bosla-driver-popover.bosla-driver-ltr {
+  direction: ltr;
+  text-align: left;
+}
+
+.driver-popover.bosla-driver-popover .driver-popover-title {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.45;
+  color: inherit;
+  padding-inline-end: 30px;
+}
+
+.driver-popover.bosla-driver-popover .driver-popover-description {
+  margin-top: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.7;
+  color: #475569;
+}
+
+html[data-bosla-dash-theme='dark'] .driver-popover.bosla-driver-popover .driver-popover-description {
+  color: #c2c9ec;
+}
+
+.driver-popover.bosla-driver-popover .driver-popover-close-btn {
+  top: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: #64748b;
+  text-shadow: none;
+}
+
+.driver-popover.bosla-driver-popover.bosla-driver-rtl .driver-popover-close-btn {
+  left: 10px;
+  right: auto;
+}
+
+.driver-popover.bosla-driver-popover.bosla-driver-ltr .driver-popover-close-btn {
+  right: 10px;
+  left: auto;
+}
+
+.driver-popover.bosla-driver-popover .driver-popover-close-btn:hover,
+.driver-popover.bosla-driver-popover .driver-popover-close-btn:focus-visible {
+  background-color: rgba(94, 34, 220, 0.08);
+  color: #0c1444;
+  outline: 2px solid #5e22dc;
+}
+
+html[data-bosla-dash-theme='dark'] .driver-popover.bosla-driver-popover .driver-popover-close-btn {
+  color: #a9b1e0;
+}
+
+html[data-bosla-dash-theme='dark'] .driver-popover.bosla-driver-popover .driver-popover-close-btn:hover,
+html[data-bosla-dash-theme='dark'] .driver-popover.bosla-driver-popover .driver-popover-close-btn:focus-visible {
+  background-color: rgba(192, 132, 252, 0.14);
+  color: #eef0ff;
+}
+
+.driver-popover.bosla-driver-popover .driver-popover-footer {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.24);
+  gap: 10px;
+}
+
+.driver-popover.bosla-driver-popover .driver-popover-progress-text {
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #5e22dc;
+}
+
+html[data-bosla-dash-theme='dark'] .driver-popover.bosla-driver-popover .driver-popover-progress-text {
+  color: #c4b5fd;
+}
+
+.driver-popover.bosla-driver-popover .driver-popover-navigation-btns {
+  gap: 8px;
+}
+
+.driver-popover.bosla-driver-popover button.driver-popover-next-btn {
+  background-color: #5e22dc;
+  border: 1px solid #5e22dc;
+  color: #ffffff;
+  border-radius: 10px;
+  padding: 7px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-shadow: none;
+  transition: background-color 150ms ease;
+}
+
+.driver-popover.bosla-driver-popover button.driver-popover-next-btn:hover,
+.driver-popover.bosla-driver-popover button.driver-popover-next-btn:focus-visible {
+  background-color: #4c1cb8;
+  border-color: #4c1cb8;
+  outline: 2px solid #a78bfa;
+  outline-offset: 2px;
+}
+
+.driver-popover.bosla-driver-popover button.driver-popover-prev-btn {
+  background-color: transparent;
+  border: 1px solid #cbd5e1;
+  color: #0c1444;
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-shadow: none;
+}
+
+html[data-bosla-dash-theme='dark'] .driver-popover.bosla-driver-popover button.driver-popover-prev-btn {
+  border-color: #3948a8;
+  color: #eef0ff;
+}
+
+.driver-popover.bosla-driver-popover button.driver-popover-prev-btn:hover,
+.driver-popover.bosla-driver-popover button.driver-popover-prev-btn:focus-visible {
+  background-color: rgba(94, 34, 220, 0.08);
+}
+
+.driver-popover.bosla-driver-popover .driver-popover-arrow-side-left { border-left-color: #ffffff; }
+.driver-popover.bosla-driver-popover .driver-popover-arrow-side-right { border-right-color: #ffffff; }
+.driver-popover.bosla-driver-popover .driver-popover-arrow-side-top { border-top-color: #ffffff; }
+.driver-popover.bosla-driver-popover .driver-popover-arrow-side-bottom { border-bottom-color: #ffffff; }
+
+html[data-bosla-dash-theme='dark'] .driver-popover.bosla-driver-popover .driver-popover-arrow-side-left { border-left-color: #0f1a4a; }
+html[data-bosla-dash-theme='dark'] .driver-popover.bosla-driver-popover .driver-popover-arrow-side-right { border-right-color: #0f1a4a; }
+html[data-bosla-dash-theme='dark'] .driver-popover.bosla-driver-popover .driver-popover-arrow-side-top { border-top-color: #0f1a4a; }
+html[data-bosla-dash-theme='dark'] .driver-popover.bosla-driver-popover .driver-popover-arrow-side-bottom { border-bottom-color: #0f1a4a; }
