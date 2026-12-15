@@ -467,8 +467,8 @@ test.describe('BOSLA Apply as Instructor E2E Lifecycle', () => {
     await existingStudent
       .getByTestId('wizard-input-description')
       .fill('كورس تطبيقي متكامل يشرح مؤشرات التشغيل والربحية والتحكم البيئي داخل المزارع.');
-    await existingStudent.getByTestId('wizard-save-draft-btn').click();
-    await expect(existingStudent).toHaveURL(/\/instructor\/courses\/.+\?step=2/, {
+    await existingStudent.getByTestId('wizard-create-curriculum').click();
+    await expect(existingStudent).toHaveURL(/\/instructor\/courses\/.+\?step=3/, {
       timeout: 15_000,
     });
 

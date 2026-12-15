@@ -1,4 +1,4 @@
-import { deleteUnusedCourse } from './course-deletion';
+import { deleteUnusedCourse, removedCourse } from './course-deletion';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -50,7 +50,7 @@ export class InstructorService {
     const [courses, videoAssets, recentFeedback, reviewsAgg, financialStatement, competencyRequests, reviews] =
       await Promise.all([
         this.prisma.course.findMany({
-          where: courseWhere,
+          where: { ...courseWhere, NOT: removedCourse },
           include: {
             instructor: { select: { id: true, fullName: true } },
             instructorAssignments: {
@@ -178,7 +178,7 @@ export class InstructorService {
     userRoles?: readonly SystemRoleCode[],
   ) {
     return this.prisma.course.findMany({
-      where: isAdminRole(userRole, userRoles) ? {} : { instructorId },
+      where: { NOT: removedCourse, ...(isAdminRole(userRole, userRoles) ? {} : { instructorId }) },
       include: {
         category: true,
         instructor: { select: { id: true, fullName: true } },
@@ -216,8 +216,11 @@ export class InstructorService {
     roles?: readonly SystemRoleCode[],
     ip?: string,
   ) {
+    if (isAdminRole(role, roles)) {
+      throw new BadRequestException('استخدم لوحة الإدارة لتأكيد حذف الكورس');
+    }
     return deleteUnusedCourse(this.prisma, courseId, {
-      id: instructorId, role, isAdmin: isAdminRole(role, roles), ip,
+      id: instructorId, role, isAdmin: false, ip,
     });
   }
 
@@ -269,7 +272,7 @@ export class InstructorService {
       },
     });
 
-    if (!course) {
+    if (!course || (course.status === 'ARCHIVED' && !course.draftVersionId && !course.publishedVersionId)) {
       throw new NotFoundException('الكورس غير موجود');
     }
     if (!isAdminRole(userRole, userRoles) && course.instructorId !== instructorId) {
@@ -394,7 +397,7 @@ export class InstructorService {
       },
     });
 
-    if (!course) {
+    if (!course || (course.status === 'ARCHIVED' && !course.draftVersionId && !course.publishedVersionId)) {
       throw new NotFoundException('الكورس غير موجود');
     }
     if (!isAdmin && course.instructorId !== instructorId) {
@@ -678,7 +681,7 @@ export class InstructorService {
       where: { id: courseId },
       include: { draftVersion: true },
     });
-    if (!course) {
+    if (!course || (course.status === 'ARCHIVED' && !course.draftVersionId && !course.publishedVersionId)) {
       throw new NotFoundException('الكورس غير موجود');
     }
     if (!isAdmin && course.instructorId !== instructorId) {
@@ -1237,7 +1240,7 @@ export class InstructorService {
       },
     });
 
-    if (!course) {
+    if (!course || (course.status === 'ARCHIVED' && !course.draftVersionId && !course.publishedVersionId)) {
       throw new NotFoundException('الكورس غير موجود');
     }
     if (!isAdminRole(userRole, userRoles) && course.instructorId !== instructorId) {
@@ -1752,7 +1755,7 @@ export class InstructorService {
         },
       },
     });
-    if (!course) {
+    if (!course || (course.status === 'ARCHIVED' && !course.draftVersionId && !course.publishedVersionId)) {
       throw new NotFoundException('الكورس غير موجود');
     }
     if (!isAdminRole(userRole, userRoles) && course.instructorId !== instructorId) {

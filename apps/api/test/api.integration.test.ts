@@ -930,6 +930,7 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
 
     const deleted = await adminAgent
       .delete(`/api/v1/admin/courses/${adminCourseId}`)
+      .send({ courseId: adminCourseId, slug })
       .set('X-CSRF-Token', adminCsrf)
       .expect(200);
     expect(deleted.body.deleted).toBe(true);

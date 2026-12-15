@@ -12,7 +12,7 @@ function setup(counts: Record<string, number> = {}) {
       findUnique: vi.fn().mockResolvedValue({ instructorId: 'owner', slug: 'demo', _count: counts }),
       update: vi.fn(), delete: vi.fn(),
     },
-    courseVersion: { deleteMany: vi.fn() },
+    courseVersion: { deleteMany: vi.fn(), updateMany: vi.fn() },
     editorialReviewLog: { deleteMany: vi.fn() },
     auditLog: { create: vi.fn() },
   };
@@ -21,9 +21,9 @@ function setup(counts: Record<string, number> = {}) {
 }
 
 describe('Course removal', () => {
-  it.each([owner, { id: 'admin', role: 'ADMIN', isAdmin: true } as const])('logs deletion by $role', async (actor) => {
+  it.each([owner, { id: 'admin', role: 'ADMIN', isAdmin: true, confirmation: { courseId: 'demo', slug: 'demo' } } as const])('logs deletion by $role', async (actor) => {
     const { prisma, tx } = setup();
-    await expect(deleteUnusedCourse(prisma, 'demo', actor)).resolves.toEqual({ deleted: true, id: 'demo' });
+    await expect(deleteUnusedCourse(prisma, 'demo', actor)).resolves.toEqual({ deleted: true, id: 'demo', retained: false });
     expect(tx.course.delete).toHaveBeenCalledWith({ where: { id: 'demo' } });
     expect(tx.auditLog.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ actorId: actor.id, actorRole: actor.role, entityId: 'demo' }),
@@ -37,6 +37,22 @@ describe('Course removal', () => {
     expect(tx.course.delete).not.toHaveBeenCalled();
   });
 
+  it('requires the admin to confirm the specific course', async () => {
+    const { prisma, tx } = setup();
+    await expect(deleteUnusedCourse(prisma, 'demo', { id: 'admin', role: 'ADMIN', isAdmin: true })).rejects.toThrow(BadRequestException);
+    expect(tx.course.delete).not.toHaveBeenCalled();
+  });
+
+  it.each([0, 2])('allows admin removal with co-instructors and %i enrollments', async (enrollments) => {
+    const { prisma, tx } = setup({ instructorAssignments: 2, enrollments });
+    const result = await deleteUnusedCourse(prisma, 'demo', {
+      id: 'admin', role: 'ADMIN', isAdmin: true, confirmation: { courseId: 'demo', slug: 'demo' },
+    });
+    expect(result.retained).toBe(enrollments > 0);
+    expect(tx.course.delete).toHaveBeenCalledTimes(enrollments ? 0 : 1);
+    expect(tx.courseVersion.deleteMany).toHaveBeenCalledTimes(enrollments ? 0 : 1);
+  });
+
   it('handles an already deleted course', async () => {
     const { prisma, tx } = setup();
     tx.course.findUnique.mockResolvedValueOnce(null);
@@ -44,7 +60,7 @@ describe('Course removal', () => {
     expect(tx.course.delete).not.toHaveBeenCalled();
   });
 
-  it.each(['enrollments', 'lessonProgress', 'certificates', 'payments', 'commissions', 'orderItems',
+  it.each(['instructorAssignments', 'enrollments', 'lessonProgress', 'certificates', 'payments', 'commissions', 'orderItems',
     'trainingCohorts', 'learningPathLinks', 'diplomaLinks', 'planCourseAssignments', 'assignments'])(
     'keeps courses linked to %s intact', async (key) => {
       const { prisma, tx } = setup({ [key]: 1 });

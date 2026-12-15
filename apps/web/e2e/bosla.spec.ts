@@ -287,8 +287,9 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
       .fill(
         'كورس متكامل يختبر البث المتكيف HLS والمرفقات والاختبارات وإصدار الشهادات عبر بوابة بوصلة.',
       );
-    await page.getByTestId('wizard-next-to-step-2').click();
-    await page.waitForURL(/\/instructor\/courses\/.+\?step=2/);
+    await page.getByTestId('wizard-create-curriculum').click();
+    await page.waitForURL(/\/instructor\/courses\/.+\?step=3/);
+    await page.getByTestId('wizard-step-tab-2').click();
     await expect(page.getByTestId('wizard-step-2-panel')).toBeVisible();
 
     await page
@@ -297,6 +298,8 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     await page.getByTestId('wizard-next-to-step-3').click();
     await expect(page.getByTestId('wizard-step-3-panel')).toBeVisible();
 
+    await page.getByTestId('open-lesson-composer').click();
+    await page.getByTestId('lesson-kind-VIDEO').click();
     // Lesson 1: VIDEO linked to uploaded READY video + PDF attachment
     await page.getByTestId('wizard-new-lesson-title').fill('الدرس الأول: أساسيات التهوية');
     const videoOptionValue = await page
@@ -317,7 +320,8 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     await expect(page.getByRole('button', { name: /المرفقات \(1\)/ }).first()).toBeVisible({ timeout: 10_000 });
 
     // Lesson 2: Create interactive Quiz inline and add as QUIZ lesson
-    await page.getByTestId('wizard-new-lesson-type').selectOption('QUIZ');
+    await page.getByTestId('open-lesson-composer').click();
+    await page.getByTestId('lesson-kind-QUIZ').click();
     const openQuizBtn = page.getByTestId('wizard-open-quiz-creator-btn');
     if (!(await page.getByTestId('wizard-inline-quiz-creator').isVisible().catch(() => false))) {
       await openQuizBtn.click();
@@ -358,19 +362,22 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
 
     // Verify Admin direct course creation + immediate publish via AdminCreateCourseModal Wizard
     await page.getByRole('button', { name: /إضافة كورس جديد/ }).first().click();
-    const wizardModal = page.getByRole('dialog', { name: 'إنشاء كورس جديد (4 خطوات)' });
+    const wizardModal = page.getByRole('dialog', { name: 'إنشاء كورس جديد' });
     await expect(wizardModal).toBeVisible();
     const quickCourseTitle = `كورس إدارة سريع ${Date.now()}`;
     await wizardModal.getByTestId('wizard-input-title').fill(quickCourseTitle);
     await wizardModal
       .getByTestId('wizard-input-description')
       .fill('كورس إداري تجريبي تم إنشاؤه مباشرة من لوحة تحكم مدير المنصة.');
-    await wizardModal.getByTestId('wizard-next-to-step-2').click();
+    await wizardModal.getByTestId('wizard-create-curriculum').click();
+    await wizardModal.getByTestId('wizard-step-tab-2').click();
     await wizardModal
       .getByTestId('wizard-input-thumbnail-url')
       .fill('/images/brand/course-biosecurity.webp');
     await wizardModal.getByTestId('wizard-next-to-step-3').click();
-    await wizardModal.getByTestId('wizard-new-lesson-type').selectOption('ARTICLE');
+    await wizardModal.getByTestId('open-lesson-composer').click();
+    await wizardModal.getByTestId('lesson-kind-ARTICLE').click();
+    await wizardModal.getByTestId('lesson-article-content').fill('محتوى تطبيقي للدرس النصي');
     await wizardModal.getByTestId('wizard-new-lesson-title').fill('الدرس الإداري الأول');
     await wizardModal.getByTestId('wizard-add-lesson-btn').click();
     await expect(wizardModal.getByText('الدرس الإداري الأول').first()).toBeVisible();
@@ -674,7 +681,7 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     await page.getByRole('link', { name: /إدارة ومراجعة الكورسات/ }).first().click();
     await expect(page).toHaveURL(/\/admin\/courses/);
     await page.getByRole('button', { name: /إضافة كورس جديد/ }).first().click();
-    const wizardModal = page.getByRole('dialog', { name: 'إنشاء كورس جديد (4 خطوات)' });
+    const wizardModal = page.getByRole('dialog', { name: 'إنشاء كورس جديد' });
     await expect(wizardModal).toBeVisible();
 
     const instOptVal = await wizardModal
@@ -692,12 +699,15 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
       .fill(
         'برنامج تطبيقي غير مشمول بالاشتراك الشهري ومتاح للشراء المنفرد مع شهادة حضور وشهادة كفاءة.',
       );
-    await wizardModal.getByTestId('wizard-next-to-step-2').click();
+    await wizardModal.getByTestId('wizard-create-curriculum').click();
+    await wizardModal.getByTestId('wizard-step-tab-2').click();
     await wizardModal
       .getByTestId('wizard-input-thumbnail-url')
       .fill('/images/brand/course-biosecurity.webp');
     await wizardModal.getByTestId('wizard-next-to-step-3').click();
-    await wizardModal.getByTestId('wizard-new-lesson-type').selectOption('ARTICLE');
+    await wizardModal.getByTestId('open-lesson-composer').click();
+    await wizardModal.getByTestId('lesson-kind-ARTICLE').click();
+    await wizardModal.getByTestId('lesson-article-content').fill('محتوى تطبيقي للدرس النصي');
     await wizardModal.getByTestId('wizard-new-lesson-title').fill('بروتوكول التطهير الكامل E2E');
     await wizardModal.getByTestId('wizard-add-lesson-btn').click();
     await expect(wizardModal.getByText('بروتوكول التطهير الكامل E2E').first()).toBeVisible();

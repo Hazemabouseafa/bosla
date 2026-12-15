@@ -231,8 +231,8 @@ export default function InstructorDashboardPage() {
               {
                 title: isEn ? 'Welcome to the BOSLA Instructor Portal' : 'أهلاً بك في لوحة تحكم المدرب بـ BOSLA',
                 detail: isEn
-                  ? 'Explore your teaching workspace in a quick guided tour: create courses in 4 steps, upload lessons, host live sessions, and manage your profile.'
-                  : 'جولة إرشادية سريعة تتعرف خلالها على إنشاء الكورسات في 4 خطوات، مكتبة الفيديوهات، التدريب المباشر، ومتابعة حالة الكورسات.',
+                  ? 'Explore your teaching workspace in a quick guided tour: create courses, upload lessons, host live sessions, and manage your profile.'
+                  : 'جولة إرشادية سريعة تتعرف خلالها على إنشاء الكورسات، مكتبة الفيديوهات، التدريب المباشر، ومتابعة حالة الكورسات.',
               },
               {
                 selector: '#dashboard-sidebar-nav nav',
@@ -246,10 +246,10 @@ export default function InstructorDashboardPage() {
               {
                 target: 'instructor-create',
                 side: 'bottom',
-                title: isEn ? 'Create a Course (4 Steps)' : 'إنشاء كورس جديد (4 خطوات)',
+                title: isEn ? 'Create a Course' : 'إنشاء كورس جديد',
                 detail: isEn
-                  ? 'Launch the guided course wizard to define syllabus, upload lessons, configure previews, and submit directly for publishing review.'
-                  : 'افتح معالج الكورس لإضافة التفاصيل والأقسام والدروس والمرفقات مع حفظ المسودة تلقائياً وإرسالها لمراجعة النشر.',
+                  ? 'Open the course editor to define syllabus, upload lessons, configure previews, and submit directly for publishing review.'
+                  : 'افتح محرر الكورس لإضافة التفاصيل والأقسام والدروس والمرفقات مع حفظ المسودة تلقائياً وإرسالها لمراجعة النشر.',
               },
               {
                 target: 'instructor-metrics',
@@ -324,11 +324,11 @@ export default function InstructorDashboardPage() {
           >
             <Plus className="h-4 w-4 shrink-0" />
             {showNewCourseWizard ? (
-              <span>{isEn ? 'Hide Wizard' : 'إخفاء المعالج'}</span>
+              <span>{isEn ? 'Hide editor' : 'إخفاء المحرر'}</span>
             ) : (
               <>
                 <span className="hidden 2xl:inline">
-                  {isEn ? 'Create Course (4 Steps)' : 'إنشاء كورس جديد (4 خطوات)'}
+                  {isEn ? 'Create Course' : 'إنشاء كورس جديد'}
                 </span>
                 <span className="2xl:hidden">{isEn ? 'New Course' : 'كورس جديد'}</span>
               </>
@@ -400,7 +400,7 @@ export default function InstructorDashboardPage() {
               mode="instructor"
               categories={categories}
               onCourseCreated={(newId) => {
-                router.push(`/instructor/courses/${newId}?step=2`);
+                router.push(`/instructor/courses/${newId}?step=3`);
               }}
               onCoursePublishedOrSubmitted={() => {
                 setShowNewCourseWizard(false);
@@ -425,8 +425,8 @@ export default function InstructorDashboardPage() {
                 title={isEn ? 'You have not created any courses yet' : 'لم تقم بإنشاء أي كورس بعد'}
                 description={
                   isEn
-                    ? 'Start building your first applied course in 4 steps with video uploads and automatic draft saving.'
-                    : 'ابدأ بإنشاء أول كورس تطبيقي لك في 4 خطوات بسيطة مع رفع الفيديوهات وحفظ المسودة تلقائياً.'
+                    ? 'Start building your first applied course with video uploads and automatic draft saving.'
+                    : 'ابدأ بإنشاء أول كورس تطبيقي لك مع رفع الفيديوهات وحفظ المسودة تلقائياً.'
                 }
                 action={
                   <Button variant="primary" onClick={() => setShowNewCourseWizard(true)}>
@@ -572,7 +572,7 @@ export default function InstructorDashboardPage() {
                             {isDraft ? (
                               <>
                                 <Sparkles className="h-3.5 w-3.5" />
-                                {isEn ? 'Resume Draft (4 Steps)' : 'استكمال المسودة (4 خطوات)'}
+                                {isEn ? 'Resume Draft' : 'استكمال المسودة'}
                               </>
                             ) : (
                               <>
@@ -584,7 +584,7 @@ export default function InstructorDashboardPage() {
                         </Link>
 
                         <div className="flex flex-wrap items-center gap-2">
-                          {c.instructorId === user.id && (
+                          {c.instructorId === user.id && user.role === 'INSTRUCTOR' && (
                             <DeleteCourseButton name={pick(ver, 'title').text || c.slug} onConfirm={() => deleteCourse(c.id)} />
                           )}
                           {isPublished ? (

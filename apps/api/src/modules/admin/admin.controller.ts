@@ -239,9 +239,10 @@ export class AdminController {
   deleteCourse(
     @CurrentUser() admin: AuthenticatedContextUser,
     @Param('courseId') courseId: string,
+    @Body() confirmation: { courseId?: string; slug?: string },
     @Req() req: Request,
   ) {
-    return this.admin.deleteCourse(admin.id, courseId, req.ip, admin.role);
+    return this.admin.deleteCourse(admin.id, courseId, confirmation, req.ip, admin.role);
   }
 
   // LEARNING PATHS (REUSING COURSES)

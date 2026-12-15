@@ -207,8 +207,9 @@ test.describe('BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificate
       .fill(
         'كورس لاختبار مشغل HLS المتكيف والعلامة المائية والترجمة وسرعة التشغيل والاستئناف والشهادات.',
       );
-    await page.getByTestId('wizard-next-to-step-2').click();
-    await page.waitForURL(/\/instructor\/courses\/.+\?step=2/);
+    await page.getByTestId('wizard-create-curriculum').click();
+    await page.waitForURL(/\/instructor\/courses\/.+\?step=3/);
+    await page.getByTestId('wizard-step-tab-2').click();
     await expect(page.getByTestId('wizard-step-2-panel')).toBeVisible();
 
     await page
@@ -217,6 +218,8 @@ test.describe('BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificate
     await page.getByTestId('wizard-next-to-step-3').click();
     await expect(page.getByTestId('wizard-step-3-panel')).toBeVisible();
 
+    await page.getByTestId('open-lesson-composer').click();
+    await page.getByTestId('lesson-kind-VIDEO').click();
     await page.getByTestId('wizard-new-lesson-title').fill('الدرس التطبيقي 1');
     const videoOptionValue = await page
       .getByTestId('wizard-new-lesson-video')

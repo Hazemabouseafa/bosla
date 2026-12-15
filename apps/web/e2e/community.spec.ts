@@ -133,8 +133,9 @@ test.describe('BOSLA Academy Course Community & Lesson Q&A E2E', () => {
       .fill(
         'كورس يختبر أسئلة الدروس المرتبطة بوقت الفيديو ومجتمع الكورس الموحد ولوحة المدرب والإدارة.',
       );
-    await page.getByTestId('wizard-next-to-step-2').click();
-    await page.waitForURL(/\/instructor\/courses\/.+\?step=2/);
+    await page.getByTestId('wizard-create-curriculum').click();
+    await page.waitForURL(/\/instructor\/courses\/.+\?step=3/);
+    await page.getByTestId('wizard-step-tab-2').click();
     await expect(page.getByTestId('wizard-step-2-panel')).toBeVisible();
 
     await page
@@ -143,6 +144,8 @@ test.describe('BOSLA Academy Course Community & Lesson Q&A E2E', () => {
     await page.getByTestId('wizard-next-to-step-3').click();
     await expect(page.getByTestId('wizard-step-3-panel')).toBeVisible();
 
+    await page.getByTestId('open-lesson-composer').click();
+    await page.getByTestId('lesson-kind-VIDEO').click();
     await page.getByTestId('wizard-new-lesson-title').fill('الدرس الأول: أساسيات المتابعة');
     const videoOptionValue = await page
       .getByTestId('wizard-new-lesson-video')

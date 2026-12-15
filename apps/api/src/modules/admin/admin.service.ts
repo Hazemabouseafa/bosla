@@ -1,4 +1,4 @@
-import { deleteUnusedCourse } from '../instructor/course-deletion';
+import { deleteUnusedCourse, removedCourse, type CourseRemovalConfirmation } from '../instructor/course-deletion';
 import {
   BadRequestException,
   ConflictException,
@@ -415,6 +415,7 @@ export class AdminService {
 
   listAllCourses() {
     return this.prisma.course.findMany({
+      where: { NOT: removedCourse },
       include: {
         instructor: { select: { id: true, fullName: true, headlineAr: true } },
         instructorAssignments: {
@@ -817,8 +818,8 @@ export class AdminService {
     return updated;
   }
 
-  deleteCourse(adminId: string, courseId: string, ip?: string, role: UserRole = 'ADMIN') {
-    return deleteUnusedCourse(this.prisma, courseId, { id: adminId, role, isAdmin: true, ip });
+  deleteCourse(adminId: string, courseId: string, confirmation: CourseRemovalConfirmation, ip?: string, role: UserRole = 'ADMIN') {
+    return deleteUnusedCourse(this.prisma, courseId, { id: adminId, role, isAdmin: true, ip, confirmation });
   }
 
   // ============================================================

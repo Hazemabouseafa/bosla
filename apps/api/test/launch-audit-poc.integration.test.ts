@@ -731,6 +731,7 @@ describe('BOSLA Launch Remediation — Security, Business Logic, Ops, Backup & P
       .expect(201);
     await adminSession.agent
       .delete(`/api/v1/admin/courses/${emptyCourseRes.body.id}`)
+      .send({ courseId: emptyCourseRes.body.id, slug: emptyCourseRes.body.slug })
       .set('x-csrf-token', adminSession.csrf)
       .expect(200);
 

@@ -54,12 +54,12 @@ export function AdminCreateCourseModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#050A24]/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label={isEn ? 'Create New Course (4 Steps)' : 'إنشاء كورس جديد (4 خطوات)'}
+      aria-label={isEn ? 'Create New Course' : 'إنشاء كورس جديد'}
     >
       <div className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-bosla-line bg-bosla-surface text-bosla-ink p-4 sm:p-6 shadow-2xl">
         <div className="mb-3 flex items-center justify-between border-b border-bosla-line pb-3">
           <h2 className="text-base font-extrabold text-bosla-ink">
-            {isEn ? 'Course Creation & Publishing Wizard (4 Steps)' : 'معالج إنشاء ونشر كورس جديد (4 خطوات)'}
+            {isEn ? 'Course Creation & Publishing' : 'إنشاء ونشر كورس جديد'}
           </h2>
           <button
             type="button"
@@ -157,7 +157,7 @@ export function AdminCourseCurriculumModal({
       <div className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-bosla-line bg-bosla-surface text-bosla-ink p-4 sm:p-6 shadow-2xl">
         <div className="mb-3 flex items-center justify-between border-b border-bosla-line pb-3">
           <h2 className="text-base font-extrabold text-bosla-ink">
-            {isEn ? 'Course Curriculum & Lessons Wizard (4 Steps)' : 'معالج إدارة وتحديث الكورس والدروس (4 خطوات)'}
+            {isEn ? 'Course Curriculum & Lessons' : 'إدارة وتحديث الكورس والدروس'}
           </h2>
           <button
             type="button"

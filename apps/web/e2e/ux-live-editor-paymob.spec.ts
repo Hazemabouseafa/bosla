@@ -106,8 +106,9 @@ test.describe('BOSLA UX Overhaul E2E — 4-Step Course Wizard, Video Recovery, L
       );
 
     // Step 1 -> Step 2 (creates draft on server and updates URL to /instructor/courses/:id)
-    await page.getByTestId('wizard-next-to-step-2').click();
+    await page.getByTestId('wizard-create-curriculum').click();
     await expect(page).toHaveURL(/\/instructor\/courses\/.+/);
+    await page.getByTestId('wizard-step-tab-2').click();
     await expect(page.getByTestId('wizard-step-2-panel')).toBeVisible();
 
     // Fill cover image URL and verify auto-save status confirms "تم الحفظ"
@@ -123,7 +124,7 @@ test.describe('BOSLA UX Overhaul E2E — 4-Step Course Wizard, Video Recovery, L
     await expect(page.getByTestId('wizard-step-3-panel')).toBeVisible();
 
     // Open Batch Video Uploader and upload real MP4 -> auto-transcodes to HLS READY & auto-creates Lesson 1
-    await page.getByTestId('toggle-batch-video-uploader-btn').click();
+    await page.getByTestId('open-lesson-composer').click();
     await page.getByTestId('video-chunk-file-input').setInputFiles(sampleMp4Path);
     await page.getByTestId('start-video-upload-btn').click();
 
@@ -136,7 +137,7 @@ test.describe('BOSLA UX Overhaul E2E — 4-Step Course Wizard, Video Recovery, L
       timeout: 15_000,
     });
 
-    // Add a second video lesson linked to the ready HLS video
+    await page.getByTestId('lesson-kind-VIDEO').click();
     await page
       .getByTestId('wizard-new-lesson-title')
       .fill('الدرس الثاني: تفسير نتائج المعايرة المناعية (للمشتركين فقط)');
@@ -144,6 +145,7 @@ test.describe('BOSLA UX Overhaul E2E — 4-Step Course Wizard, Video Recovery, L
     await page.getByTestId('wizard-add-lesson-btn').click();
     await expect(page.locator('[data-testid^="wizard-lesson-row-"]')).toHaveCount(2);
 
+    await page.getByText('إعدادات المعاينة المجانية', { exact: true }).click();
     // Default state: both lessons are locked ("مقفل — للمشتركين فقط")
     await expect(page.getByTestId('bulk-lesson-availability-bar')).toContainText(
       '0 معاينة مجانية',

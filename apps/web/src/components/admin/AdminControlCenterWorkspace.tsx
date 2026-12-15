@@ -416,11 +416,13 @@ export function AdminControlCenterWorkspace({
     }
   };
 
-  const handleDeleteCourse = async (courseId: string) => {
+  const handleDeleteCourse = async (courseId: string, slug: string) => {
     try {
-      await apiFetch(`/admin/courses/${courseId}`, { method: 'DELETE' });
+      const result = await apiFetch<{ retained: boolean }>(`/admin/courses/${courseId}`, { method: 'DELETE', body: JSON.stringify({ courseId, slug }) });
       setSelectedCourseIds((prev) => prev.filter((id) => id !== courseId));
-      pushToast(isEn ? 'Course deleted' : 'تم حذف الكورس بنجاح', 'info');
+      pushToast(result.retained
+        ? (isEn ? 'Course removed. Linked records retained.' : 'تم حذف الكورس من العرض مع حفظ السجلات المرتبطة.')
+        : (isEn ? 'Course deleted' : 'تم حذف الكورس بنجاح'), 'info');
       await loadEverything();
     } catch (err: any) {
       pushToast(err?.message || (isEn ? 'Unable to delete course' : 'تعذر حذف الكورس'), 'error');
@@ -1233,9 +1235,9 @@ export function AdminControlCenterWorkspace({
                     const st = getCourseStatusMeta(c.status, locale);
                     const ver = c.publishedVersion || c.draftVersion;
                     const title = pick(ver, 'title').text || c.slug;
-                    const canDelete =
-                      (c._count?.enrollments ?? 0) === 0 &&
-                      (c._count?.certificates ?? 0) === 0;
+                    const trainers = new Set([c.instructorId, ...(c.instructorAssignments ?? []).map(
+                      (row: { instructorId: string }) => row.instructorId,
+                    )].filter(Boolean)).size;
                     const isChecked = selectedCourseIds.includes(c.id);
 
                     return (
@@ -1345,9 +1347,10 @@ export function AdminControlCenterWorkspace({
                             </Button>
                           )}
 
-                          {canDelete && (
-                            <DeleteCourseButton name={title} onConfirm={() => handleDeleteCourse(c.id)} />
-                          )}
+                          <DeleteCourseButton name={title} onConfirm={() => handleDeleteCourse(c.id, c.slug)}
+                            impact={isEn
+                              ? `Removing this course affects all instructors (${trainers}) and enrolled learners (${c._count?.enrollments ?? 0}). It will disappear from the catalog and dashboards.`
+                              : `هيتم حذف الكورس من الكتالوج ولوحات التحكم لكل المدربين. عدد المدربين: ${trainers}، المتدربين المسجلين: ${c._count?.enrollments ?? 0}، الشهادات: ${c._count?.certificates ?? 0}.`} />
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#8CA2FF]/15">
