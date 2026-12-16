@@ -1,4 +1,5 @@
 'use client';
+import { QuickEdit } from '@/components/instructor/QuickEdit';
 
 import { DeleteCourseButton } from '@/components/ui/ConfirmRemoval';
 
@@ -9,16 +10,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   BookOpen,
-  CheckCircle2,
-  Clock,
   Edit3,
   Eye,
   FileVideo,
   GraduationCap,
   Layers,
   Plus,
-  Send,
-  Sparkles,
   User as UserIcon,
 } from 'lucide-react';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -43,7 +40,6 @@ import {
   Card,
   EmptyStateCard,
   SkeletonDashboardGrid,
-  StatCard,
 } from '@/components/ui/primitives';
 
 export default function InstructorDashboardPage() {
@@ -221,14 +217,10 @@ export default function InstructorDashboardPage() {
       portalBadge={t('instructor.portalBadge')}
       breadcrumbLabel={`${t('instructor.portalBadge')} / ${sectionTitle}`}
       portalTitle={sectionTitle}
-      portalSubtitle={
-        isEn
-          ? `Welcome, ${user.fullName} — manage your courses, admin tasks, and credentials`
-          : `مرحباً ${user.fullName} — تحكّم في الكورسات، المهام، وخطابات التوصية`
-      }
+      portalSubtitle={user.fullName}
       navItems={navItems}
       headerActions={
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 sm:gap-2">
           <Link href="/student" data-testid="instructor-open-student-portal">
             <Button
               variant="outline"
@@ -270,10 +262,10 @@ export default function InstructorDashboardPage() {
               {
                 target: 'instructor-metrics',
                 side: 'bottom',
-                title: isEn ? 'Live Course Performance Metrics' : 'إحصائيات كورساتك الحية',
+                title: isEn ? 'Find a course' : 'وصل للكورس بسرعة',
                 detail: isEn
-                  ? 'Keep an instant view of your total courses, published courses, courses awaiting admin review, and active drafts.'
-                  : 'تابع فوراً إجمالي كورساتك، الكورسات المنشورة، الكورسات قيد المراجعة الإدارية، والمسودات قيد الإعداد.',
+                  ? 'Pick a status to filter your courses, or search by name.'
+                  : 'اضغط على حالة الكورس لعرض المسودات أو الكورسات المنشورة أو اللي تحت المراجعة. تقدر كمان تبحث بالاسم.',
               },
               {
                 target: 'instructor-videos',
@@ -309,23 +301,6 @@ export default function InstructorDashboardPage() {
               },
             ]}
           />
-          <Link href="/instructor/live-training" data-bosla-tour="instructor-live" className="inline-flex min-h-10 items-center rounded-xl border border-bosla-line px-3 text-xs font-bold text-bosla-ink">
-            {isEn ? 'Live training' : 'التدريب المباشر'}
-          </Link>
-          <Link href="/instructor/profile" data-bosla-tour="instructor-profile" className="inline-flex min-h-10 items-center rounded-xl border border-bosla-line px-3 text-xs font-bold text-bosla-ink">
-            {isEn ? 'Profile' : 'الملف الشخصي'}
-          </Link>
-          <Link href="/instructor/videos" data-bosla-tour="instructor-videos">
-            <Button
-              variant="secondary"
-              size="sm"
-              className="!min-h-[38px] !px-2.5 text-xs whitespace-nowrap"
-            >
-              <FileVideo className="h-4 w-4 shrink-0" />
-              <span className="hidden 2xl:inline">{t('instructor.videosTab')}</span>
-              <span className="2xl:hidden">{isEn ? 'Videos' : 'الفيديوهات'}</span>
-            </Button>
-          </Link>
           <Button
             type="button"
             variant="primary"
@@ -379,39 +354,17 @@ export default function InstructorDashboardPage() {
         <InstructorFinanceCompetencyPanel />
       ) : (
         <div className="space-y-6">
-          <TeachingDesk />
-          <div
-            className="grid grid-cols-2 gap-3 xl:grid-cols-4"
-            data-bosla-tour="instructor-metrics"
-            data-bosla-dynamic-source="instructor.metrics"
-            data-bosla-dynamic-label={
-              isEn
-                ? 'Live Instructor Metrics (Calculated from DB)'
-                : 'إحصائيات المدرب الفعلية (محسوبة من قاعدة البيانات)'
-            }
-          >
-            <StatCard
-              label={isEn ? 'Total Courses' : 'إجمالي كورساتي'}
-              value={formatNumber(courses.length)}
-              icon={<BookOpen className="h-5 w-5" />}
-            />
-            <StatCard
-              label={isEn ? 'Published' : 'كورسات منشورة'}
-              value={formatNumber(publishedCount)}
-              icon={<CheckCircle2 className="h-5 w-5" />}
-            />
-            <StatCard
-              label={isEn ? 'In Admin Review' : 'قيد المراجعة الإدارية'}
-              value={formatNumber(inReviewCount)}
-              icon={<Send className="h-5 w-5" />}
-            />
-            <StatCard
-              label={isEn ? 'Drafts in Progress' : 'مسودات قيد الإعداد'}
-              value={formatNumber(draftCount)}
-              icon={<Clock className="h-5 w-5" />}
-            />
+          <div className="flex flex-wrap items-center justify-between gap-x-5">
+            <nav aria-label={isEn ? 'Teaching tools' : 'أدوات التدريس'} className="flex flex-wrap gap-x-6 text-sm font-semibold text-bosla-ink">
+              <Link href="/instructor/live-training" data-bosla-tour="instructor-live" className="inline-flex min-h-11 items-center hover:underline">
+                {isEn ? 'Live training' : 'التدريب المباشر'}
+              </Link>
+              <Link href="/instructor/videos" data-bosla-tour="instructor-videos" className="inline-flex min-h-11 items-center gap-2 hover:underline">
+                <FileVideo className="size-4" /> {isEn ? 'Video library' : 'مكتبة الفيديوهات'}
+              </Link>
+            </nav>
           </div>
-
+          <TeachingDesk />
           {showNewCourseWizard && (
             <CourseWizardEditor
               mode="instructor"
@@ -427,34 +380,34 @@ export default function InstructorDashboardPage() {
             />
           )}
 
-          <div className="space-y-4" data-bosla-tour="instructor-courses-list">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-extrabold text-bosla-ink">
-                {isEn
-                  ? `Course Catalog (${formatNumber(courses.length)})`
-                  : `قائمة الكورسات (${formatNumber(courses.length)})`}
-              </h2>
+          <div id="courses" className="scroll-mt-24 space-y-5" data-bosla-tour="instructor-courses-list">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-bold text-bosla-ink">{isEn ? 'My courses' : 'كورساتي'}</h2>
+              {courses.length > 0 && <input type="search" value={courseQuery} onChange={event => setCourseQuery(event.target.value)}
+                placeholder={isEn ? 'Search my courses' : 'ابحث في كورساتي'}
+                aria-label={isEn ? 'Search my courses' : 'ابحث في كورساتي'}
+                className="min-h-11 w-full rounded-lg border border-bosla-line bg-bosla-surface px-3 text-sm text-bosla-ink placeholder:text-bosla-muted sm:w-72" />}
             </div>
-
-            {courses.length > 0 && (
-              <div className="flex flex-wrap items-center gap-3">
-                <input type="search" value={courseQuery} onChange={e => setCourseQuery(e.target.value)}
-                  placeholder={isEn ? 'Search my courses' : 'ابحث في كورساتي'}
-                  aria-label={isEn ? 'Search my courses' : 'ابحث في كورساتي'}
-                  className="min-h-11 min-w-0 flex-[1_1_15rem] rounded-lg border border-bosla-line bg-bosla-surface px-3 text-bosla-ink placeholder:text-bosla-muted" />
-                <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
-                  aria-label={isEn ? 'Course status' : 'حالة الكورس'}
-                  className="min-h-11 rounded-lg border border-bosla-line bg-bosla-surface px-3 text-bosla-ink">
-                  <option value="">{isEn ? 'All statuses' : 'كل الحالات'}</option>
-                  <option value="draft">{isEn ? 'Drafts' : 'المسودات'}</option>
-                  <option value="review">{isEn ? 'In review' : 'قيد المراجعة'}</option>
-                  <option value="published">{isEn ? 'Published' : 'منشور'}</option>
-                </select>
-                <span role="status" className="text-sm text-bosla-muted">
-                  {isEn ? 'Results' : 'النتائج'} {formatNumber(visibleCourses.length)}
-                </span>
-              </div>
-            )}
+            <div data-bosla-tour="instructor-metrics" data-bosla-dynamic-source="instructor.metrics"
+              data-bosla-dynamic-label={isEn ? 'Courses by status' : 'الكورسات حسب الحالة'}
+              role="group" aria-label={isEn ? 'Course status' : 'حالة الكورس'}
+              className="grid grid-cols-2 gap-x-3 border-b border-bosla-line sm:flex sm:flex-wrap sm:gap-x-6">
+              {([
+                ['', isEn ? 'All' : 'الكل', courses.length],
+                ['draft', isEn ? 'Drafts' : 'المسودات', draftCount],
+                ['review', isEn ? 'In review' : 'قيد المراجعة', inReviewCount],
+                ['published', isEn ? 'Published' : 'منشور', publishedCount],
+              ] as const).map(([id,label,count]) => (
+                <button type="button" key={id} aria-pressed={statusFilter === id}
+                  onClick={() => setStatusFilter(id)}
+                  className="flex min-h-12 items-center gap-2 border-b-2 border-transparent text-sm font-semibold text-bosla-muted hover:text-bosla-ink aria-pressed:border-bosla-borderActive aria-pressed:text-bosla-ink">
+                  {label} <span className="text-xs tabular-nums">{formatNumber(count)}</span>
+                </button>
+              ))}
+              {(query || statusFilter) && <span role="status" className="col-span-2 self-center py-2 text-sm text-bosla-muted sm:ms-auto">
+                {isEn ? 'Results' : 'النتائج'} {formatNumber(visibleCourses.length)}
+              </span>}
+            </div>
             {courses.length > 0 && visibleCourses.length === 0 && (
               <Button variant="outline" onClick={() => { setCourseQuery(''); setStatusFilter(''); }}>
                 {isEn ? 'Clear filters' : 'مسح الفلاتر'}
@@ -477,7 +430,7 @@ export default function InstructorDashboardPage() {
                 }
               />
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className={visibleCourses.length > 1 ? "grid gap-5 xl:grid-cols-2" : "grid min-w-0 gap-4"}>
                 {visibleCourses.map((c) => {
                   const ver = c.draftVersion ?? c.publishedVersion;
                   const sections: any[] = ver?.sections ?? [];
@@ -499,26 +452,26 @@ export default function InstructorDashboardPage() {
                     <Card
                       key={c.id}
                       data-testid={`instructor-course-card-${c.id}`}
-                      className="flex flex-col justify-between p-5 space-y-4"
+                      className="flex min-w-0 flex-col justify-between space-y-4 p-4 sm:p-5"
                     >
                       <div className="space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
-                            <Badge tone="info">
+                            <span className="text-xs text-bosla-muted">
                               {c.category
                                 ? pick(c.category, 'name').text || c.category.nameAr
                                 : isEn
                                   ? 'General'
                                   : 'تصنيف عام'}
-                            </Badge>
-                            <Badge tone={c.isFree ? 'success' : 'purple'}>
+                            </span>
+                            <span className="border-s border-bosla-line ps-2 text-xs font-semibold text-bosla-ink">
                               {c.isFree
                                 ? isEn
                                   ? 'Completely Free'
                                   : 'مجاني بالكامل'
                                 : formatEgp(Number(c.priceCents ?? 0))}
-                            </Badge>
+                            </span>
                           </div>
                           <span className="text-xs font-bold text-bosla-muted">
                             {getDifficultyLabel(c.difficulty, locale)}
@@ -537,9 +490,14 @@ export default function InstructorDashboardPage() {
                             />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <h3 className="text-base font-extrabold text-bosla-ink line-clamp-1">
+                            <div className="flex items-center gap-1">
+                              <h3 className="text-base font-extrabold text-bosla-ink line-clamp-1">
                               <bdi>{pick(ver, 'title').text || c.slug}</bdi>
                             </h3>
+                              <QuickEdit courseId={c.id} item={ver} onSaved={updated =>
+                                setCourses(items => items.map(row => row.id === c.id ? { ...row, draftVersion: updated.draftVersion } : row))
+                              } />
+                            </div>
                             <p className="mt-1 text-xs text-bosla-muted line-clamp-2">
                               <bdi>
                                 {pick(ver, 'subtitle').text ||
@@ -550,7 +508,7 @@ export default function InstructorDashboardPage() {
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-3 text-xs">
+                        <div className="grid gap-3 py-2 text-xs sm:grid-cols-2">
                           <div className="flex items-center gap-1.5 text-bosla-ink">
                             <UserIcon className="h-3.5 w-3.5 text-[var(--bosla-accent)] shrink-0" />
                             <span className="truncate">
@@ -571,7 +529,7 @@ export default function InstructorDashboardPage() {
                             </span>
                           </div>
 
-                          <div className="col-span-2 flex items-center gap-1.5 pt-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5 sm:col-span-2">
                             <FileVideo className="h-3.5 w-3.5 text-[var(--bosla-accent)] shrink-0" />
                             <span className="text-bosla-muted">
                               {isEn ? 'Video Status:' : 'حالة الفيديوهات:'}
@@ -580,8 +538,9 @@ export default function InstructorDashboardPage() {
                               <Badge tone="warning">
                                 {isEn ? 'Waiting for lessons' : 'بانتظار إضافة دروس'}
                               </Badge>
-                            ) : videoLessons.length === 0 ||
-                              readyVideos.length === videoLessons.length ? (
+                            ) : videoLessons.length === 0 ? (
+                              <span>{isEn ? 'No video lessons' : 'لا توجد دروس فيديو'}</span>
+                            ) : readyVideos.length === videoLessons.length ? (
                               <Badge tone="success">
                                 {isEn
                                   ? `All videos ready (${formatNumber(readyVideos.length)})`
@@ -613,7 +572,7 @@ export default function InstructorDashboardPage() {
                           <Button variant="primary" size="sm">
                             {isDraft ? (
                               <>
-                                <Sparkles className="h-3.5 w-3.5" />
+                                <Edit3 className="h-3.5 w-3.5" />
                                 {isEn ? 'Resume Draft' : 'استكمال المسودة'}
                               </>
                             ) : (

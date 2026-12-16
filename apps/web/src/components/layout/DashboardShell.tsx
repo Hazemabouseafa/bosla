@@ -265,10 +265,7 @@ export function DashboardShell({
             )}
 
             {!isAdminVariant && (sidebarCtaLabel || sidebarCtaHref || onSidebarCtaClick) && (
-              <div className="bosla-liquid-glass rounded-xl p-4 text-center space-y-3">
-                <div className="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-lg border border-bosla-line bg-bosla-deep p-2">
-                  <BoslaBrandLogo alt="" className="h-6 w-6 object-contain" />
-                </div>
+              <div className="border-t border-bosla-line pt-4 space-y-3">
                 <p className="text-xs font-medium leading-relaxed text-bosla-muted">
                   {user?.role === 'ADMIN'
                     ? t('dash.adminFooterHint')
@@ -306,7 +303,7 @@ export function DashboardShell({
         <div inert={mobileOpen} className="min-w-0 flex-1 flex flex-col">
           {/* Top Integrated Workspace Header */}
           <header
-            className="bosla-dash-header relative lg:sticky top-0 z-30 border-b border-bosla-line bg-bosla-void/95 backdrop-blur-md bosla-layout-gutter py-3"
+            className="bosla-dash-header relative lg:sticky top-0 z-30 border-b border-bosla-line bg-bosla-void bosla-layout-gutter py-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               {/* Page Context Title + Mobile Menu Trigger */}
@@ -324,8 +321,8 @@ export function DashboardShell({
                 </IconButton>
                 <div className="min-w-0 flex-1">
                   {breadcrumbLabel && (
-                    <p className="text-[11px] font-semibold text-bosla-tealText truncate">
-                      {breadcrumbLabel}
+                    <p className="text-xs font-medium text-bosla-muted truncate">
+                      {typeof portalTitle === 'string' && breadcrumbLabel.endsWith(" / " + portalTitle) ? breadcrumbLabel.slice(0, -portalTitle.length - 3) : breadcrumbLabel}
                     </p>
                   )}
                   <h1 className="bosla-title-workspace text-bosla-ink truncate">
@@ -371,6 +368,7 @@ export function DashboardShell({
 
                 <Link
                   href={pathname?.startsWith('/instructor') ? '/instructor/profile' : variant === 'admin' ? '/admin/settings' : '/student/settings'}
+                  data-bosla-tour={pathname?.startsWith('/instructor') ? 'instructor-profile' : undefined}
                   aria-label={t('dash.profileTooltip')}
                   className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-bosla-borderActive/50 bg-bosla-surfaceHover text-sm font-semibold text-bosla-ink hover:border-bosla-borderActive transition-colors"
                 >
@@ -383,7 +381,7 @@ export function DashboardShell({
           </header>
 
           {/* Main Dashboard Content Area */}
-          <main id="main-content" className="min-w-0 w-full flex-1 overflow-x-clip bosla-layout-gutter py-5">
+          <main id="main-content" className="min-w-0 w-full flex-1 overflow-x-clip bosla-layout-gutter py-6 md:py-8">
             {children}
           </main>
         </div>

@@ -4,7 +4,7 @@ import { normalizeSearch } from '@/lib/learning-navigation';
 import { m, useReducedMotion } from 'motion/react';
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Moon, Sun } from 'lucide-react';
+import { ChevronDown, Moon, Sun, Search } from 'lucide-react';
 import { useI18n } from '@/i18n/I18nProvider';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
@@ -219,16 +219,11 @@ export function DashboardAccordionNav({
   };
 
   const renderLeafItem = (item: DashboardNavItem) => {
-    const activeClass = isAdminVariant
-      ? 'bg-bosla-primary/20 text-bosla-ink border-s-[3px] border-bosla-primary font-semibold'
-      : 'bg-bosla-primary text-bosla-ctaInk font-semibold shadow-sm';
-
-    const idleClass = isAdminVariant
-      ? 'border-s-[3px] border-transparent font-medium text-bosla-muted hover:bg-bosla-surfaceHover hover:text-bosla-ink'
-      : 'font-medium text-bosla-muted hover:bg-bosla-surfaceHover hover:text-bosla-ink';
+    const activeClass = 'bg-bosla-surfaceHover text-bosla-ink border-s-[3px] border-bosla-borderActive font-bold';
+    const idleClass = 'border-s-[3px] border-transparent font-medium text-bosla-muted hover:bg-bosla-surfaceHover hover:text-bosla-ink';
 
     const classes = `group relative flex min-h-11 py-2 w-full items-center justify-between gap-2 ${
-      isAdminVariant ? 'rounded-e-xl' : 'rounded-xl'
+      'rounded-md'
     } ${collapsed ? 'px-2 justify-center' : 'px-3'} text-xs sm:text-[13px] transition-[color,background-color,border-color] duration-150 cursor-pointer ${
       item.active ? activeClass : idleClass
     }`;
@@ -239,9 +234,7 @@ export function DashboardAccordionNav({
           <span
             className={`inline-flex w-4 shrink-0 items-center justify-center ${
               item.active
-                ? isAdminVariant
-                  ? 'text-bosla-tealText'
-                  : 'text-bosla-ctaInk'
+                ? 'text-bosla-tealText'
                 : 'text-bosla-muted group-hover:text-bosla-tealText'
             }`}
           >
@@ -306,12 +299,14 @@ export function DashboardAccordionNav({
   }) : [];
 
   return (
-    <nav aria-label={portalBadge} className="flex flex-col gap-1.5">
+    <nav aria-label={portalBadge} className="flex flex-col gap-0.5">
       {!collapsed && (
-        <input type="search" value={query} aria-label={searchLabel} placeholder={searchLabel}
+        <div className="relative mb-3">
+          <Search aria-hidden className="pointer-events-none absolute start-3 top-3.5 size-4 text-bosla-muted"/>
+          <input type="search" value={query} aria-label={searchLabel} placeholder={searchLabel}
           onChange={event => setQuery(event.target.value)}
           onKeyDown={event => { if (event.key === 'Escape') setQuery(''); }}
-          className="mb-2 min-h-11 w-full rounded-lg border border-bosla-line bg-bosla-surface px-3 text-sm text-bosla-ink placeholder:text-bosla-muted" />
+          className="min-h-11 w-full rounded-lg border border-bosla-line bg-bosla-surface ps-9 pe-2 text-sm text-bosla-ink placeholder:text-bosla-muted" /></div>
       )}
       {term && (results.length ? results.map(renderLeafItem) : (
         <p role="status" className="p-3 text-sm text-bosla-muted">{isEn ? 'No matching pages' : 'لا توجد صفحات مطابقة'}</p>
@@ -334,21 +329,20 @@ export function DashboardAccordionNav({
         }
 
         return (
-          <div key={grp.id} className="rounded-xl border border-bosla-line bg-bosla-deep/65 overflow-hidden">
+          <div key={grp.id} className="border-t border-bosla-line">
             <button
               type="button"
               aria-expanded={isOpen}
               aria-controls={panelId}
               onClick={() => toggleGroup(grp.id)}
-              className={`flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+              className={`flex min-h-12 w-full items-center justify-between gap-2 px-2 py-2 text-[13px] font-semibold transition-colors cursor-pointer ${
                 hasActiveChild
-                  ? 'text-bosla-ink bg-bosla-primary/15'
+                  ? 'text-bosla-ink'
                   : 'text-bosla-muted hover:bg-bosla-surfaceHover hover:text-bosla-ink'
               }`}
             >
               <span className="truncate">{grp.label}</span>
               <span className="flex items-center gap-1.5 shrink-0">
-                {!isAdminVariant && <span className="rounded bg-bosla-surface px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-bosla-tealText">{grp.items.length}</span>}
                 <m.span
                   initial={false}
                   animate={{ rotate: isOpen ? 180 : 0 }}
@@ -363,7 +357,7 @@ export function DashboardAccordionNav({
             <div
               id={panelId}
               hidden={!isOpen}
-              className="px-1.5 pb-1.5 pt-0.5 space-y-0.5"
+              className="pb-3 space-y-0.5"
             >
               {grp.items.map(renderLeafItem)}
             </div>

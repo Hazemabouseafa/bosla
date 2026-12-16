@@ -1,4 +1,5 @@
 'use client';
+import { QuickEdit } from '@/components/instructor/QuickEdit';
 
 import { ConfirmRemoval } from '@/components/ui/ConfirmRemoval';
 
@@ -25,7 +26,6 @@ import {
   Plus,
   Save,
   Send,
-  Sparkles,
   Unlock,
   Upload,
 } from 'lucide-react';
@@ -852,13 +852,7 @@ export function CourseWizardEditor({
         `/instructor/courses/${courseId}/lessons/${lesson.id}`,
         {
           method: 'PUT',
-          body: JSON.stringify({
-            titleAr: lesson.titleAr,
-            type: lesson.type,
-            durationSeconds: lesson.durationSeconds ?? 0,
-            isFreePreview: nextVal,
-            videoAssetId: lesson.videoAssetId ?? null,
-          }),
+          body: JSON.stringify({ isFreePreview: nextVal }),
         },
       );
       setCourse(updated);
@@ -1265,10 +1259,14 @@ export function CourseWizardEditor({
                 {formatNumber(completeness.completionPercent)}%
               </span>
             </div>
-            <h2 className="mt-1 text-lg sm:text-xl font-extrabold text-slate-100">
+            <div className="flex items-center gap-1"><h2 className="mt-1 break-words text-lg sm:text-xl font-extrabold text-bosla-ink">
               {titleAr.trim() ||
                 (isEn ? 'Create a New Course Step by Step' : 'إنشاء كورس جديد خطوة بخطوة')}
             </h2>
+              {courseId && draft && <QuickEdit courseId={courseId} item={draft}
+                disabled={autoSaveState === 'SAVING' || dirtyRef.current || adding || publishingBusy}
+                onSaved={updated => {setTitleAr(updated.draftVersion.titleAr);setCourse(updated)}} />}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -2594,6 +2592,11 @@ export function CourseWizardEditor({
                                     {formatNumber(lIdx + 1)}.{' '}
                                     {pick(lesson, 'title').text || lesson.titleAr}
                                   </span>
+                                  {courseId && draft?.status !== 'SUBMITTED_FOR_REVIEW' &&
+                                    <QuickEdit courseId={courseId} lessonId={lesson.id} item={lesson}
+                                      disabled={autoSaveState === 'SAVING' || dirtyRef.current || adding || publishingBusy}
+                                      onSaved={setCourse} />
+                                  }
                                   <Badge tone="info">
                                     {isEn
                                       ? lesson.type === 'VIDEO'
@@ -3244,7 +3247,6 @@ export function CourseWizardEditor({
                     </>
                   ) : mode === 'admin' ? (
                     <>
-                      <Sparkles className="h-4 w-4" />
                       {isEn
                         ? 'Publish Course Directly'
                         : 'نشر الكورس مباشرة في الأكاديمية'}

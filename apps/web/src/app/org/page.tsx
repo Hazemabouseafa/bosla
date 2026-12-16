@@ -3,7 +3,7 @@
 import { TextInput } from '@/components/ui/FormControls';
 import { DataTable } from '@/components/ui/DataTable';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import { CompanyHub } from '@/components/business/CompanyHub';
 import {
   Award,
   Building2,
@@ -206,40 +206,7 @@ export default function OrganizationPortalPage() {
   }
 
   if (!user || orgs.length === 0) {
-    return (
-      <PublicPageLayout>
-        <section className="mx-auto max-w-xl px-4 py-16">
-          <Card className="p-8 text-center space-y-4">
-            <Building2 className="mx-auto h-10 w-10 text-[#8CA2FF]" />
-            <h1 className="text-2xl font-extrabold text-bosla-ink">
-              {isEn ? 'Corporate & Enterprise Portal (B2B)' : 'بوابة الشركات والمؤسسات (B2B)'}
-            </h1>
-            <p className="text-sm text-bosla-muted">
-              {!user
-                ? isEn
-                  ? 'Sign in as an organization administrator to manage seats, cohorts, and training impact reports.'
-                  : 'سجّل دخولك بحساب مسؤول المؤسسة لمتابعة المقاعد والدفعات وتقارير أثر التدريب.'
-                : isEn
-                  ? 'Your account is not linked to an active organization admin role. Contact BOSLA to activate your portal.'
-                  : 'حسابك غير مرتبط حالياً بدور مسؤول مؤسسة نشطة. تواصل مع إدارة بوصلة لتفعيل بوابة جهتك.'}
-            </p>
-            <div className="flex justify-center gap-3">
-              {!user ? (
-                <Link href="/login?next=%2Forg">
-                  <Button variant="primary">{isEn ? 'Sign In' : 'تسجيل الدخول'}</Button>
-                </Link>
-              ) : (
-                <Link href="/contact">
-                  <Button variant="primary">
-                    {isEn ? 'Request Corporate Plan' : 'طلب اشتراك مؤسسي'}
-                  </Button>
-                </Link>
-              )}
-            </div>
-          </Card>
-        </section>
-      </PublicPageLayout>
-    );
+    return <PublicPageLayout><CompanyHub unlinked /></PublicPageLayout>;
   }
 
   const groupOrg = isEn ? 'Organization Management' : 'إدارة المؤسسة';

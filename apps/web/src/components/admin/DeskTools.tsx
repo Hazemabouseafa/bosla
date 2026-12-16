@@ -105,9 +105,9 @@ export function DeskLinks({ owner, items }: { owner: string; items: DashboardNav
     save(next);
   }
   return (
-    <div>
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold text-bosla-ink">{isEn ? 'Daily tasks' : 'المهام اليومية'}</h2>
+        <h2 className="text-lg font-bold text-bosla-ink">{isEn ? 'Shortcuts' : 'اختصاراتي'}</h2>
         <button
           className={action + ' inline-flex items-center gap-2'}
           aria-expanded={open}
@@ -118,7 +118,7 @@ export function DeskLinks({ owner, items }: { owner: string; items: DashboardNav
         </button>
       </div>
       {open && (
-        <fieldset className="my-3 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+        <fieldset className="my-3 grid w-full gap-1 sm:grid-cols-2 lg:grid-cols-3">
           <legend className="pb-2 text-sm text-bosla-muted">
             {isEn
               ? 'Select favorites, then drag or use the arrows to order them.'
@@ -137,7 +137,7 @@ export function DeskLinks({ owner, items }: { owner: string; items: DashboardNav
         </fieldset>
       )}
       {pins.length > 0 && (
-        <nav aria-label={isEn ? 'Favorites' : 'الأقسام المفضلة'} className="mt-2 flex flex-wrap gap-2">
+        <nav aria-label={isEn ? 'Favorites' : 'الأقسام المفضلة'} className="flex flex-wrap gap-2">
           {pins.map((p, index) => (
             <div
               key={p.id}

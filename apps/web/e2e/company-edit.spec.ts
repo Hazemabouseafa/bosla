@@ -1,0 +1,114 @@
+import { expect, test } from '@playwright/test';
+import { signIn } from './sign-in';
+
+test('company entry, mobile navigation and dedicated signup', async ({ page }) => {
+  await page.goto('/org');
+  await expect(page).toHaveURL(/\/business-training$/);
+  await expect(page.getByRole('heading', { name: 'التدريب والاستشارات للشركات' })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('company.png') });
+  for (const width of [320, 375, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 840 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('header').getByRole('link', { name: 'للشركات', exact: true })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('company-mobile.png') });
+  await page.getByTestId('nav-mobile-menu-toggle').click();
+  await expect(
+    page.getByTestId('nav-mobile-drawer').getByRole('link', { name: 'للشركات', exact: true }),
+  ).toHaveCount(1);
+  await page.getByTestId('nav-mobile-drawer').getByRole('link', { name: 'للشركات', exact: true }).click();
+  await page.getByRole('link', { name: /تسجيل شركة لتدريب/ }).click();
+  await page.getByRole('link', { name: 'إنشاء حساب الشركة' }).click();
+  await expect(page).toHaveURL(/register\?next=/);
+  await expect(page.getByText('إنشاء حساب شركة', { exact: true }).first()).toBeVisible();
+  await expect(page.locator('#company')).toHaveCount(0);
+});
+
+test('linked company admin still opens the seat dashboard', async ({ page }) => {
+  await signIn(page, 'student');
+  await page.goto('/org');
+  await expect(page.getByText(/استهلاك المقاعد/).first()).toBeVisible();
+});
+
+test('unlinked account requests training once and can track it', async ({ page }) => {
+  await signIn(page, 'instructor');
+  await page.goto('/org');
+  await page.getByRole('link', { name: /تسجيل شركة لتدريب/ }).click();
+  await page.fill('#company', 'شركة الاختبار');
+  await page.fill('#representative', 'مسؤول التدريب');
+  await page.fill('#company-email', 'test@example.com');
+  await page.fill('#company-phone', '01001234567');
+  await page.fill('#company-team-size', '12');
+  await page.fill('#company-needs', 'تدريب الفريق على إدارة المشروعات');
+  await page.getByRole('button', { name: 'إرسال طلب تدريب الفريق' }).click();
+  await expect(page.getByText(/تم استلام الطلب/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/حالة الطلب/).first()).toBeVisible();
+  await expect(page.locator('#company')).toHaveCount(0);
+});
+
+test('instructor can rename a course and edit a lesson without publishing', async ({ page }) => {
+  await signIn(page, 'instructor');
+  await page.goto('/instructor');
+  const list = page.locator('[data-bosla-tour="instructor-courses-list"]');
+  await list
+    .getByRole('button', { name: /^تعديل اسم الكورس/ })
+    .first()
+    .click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('input[name="titleAr"]').fill('تدريب فريق المزرعة');
+  await dialog.getByRole('button', { name: 'حفظ التعديلات' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await expect(list.getByRole('button', { name: /تعديل اسم الكورس — تدريب فريق المزرعة/ })).toBeVisible();
+  await list.locator('a[href^="/instructor/courses/"]').first().click();
+  await page
+    .getByRole('button', { name: /^تعديل الدرس —/ })
+    .first()
+    .click();
+  await dialog.locator('[name="titleAr"]').fill('تنظيم العمل في المزرعة');
+  await dialog.locator('[name="descriptionAr"]').fill('وصف الدرس بعد التعديل');
+  await dialog.getByRole('button', { name: 'حفظ التعديلات' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: /تعديل الدرس — تنظيم العمل في المزرعة/ }).click();
+  await expect(dialog.locator('[name="descriptionAr"]')).toHaveValue('وصف الدرس بعد التعديل');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+});
+
+test('admin can rename directly from the course list', async ({ page }) => {
+  await signIn(page, 'admin');
+  await page.goto('/admin/courses');
+  await page.getByRole('button', { name: 'كل الكورسات', exact: true }).first().click();
+  await page
+    .getByRole('button', { name: /^تعديل اسم الكورس/ })
+    .first()
+    .click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('input[name="titleAr"]').fill('إدارة فرق الإنتاج');
+  await dialog.getByRole('button', { name: 'حفظ التعديلات' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: 'كل الكورسات', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: /تعديل اسم الكورس — إدارة فرق الإنتاج/ })).toBeVisible();
+});
+
+test('public consultation reaches the separate admin inbox', async ({ page }) => {
+  await page.goto('/business-training');
+  await page.getByRole('link', { name: /طلب استشارة للشركة/ }).click();
+  await page.fill('#company', 'مزارع الاستشارة');
+  await page.fill('#representative', 'مسؤول التواصل');
+  await page.fill('#company-email', 'contact@example.com');
+  await page.fill('#company-phone', '01001234568');
+  await page.fill('#company-needs', 'تقييم احتياجات التدريب للمشرفين');
+  await page.getByRole('button', { name: 'أرسل الطلب' }).click();
+  await expect(page.getByText(/تم استلام الطلب/)).toBeVisible();
+  await signIn(page, 'admin');
+  await page.goto('/admin/company-consultations');
+  await expect(page.getByText(/مزارع الاستشارة/).first()).toBeVisible();
+  await expect(page.getByText(/تقييم احتياجات التدريب للمشرفين/).first()).toBeVisible();
+});

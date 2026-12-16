@@ -1,4 +1,5 @@
 'use client';
+import { QuickEdit } from '@/components/instructor/QuickEdit';
 
 import { DeskLinks, QuickPanel, RemovedCourses, ViewOptions, type Preview } from './DeskTools';
 import { DeleteCourseButton } from '@/components/ui/ConfirmRemoval';
@@ -7,7 +8,7 @@ import { TextInput } from '@/components/ui/FormControls';
 import { DataTable, DataTableEmptyRow } from '@/components/ui/DataTable';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Archive,
   BookOpen,
@@ -156,6 +157,7 @@ export function AdminControlCenterWorkspace({
   }, [user?.id]);
   const [courseStatusFilter, setCourseStatusFilter] = useState<string>('ALL');
   const [overviewCoursePage, setOverviewCoursePage] = useState(1);
+  const view = useSearchParams().get('view');
   const [courseWorkspace, setCourseWorkspace] = useState<'catalog' | 'review' | null>(null);
   const [userSearch, setUserSearch] = useState('');
   const [record, setRecord] = useState<Preview>();
@@ -686,7 +688,7 @@ export function AdminControlCenterWorkspace({
     ];
     const courseCmds: CommandItem[] = (canManageCourses ? allCourses : []).map((c) => ({
       id: `course-${c.id}`,
-      label: pick(c.publishedVersion || c.draftVersion, 'title').text || c.slug,
+      label: pick(c.draftVersion ?? c.publishedVersion, 'title').text || c.slug,
       subtitle: `${c.instructor?.fullName || ''} • /${c.slug}`,
       category: catCourse,
       onSelect: () => openEditCoursePanel(c),
@@ -764,7 +766,7 @@ export function AdminControlCenterWorkspace({
     );
   }
 
-  const activeCourseWorkspace = courseWorkspace ?? (queue.length ? 'review' : 'catalog');
+  const activeCourseWorkspace = courseWorkspace ?? (view === 'catalog' ? 'catalog' : queue.length ? 'review' : 'catalog');
   const activeDescriptor = ADMIN_NAV_DESCRIPTORS.find((d) => d.section === activeSection);
   const activeDescriptorLabel = activeDescriptor
     ? isEn
@@ -781,8 +783,8 @@ export function AdminControlCenterWorkspace({
 
   const dynamicTitle = editingCourse
     ? isEn
-      ? `Edit Course: ${pick(editingCourse.publishedVersion || editingCourse.draftVersion, 'title').text || editingCourse.slug}`
-      : `تعديل كورس: ${editingCourse.publishedVersion?.titleAr || editingCourse.draftVersion?.titleAr || editingCourse.slug}`
+      ? `Edit Course: ${pick(editingCourse.draftVersion ?? editingCourse.publishedVersion, 'title').text || editingCourse.slug}`
+      : `تعديل كورس: ${editingCourse.draftVersion?.titleAr || editingCourse.publishedVersion?.titleAr || editingCourse.slug}`
     : selectedUserId
       ? isEn
         ? 'User Profile & Permissions 360°'
@@ -808,13 +810,8 @@ export function AdminControlCenterWorkspace({
     if (courseStatusFilter !== 'ALL' && c.status !== courseStatusFilter) return false;
     if (!courseSearch.trim()) return true;
     const q = courseSearch.trim().toLowerCase();
-    const title = (
-      c.publishedVersion?.titleAr ||
-      c.publishedVersion?.titleEn ||
-      c.draftVersion?.titleAr ||
-      c.draftVersion?.titleEn ||
-      ''
-    ).toLowerCase();
+    const title = [c.draftVersion?.titleAr, c.draftVersion?.titleEn,
+      c.publishedVersion?.titleAr, c.publishedVersion?.titleEn].filter(Boolean).join(' ').toLowerCase();
     const inst = (c.instructor?.fullName || '').toLowerCase();
     const cat = (c.category?.nameAr || c.category?.nameEn || '').toLowerCase();
     return title.includes(q) || inst.includes(q) || cat.includes(q) || c.slug.includes(q);
@@ -1195,7 +1192,7 @@ export function AdminControlCenterWorkspace({
                           : ['المعرف', 'العنوان', 'الرابط', 'الحالة', 'المدرب', 'التخصص', 'مجاني', 'الطلاب'],
                         filteredCourses.map((c) => [
                           c.id,
-                          c.publishedVersion?.titleAr || c.draftVersion?.titleAr || c.slug,
+                          c.draftVersion?.titleAr || c.publishedVersion?.titleAr || c.slug,
                           c.slug,
                           c.status,
                           c.instructor?.fullName || '',
@@ -1259,7 +1256,7 @@ export function AdminControlCenterWorkspace({
                 <div className="grid gap-4 md:grid-cols-2">
                   {filteredCourses.map((c) => {
                     const st = getCourseStatusMeta(c.status, locale);
-                    const ver = c.publishedVersion || c.draftVersion;
+                    const ver = c.draftVersion ?? c.publishedVersion;
                     const title = pick(ver, 'title').text || c.slug;
                     const trainers = new Set([c.instructorId, ...(c.instructorAssignments ?? []).map(
                       (row: { instructorId: string }) => row.instructorId,
@@ -1310,9 +1307,14 @@ export function AdminControlCenterWorkspace({
                                   </Badge>
                                 )}
                               </div>
+                              <div className="flex items-center gap-1">
                               <h3 className="text-sm font-extrabold text-bosla-ink line-clamp-2">
                                 <button className="text-start hover:underline" type="button" onClick={()=>setRecord({id:c.id,type:'Course',title,fields:[c.instructor?.fullName,c.slug,getCourseStatusMeta(c.status,locale).label]})}><bdi>{title}</bdi></button>
                               </h3>
+                              {isFullAdmin && <QuickEdit courseId={c.id} item={ver} onSaved={updated =>
+                                setAllCourses(items => items.map(row => row.id === c.id ? { ...row, draftVersion: updated.draftVersion } : row))
+                              } />}
+                            </div>
                               <p className="text-[11px] text-bosla-muted tabular-nums">
                                 {isEn ? 'Instructor: ' : 'المدرب: '}
                                 <bdi>{c.instructor?.fullName || (isEn ? 'Unassigned' : 'غير محدد')}</bdi>

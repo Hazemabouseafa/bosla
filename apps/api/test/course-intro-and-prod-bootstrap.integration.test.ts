@@ -724,6 +724,38 @@ describe('2. Course Intro Video — Strict Authorization, Draft Isolation & Zero
     expect(copiedLesson.stableKey).not.toBe(realLesson.stableKey);
     expect(copiedLesson.articleContentAr).toBe(realLesson.articleContentAr);
 
+    const objectives = ['تنظيم مهام الفريق'];
+    await prisma!.courseVersion.update({
+      where: { id: draftCopy.draftVersion!.id }, data: { learningObjectives: objectives },
+    });
+    const editUrl = '/api/v1/instructor/courses/' + draftCopy.id;
+    for (const actor of [admin, instructor]) {
+      const name = actor === admin ? 'تعديل الإدارة' : 'تعديل المدرب';
+      await actor.agent.patch(editUrl + '/draft').set('X-CSRF-Token', actor.csrf)
+        .send({ titleAr: name }).expect(200);
+      const changed = await actor.agent.put(editUrl + '/lessons/' + copiedLesson.id)
+        .set('X-CSRF-Token', actor.csrf).send({ titleAr: name }).expect(200);
+      expect(changed.body.draftVersion.titleAr).toBe(name);
+      expect(changed.body.draftVersion.learningObjectives).toEqual(objectives);
+      expect(changed.body.draftVersion.sections[0].lessons[0]).toMatchObject({
+        titleAr: name, articleContentAr: copiedLesson.articleContentAr, stableKey: copiedLesson.stableKey,
+      });
+    }
+    const requests = '/api/v1/catalog/business-requests';
+    const company = { companyName: 'شركة الاختبار', fullName: 'مسؤول التدريب', teamSize: 15,
+      phoneNumber: '01001234567', email: 'team@example.com', service: 'TEAM_TRAINING', notes: 'تدريب الفريق' };
+    const submitTeam = (teamSize: number) => enrolledStudent.agent.post(requests)
+      .set('X-CSRF-Token', enrolledStudent.csrf).send({ ...company, teamSize });
+    const first = await submitTeam(15).expect(201);
+    const notificationFilter = { where: { dedupKey: 'b2b:' + first.body.id } };
+    const count = await prisma!.notification.count(notificationFilter);
+    expect(count).toBeGreaterThan(0);
+    expect((await submitTeam(15).expect(201)).body.id).toBe(first.body.id);
+    expect(await prisma!.notification.count(notificationFilter)).toBe(count);
+    await submitTeam(12).expect(400);
+    expect((await enrolledStudent.agent.get(requests + '/mine').expect(200)).body.request.id).toBe(first.body.id);
+    expect((await outsiderStudent.agent.get(requests + '/mine').expect(200)).body.request).toBeNull();
+
     const statements=await instructor.agent.get('/api/v1/instructor/teaching-report').expect(200);
     expect(statements.body.months).toHaveLength(6);
     await instructor.agent.post('/api/v1/instructor/public-intro').set('X-CSRF-Token',instructor.csrf)

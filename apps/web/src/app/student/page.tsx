@@ -42,12 +42,9 @@ import { DashboardShell, type DashboardNavItem } from '@/components/layout/Dashb
 import {
   ActivityGaugeCard,
   BentoCourseSpotlightCard,
-  BentoKpiCard,
-  BentoProgressRingCard,
   EventDatesCalendarCard,
   TopPerformersCard,
 } from '@/components/dashboard/DashboardWidgets';
-import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { StudentCredentialsPanel } from '@/components/student/StudentCredentialsPanel';
 import { AlertBanner, Badge, Button, Card, EmptyNotice, EmptyState, SkeletonDashboardGrid } from '@/components/ui/primitives';
@@ -307,11 +304,6 @@ export default function StudentDashboardPage() {
           </>
         )
       }
-      portalSubtitle={
-        isEn
-          ? 'Follow your lessons, structured learning paths, diplomas, memberships, and verified certificates.'
-          : 'تابع دروسك، تقدم المسارات والدبلومات، واشتراكات العضوية والشهادات المعتمدة.'
-      }
       navItems={navItems}
       searchPlaceholder={isEn ? 'Search course library...' : 'ابحث في مكتبة الكورسات...'}
       searchValue={libraryQuery}
@@ -385,8 +377,8 @@ export default function StudentDashboardPage() {
                 side: 'top',
                 title: isEn ? 'Live Learning Metrics' : 'مؤشرات التعلّم والإنجاز',
                 detail: isEn
-                  ? 'Track your overall lesson completion progress, total courses unlocked for your account, certificates, and passkey security.'
-                  : 'راقب نسبة تقدمك، الكورسات المفتوحة لحسابك، الشهادات المعتمدة، ومفاتيح الأمان في لمحة واحدة.',
+                  ? 'Check your progress or open the library and certificates from here.'
+                  : 'تابع إنجازك وافتح مكتبة الكورسات أو الشهادات من هنا.',
               },
               {
                 target: 'student-my-courses',
@@ -524,8 +516,8 @@ export default function StudentDashboardPage() {
         ].slice(0, 3);
 
         const workspaceTabs: Array<{ id: StudentWorkspaceTab; label: string; count?: number }> = [
-          { id: 'overview', label: isEn ? 'Overview & Activity' : 'نظرة عامة والنشاط' },
-          { id:'study',label:isEn?'Study and notes':'مذاكرتي وملاحظاتي' },
+          { id: 'overview', label: isEn ? 'Overview' : 'نظرة عامة' },
+          { id:'study',label:isEn?'Study & notes':'مذاكرتي وملاحظاتي' },
           { id: 'library', label: isEn ? 'Course Library' : 'مكتبة الكورسات', count: catalogCourses.length },
           {
             id: 'tracks',
@@ -541,72 +533,49 @@ export default function StudentDashboardPage() {
 
         return (
       <div className="space-y-6">
-        {/* Personalized Trainee Welcome Spotlight */}
-        <section
-          data-sc-spotlight=""
-          data-bosla-tour="student-spotlight"
-          className="rounded-2xl border border-bosla-line bg-bosla-surface p-5 sm:p-6"
-        >
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center gap-4 min-w-0">
-              <div className="hidden sm:flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-bosla-line bg-bosla-deep p-3.5 shadow-sm">
-                <BoslaBrandLogo
-                  alt={isEn ? 'BOSLA Academy' : 'أكاديمية بوصلة'}
-                  className="h-12 w-12 object-contain"
-                />
-              </div>
-              <div className="min-w-0 space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={activeSub ? 'success' : 'info'}>
-                    {activeSub
-                      ? activePlanName
-                      : isEn
-                        ? 'BOSLA Academy Trainee'
-                        : 'متدرب في أكاديمية بوصلة'}
-                  </Badge>
-                  <span className="text-xs font-medium text-bosla-muted tabular-nums">
-                    {isEn
-                      ? `${formatNumber(entitledCount)} courses unlocked • ${formatNumber(completedLessonsTotal)} lessons completed`
-                      : `${formatNumber(entitledCount)} كورس متاح • ${formatNumber(completedLessonsTotal)} درس مكتمل`}
-                  </span>
-                </div>
-                <h2 className="text-xl sm:text-2xl font-extrabold text-bosla-ink truncate">
-                  {resumeCourse
-                    ? isEn
-                      ? `Continue: ${pick(resumeCourse, 'title').text || resumeCourse.titleAr}`
-                      : `استكمل رحلتك: ${pick(resumeCourse, 'title').text || resumeCourse.titleAr}`
-                    : isEn
-                      ? 'Welcome to Your Learning Space'
-                      : 'أهلاً بك في مساحتك التعليمية الخاصة'}
-                </h2>
-                <p className="text-xs sm:text-sm text-bosla-muted leading-relaxed max-w-2xl">
-                  {resumeCourse
-                    ? isEn
-                      ? `Completed ${formatNumber(resumeCourse.completedLessons)} of ${formatNumber(resumeCourse.totalLessons)} lessons (${formatNumber(resumeCourse.progressPercent)}%).`
-                      : `أنجزت ${formatNumber(resumeCourse.completedLessons)} من أصل ${formatNumber(resumeCourse.totalLessons)} درساً (${formatNumber(resumeCourse.progressPercent)}%).`
-                    : isEn
-                      ? 'Start by picking your first course or structured learning path from the available library.'
-                      : 'ابدأ باختيار أول كورس أو مسار تعليمي من المكتبة المتاحة لك داخل البوابة.'}
-                </p>
-              </div>
-            </div>
-
-            {resumeCourse && (
-              <Link href={`/learn/${resumeCourse.slug}`} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-bosla-primary px-4 font-semibold text-bosla-ctaInk">
-                <PlayCircle className="h-4 w-4" />
-                {resumeCourse.progressPercent === 100 ? (isEn ? 'Review course' : 'راجع الكورس')
-                  : resumeCourse.lastWatchedAt ? t('learn.continueWatching') : (isEn ? 'Start course' : 'ابدأ الكورس')}
-              </Link>
+        {activeTab === 'overview' && (
+          <section data-bosla-tour="student-spotlight"
+            className="flex flex-col gap-5 border-b border-bosla-line pb-6 sm:flex-row sm:items-center sm:gap-7">
+            {resumeCourse?.thumbnailUrl && (
+              <img src={resumeCourse.thumbnailUrl} alt="" className="aspect-video w-full rounded-lg object-cover sm:w-[32%] sm:max-w-xs" />
             )}
-          </div>
-        </section>
+            <div className="min-w-0 flex-1 space-y-3">
+              <p className="text-sm font-medium text-bosla-tealText">
+                {resumeCourse ? (isEn ? 'Your current course' : 'كورسك الحالي') : (isEn ? 'My courses' : 'كورساتي')}
+                {activeSub && activePlanName && <span className="text-bosla-muted"> · {activePlanName}</span>}
+              </p>
+              <h2 className="break-words text-xl font-bold leading-relaxed text-bosla-ink md:text-2xl">
+                {resumeCourse ? pick(resumeCourse,'title').text || resumeCourse.titleAr :
+                  isEn ? 'Choose your first course' : 'اختار أول كورس ليك'}
+              </h2>
+              {resumeCourse ? <>
+                <div className="max-w-md space-y-2">
+                  <div className="flex items-center justify-between gap-3 text-sm tabular-nums text-bosla-muted">
+                    <span>{formatNumber(resumeCourse.completedLessons)} {isEn?'of':'من'} {formatNumber(resumeCourse.totalLessons)} {isEn?'lessons':'درس'}</span>
+                    <bdi>{formatNumber(resumeCourse.progressPercent)}%</bdi>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-bosla-surfaceHover">
+                    <div className="h-full rounded-full bg-bosla-primary" style={{width: Math.min(100, Math.max(0, resumeCourse.progressPercent || 0)) + '%'}} />
+                  </div>
+                </div>
+                <Link href={`/learn/${resumeCourse.slug}`} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-bosla-primary px-5 font-semibold text-bosla-ctaInk hover:bg-bosla-primaryHover">
+                  <PlayCircle className="size-4" />
+                  {resumeCourse.progressPercent === 100 ? (isEn ? 'Review course' : 'راجع الكورس')
+                  : resumeCourse.lastWatchedAt ? t('learn.continueWatching') : (isEn ? 'Start course' : 'ابدأ الكورس')}
+                </Link>
+              </> : <button type="button" className="min-h-11 font-semibold text-bosla-tealText underline underline-offset-4" onClick={()=>setActiveTab('library')}>
+                {isEn?'Browse course library':'تصفّح مكتبة الكورسات'}
+              </button>}
+            </div>
+          </section>
+        )}
 
         {/* Segmented Dashboard Tabs */}
         <div
           data-bosla-tour="student-learning"
           role="tablist"
           aria-label={isEn ? 'Student portal sections' : 'أقسام بوابة المتدرب'}
-          className="flex flex-wrap items-center gap-2 rounded-2xl border border-bosla-line bg-[var(--bosla-surface-card)] p-1.5"
+          className="grid grid-cols-2 items-center gap-x-2 border-b border-bosla-line sm:flex sm:flex-wrap sm:gap-x-5"
         >
           {workspaceTabs.map((tab) => {
             const isActive = activeTab === tab.id;
@@ -617,10 +586,10 @@ export default function StudentDashboardPage() {
                 type="button"
                 aria-selected={isActive}
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex min-h-12 items-center gap-2 border-b-2 py-2 text-start text-xs last:col-span-2 sm:text-sm font-semibold transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-[#5E22DC] text-white shadow-sm'
-                    : 'text-bosla-muted hover:bg-[var(--bosla-surface-raised)] hover:text-bosla-ink'
+                    ? 'border-bosla-borderActive text-bosla-ink'
+                    : 'border-transparent text-bosla-muted hover:text-bosla-ink'
                 }`}
               >
                 <span>{tab.label}</span>
@@ -628,7 +597,7 @@ export default function StudentDashboardPage() {
                   <span
                     className={`rounded-md px-1.5 py-0.5 text-[11px] tabular-nums ${
                       isActive
-                        ? 'bg-white/20 text-white'
+                        ? 'text-bosla-tealText'
                         : 'bg-[var(--bosla-surface-raised)] text-[var(--bosla-accent)]'
                     }`}
                   >
@@ -1025,88 +994,32 @@ export default function StudentDashboardPage() {
             </div>
           </section>
         )}
-        {/* Interactive Progress Rings Strip */}
-        <div className="grid gap-4 md:grid-cols-3">
-          <BentoProgressRingCard
-            title={isEn ? 'Active Courses Progress' : 'إنجاز الكورسات الجارية'}
-            subtitle={
-              isEn
-                ? `Completed ${formatNumber(completedLessonsTotal)} lessons across active courses`
-                : `أنهيت ${formatNumber(completedLessonsTotal)} درساً عبر كورساتك النشطة`
-            }
-            percent={avgProgressPercent}
-            tone="accent"
-            ringLabel={isEn ? 'Courses' : 'كورس'}
-          />
-          <BentoProgressRingCard
-            title={isEn ? 'Learning Paths Mastery' : 'إتقان المسارات المهنية'}
-            subtitle={
-              isEn
-                ? 'Average completion across sequential courses in your paths'
-                : 'متوسط إتمام الكورسات المتسلسلة داخل مساراتك'
-            }
-            percent={pathsAvg}
-            tone="emerald"
-            ringLabel={isEn ? 'Paths' : 'مسار'}
-          />
-          <BentoProgressRingCard
-            title={isEn ? 'Applied Diplomas' : 'الدبلومات التطبيقية'}
-            subtitle={
-              isEn
-                ? 'Module completion and capstone assessment progress'
-                : 'نسبة استيفاء الوحدات ومتطلبات مشروع التخرج'
-            }
-            percent={diplomasAvg}
-            tone="gold"
-            ringLabel={isEn ? 'Diplomas' : 'دبلومة'}
-          />
-        </div>
+        <section data-bosla-tour="student-kpis" className="space-y-4 border-y border-bosla-line py-5">
+          <h2 className="text-lg font-bold text-bosla-ink">{isEn ? 'Learning progress' : 'تقدّمي في الدراسة'}</h2>
+          <div className="grid gap-x-8 gap-y-4 sm:grid-cols-3">
+            {([
+              [isEn?'Courses':'الكورسات', avgProgressPercent, continueWatching.length],
+              [isEn?'Paths':'المسارات', pathsAvg, data.pathProgress?.length],
+              [isEn?'Diplomas':'الدبلومات', diplomasAvg, data.diplomaProgress?.length],
+            ] as const).map(([label,percent,count]) => (
+              <div key={label} className="space-y-2">
+                <div className="flex justify-between text-sm text-bosla-ink"><span>{label}</span>
+                  <span>{count ? formatNumber(percent)+'%' : isEn?'Not started':'لم تبدأ'}</span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-bosla-surfaceHover"><div className="h-full bg-bosla-primary" style={{width: count ? percent+'%' : 0}}/></div>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-bosla-muted">
+            <span>{isEn?'Completed lessons':'الدروس المكتملة'} {formatNumber(completedLessonsTotal)}</span>
+            <button className="font-semibold hover:underline" onClick={()=>setActiveTab('library')}>{isEn?'Available courses':'الكورسات المتاحة'} {formatNumber(entitledCount)}</button>
+            <button className="font-semibold hover:underline" onClick={()=>setActiveTab('credentials')}>{isEn?'Certificates':'الشهادات'} {formatNumber(certsCount)}</button>
+          </div>
+        </section>
 
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_316px] items-start">
           {/* CENTER MAIN COLUMN */}
           <div className="min-w-0 space-y-6">
-            {/* 3 Bento KPI Cards */}
-            <div data-bosla-tour="student-kpis" className="grid gap-4 sm:grid-cols-3">
-              <BentoKpiCard
-                value={`${formatNumber(avgProgressPercent)}%`}
-                label={isEn ? 'Overall Course Progress' : 'إجمالي التقدم في الكورسات'}
-                delta={
-                  isEn
-                    ? `${formatNumber(completedLessonsTotal)} lessons completed across ${formatNumber(continueWatching.length)} courses`
-                    : `${formatNumber(completedLessonsTotal)} درساً مكتملاً عبر ${formatNumber(continueWatching.length)} كورس`
-                }
-                deltaTone="success"
-                iconBgClass="border border-emerald-500/25 bg-[var(--bosla-surface-raised)] text-emerald-600 dark:text-[#77E2B5]"
-                icon={<PlayCircle className="h-5 w-5" />}
-              />
-              <BentoKpiCard
-                value={formatNumber(entitledCount)}
-                label={isEn ? 'Courses Available to You' : 'الكورسات المتاحة لك'}
-                delta={
-                  activeSub
-                    ? activePlanName
-                    : isEn
-                      ? 'Single purchase / Free'
-                      : 'شراء مستقل / مجاني'
-                }
-                deltaTone="warning"
-                iconBgClass="border border-amber-500/30 bg-[var(--bosla-surface-raised)] text-amber-600 dark:text-[#F5B94A]"
-                icon={<BookOpen className="h-5 w-5" />}
-              />
-              <BentoKpiCard
-                value={formatNumber(certsCount)}
-                label={isEn ? 'Certificates & Security' : 'الشهادات والأمان'}
-                delta={
-                  isEn
-                    ? `Passkeys: ${formatNumber(user?.passkeyCount ?? 0)} • Codes: ${formatNumber(user?.unusedRecoveryCodesCount ?? 0)}`
-                    : `مفاتيح الأمان: ${formatNumber(user?.passkeyCount ?? 0)} • استرداد: ${formatNumber(user?.unusedRecoveryCodesCount ?? 0)}`
-                }
-                deltaTone="info"
-                iconBgClass="border border-[var(--bosla-border-strong)] bg-[var(--bosla-surface-raised)] text-[var(--bosla-accent)]"
-                icon={<Award className="h-5 w-5" />}
-              />
-            </div>
-
             {/* 3 Illustrated Bento Course Cards */}
             <div data-bosla-tour="student-my-courses" className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">

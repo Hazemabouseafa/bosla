@@ -879,25 +879,21 @@ export class CatalogService {
         companyName, phoneE164, interest: serviceAr, need: serviceAr, notes: notes || null,
         teamSize: teamSize || null, businessRequestKind: service,
       };
-      if (service === 'TEAM_TRAINING' && userId) {
-        const previous = await tx.leadSubmission.findUnique({
-          where: { businessAccountOwnerId: userId },
-          select: { id: true, status: true, companyName: true, teamSize: true, fullName: true, email: true, phoneE164: true, notes: true },
-        });
-        if (previous) {
-          if (previous.companyName === companyName && previous.teamSize === teamSize &&
-              previous.fullName === fullName && previous.email === email && previous.phoneE164 === phoneE164 && previous.notes === notes) {
-            return { id: previous.id };
-          }
-          throw new BadRequestException('عندك طلب تدريب مسجّل بالفعل. راجع حالة الطلب وتواصل مع الإدارة لتعديله.');
-        }
-      }
+      const select = { id: true, companyName: true, teamSize: true, fullName: true,
+        email: true, phoneE164: true, notes: true } as const;
       const lead = service === 'TEAM_TRAINING' && userId
         ? await tx.leadSubmission.upsert({
-            where: { businessAccountOwnerId: userId }, update: { businessAccountOwnerId: userId },
-            create: { ...data, businessAccountOwnerId: userId }, select: { id: true },
+            where: { businessAccountOwnerId: userId },
+            update: { businessAccountOwnerId: userId },
+            create: { ...data, businessAccountOwnerId: userId },
+            select,
           })
-        : await tx.leadSubmission.create({ data, select: { id: true } });
+        : await tx.leadSubmission.create({ data, select });
+      // Compare against the winning row even when two browser tabs submit together.
+      if (service === 'TEAM_TRAINING' && (lead.companyName !== companyName || lead.teamSize !== teamSize ||
+          lead.fullName !== fullName || lead.email !== email || lead.phoneE164 !== phoneE164 || lead.notes !== notes)) {
+        throw new BadRequestException('عندك طلب تدريب مسجّل بالفعل. راجع حالة الطلب وتواصل مع الإدارة لتعديله.');
+      }
       const recipients = await tx.user.findMany({
         where: { status: 'ACTIVE', OR: [
           { role: { in: ['SUPER_ADMIN', 'ADMIN'] } },
@@ -918,7 +914,7 @@ export class CatalogService {
           skipDuplicates: true,
         });
       }
-      return lead;
+      return { id: lead.id };
     });
   }
 

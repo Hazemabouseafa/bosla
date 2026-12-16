@@ -971,6 +971,13 @@ export class InstructorService {
       userRole,
       userRoles,
     );
+    if (workingVersion.status === 'SUBMITTED_FOR_REVIEW') {
+      throw new BadRequestException('النسخة الحالية قيد المراجعة الإدارية.');
+    }
+    if (body?.titleAr !== undefined && (typeof body.titleAr !== 'string' ||
+        body.titleAr.trim().length < 2 || body.titleAr.trim().length > 200)) {
+      throw new BadRequestException('اسم الدرس يجب أن يكون بين حرفين و٢٠٠ حرف.');
+    }
     const editableLesson =
       (await this.prisma.lesson.findFirst({
         where: { id: lessonId, section: { courseVersionId: workingVersion.id } },

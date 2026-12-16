@@ -119,7 +119,14 @@ export const createCourseSchema = z.object({
   requirementsEn: z.array(z.string().trim().min(1)).optional().default([]),
 });
 
+// Zod 4 applies defaults even inside partial(). PATCH must never apply creation defaults.
 export const updateCourseVersionSchema = createCourseSchema.partial().extend({
+  isFree: createCourseSchema.shape.isFree.removeDefault().optional(),
+  difficulty: createCourseSchema.shape.difficulty.removeDefault().optional(),
+  learningObjectives: createCourseSchema.shape.learningObjectives.removeDefault().optional(),
+  learningObjectivesEn: createCourseSchema.shape.learningObjectivesEn.removeDefault().optional(),
+  requirements: createCourseSchema.shape.requirements.removeDefault().optional(),
+  requirementsEn: createCourseSchema.shape.requirementsEn.removeDefault().optional(),
   introVideoId: z.string().optional().nullable(),
   sections: z
     .array(
