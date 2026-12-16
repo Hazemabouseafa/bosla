@@ -359,15 +359,10 @@ export function BoslaCoursesShowcase({
               }`}
             />
           </div>
-          <span
-            className={`absolute top-4 start-4 rounded-lg px-2.5 py-1 text-[11px] font-extrabold shadow-sm ${badgeClass}`}
-          >
-            {item.accessLabelAr}
-          </span>
         </div>
 
         <div className="flex flex-1 flex-col p-5">
-          <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
             <span className="inline-flex items-center gap-1 text-[var(--bosla-color-purple-ink)] truncate">
               {item.kind === 'path' ? (
                 <Route className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -378,6 +373,7 @@ export function BoslaCoursesShowcase({
               )}
               <span className="truncate">{item.primaryBadgeAr}</span>
             </span>
+            <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${badgeClass}`}>{item.accessLabelAr}</span>
           </div>
 
           <h3 className="mt-2 text-base sm:text-lg font-extrabold leading-[1.45] text-[var(--bosla-color-ink)] transition-colors group-hover:text-[var(--bosla-color-purple-ink)] line-clamp-2 bosla-display-font">
@@ -432,7 +428,7 @@ export function BoslaCoursesShowcase({
     return (
       <article
         key={item.uid}
-        className="flex w-full sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)]"
+        className="flex w-[86%] shrink-0 snap-start sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)]"
       >
         <Link
           href={item.href}
@@ -603,7 +599,7 @@ export function BoslaCoursesShowcase({
         {!loading && !error && marqueeItems.length > 0 && (
           <div
             data-testid="courses-slow-marquee"
-            className="flex flex-wrap items-stretch justify-center gap-6 py-2"
+            className="flex snap-x snap-mandatory items-stretch gap-4 overflow-x-auto py-2 sm:flex-wrap sm:justify-center sm:gap-6 sm:overflow-visible"
           >
             {marqueeItems.map((item) => renderCard(item))}
           </div>

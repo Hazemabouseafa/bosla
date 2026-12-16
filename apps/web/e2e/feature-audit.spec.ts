@@ -122,7 +122,7 @@ test.describe('BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificate
     await expect(couponsTemplatesPanel).toBeVisible();
 
     // Switch to coupons route to create a 25% coupon
-    await clickAdminNavLink(page, /العضويات والمبيعات والمالية/, /كوبونات الخصم والعروض/);
+    await clickAdminNavLink(page, /العضويات والمبيعات/, /كوبونات الخصم والعروض/);
     await expect(page).toHaveURL(/\/admin\/coupons/);
     const couponsPanel = page.getByTestId('admin-coupons-templates-panel');
     await expect(couponsPanel).toBeVisible();

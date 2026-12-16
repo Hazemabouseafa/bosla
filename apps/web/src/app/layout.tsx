@@ -1,3 +1,4 @@
+import { StudentDock } from '@/components/layout/StudentDock';
 import { BoslaBrandProvider, BoslaPreloader } from '@/components/layout/BoslaBrand';
 import type { Metadata } from 'next';
 import { AppProviders } from '@/lib/auth-context';
@@ -116,6 +117,7 @@ export default async function RootLayout({
               <BoslaBrandProvider logoUrl={brand?.logoUrl}>
                 <BoslaPreloader />
                 {children}
+                <StudentDock />
               </BoslaBrandProvider>
             </BoslaLiveThemeProvider>
           </AppProviders>

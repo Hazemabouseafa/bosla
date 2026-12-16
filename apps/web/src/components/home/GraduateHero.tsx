@@ -11,7 +11,7 @@ function paint(canvas:HTMLCanvasElement, route:HTMLImageElement, atlas:HTMLImage
   const ctx=canvas.getContext('2d');
   const w=canvas.clientWidth, h=canvas.clientHeight;
   if (!ctx || !w || !h) return;
-  const d=Math.min(window.devicePixelRatio,2);
+  const d=Math.min(window.devicePixelRatio, w < 768 ? 1.5 : 2);
   if (canvas.width!==Math.round(w*d) || canvas.height!==Math.round(h*d)) {
     canvas.width=Math.round(w*d);
     canvas.height=Math.round(h*d);
@@ -60,7 +60,12 @@ export function GraduateHero({ isEn, paused }: Props) {
   const canvas=useRef<HTMLCanvasElement>(null);
   const [ready,setReady]=useState(false);
   const [failed,setFailed]=useState(false);
-  const staticScene=paused || failed;
+  const [dataSaver, setDataSaver] = useState<boolean | null>(null);
+  useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    setDataSaver(Boolean(connection?.saveData));
+  }, []);
+  const staticScene=paused || failed || dataSaver === true;
 
   useEffect(() => {
     const header = document.querySelector<HTMLElement>('.bosla-site-header');
@@ -76,7 +81,7 @@ export function GraduateHero({ isEn, paused }: Props) {
   }, []);
 
   useEffect(()=>{
-    if (staticScene) {
+    if (staticScene || dataSaver === null) {
       setReady(false);
       return;
     }
@@ -100,6 +105,7 @@ export function GraduateHero({ isEn, paused }: Props) {
     };
     const schedule=()=>{if(active && !request && route.naturalWidth && atlas.naturalWidth) request=requestAnimationFrame(draw)};
     const resize=new ResizeObserver(schedule);
+    route.decoding = atlas.decoding = 'async';
     route.src=assets+'/route.jpg';
     atlas.src=assets+'/graduate.webp';
     Promise.all([route.decode(),atlas.decode()]).then(()=>{
@@ -109,7 +115,7 @@ export function GraduateHero({ isEn, paused }: Props) {
       window.addEventListener('scroll',schedule,{passive:true});
     }).catch(()=>{if(active)setFailed(true)});
     return ()=>{active=false;cancelAnimationFrame(request);resize.disconnect();window.removeEventListener('scroll',schedule)};
-  },[staticScene]);
+  },[staticScene, dataSaver]);
 
   return <section id="hero-stage" ref={section} className={styles.route} data-static={staticScene}>
     <div className={styles.stage} ref={stage}>

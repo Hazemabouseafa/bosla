@@ -47,7 +47,7 @@ test.describe('BOSLA ArabyBot WhatsApp OTP — Admin Settings, Light/Dark RTL & 
 
     await page.goto('/admin/settings');
     await expect(
-      page.getByRole('link', { name: 'التكاملات الخارجية: التحقق عبر واتساب' }),
+      page.getByRole('link', { name: 'التحقق عبر واتساب' }),
     ).toBeVisible();
     const waNavLink = page.getByRole('link', { name: 'التحقق عبر واتساب (ArabyBot)' });
     await expect(waNavLink).toBeVisible();

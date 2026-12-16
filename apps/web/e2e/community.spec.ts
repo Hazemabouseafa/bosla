@@ -179,7 +179,7 @@ test.describe('BOSLA Academy Course Community & Lesson Q&A E2E', () => {
     await editorialCard.getByRole('button', { name: 'نشر فوري للطلاب' }).click();
     await expect(page.getByText(/تم نشر الكورس للطلاب بنجاح/)).toBeVisible();
 
-    await clickAdminNavLink(page, /العضويات والمبيعات والمالية/, /العضويات والاشتراكات/);
+    await clickAdminNavLink(page, /العضويات والمبيعات/, /العضويات والاشتراكات/);
     await expect(page).toHaveURL(/\/admin\/memberships/);
     const editPlanButtons = page.getByRole('button', { name: 'تعديل السعر والمحتوى المشمول' });
     await editPlanButtons.last().click();
@@ -204,6 +204,8 @@ test.describe('BOSLA Academy Course Community & Lesson Q&A E2E', () => {
     await expect(page.locator('video')).toBeVisible();
     await masterResPromise;
 
+    const lessonTabs = page.getByRole('navigation', { name: 'في هذا الدرس' });
+    await lessonTabs.getByRole('button', { name: 'الأسئلة', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'أسئلة هذا الدرس' })).toBeVisible();
 
     // Advance playback time smoothly to 2 seconds and dispatch timeupdate

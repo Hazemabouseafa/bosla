@@ -99,12 +99,12 @@ export function InstructorFinanceCompetencyPanel() {
     <div className="space-y-6" data-testid="instructor-finance-competency-panel">
       {/* Financial Statement */}
       <Card className="p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-bosla-line pb-3">
           <div>
-            <h2 className="text-lg font-extrabold text-slate-100">
+            <h2 className="text-lg font-extrabold text-bosla-ink">
               {isEn ? 'Instructor Independent Financial Statement' : 'كشف الحساب المالي المستقل للمدرب'}
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-bosla-muted">
               {isEn ? 'Account Code:' : 'رمز الحساب:'}{' '}
               <span dir="ltr" className="font-mono">{account?.accountCode || '—'}</span>
             </p>
@@ -136,16 +136,16 @@ export function InstructorFinanceCompetencyPanel() {
         </div>}
         {assignments.length > 0 && (
           <div className="space-y-2">
-            <h3 className="text-sm font-bold text-indigo-300">
+            <h3 className="text-sm font-bold text-bosla-tealText">
               {isEn ? 'Approved Program Revenue Shares' : 'نسب المشاركة المعتمدة في البرامج'}
             </h3>
             <div className="grid gap-2 sm:grid-cols-2">
               {assignments.map((a: any) => (
                 <div
                   key={a.id}
-                  className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 px-3.5 py-2.5 text-xs"
+                  className="flex items-center justify-between rounded-xl border border-bosla-line bg-bosla-deep px-3.5 py-2.5 text-xs"
                 >
-                  <span className="font-semibold text-slate-200 truncate">
+                  <span className="font-semibold text-bosla-ink truncate">
                     {pick(a.course?.publishedVersion, 'title').text ||
                       pick(a.learningPath, 'title').text ||
                       pick(a.diploma, 'title').text ||
@@ -160,18 +160,18 @@ export function InstructorFinanceCompetencyPanel() {
 
         {entries.length > 0 && (
           <div className="space-y-2 text-xs">
-            <h3 className="font-bold text-indigo-300">
+            <h3 className="font-bold text-bosla-tealText">
               {isEn ? 'Recent Financial Entries' : 'أحدث الحركات المالية'}
             </h3>
             {entries.slice(0, 10).map((entry: any) => (
               <div
                 key={entry.id}
-                className="flex items-center justify-between rounded-xl border border-slate-800 px-3 py-2"
+                className="flex items-center justify-between rounded-xl border border-bosla-line px-3 py-2"
               >
-                <span className="text-slate-300">
+                <span className="text-bosla-muted">
                   {pick(entry, 'description').text || entry.entryType}
                 </span>
-                <span className="font-bold text-emerald-300">
+                <span className="font-bold text-bosla-tealText">
                   {entry.account?.currency === 'USD' ? formatUsd(entry.netAmountCents) : formatEgp(Number(entry.netAmountCents ?? 0))}
                 </span>
               </div>
@@ -182,8 +182,8 @@ export function InstructorFinanceCompetencyPanel() {
 
       {/* Competency Requests */}
       <Card className="p-5 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-          <h2 className="text-lg font-extrabold text-slate-100">
+        <div className="flex items-center justify-between border-b border-bosla-line pb-3">
+          <h2 className="text-lg font-extrabold text-bosla-ink">
             {isEn ? 'Professional Competency Certificate Requests' : 'طلبات شهادات الكفاءة المهنية'} (
             {formatNumber(competencyRequests.length)})
           </h2>
@@ -191,7 +191,7 @@ export function InstructorFinanceCompetencyPanel() {
 
         {competencyRequests.length === 0 ? (
           <EmptyState
-            icon={<Award className="h-7 w-7 text-indigo-400" />}
+            icon={<Award className="h-7 w-7 text-bosla-tealText" />}
             title={isEn ? 'No competency certificate requests yet' : 'لا توجد طلبات شهادات كفاءة حالياً'}
             description={
               isEn
@@ -206,11 +206,11 @@ export function InstructorFinanceCompetencyPanel() {
               return (
                 <div
                   key={req.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line bg-bosla-deep p-4 text-xs"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-extrabold text-slate-100 text-sm">
+                      <span className="font-extrabold text-bosla-ink text-sm">
                         {req.user?.fullName || (isEn ? 'Trainee' : 'متدرب')}
                       </span>
                       <Badge
@@ -235,13 +235,13 @@ export function InstructorFinanceCompetencyPanel() {
                               : 'قيد المراجعة'}
                       </Badge>
                     </div>
-                    <p className="text-slate-300">
+                    <p className="text-bosla-muted">
                       {pick(req.course?.publishedVersion, 'title').text ||
                         pick(req.learningPath, 'title').text ||
                         pick(req.diploma, 'title').text}
                     </p>
                     {learnerNotes && (
-                      <p className="text-slate-400">
+                      <p className="text-bosla-muted">
                         {isEn ? 'Trainee note:' : 'ملاحظة المتدرب:'} {learnerNotes}
                       </p>
                     )}
@@ -276,8 +276,8 @@ export function InstructorFinanceCompetencyPanel() {
 
       {/* Dual Course & Instructor Reviews */}
       <Card className="p-5 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-          <h2 className="text-lg font-extrabold text-slate-100">
+        <div className="flex items-center justify-between border-b border-bosla-line pb-3">
+          <h2 className="text-lg font-extrabold text-bosla-ink">
             {isEn
               ? 'Trainee Reviews Linked to You and Your Programs'
               : 'تقييمات المتدربين المرتبطة بك وبالبرامج'}{' '}
@@ -299,21 +299,21 @@ export function InstructorFinanceCompetencyPanel() {
               return (
                 <div
                   key={rev.id}
-                  className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 text-xs space-y-1.5"
+                  className="rounded-xl border border-bosla-line bg-bosla-deep p-3.5 text-xs space-y-1.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold text-slate-100">
+                    <span className="font-bold text-bosla-ink">
                       {rev.user?.fullName || (isEn ? 'Trainee' : 'متدرب')} — {courseTitle}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-amber-300 font-bold">
+                    <span className="inline-flex items-center gap-1 text-bosla-tealText font-bold">
                       <Star className="h-3.5 w-3.5 fill-amber-300" />
                       {isEn ? 'Program' : 'البرنامج'} {formatNumber(rev.rating)}/{formatNumber(5)} •{' '}
                       {isEn ? 'Instructor' : 'المدرب'}{' '}
                       {formatNumber(rev.instructorRating ?? rev.rating)}/{formatNumber(5)}
                     </span>
                   </div>
-                  {commentText && <p className="text-slate-300">{commentText}</p>}
-                  <p className="text-[11px] text-slate-500">{formatDate(rev.createdAt)}</p>
+                  {commentText && <p className="text-bosla-muted">{commentText}</p>}
+                  <p className="text-[11px] text-bosla-muted">{formatDate(rev.createdAt)}</p>
                 </div>
               );
             })}

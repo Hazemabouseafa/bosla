@@ -1,5 +1,6 @@
 'use client';
 
+import { LessonNotebook } from '@/components/learning/LessonNotebook';
 import { chooseLesson, normalizeSearch } from '@/lib/learning-navigation';
 import { TextArea, TextInput } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -55,6 +56,9 @@ export default function CoursePlayerPage() {
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
 
   // Community & Video Timestamp Integration state
+  const [panel, setPanel] = useState<'content' | 'resources' | 'notes' | 'questions'>('content');
+  const [autoNext, setAutoNext] = useState(false);
+  const [startVideoId, setStartVideoId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'lesson' | 'community'>('lesson');
   const [seekToSeconds, setSeekToSeconds] = useState<number | null>(null);
   const [seekTriggerKey, setSeekTriggerKey] = useState<number>(0);
@@ -117,6 +121,8 @@ export default function CoursePlayerPage() {
       setSeekToSeconds(Math.max(0, Math.floor(Number(tParam))));
       setSeekTriggerKey((k) => k + 1);
     }
+    if (window.location.hash === '#lesson-attachments') setPanel('resources');
+    if (questionParam || window.location.hash === '#lesson-qa') setPanel('questions');
     if (questionParam) {
       setDeepLinkQuestionId(questionParam);
     }
@@ -320,6 +326,10 @@ export default function CoursePlayerPage() {
     setOutlineOpen(false);
     setLessonSearch('');
     if (seconds === null) setSeekToSeconds(null);
+    setPanel('content');
+    setStartVideoId(null);
+    livePlaybackSecondsRef.current = 0;
+    livePlaybackDurationRef.current = 0;
     setSelectedLessonId(targetLessonId);
     setQuizResult(null);
     setAnswers({});
@@ -334,8 +344,25 @@ export default function CoursePlayerPage() {
     });
   };
 
+  const canAdvanceVideo = Boolean(user && data?.access?.allowed && currentLesson?.hasAccess &&
+    currentLesson.videoAssetId && !currentLesson.quiz && nextLesson?.hasAccess &&
+    nextLesson.videoAssetId && !nextLesson.quiz);
+  const showNotes = Boolean(user && data?.access?.allowed && currentLesson?.videoAssetId);
+  const lessonPanels = [
+    { id: 'content', label: isEn ? 'Lesson' : 'الدرس', visible: true },
+    { id: 'resources', label: isEn ? 'Resources' : 'المرفقات', visible: currentLesson?.attachments?.length > 0 },
+    { id: 'questions', label: isEn ? 'Q&A' : 'الأسئلة', visible: true },
+    { id: 'notes', label: isEn ? 'My notes' : 'ملاحظاتي', visible: showNotes },
+  ] as const;
+  const selectedPanel = lessonPanels.some(item => item.id === panel && item.visible) ? panel : 'content';
+
+  const canMarkLessonCompleted = Boolean(
+    !authLoading && user && data?.access?.allowed && currentLesson?.hasAccess &&
+    !currentLesson.quiz && !currentProgress?.isCompleted,
+  );
+
   const markArticleCompleted = async () => {
-    if (!currentLesson) return;
+    if (!canMarkLessonCompleted || !currentLesson) return;
     try {
       const res = await apiFetch<any>(`/learning/lessons/${currentLesson.id}/progress`, {
         method: 'POST',
@@ -539,6 +566,7 @@ export default function CoursePlayerPage() {
                   setActiveTab('lesson');
                   setOutlineOpen(false);
                   setIntroPlaying(false);
+                  setStartVideoId(null);
                   setIntroViewActive(true);
                 }}>
                 <PlayCircle size={17} />
@@ -731,6 +759,15 @@ export default function CoursePlayerPage() {
                     <div className="-mx-4 sm:mx-0">
                       <BoslaHlsPlayer
                         key={currentLesson.id}
+                        startPlaying={startVideoId === currentLesson.id}
+                        nextVideo={autoNext && canAdvanceVideo && nextLesson ? {
+                          id: nextLesson.id,
+                          title: pick(nextLesson, 'title').text,
+                          play: () => {
+                            jumpToLessonAndSeek(nextLesson.id, null);
+                            setStartVideoId(nextLesson.id);
+                          },
+                        } : undefined}
                         lessonId={currentLesson.id}
                         posterUrl={currentLesson.videoAsset?.posterUrl || data.course.thumbnailUrl}
                         videoAssetId={currentLesson.videoAssetId}
@@ -763,6 +800,12 @@ export default function CoursePlayerPage() {
                       />
                     </div>
                   )}
+                {canAdvanceVideo && (
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-bosla-muted">
+                    <input type="checkbox" className="h-4 w-4" checked={autoNext} onChange={event => setAutoNext(event.target.checked)} />
+                    {isEn ? 'Autoplay next lesson' : 'تشغيل الدرس التالي تلقائيًا'}
+                  </label>
+                )}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-bosla-line py-3">
                   <div className="min-w-0 basis-full sm:flex-1" aria-live="polite">
                     <div className="flex items-center gap-2 text-xs font-semibold text-bosla-muted">
@@ -875,33 +918,30 @@ export default function CoursePlayerPage() {
               <>
                 <Card className="overflow-hidden">
                   <div className="p-5 sm:p-6 space-y-5">
-                    <nav aria-label={isEn ? 'On this lesson' : 'في هذا الدرس'} className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-bosla-line pb-3 text-sm">
-                      <a
-                        href="#lesson-qa"
-                        className="inline-flex min-h-9 items-center text-bosla-tealText underline-offset-4 hover:underline"
-                      >
-                        {isEn ? 'Lesson Q&A' : 'أسئلة هذا الدرس'}
-                      </a>
-                      {currentLesson.attachments?.length > 0 && (
-                        <a
-                          href="#lesson-attachments"
-                          className="inline-flex min-h-9 items-center text-bosla-tealText underline-offset-4 hover:underline"
-                        >
-                          {isEn
-                            ? `Resources (${formatNumber(currentLesson.attachments.length)})`
-                            : `المرفقات (${formatNumber(currentLesson.attachments.length)})`}
-                        </a>
-                      )}
-                      {currentLesson.quiz && (
-                        <a
-                          href="#lesson-quiz"
-                          className="inline-flex min-h-9 items-center text-bosla-tealText underline-offset-4 hover:underline"
-                        >
-                          {isEn ? 'Lesson Quiz' : 'اختبار الدرس'}
-                        </a>
-                      )}
+                    <nav aria-label={isEn ? 'On this lesson' : 'في هذا الدرس'} className="flex flex-wrap gap-x-4 border-b border-bosla-line">
+                      {lessonPanels.filter(item => item.visible).map(item => (
+                        <button key={item.id} type="button" aria-pressed={selectedPanel === item.id}
+                          className={`min-h-11 border-b-2 text-sm font-bold ${selectedPanel === item.id ? 'border-bosla-tealText text-bosla-tealText' : 'border-transparent text-bosla-muted hover:text-bosla-ink'}`}
+                          onClick={() => setPanel(item.id)}>
+                          {item.label}
+                        </button>
+                      ))}
                     </nav>
-
+                    {showNotes && user && (
+                      <div hidden={selectedPanel !== 'notes'}>
+                        <LessonNotebook key={user.id + ':' + currentLesson.id} owner={user.id} lesson={currentLesson.id} isEn={isEn}
+                          position={() => livePlaybackSecondsRef.current}
+                          seek={seconds => {
+                            setSeekToSeconds(seconds);
+                            setSeekTriggerKey(value => value + 1);
+                            playerContainerRef.current?.scrollIntoView({ block: 'start' });
+                          }} />
+                      </div>
+                    )}
+                    <div hidden={selectedPanel !== 'content'} className="space-y-5">
+                      {!currentLesson.articleContentAr && !currentLesson.descriptionAr && !currentLesson.quiz && (
+                        <p className="text-sm text-bosla-muted">{pick(currentLesson, 'title').text}</p>
+                      )}
                   {/* Article / Written Content */}
                   {currentLesson.articleContentAr && (
                     <div className="rounded-2xl border border-[#22307A] bg-[#0B1440] p-5 text-sm leading-relaxed text-[#EEF0FF] whitespace-pre-line">
@@ -1053,7 +1093,7 @@ export default function CoursePlayerPage() {
                   )}
 
                   {/* Mark completed & Prev/Next Lesson Navigation */}
-                      {!currentLesson.quiz && !currentProgress?.isCompleted && (
+                      {canMarkLessonCompleted && (
                         <Button
                           type="button"
                           variant="success"
@@ -1064,8 +1104,9 @@ export default function CoursePlayerPage() {
                           {isEn ? 'Mark This Lesson Completed' : 'تحديد هذا الدرس كمكتمل'}
                         </Button>
                       )}
+                    </div>
                   {/* Attachments */}
-                  {currentLesson.attachments?.length > 0 && (
+                  {selectedPanel === 'resources' && currentLesson.attachments?.length > 0 && (
                     <div id="lesson-attachments" className="border-t border-[#22307A] pt-4 space-y-2">
                       <h3 className="text-sm font-extrabold text-[#EEF0FF]">
                         {t('player.attachmentsTab')}
@@ -1094,7 +1135,7 @@ export default function CoursePlayerPage() {
                   </div>
                 </Card>
 
-                <div id="lesson-qa">
+                <div id="lesson-qa" hidden={selectedPanel !== 'questions'}>
                   <LessonQaSection
                     courseId={data.course.id}
                     courseSlug={data.course.slug}

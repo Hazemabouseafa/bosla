@@ -454,7 +454,7 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     await page.getByRole('button', { name: /العودة لقائمة المستخدمين/ }).click();
 
     // Include newly published course in Monthly membership plan
-    await clickAdminNavLink(page, /العضويات والمبيعات والمالية/, /العضويات والاشتراكات/);
+    await clickAdminNavLink(page, /العضويات والمبيعات/, /العضويات والاشتراكات/);
     await expect(page).toHaveURL(/\/admin\/memberships/);
     await page.getByRole('button', { name: 'تعديل السعر والمحتوى المشمول' }).first().click();
     const courseCheckbox = page
@@ -721,7 +721,7 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     await expect(page.getByText(/تم اعتماد ونشر الكورس مباشرة/).first()).toBeVisible();
 
     // Configure multi-instructor revenue % in Admin Finance page
-    await clickAdminNavLink(page, /العضويات والمبيعات والمالية/, /المالية والطلبات والتسويات/);
+    await clickAdminNavLink(page, /الحسابات والتسويات/, /المالية والطلبات والتسويات/);
     await expect(page).toHaveURL(/\/admin\/finance/);
     await expect(page.locator('#fin-target-id')).toBeVisible();
     const optionVal = await page

@@ -162,6 +162,11 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
     if (!loading) void loadAll();
   }, [loading, loadAll]);
 
+  useEffect(() => {
+    if (loading || window.location.hash !== '#wishlist') return;
+    document.getElementById('wishlist')?.scrollIntoView({ block: 'start' });
+  }, [loading, wishlist.length, guestWishlist.length]);
+
   const handleAddToCart = async (courseId: string) => {
     setBusy(true);
     setErrorMsg('');
@@ -418,7 +423,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                 )}
               </Card>
 
-              <Card id="wishlist" className="p-6 space-y-4">
+              <Card id="wishlist" className="scroll-mt-24 p-4 sm:p-6 space-y-4">
                 <h3 className="text-base font-extrabold text-bosla-ink flex items-center gap-2">
                   <Bookmark className="h-4 w-4 text-[#F5B94A]" />
                   {isEn
@@ -501,6 +506,11 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
               </AlertBanner>
             )}
 
+            {cart?.itemCount > 0 && (
+              <a href="#checkout-summary" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-bosla-primary px-4 font-bold text-bosla-ctaInk lg:hidden">
+                <CreditCard size={18} />{isEn ? 'Review order and pay' : 'مراجعة الطلب والدفع'}
+              </a>
+            )}
             <div className="grid gap-6 lg:grid-cols-3">
               {/* Cart Items & Quick Add */}
               <div className="lg:col-span-2 space-y-6">
@@ -582,7 +592,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                 </Card>
 
                 {/* Saved Wishlist */}
-                <Card id="wishlist" className="p-6 space-y-4">
+                <Card id="wishlist" className="scroll-mt-24 p-4 sm:p-6 space-y-4">
                   <h3 className="text-base font-extrabold text-bosla-ink flex items-center gap-2">
                     <Bookmark className="h-4 w-4 text-[#F5B94A]" />
                     {isEn
@@ -692,7 +702,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
               </div>
 
               {/* Checkout Summary Sidebar */}
-              <div className="space-y-4">
+              <div id="checkout-summary" className="scroll-mt-24 space-y-4">
                 <Card className="p-6 space-y-4 border border-[#34469E]">
                   <h2 className="text-lg font-extrabold text-bosla-ink flex items-center gap-2">
                     <CreditCard className="h-5 w-5 text-bosla-tealText" />

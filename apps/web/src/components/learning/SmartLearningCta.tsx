@@ -68,6 +68,7 @@ export function SmartLearningCta({
     setSelectedGateway,
     hasNoneAvailable,
   } = useAvailablePaymentGateways();
+  const [activeSubscriber, setActiveSubscriber] = useState<string | null>(null);
   const [hasAccess, setHasAccess] = useState(Boolean(isFree));
   const [buying, setBuying] = useState(false);
   const [addingCart, setAddingCart] = useState(false);
@@ -98,6 +99,7 @@ export function SmartLearningCta({
     apiFetch<any>('/memberships/me')
       .then((res) => {
         if (cancelled) return;
+        setActiveSubscriber(res?.activeSubscription ? user.id : null);
         const directMatched =
           kind === 'course'
             ? res?.directPurchases?.some((p: any) => p.courseId === targetId) ||
@@ -420,7 +422,9 @@ export function SmartLearningCta({
             <Button asChild variant={showPurchase ? 'secondary' : 'primary'} className="min-h-12 flex-auto px-3">
               <Link href="/pricing">
                 <Award aria-hidden="true" className="h-4 w-4 shrink-0" />
-                {isEn ? 'Join Bosla membership' : 'اشترك في عضوية بوصلة'}
+                {activeSubscriber && activeSubscriber === user?.id
+                  ? (isEn ? 'Compare membership plans' : 'قارن باقات العضوية')
+                  : (isEn ? 'Join Bosla membership' : 'اشترك في عضوية بوصلة')}
               </Link>
             </Button>
           )}

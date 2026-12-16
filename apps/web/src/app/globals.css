@@ -1181,6 +1181,7 @@ html[data-home-motion='reduce'] .bosla-compass-rotator {
 }
 
 html[data-bosla-dash-theme='light'] .bosla-dash-root,
+html[data-bosla-dash-theme='light']:has(.bosla-dash-root) .student-dock,
 html[data-bosla-dash-theme='light'] dialog.bosla-dash-dialog,
 html[data-bosla-dash-theme='light']:has(.bosla-dash-root) .bosla-toast-viewport {
   --bosla-rgb-control-border: 117 133 160;
@@ -1881,6 +1882,7 @@ html[data-bosla-intro-seen] .bosla-preloader {
 
 
 /* Public day mode. Editorial theme presets continue to define the night palette. */
+html[data-bosla-public-mode='light']:not(:has(.bosla-dash-root)) .student-dock,
 html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope),
 html[data-bosla-public-mode='light']:has(:is(.bosla-public-scope, .bosla-home-scope)):not(:has(.bosla-dash-root)) .bosla-toast-viewport {
   --bosla-rgb-primary: 94 34 220;
@@ -2306,3 +2308,8 @@ html[data-bosla-dash-theme='dark'] .driver-popover.bosla-driver-popover .driver-
 html[data-bosla-dash-theme='dark'] .driver-popover.bosla-driver-popover .driver-popover-arrow-side-right { border-right-color: #0f1a4a; }
 html[data-bosla-dash-theme='dark'] .driver-popover.bosla-driver-popover .driver-popover-arrow-side-top { border-top-color: #0f1a4a; }
 html[data-bosla-dash-theme='dark'] .driver-popover.bosla-driver-popover .driver-popover-arrow-side-bottom { border-bottom-color: #0f1a4a; }
+
+@media (max-width: 1023px) {
+  html:has(.student-dock) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  body:has([aria-modal="true"], dialog[open], #bosla-mobile-nav-drawer) .student-dock nav { display: none; }
+}

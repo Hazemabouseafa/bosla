@@ -1,9 +1,10 @@
 'use client';
 
+import { useCourseProgress } from '@/components/learning/useCourseProgress';
 import { normalizeSearch } from '@/lib/learning-navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Bookmark, Clock, PlayCircle, Search, SlidersHorizontal } from 'lucide-react';
+import { Bookmark, Clock, PlayCircle, Search } from 'lucide-react';
 import { apiFetch, difficultyLabelAr } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n } from '@/i18n/I18nProvider';
@@ -61,7 +62,7 @@ export function CourseCatalogClient({
   initialSearch = '',
   initialCategory = 'all',
   initialDifficulty = 'all',
-  initialFree = false,
+  initialFree = false, initialDuration = "", initialPrice = "",
 }: {
   courses: CatalogCourseCard[];
   categories: Array<{ id: string; slug: string; nameAr: string; nameEn?: string | null }>;
@@ -70,6 +71,8 @@ export function CourseCatalogClient({
   initialCategory?: string;
   initialDifficulty?: string;
   initialFree?: boolean;
+  initialDuration?: string;
+  initialPrice?: string;
 }) {
   const { user, pushToast } = useAuth();
   const { locale, isEn, t, formatEgp, formatNumber, formatApiError } = useI18n();
@@ -90,7 +93,11 @@ export function CourseCatalogClient({
   const [search, setSearch] = useState(initialSearch);
   const [category, setCategory] = useState(initialCategory);
   const [difficulty, setDifficulty] = useState(initialDifficulty);
-  const [freeOnly, setFreeOnly] = useState(initialFree);
+  const [price, setPrice] = useState(initialFree ? 'free' :
+    ['paid', 'membership', 'individual'].includes(initialPrice) ? initialPrice : '');
+  const [duration, setDuration] = useState(['short', 'medium', 'long'].includes(initialDuration) ? initialDuration : '');
+  const progress = useCourseProgress();
+  const progressById = new Map(progress.map(c => [c.courseId, c.progressPercent]));
   const [wishCourseIds, setWishCourseIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -177,27 +184,37 @@ export function CourseCatalogClient({
     const url = new URL(window.location.href);
     for (const [key, value] of Object.entries({
       q: search, category: category === 'all' ? '' : category,
-      difficulty: difficulty === 'all' ? '' : difficulty, free: freeOnly ? 'true' : '',
+      difficulty: difficulty === 'all' ? '' : difficulty, free: price === 'free' ? 'true' : '',
+      price: price === 'free' ? '' : price, duration,
     })) {
       if (value) url.searchParams.set(key, value);
       else url.searchParams.delete(key);
     }
     if (url.href !== window.location.href) window.history.replaceState(null, '', url);
-  }, [search, category, difficulty, freeOnly]);
+  }, [search, category, difficulty, price, duration]);
 
   const filtered = useMemo(() => {
     const q = normalizeSearch(search);
     return courses.filter((c) => {
       if (category !== 'all' && c.category?.slug !== category) return false;
       if (difficulty !== 'all' && c.difficulty !== difficulty) return false;
-      if (freeOnly && !c.isFree) return false;
+      if (price === 'free' && !c.isFree) return false;
+      if (price === 'paid' && c.isFree) return false;
+      if (price === 'membership' && (c.isFree || c.includedInMembership === false)) return false;
+      if (price === 'individual' && (c.isFree || c.allowIndividualPurchase === false ||
+        !(Number(international ? c.internationalPriceCents : c.priceCents) > 0))) return false;
+      const minutes = c.publishedVersion?.durationMinutes ?? 0;
+      if (duration && minutes <= 0) return false;
+      if (duration === 'short' && minutes >= 60) return false;
+      if (duration === 'medium' && (minutes < 60 || minutes > 180)) return false;
+      if (duration === 'long' && minutes <= 180) return false;
       if (!q) return true;
       const version = c.publishedVersion;
       const text = normalizeSearch([version?.titleAr, version?.titleEn, version?.subtitleAr,
         version?.subtitleEn, version?.descriptionAr, version?.descriptionEn, c.instructor.fullName].join(' '));
       return q.split(' ').every((word) => text.includes(word));
     });
-  }, [courses, search, category, difficulty, freeOnly]);
+  }, [courses, search, category, difficulty, price, duration, international]);
 
   return (
     <div className="space-y-8">
@@ -221,8 +238,8 @@ export function CourseCatalogClient({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:w-[540px]">
-            <div className="col-span-2 lg:col-span-1">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:w-2/3">
+            <div className="min-w-0">
               <label htmlFor="cat-filter" className="mb-1.5 block text-xs font-extrabold text-bosla-ink">
                 {isEn ? 'Specialization' : 'التخصص'}
               </label>
@@ -258,39 +275,38 @@ export function CourseCatalogClient({
               </select>
             </div>
 
-            <div className="flex items-end">
-              <button
-                type="button"
-                onClick={() => setFreeOnly((v) => !v)}
-                aria-pressed={freeOnly}
-                className={`min-h-[44px] w-full rounded-[10px] border px-3 text-sm font-bold transition-colors cursor-pointer ${
-                  freeOnly
-                    ? 'border-[#C084FC]/60 bg-[#6B21A8] text-white'
-                    : 'border-[#22307A] bg-[#0B1440] text-[#EEF0FF] hover:border-[#C084FC]/50 hover:bg-[#18266E]'
-                }`}
-              >
-                <SlidersHorizontal className="inline h-3.5 w-3.5 me-1.5" />
-                {isEn
-                  ? freeOnly
-                    ? 'Free Courses Only'
-                    : 'Show Free Only'
-                  : freeOnly
-                    ? 'المجانية فقط'
-                    : 'عرض المجانية فقط'}
-              </button>
-            </div>
+            <label className="min-w-0 text-xs font-bold text-bosla-ink">
+              {isEn ? 'Price & access' : 'السعر والإتاحة'}
+              <select className={inputClassName + ' mt-1.5'} value={price} onChange={e => setPrice(e.target.value)}>
+                <option value="">{isEn ? 'All prices' : 'كل الأسعار'}</option>
+                <option value="free">{isEn ? 'Free' : 'مجاني'}</option>
+                <option value="paid">{isEn ? 'Paid' : 'مدفوع'}</option>
+                <option value="membership">{isEn ? 'In membership' : 'ضمن العضوية'}</option>
+                <option value="individual">{isEn ? 'Buy separately' : 'شراء منفرد'}</option>
+              </select>
+            </label>
+            <label className="min-w-0 text-xs font-bold text-bosla-ink">
+              {isEn ? 'Duration' : 'المدة'}
+              <select className={inputClassName + ' mt-1.5'} value={duration} onChange={e => setDuration(e.target.value)}>
+                <option value="">{isEn ? 'All durations' : 'كل المدد'}</option>
+                <option value="short">{isEn ? 'Under 1 hour' : 'أقل من ساعة'}</option>
+                <option value="medium">{isEn ? '1–3 hours' : 'من ساعة إلى ٣ ساعات'}</option>
+                <option value="long">{isEn ? 'Over 3 hours' : 'أكثر من ٣ ساعات'}</option>
+              </select>
+            </label>
           </div>
         </div>
 
         <div className="mt-4 flex min-h-11 items-center justify-between gap-3 border-t border-bosla-line pt-3 text-sm text-bosla-ink">
           <span role="status">{isEn ? 'Courses found' : 'عدد الكورسات'} · {formatNumber(filtered.length)}</span>
-          {(search || category !== 'all' || difficulty !== 'all' || freeOnly) && (
+          {(search || category !== 'all' || difficulty !== 'all' || price || duration) && (
             <button type="button" className="min-h-11 cursor-pointer font-bold text-bosla-tealText hover:underline"
               onClick={() => {
                 setSearch('');
                 setCategory('all');
                 setDifficulty('all');
-                setFreeOnly(false);
+                setPrice('');
+                setDuration('');
               }}>
               {isEn ? 'Clear filters' : 'مسح الفلاتر'}
             </button>
@@ -311,6 +327,7 @@ export function CourseCatalogClient({
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((course, idx) => {
+            const percent = progressById.get(course.id);
             const lessonCount =
               course.publishedVersion?.sections.reduce(
                 (acc, s) => acc + (s._count?.lessons ?? s.lessons?.length ?? 0),
@@ -333,7 +350,7 @@ export function CourseCatalogClient({
               >
                 <Link
                   href={`/courses/${course.slug}`}
-                  className="relative overflow-hidden bg-bosla-navy block"
+                  className="group/preview relative overflow-hidden bg-bosla-navy block"
                 >
                   <CoverImageFrame
                     src={
@@ -350,7 +367,12 @@ export function CourseCatalogClient({
                       className="pointer-events-none absolute inset-0 bg-gradient-to-t from-bosla-navy/60 via-transparent to-transparent"
                     />
                   </CoverImageFrame>
-                  <span className="absolute top-3 start-3">
+                  {courseSub && <span className="absolute inset-x-0 bottom-0 hidden bg-bosla-surface p-4 text-sm leading-relaxed text-bosla-ink lg:group-hover/preview:block lg:group-focus/preview:block">
+                    <span className="line-clamp-3">{courseSub}</span>
+                  </span>}
+                </Link>
+                <div className="flex min-h-14 items-center justify-between gap-2 px-5 pt-2">
+                  <span className="min-w-0">
                     <Badge
                       tone={
                         course.isFree
@@ -364,7 +386,7 @@ export function CourseCatalogClient({
                         ? t('courses.freeBadge')
                         : course.includedInMembership === false
                           ? `${isEn ? 'Standalone' : 'خارج العضوية'} • ${priceLabel(course)}`
-                          : course.allowIndividualPurchase !== false && Number(course.priceCents) > 0
+                          : course.allowIndividualPurchase !== false && Number(international ? course.internationalPriceCents : course.priceCents) > 0
                             ? `${isEn ? 'Membership or' : 'ضمن العضوية أو'} ${priceLabel(course)}`
                             : t('courses.membershipBadge')}
                     </Badge>
@@ -382,37 +404,43 @@ export function CourseCatalogClient({
                           : 'حفظ في المفضلة'
                     }
                     aria-pressed={wishCourseIds.has(course.id)}
-                    className={`absolute top-3 end-3 inline-flex h-8 w-8 items-center justify-center rounded-lg border transition cursor-pointer ${
+                    className={`shrink-0 inline-flex h-11 w-11 items-center justify-center rounded-lg border transition cursor-pointer ${
                       wishCourseIds.has(course.id)
-                        ? 'border-[#F5B94A]/70 bg-[#050A24]/90 text-[#F5B94A]'
-                        : 'border-[#8CA2FF]/35 bg-[#050A24]/80 text-[#EEF0FF] hover:border-[#F5B94A]/60'
+                        ? 'border-bosla-tealText bg-bosla-tealText/10 text-bosla-tealText'
+                        : 'border-bosla-line bg-bosla-surface text-bosla-ink hover:border-bosla-tealText'
                     }`}
                   >
                     <Bookmark className={`h-4 w-4 ${wishCourseIds.has(course.id) ? 'fill-current' : ''}`} />
                   </button>
-                </Link>
+                </div>
 
-                <div className="flex flex-1 flex-col p-5">
-                  <span className="text-xs font-bold text-[#C084FC]">
+                <div className="flex flex-1 flex-col px-5 pb-5 pt-2">
+                  <span className="text-xs font-bold text-bosla-tealText">
                     {isEn ? course.category?.nameEn || course.category?.nameAr : course.category?.nameAr}
                   </span>
                   <Link href={`/courses/${course.slug}`}>
-                    <h2 className="mt-1.5 text-lg font-bold text-[#EEF0FF] transition-colors group-hover:text-bosla-tealText line-clamp-2">
+                    <h2 className="mt-1.5 text-lg font-bold text-bosla-ink transition-colors group-hover:text-bosla-tealText line-clamp-2">
                       <bdi>{courseTitle}</bdi>
                     </h2>
                   </Link>
-                  <p className="mt-2 text-xs leading-relaxed text-[#A9B1E0] line-clamp-2">
+                  <p className="mt-2 text-xs leading-relaxed text-bosla-muted line-clamp-2">
                     {courseSub}
                   </p>
 
                   <div className="mt-auto pt-4 space-y-3">
-                    <div className="flex items-center justify-between text-xs font-semibold text-[#A9B1E0] border-t border-[#8CA2FF]/16 pt-3 tabular-nums">
+                    {percent !== undefined && (
+                      <Link href={`/learn/${course.slug}`} className="block text-sm font-bold text-bosla-tealText hover:underline">
+                        {percent >= 100 ? (isEn ? 'Review' : 'راجع الكورس') : percent > 0 ? (isEn ? 'Resume' : 'استكمل التعلّم') : (isEn ? 'Open course' : 'افتح الكورس')} · {formatNumber(percent)}%
+                        <progress className="mt-1 block h-1.5 w-full accent-current" value={percent} max={100} />
+                      </Link>
+                    )}
+                    <div className="flex items-center justify-between text-xs font-semibold text-bosla-muted border-t border-[#8CA2FF]/16 pt-3 tabular-nums">
                       <span className="inline-flex items-center gap-1">
-                        <PlayCircle className="h-3.5 w-3.5 text-[#C084FC]" />
+                        <PlayCircle className="h-3.5 w-3.5 text-bosla-tealText" />
                         {t('courses.lessonsCount', { count: formatNumber(lessonCount) })}
                       </span>
                       <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5 text-[#C084FC]" />
+                        <Clock className="h-3.5 w-3.5 text-bosla-tealText" />
                         {formatNumber(course.publishedVersion?.durationMinutes ?? 0)} {isEn ? 'min' : 'د'}
                       </span>
                       <span>{difficultyLabelAr(course.difficulty, locale).split('—')[0]}</span>
@@ -428,15 +456,13 @@ export function CourseCatalogClient({
                           alt={course.instructor.fullName}
                           className="h-8 w-8 rounded-full object-cover ring-2 ring-[#8CA2FF]/25"
                         />
-                        <span className="text-xs font-bold text-[#EEF0FF] truncate">
+                        <span className="text-xs font-bold text-bosla-ink truncate">
                           {course.instructor.fullName}
                         </span>
                       </div>
-                      <Link href={`/courses/${course.slug}`}>
-                        <Button variant="primary" size="sm">
-                          {t('common.details')}
-                        </Button>
-                      </Link>
+                      <Button asChild variant="primary" size="sm">
+                        <Link href={`/courses/${course.slug}`}>{t('common.details')}</Link>
+                      </Button>
                     </div>
                   </div>
                 </div>

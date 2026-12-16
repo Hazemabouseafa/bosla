@@ -985,15 +985,15 @@ export function BoslaUnifiedNavbar({
               <div className="mx-auto max-w-lg space-y-3">
                 {visibleGroups.map((group) => {
                   const items = groupItemsMap.get(group.id) ?? [];
-                  const expanded = mobileExpandedGroups[group.id] ?? true;
                   const groupLabel = isEn ? group.labelEn || group.labelAr : group.labelAr;
                   const groupHasActive = items.some(({ resolvedHref }) =>
                     isRouteMatch(pathname, resolvedHref),
                   );
+                  const expanded = mobileExpandedGroups[group.id] ?? groupHasActive;
                   return (
                     <div
                       key={group.id}
-                      className="rounded-2xl border border-[#8CA2FF]/20 bg-bosla-surface/70 overflow-hidden"
+                      className="rounded-xl border border-bosla-line bg-bosla-surface overflow-hidden"
                     >
                       <button
                         type="button"
@@ -1003,7 +1003,7 @@ export function BoslaUnifiedNavbar({
                         onClick={() =>
                           setMobileExpandedGroups((prev) => ({
                             ...prev,
-                            [group.id]: !(prev[group.id] ?? true),
+                            [group.id]: !(prev[group.id] ?? groupHasActive),
                           }))
                         }
                         className={`flex w-full items-center justify-between px-4 py-3 text-sm font-bold ${
@@ -1013,7 +1013,7 @@ export function BoslaUnifiedNavbar({
                         <span>{groupLabel}</span>
                         <ChevronDown
                           className={`h-4 w-4 transition-transform ${
-                            expanded ? 'rotate-180 text-[#A490FF]' : ''
+                            expanded ? 'rotate-180 text-bosla-tealText' : ''
                           }`}
                         />
                       </button>

@@ -1,11 +1,14 @@
 'use client';
 
+import { useCourseProgress } from '@/components/learning/useCourseProgress';
+
 import { useRef } from 'react';
 import Link from 'next/link';
 import { Award, BookOpen, Building2, CalendarDays, CreditCard, MessageSquare, Search, X } from 'lucide-react';
 import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
 
 export function HomeQuickLinks({ isEn }: { isEn: boolean }) {
+  const resume = useCourseProgress().find(course => course.lastWatchedAt && course.progressPercent < 100);
   const tour = useRef<HTMLDialogElement>(null);
   const links = [
     { href: '/courses', label: isEn ? 'Courses' : 'الكورسات', Icon: BookOpen },
@@ -25,6 +28,15 @@ export function HomeQuickLinks({ isEn }: { isEn: boolean }) {
             <BoslaBrandLogo alt="" className="h-4 w-4 object-contain" />{isEn ? 'Start tour' : 'ابدأ جولة'}
           </button>
         </div>
+        {resume && (
+          <Link href={`/learn/${resume.slug}`} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line bg-bosla-deep p-4 hover:border-bosla-tealText">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm text-bosla-muted">{isEn ? 'Continue learning' : 'أكمل من حيث توقفت'}</span>
+              <strong className="block truncate">{isEn && resume.titleEn || resume.titleAr}</strong>
+            </span>
+            <span className="font-bold text-bosla-tealText">{Math.round(resume.progressPercent)}% · {isEn ? 'Resume' : 'استكمل'}</span>
+          </Link>
+        )}
         <form action="/courses" role="search" className="flex items-center gap-2">
           <label htmlFor="home-course-search" className="sr-only">{isEn ? 'Search courses' : 'ابحث عن كورس'}</label>
           <input id="home-course-search" name="q" required maxLength={100} type="search"

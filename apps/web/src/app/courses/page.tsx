@@ -30,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CoursesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; difficulty?: string; free?: string; q?: string }>;
+  searchParams: Promise<{ category?: string; difficulty?: string; free?: string; duration?: string; price?: string; q?: string }>;
 }) {
   const [params, courses, home, market] = await Promise.all([
     searchParams,
@@ -55,6 +55,8 @@ export default async function CoursesPage({
           initialSearch={params.q?.slice(0, 100) ?? ''}
           initialCategory={params.category || 'all'}
           initialDifficulty={params.difficulty || 'all'}
+          initialDuration={params.duration}
+          initialPrice={params.price}
           initialFree={params.free === 'true'}
         />
       </section>

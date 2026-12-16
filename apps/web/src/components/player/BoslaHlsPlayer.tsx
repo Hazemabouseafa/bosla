@@ -95,6 +95,7 @@ export function BoslaHlsPlayer({
   onProgressSaved,
   onTimeChange,
   onIntroEnded,
+  nextVideo,
 }: {
   lessonId: string;
   playbackMode?: 'lesson' | 'intro';
@@ -112,6 +113,7 @@ export function BoslaHlsPlayer({
   onProgressSaved?: (payload: any) => void;
   onTimeChange?: (currentSeconds: number, totalDurationSeconds: number) => void;
   onIntroEnded?: () => void;
+  nextVideo?: { id: string; title: string; play: () => void };
 }) {
   const [initialWatchedSeconds] = useState(resumeAtMount);
   const { user } = useAuth();
@@ -137,6 +139,36 @@ export function BoslaHlsPlayer({
   // Readiness state (distinguishes "اكتمل الرفع" vs "جاهز للتشغيل")
   const [readiness, setReadiness] = useState<ReadinessResponse | null>(null);
   const resolvedVideoAssetId = readiness?.videoAssetId || videoAssetId || null;
+
+  const [idle, setIdle] = useState(false);
+  const hideTimer = useRef<number | undefined>(undefined);
+  const revealControls = useCallback(() => {
+    window.clearTimeout(hideTimer.current);
+    setIdle(false);
+    hideTimer.current = window.setTimeout(() => setIdle(true), 3200);
+  }, []);
+  useEffect(() => () => window.clearTimeout(hideTimer.current), []);
+
+  const [upNext, setUpNext] = useState<string | null>(null);
+  const [remaining, setRemaining] = useState(5);
+  const nextRef = useRef(nextVideo);
+  useEffect(() => { nextRef.current = nextVideo; }, [nextVideo]);
+  useEffect(() => {
+    if (!upNext || nextVideo?.id !== upNext) return;
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      if (!videoRef.current?.ended) {
+        setUpNext(null);
+      } else if (remaining > 1) {
+        setRemaining(remaining - 1);
+      } else {
+        window.clearInterval(timer);
+        setUpNext(null);
+        if (nextRef.current?.id === upNext) nextRef.current.play();
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [upNext, remaining, nextVideo?.id]);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -920,6 +952,10 @@ export function BoslaHlsPlayer({
         }
         event.preventDefault();
       }}
+      onPointerMove={revealControls}
+      onPointerDown={revealControls}
+      onFocus={revealControls}
+      data-idle={isPlaying && idle && !loading && !error}
       data-expanded={expanded}
       onContextMenu={(e) => e.preventDefault()}
       className={`${styles.player} bosla-preserve-dark relative overflow-hidden sm:rounded-2xl select-none`}
@@ -949,6 +985,8 @@ export function BoslaHlsPlayer({
             setError(isEn ? 'Unable to load this video. Please retry.' : 'تعذر تحميل الفيديو. حاول مرة أخرى.');
           }}
           onPlay={() => {
+            revealControls();
+            setUpNext(null);
             lastTickEpochRef.current = Date.now();
             setIsPlaying(true);
             setRecoveringMessage(null);
@@ -990,6 +1028,10 @@ export function BoslaHlsPlayer({
             }
             void syncProgress(true);
             void syncAnalyticsHeartbeat(true);
+            if (nextVideo) {
+              setRemaining(5);
+              setUpNext(nextVideo.id);
+            }
           }}
         >
           {captions.map((track) => {
@@ -1010,7 +1052,21 @@ export function BoslaHlsPlayer({
             );
           })}
         </video>
-        {!loading && !recoveringMessage && !error && !isProcessingStage && !isPlaying && !showResumeBanner && (
+        {nextVideo && upNext === nextVideo.id && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-slate-950/90 p-3 text-center text-white">
+            <strong className="line-clamp-2 text-sm">{isEn ? 'Up next' : 'الدرس التالي'} · {nextVideo.title}</strong>
+            <div className="flex gap-3">
+              <button type="button" className="min-h-11 rounded-lg bg-white px-4 font-bold text-slate-950"
+                onClick={() => { setUpNext(null); nextVideo.play(); }}>
+                {isEn ? 'Play now' : 'شغّل الآن'} ({remaining})
+              </button>
+              <button type="button" className="min-h-11 rounded-lg border border-white px-4" onClick={() => setUpNext(null)}>
+                {isEn ? 'Cancel' : 'إلغاء'}
+              </button>
+            </div>
+          </div>
+        )}
+        {(!nextVideo || upNext !== nextVideo.id) && !loading && !recoveringMessage && !error && !isProcessingStage && !isPlaying && !showResumeBanner && (
           <button type="button" onClick={togglePlay}
             aria-label={isEn ? 'Play video' : 'تشغيل الفيديو'}
             className="absolute inset-0 grid w-full cursor-pointer place-items-center bg-black/15 hover:bg-black/25">

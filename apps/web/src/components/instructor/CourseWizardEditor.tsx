@@ -2163,6 +2163,9 @@ export function CourseWizardEditor({
                   </div>
                   <div hidden={!uploadMode} className="space-y-2">
                     <p className="text-sm text-bosla-muted">{isEn ? 'Each video becomes a lesson when ready. Keep the editor open until processing finishes.' : 'كل فيديو هيبقى درس تلقائيًا لما يجهز. سيب المحرر مفتوح لحد ما المعالجة تخلص.'}</p>
+                    <p className="mb-3 text-sm leading-relaxed text-bosla-muted">
+                      {isEn ? 'Choose several videos at once. Drag lessons within this section or use the arrows to reorder them.' : 'تقدر تختار أكتر من فيديو مرة واحدة. لترتيب الدروس داخل القسم، اسحب الدرس أو استخدم الأسهم.'}
+                    </p>
                     <VideoChunkUploader allowMultiple compact onQueueBusy={setUploadBusy}
                       destination={{ id: destination?.id ?? 'default', name: destination?.titleAr || (isEn ? 'First section' : 'القسم الأول') }}
                       onBatchItemReady={(meta) => {
@@ -2541,6 +2544,7 @@ export function CourseWizardEditor({
                               setDraggedLesson({ sectionId: sec.id, lessonId: lesson.id })
                             }
                             onDragOver={(e) => e.preventDefault()}
+                            onDragEnd={() => setDraggedLesson(null)}
                             onDrop={() => void handleDropLesson(sec, lesson.id)}
                             data-testid={`wizard-lesson-row-${lesson.id}`}
                             className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line bg-bosla-surface px-3.5 py-2.5 text-xs transition-colors hover:border-bosla-controlBorder"
@@ -2555,7 +2559,7 @@ export function CourseWizardEditor({
                                   }
                                   disabled={lIdx === 0}
                                   onClick={() => void handleMoveLesson(sec, lIdx, 'UP')}
-                                  className="grid h-8 w-9 place-items-center rounded bg-bosla-surface text-bosla-ink hover:bg-bosla-surfaceHover disabled:opacity-30"
+                                  className="grid h-11 w-11 place-items-center rounded bg-bosla-surface text-bosla-ink hover:bg-bosla-surfaceHover disabled:opacity-30"
                                 >
                                   <ArrowUp className="h-3 w-3" />
                                 </button>
@@ -2566,7 +2570,7 @@ export function CourseWizardEditor({
                                   }
                                   disabled={lIdx === (sec.lessons ?? []).length - 1}
                                   onClick={() => void handleMoveLesson(sec, lIdx, 'DOWN')}
-                                  className="grid h-8 w-9 place-items-center rounded bg-bosla-surface text-bosla-ink hover:bg-bosla-surfaceHover disabled:opacity-30"
+                                  className="grid h-11 w-11 place-items-center rounded bg-bosla-surface text-bosla-ink hover:bg-bosla-surfaceHover disabled:opacity-30"
                                 >
                                   <ArrowDown className="h-3 w-3" />
                                 </button>

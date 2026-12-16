@@ -95,3 +95,12 @@
   .player:is(:fullscreen, [data-expanded='true']) .timeline { grid-area: auto; }
   .player:is(:fullscreen, [data-expanded='true']) .settings { grid-area: auto; max-width: 39vw; }
 }
+
+.player[data-idle='true'] .controls:not(:focus-within):not(:hover) {
+  opacity: 0;
+  pointer-events: none;
+}
+.player[data-idle='true'] .stage { cursor: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .controls { transition: opacity 180ms ease-out; }
+}

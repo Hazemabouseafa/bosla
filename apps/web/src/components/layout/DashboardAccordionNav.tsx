@@ -1,5 +1,6 @@
 'use client';
 
+import { normalizeSearch } from '@/lib/learning-navigation';
 import { m, useReducedMotion } from 'motion/react';
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -121,6 +122,10 @@ export function DashboardAccordionNav({
 }) {
   const reducedMotion = useReducedMotion();
   const baseId = useId();
+  const { isEn } = useI18n();
+  const [query, setQuery] = useState('');
+  const term = collapsed ? '' : normalizeSearch(query);
+  const searchLabel = isEn ? 'Find a dashboard page' : 'ابحث في لوحة التحكم';
 
   // Build ordered 2-level groups preserving item order
   const groupedStructure = useMemo(() => {
@@ -222,7 +227,7 @@ export function DashboardAccordionNav({
       ? 'border-s-[3px] border-transparent font-medium text-bosla-muted hover:bg-bosla-surfaceHover hover:text-bosla-ink'
       : 'font-medium text-bosla-muted hover:bg-bosla-surfaceHover hover:text-bosla-ink';
 
-    const classes = `group relative flex min-h-[40px] py-2 w-full items-center justify-between gap-2 ${
+    const classes = `group relative flex min-h-11 py-2 w-full items-center justify-between gap-2 ${
       isAdminVariant ? 'rounded-e-xl' : 'rounded-xl'
     } ${collapsed ? 'px-2 justify-center' : 'px-3'} text-xs sm:text-[13px] transition-[color,background-color,border-color] duration-150 cursor-pointer ${
       item.active ? activeClass : idleClass
@@ -292,13 +297,30 @@ export function DashboardAccordionNav({
     );
   };
 
+  const results = term ? [
+    ...groupedStructure.ungrouped,
+    ...groupedStructure.groups.flatMap(group => group.items),
+  ].filter(item => {
+    const text = normalizeSearch([item.group, item.label].join(' '));
+    return term.split(' ').every(word => text.includes(word));
+  }) : [];
+
   return (
     <nav aria-label={portalBadge} className="flex flex-col gap-1.5">
-      {groupedStructure.ungrouped.length > 0 && (
+      {!collapsed && (
+        <input type="search" value={query} aria-label={searchLabel} placeholder={searchLabel}
+          onChange={event => setQuery(event.target.value)}
+          onKeyDown={event => { if (event.key === 'Escape') setQuery(''); }}
+          className="mb-2 min-h-11 w-full rounded-lg border border-bosla-line bg-bosla-surface px-3 text-sm text-bosla-ink placeholder:text-bosla-muted" />
+      )}
+      {term && (results.length ? results.map(renderLeafItem) : (
+        <p role="status" className="p-3 text-sm text-bosla-muted">{isEn ? 'No matching pages' : 'لا توجد صفحات مطابقة'}</p>
+      ))}
+      {!term && groupedStructure.ungrouped.length > 0 && (
         <div className="space-y-1">{groupedStructure.ungrouped.map(renderLeafItem)}</div>
       )}
 
-      {groupedStructure.groups.map((grp, groupIndex) => {
+      {!term && groupedStructure.groups.map((grp, groupIndex) => {
         const isOpen = collapsed ? false : openGroups.includes(grp.id);
         const hasActiveChild = grp.items.some((c) => Boolean(c.active));
         const panelId = `${baseId}-${groupIndex}`;
@@ -318,7 +340,7 @@ export function DashboardAccordionNav({
               aria-expanded={isOpen}
               aria-controls={panelId}
               onClick={() => toggleGroup(grp.id)}
-              className={`flex min-h-[40px] w-full items-center justify-between gap-2 px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+              className={`flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
                 hasActiveChild
                   ? 'text-bosla-ink bg-bosla-primary/15'
                   : 'text-bosla-muted hover:bg-bosla-surfaceHover hover:text-bosla-ink'

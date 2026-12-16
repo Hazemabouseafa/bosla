@@ -123,12 +123,12 @@ test.describe('BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal,
     await loginWithPhone(page, '01000000001', 'BoslaAdmin#2026');
     await page.goto('/admin');
 
-    await clickAdminNavLink(page, /العضويات والمبيعات والمالية/, /البائعون وقواعد العمولات/);
+    await clickAdminNavLink(page, /الحسابات والتسويات/, /البائعون وقواعد العمولات/);
     await expect(page).toHaveURL(/\/admin\/sellers/);
     await expect(page.getByText(/البائعون الأفراد وطلبات الانضمام/)).toBeVisible({ timeout: 10_000 });
 
     // Switch to Finance & Reconciliation split route
-    await clickAdminNavLink(page, /العضويات والمبيعات والمالية/, /المالية والطلبات والتسويات/);
+    await clickAdminNavLink(page, /الحسابات والتسويات/, /المالية والطلبات والتسويات/);
     await expect(page).toHaveURL(/\/admin\/finance/);
     await expect(page.getByText(/تقرير المطابقة المالية الآلي/)).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText('REC-01')).toBeVisible();
@@ -204,7 +204,7 @@ test.describe('BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal,
     await expect(page.getByRole('link', { name: /مكتب الدعم ومنح العضوية/ })).toHaveCount(0);
 
     // Verify Reconciliation and Maker-Checker Settlements render on /admin/finance
-    await clickAdminNavLink(page, /العضويات والمبيعات والمالية/, /المالية والطلبات والتسويات/);
+    await clickAdminNavLink(page, /الحسابات والتسويات/, /المالية والطلبات والتسويات/);
     await expect(page).toHaveURL(/\/admin\/finance/);
     await expect(page.getByText('REC-01')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText(/التسويات الشهرية للبائعين/)).toBeVisible();

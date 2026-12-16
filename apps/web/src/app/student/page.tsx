@@ -400,21 +400,21 @@ export default function StudentDashboardPage() {
                   ? 'Open the full catalog to compare specialized courses in veterinary medicine, animal production, and agribusiness.'
                   : 'افتح الكتالوج الكامل لاستكشاف ومقارنة الدورات التطبيقية في الطب البيطري والإنتاج الحيواني والأجريبيزنس.',
               },
-              {
+              ...(!activeSub ? [{
                 target: 'student-plans',
-                side: 'bottom',
+                side: 'bottom' as const,
                 title: isEn ? 'Membership Plans & Upgrade' : 'خطط الاشتراك والعضوية',
                 detail: isEn
                   ? 'Compare monthly and annual plans to see which curated courses, learning paths, and diplomas each membership unlocks.'
                   : 'قارن باقات العضوية الشهرية والسنوية واعرف الكورسات والمسارات الشاملة التي تفتحها كل باقة.',
-              },
+              }] : []),
             ]}
           />
-          <Button asChild variant="outline" size="sm">
+          {!loading && data && !activeSub && <Button asChild variant="outline" size="sm">
             <Link href="/pricing" data-bosla-tour="student-plans">
               {isEn ? 'Upgrade membership' : 'الترقية للعضوية'}
             </Link>
-          </Button>
+          </Button>}
           <Link href="/courses" data-bosla-tour="student-catalog">
             <Button variant="primary" size="sm">
               <BookOpen className="h-4 w-4" />
@@ -458,6 +458,12 @@ export default function StudentDashboardPage() {
           ...((data?.enrolledCourses ?? []).filter((c: any) => !watchedIds.has(c.courseId))),
         ];
         const resumeCourse = mergedCourses.find((course) => course.totalLessons > course.completedLessons) ?? mergedCourses[0] ?? null;
+        const interests = new Set(catalogCourses
+          .filter(course => watchedIds.has(course.id) && course.category?.slug)
+          .map(course => course.category.slug));
+        const enrolledIds = new Set(mergedCourses.map(course => course.courseId));
+        const suggestions = catalogCourses.filter(course =>
+          !enrolledIds.has(course.id) && interests.has(course.category?.slug)).slice(0, 3);
         const certsCount = Number(data?.certificates?.length ?? 0);
         const entitledIds = new Set<string>(membership?.entitledCourseIds ?? []);
         const entitledCount = Number(membership?.entitledCourseIds?.length ?? 0);
@@ -534,7 +540,7 @@ export default function StudentDashboardPage() {
         <section
           data-sc-spotlight=""
           data-bosla-tour="student-spotlight"
-          className="bosla-liquid-glass-portal rounded-3xl p-5 sm:p-6"
+          className="rounded-2xl border border-bosla-line bg-bosla-surface p-5 sm:p-6"
         >
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-4 min-w-0">
@@ -986,6 +992,20 @@ export default function StudentDashboardPage() {
 
         {activeTab === 'overview' && (
         <>
+        {suggestions.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="text-lg font-bold text-bosla-ink">{isEn ? 'More in your specialties' : 'كورسات في نفس تخصصاتك'}</h2>
+            <div className="grid gap-3 md:grid-cols-3">
+              {suggestions.map(course => (
+                <Link key={course.id} href={`/courses/${course.slug}`}
+                  className="rounded-xl border border-bosla-line bg-bosla-surface p-4 hover:border-bosla-tealText">
+                  <span className="text-xs text-bosla-muted">{pick(course.category, 'name').text}</span>
+                  <strong className="mt-1 block text-bosla-ink">{pick(course.publishedVersion ?? course, 'title').text || course.slug}</strong>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
         {/* Interactive Progress Rings Strip */}
         <div className="grid gap-4 md:grid-cols-3">
           <BentoProgressRingCard
@@ -1263,9 +1283,9 @@ export default function StudentDashboardPage() {
                         : 'إلغاء التجديد بنهاية المدة'}
                   </Button>
                 )}
-                <Button asChild variant="primary" size="sm">
+                {!activeSub && <Button asChild variant="primary" size="sm">
                   <Link href="/pricing">{isEn ? 'Upgrade membership' : 'الترقية للعضوية'}</Link>
-                </Button>
+                </Button>}
               </div>
             </Card>
           </div>

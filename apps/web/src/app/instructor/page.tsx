@@ -2,6 +2,7 @@
 
 import { DeleteCourseButton } from '@/components/ui/ConfirmRemoval';
 
+import { normalizeSearch } from '@/lib/learning-navigation';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -49,6 +50,8 @@ export default function InstructorDashboardPage() {
   const { locale, isEn, t, pick, formatNumber, formatEgp, formatApiError } = useI18n();
   useI18nScopes(['dashboard']);
 
+  const [courseQuery, setCourseQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [courses, setCourses] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -162,6 +165,16 @@ export default function InstructorDashboardPage() {
     );
   }
 
+  const query = normalizeSearch(courseQuery);
+  const visibleCourses = courses.filter(course => {
+    const version = course.draftVersion ?? course.publishedVersion;
+    const review = course.status === 'IN_REVIEW' || course.draftVersion?.status === 'SUBMITTED_FOR_REVIEW';
+    if (statusFilter === 'review' && !review) return false;
+    if (statusFilter === 'draft' && (course.status !== 'DRAFT' || review)) return false;
+    if (statusFilter === 'published' && course.status !== 'PUBLISHED') return false;
+    const title = normalizeSearch([version?.titleAr, version?.titleEn, course.slug].join(' '));
+    return !query || query.split(' ').every(word => title.includes(word));
+  });
   const publishedCount = courses.filter((c) => c.status === 'PUBLISHED').length;
   const inReviewCount = courses.filter(
     (c) => c.status === 'IN_REVIEW' || c.draftVersion?.status === 'SUBMITTED_FOR_REVIEW',
@@ -364,7 +377,7 @@ export default function InstructorDashboardPage() {
       ) : (
         <div className="space-y-6">
           <div
-            className="grid gap-4 sm:grid-cols-4"
+            className="grid grid-cols-2 gap-3 xl:grid-cols-4"
             data-bosla-tour="instructor-metrics"
             data-bosla-dynamic-source="instructor.metrics"
             data-bosla-dynamic-label={
@@ -419,6 +432,30 @@ export default function InstructorDashboardPage() {
               </h2>
             </div>
 
+            {courses.length > 0 && (
+              <div className="flex flex-wrap items-center gap-3">
+                <input type="search" value={courseQuery} onChange={e => setCourseQuery(e.target.value)}
+                  placeholder={isEn ? 'Search my courses' : 'ابحث في كورساتي'}
+                  aria-label={isEn ? 'Search my courses' : 'ابحث في كورساتي'}
+                  className="min-h-11 min-w-0 flex-[1_1_15rem] rounded-lg border border-bosla-line bg-bosla-surface px-3 text-bosla-ink placeholder:text-bosla-muted" />
+                <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
+                  aria-label={isEn ? 'Course status' : 'حالة الكورس'}
+                  className="min-h-11 rounded-lg border border-bosla-line bg-bosla-surface px-3 text-bosla-ink">
+                  <option value="">{isEn ? 'All statuses' : 'كل الحالات'}</option>
+                  <option value="draft">{isEn ? 'Drafts' : 'المسودات'}</option>
+                  <option value="review">{isEn ? 'In review' : 'قيد المراجعة'}</option>
+                  <option value="published">{isEn ? 'Published' : 'منشور'}</option>
+                </select>
+                <span role="status" className="text-sm text-bosla-muted">
+                  {isEn ? 'Results' : 'النتائج'} {formatNumber(visibleCourses.length)}
+                </span>
+              </div>
+            )}
+            {courses.length > 0 && visibleCourses.length === 0 && (
+              <Button variant="outline" onClick={() => { setCourseQuery(''); setStatusFilter(''); }}>
+                {isEn ? 'Clear filters' : 'مسح الفلاتر'}
+              </Button>
+            )}
             {courses.length === 0 ? (
               <EmptyStateCard
                 icon={<BookOpen className="h-6 w-6" />}
@@ -437,7 +474,7 @@ export default function InstructorDashboardPage() {
               />
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
-                {courses.map((c) => {
+                {visibleCourses.map((c) => {
                   const ver = c.draftVersion ?? c.publishedVersion;
                   const sections: any[] = ver?.sections ?? [];
                   const lessons: any[] = sections.flatMap((s: any) => s.lessons ?? []);
