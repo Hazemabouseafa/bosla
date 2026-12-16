@@ -18,6 +18,8 @@ import { hasLocaleCookieInDocument, useI18n } from '@/i18n/I18nProvider';
 export interface SessionUser {
   id: string;
   fullName: string;
+  certificateNameAr?: string | null;
+  certificateNameEn?: string | null;
   email: string | null;
   phoneE164: string | null;
   role: 'ADMIN' | 'SUPER_ADMIN' | 'ACADEMY_MANAGER' | 'TRAINING_COORDINATOR' | 'INSTRUCTOR' | 'FINANCE_OFFICER' | 'STUDENT' | 'AFFILIATE_SELLER' | 'SUPPORT';

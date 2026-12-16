@@ -1,5 +1,7 @@
 'use client';
 
+import { AttendanceDownloads } from '@/components/student/AttendanceDownloads';
+import { hasAttendancePdf } from '@/lib/certificate-download';
 import { TextInput } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -297,16 +299,16 @@ export default function VerifyCertificatePage() {
                     </Button>
                   </Link>
                   {!isRevoked && (
-                    <a
-                      href={`/api/v1/lms/certificates/${encodeURIComponent(resolvedCode)}/download.svg?locale=${locale}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <Button variant="primary" size="sm">
-                        <Download className="h-4 w-4" />
-                        {isEn ? 'Download Document (SVG)' : 'تنزيل الوثيقة (SVG)'}
-                      </Button>
+                    hasAttendancePdf(result) ? (
+                  <AttendanceDownloads code={resolvedCode} options={result.attendanceOptions} isEn={isEn} />
+                ) : (
+                  <Button asChild variant="primary" size="sm">
+                    <a href={`/api/v1/lms/certificates/${encodeURIComponent(resolvedCode)}/download.svg?locale=${locale}`} target="_blank" rel="noopener noreferrer">
+                      <Download className="size-4" />
+                      {isEn ? 'Download document' : 'تحميل الوثيقة'}
                     </a>
+                  </Button>
+                )
                   )}
                 </div>
               )}

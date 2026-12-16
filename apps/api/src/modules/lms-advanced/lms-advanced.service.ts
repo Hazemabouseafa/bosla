@@ -1,6 +1,8 @@
+import { attendanceFields, certificateNames, courseNames } from '../learning/attendance-fields';
 import {
   BadRequestException,
   ForbiddenException,
+  GoneException,
   Inject,
   Injectable,
   NotFoundException,
@@ -1099,6 +1101,45 @@ export class LmsAdvancedService {
     };
   }
 
+  async attendancePdf(certificateCode: string, locale: 'ar'|'en') {
+    const cert = await this.prisma.certificate.findUnique({
+      where: { certificateCode },
+      select: {
+        kind: true, targetType: true, revokedAt: true, issuedAt: true, titleAr: true, recipientNameAr: true,
+        recipientNameEn: true, courseTitleEn: true, user: { select: certificateNames },
+        course: { select: courseNames },
+      },
+    });
+    if (!cert || cert.targetType !== 'COURSE' || cert.kind !== 'ATTENDANCE_COMPLETION') {
+      throw new NotFoundException('شهادة الحضور غير موجودة');
+    }
+    if (cert.revokedAt) throw new GoneException('تم إلغاء هذه الشهادة');
+    const origin = (process.env.WEB_PUBLIC_URL || process.env.APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
+    const {recipient,course} = attendanceFields(cert)[locale];
+    if (!recipient || !course) throw new BadRequestException(locale === 'en'
+      ? 'An English recipient name and course title are required.' : 'يلزم اسم المتدرب وعنوان الدورة بالعربية.');
+    // Freeze missing translations for older certificates on the first successful export.
+    const { renderAttendancePdf } = await import('./attendance-pdf');
+    const bytes = await renderAttendancePdf({
+      locale, recipient, course,
+      issuedAt: cert.issuedAt,
+      code: certificateCode,
+      verificationUrl: origin + '/certificates/' + encodeURIComponent(certificateCode),
+    });
+    if (locale === 'en' && (!cert.recipientNameEn || !cert.courseTitleEn)) {
+      await this.prisma.certificate.updateMany({
+        where: {certificateCode,revokedAt:null,recipientNameEn:cert.recipientNameEn,courseTitleEn:cert.courseTitleEn},
+        data: {recipientNameEn:recipient,courseTitleEn:course},
+      });
+    } else if (locale === 'ar' && recipient !== cert.recipientNameAr) {
+      await this.prisma.certificate.updateMany({
+        where:{certificateCode,revokedAt:null,recipientNameAr:cert.recipientNameAr},
+        data:{recipientNameAr:recipient,recipientNameEn:cert.recipientNameEn || attendanceFields(cert).en.recipient || null},
+      });
+    }
+    return bytes;
+  }
+
   async renderCertificateSvg(certificateCode: string, locale: 'ar' | 'en' = 'ar'): Promise<string> {
     const cert = await this.prisma.certificate.findUnique({
       where: { certificateCode },
@@ -1113,7 +1154,6 @@ export class LmsAdvancedService {
       throw new NotFoundException('الشهادة غير موجودة');
     }
     if (cert.revokedAt) {
-      const { GoneException } = await import('@nestjs/common');
       throw new GoneException('تم إلغاء هذه الشهادة ولا يمكن تنزيل نسختها الرسمية');
     }
 

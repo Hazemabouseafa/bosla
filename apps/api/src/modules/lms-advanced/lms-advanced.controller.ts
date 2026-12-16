@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import {
   Body,
   Controller,
@@ -264,6 +265,17 @@ export class LmsAdvancedController {
   @ApiOperation({ summary: 'Public verification endpoint returning certificate status & QR SVG' })
   verifyCert(@Param('code') code: string) {
     return this.lms.verifyCertificateWithQr(code);
+  }
+
+  @Get('certificates/:code/download.pdf')
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  async downloadAttendance(@Param('code') code: string, @Query('locale') language: string, @Res() res: Response) {
+    const locale = language === 'en' ? 'en' : 'ar';
+    const bytes = await this.lms.attendancePdf(code, locale);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="bosla-${encodeURIComponent(code)}-${locale}.pdf"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(bytes);
   }
 
   @Get('certificates/:code/download.svg')

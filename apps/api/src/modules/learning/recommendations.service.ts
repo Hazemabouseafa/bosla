@@ -1,3 +1,5 @@
+import { attendanceFields, attendanceOptions, certificateNames } from './attendance-fields';
+import { attendanceTitle } from './certificate.helper';
 import {
   BadRequestException,
   ConflictException,
@@ -592,11 +594,12 @@ export class RecommendationsService {
     const cert = await this.prisma.certificate.findUnique({
       where: { certificateCode: code },
       include: {
+        user: { select: certificateNames },
         course: {
           select: {
             slug: true,
             instructor: { select: { fullName: true } },
-            publishedVersion: { select: { titleAr: true } },
+            publishedVersion: { select: { titleAr: true, titleEn: true } },
           },
         },
         learningPath: { select: { slug: true, titleAr: true } },
@@ -615,8 +618,10 @@ export class RecommendationsService {
               ? 'شهادة حضور وإتمام مسار تعليمي'
               : 'شهادة حضور وإتمام كورس';
 
-      const contentTitleAr =
-        cert.course?.publishedVersion?.titleAr ||
+      const attendance = cert.kind === 'ATTENDANCE_COMPLETION' && cert.targetType === 'COURSE' ? attendanceFields(cert) : null;
+      const contentTitleAr = cert.kind === 'ATTENDANCE_COMPLETION' && cert.targetType === 'COURSE'
+        ? attendanceTitle(cert.titleAr, cert.course?.publishedVersion?.titleAr)
+        : cert.course?.publishedVersion?.titleAr ||
         cert.learningPath?.titleAr ||
         cert.diploma?.titleAr ||
         cert.titleAr;
@@ -624,9 +629,13 @@ export class RecommendationsService {
       return {
         credentialType: 'CERTIFICATE' as const,
         code: cert.certificateCode,
+        kind: cert.kind,
         status: isValid ? ('APPROVED' as const) : ('REVOKED' as const),
         isValid,
-        holderNameAr: cert.recipientNameAr,
+        holderNameAr: attendance?.ar.recipient || cert.recipientNameAr,
+        holderNameEn: attendance?.en.recipient || undefined,
+        contentTitleEn: attendance?.en.course || undefined,
+        attendanceOptions: attendance ? attendanceOptions(cert) : undefined,
         credentialLabelAr,
         contentTitleAr,
         targetType: cert.targetType,

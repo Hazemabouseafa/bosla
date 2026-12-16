@@ -2,6 +2,13 @@ import { randomBytes } from 'node:crypto';
 import type { AuditService } from '../../core/audit.service';
 import type { PrismaService } from '../../core/prisma.service';
 
+export const attendancePrefix = 'شهادة إتمام الدورة (شهادة حضور): ';
+
+// The course may be renamed after issuance. Legacy rows may lack the prefix.
+export function attendanceTitle(title: string, current?: string | null) {
+  return title.startsWith(attendancePrefix) ? title.slice(attendancePrefix.length) : current || title;
+}
+
 export async function tryIssuePathAndDiplomaCertificates(params: {
   prisma: PrismaService;
   audit: AuditService;

@@ -1,5 +1,6 @@
 'use client';
 
+import { AttendanceDownloads } from '@/components/student/AttendanceDownloads';
 import { FloatingLesson } from '@/components/player/FloatingLesson';
 import { LessonNotebook } from '@/components/learning/LessonNotebook';
 import { chooseLesson, normalizeSearch } from '@/lib/learning-navigation';
@@ -1233,20 +1234,18 @@ export default function CoursePlayerPage() {
                               </p>
                             </div>
                             {attendanceCert ? (
-                              <Link href={`/certificates/${encodeURIComponent(attendanceCert.certificateCode)}`}>
-                                <Button variant="success" size="sm">
-                                  <Award className="h-4 w-4" />
-                                  {isEn
-                                    ? `View Attendance Certificate (${attendanceCert.certificateCode})`
-                                    : `عرض شهادة الحضور (${attendanceCert.certificateCode})`}
-                                </Button>
-                              </Link>
+                              <div className="flex flex-wrap items-center gap-3">
+                                <AttendanceDownloads owner code={attendanceCert.certificateCode} options={attendanceCert.attendanceOptions} isEn={isEn} />
+                                <Link className="text-sm underline" href={`/certificates/${encodeURIComponent(attendanceCert.certificateCode)}`}>
+                                  {isEn ? 'Verify' : 'التحقق'} <bdi>{attendanceCert.certificateCode}</bdi>
+                                </Link>
+                              </div>
                             ) : (
                               <Badge tone="neutral">
                                 {courseProgressPercent === 100
                                   ? isEn
-                                    ? 'Complete the final lesson to confirm issuance'
-                                    : 'أكمل آخر درس لتأكيد الإصدار'
+                                    ? 'Check that you passed the required tests'
+                                    : 'تأكد من اجتياز الاختبارات المطلوبة لإصدار الشهادة'
                                   : isEn
                                     ? `${formatNumber(100 - courseProgressPercent)}% remaining for completion certificate`
                                     : `متبقي ${formatNumber(100 - courseProgressPercent)}% لإصدار شهادة الحضور`}

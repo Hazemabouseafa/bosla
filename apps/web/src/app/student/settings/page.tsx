@@ -46,6 +46,8 @@ export default function StudentSettingsPage() {
   useI18nScopes(['learning', 'auth']);
   const { locale, isEn, t, formatDate, formatNumber, formatApiError } = useI18n();
 
+  const [certificateNameAr,setCertificateNameAr] = useState('');
+  const [certificateNameEn,setCertificateNameEn] = useState('');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [headlineAr, setHeadlineAr] = useState('');
@@ -142,6 +144,8 @@ export default function StudentSettingsPage() {
       router.replace('/login?next=/student/settings');
       return;
     }
+    setCertificateNameAr(user.certificateNameAr ?? '');
+    setCertificateNameEn(user.certificateNameEn ?? '');
     setFullName(user.fullName || '');
     setEmail(user.email || '');
     setPhoneInput(user.phoneE164 || '');
@@ -338,6 +342,8 @@ export default function StudentSettingsPage() {
         method: 'PATCH',
         body: JSON.stringify({
           fullName,
+          certificateNameAr: certificateNameAr.trim() || null,
+          certificateNameEn: certificateNameEn.trim() || null,
           email: email.trim() ? email.trim() : null,
           headlineAr: headlineAr.trim() ? headlineAr.trim() : null,
           bioAr: bioAr.trim() ? bioAr.trim() : null,
@@ -626,6 +632,22 @@ export default function StudentSettingsPage() {
                 </div>
               </Field>
             </div>
+            <fieldset id="certificate-names" className="scroll-mt-32 space-y-3 border-y border-bosla-line py-5">
+              <legend className="font-bold">{isEn ? 'Name on certificates' : 'الاسم على الشهادات'}</legend>
+              <p className="text-sm text-bosla-muted">{isEn ? 'Use the spelling on your ID. Names already issued stay unchanged.' : 'اكتب اسمك زي ما هو في إثبات الهوية. الأسماء المثبتة في الشهادات السابقة مش هتتغيّر.'}</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field id="cert-name-ar" label={isEn?'Arabic name':'الاسم بالعربي'}>
+                  <TextInput id="cert-name-ar" dir="rtl" value={certificateNameAr} minLength={2} maxLength={120}
+                    placeholder={/\p{Script=Arabic}/u.test(fullName) ? fullName : 'أحمد محمد علي'}
+                    onChange={e=>setCertificateNameAr(e.target.value)} />
+                </Field>
+                <Field id="cert-name-en" label={isEn?'English name':'الاسم بالإنجليزي'}>
+                  <TextInput id="cert-name-en" dir="ltr" value={certificateNameEn} minLength={2} maxLength={120}
+                    placeholder={/^[A-Za-z .'-]+$/.test(fullName) ? fullName : 'Ahmed Mohamed Ali'}
+                    onChange={e=>setCertificateNameEn(e.target.value)} />
+                </Field>
+              </div>
+            </fieldset>
             <Field
               id="set-headline"
               label={isEn ? 'Professional Title / Specialty' : 'المسمى المهني / التخصص'}

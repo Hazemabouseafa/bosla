@@ -623,6 +623,8 @@ export const cmsPartnerSaveSchema = z
 export type CmsPartnerSaveInput = z.infer<typeof cmsPartnerSaveSchema>;
 
 export const updateProfileSchema = z.object({
+  certificateNameAr: z.string().trim().min(2).max(120).regex(/^(?=.*\p{Script=Arabic})[\p{Script=Arabic}\p{M} .’'-]+$/u, 'اكتب اسم الشهادة بحروف عربية').nullable().optional(),
+  certificateNameEn: z.string().trim().min(2).max(120).regex(/^(?=.*[a-zA-Z])[a-zA-Z .’'-]+$/, 'اكتب اسم الشهادة بحروف إنجليزية').nullable().optional(),
   avatarUrl: z.union([managedImageUrlSchema, z.string().url().max(500).refine((value) => {
     try {
       const url = new URL(value);

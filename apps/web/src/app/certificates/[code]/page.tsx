@@ -1,3 +1,5 @@
+import { AttendanceDownloads } from '@/components/student/AttendanceDownloads';
+import { hasAttendancePdf } from '@/lib/certificate-download';
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -280,16 +282,16 @@ export default async function CertificatePublicRecordPage({
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               {!isRevoked && !isRecommendation && resolvedCode && (
-                <a
-                  href={`/api/v1/lms/certificates/${encodeURIComponent(resolvedCode)}/download.svg?locale=${locale}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <Button variant="primary">
-                    <Download className="h-4 w-4" />
-                    {isEn ? 'Download / Print Official Document' : 'تحميل / طباعة الوثيقة الرسمية'}
+                hasAttendancePdf(cert) ? (
+                  <AttendanceDownloads code={resolvedCode} options={cert.attendanceOptions} isEn={isEn} />
+                ) : (
+                  <Button asChild variant="primary" size="sm">
+                    <a href={`/api/v1/lms/certificates/${encodeURIComponent(resolvedCode)}/download.svg?locale=${locale}`} target="_blank" rel="noopener noreferrer">
+                      <Download className="size-4" />
+                      {isEn ? 'Download document' : 'تحميل الوثيقة'}
+                    </a>
                   </Button>
-                </a>
+                )
               )}
               <Link href="/certificates/verify">
                 <Button variant="outline">

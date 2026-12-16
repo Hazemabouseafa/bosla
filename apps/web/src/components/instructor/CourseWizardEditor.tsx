@@ -145,6 +145,7 @@ export function CourseWizardEditor({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   // Step 1: Course Info
+  const [titleEn, setTitleEn] = useState('');
   const [titleAr, setTitleAr] = useState('');
   const [subtitleAr, setSubtitleAr] = useState('');
   const [descriptionAr, setDescriptionAr] = useState('');
@@ -248,6 +249,7 @@ export function CourseWizardEditor({
     const ver = c.draftVersion ?? c.publishedVersion;
     if (hydratedCourseIdRef.current !== c.id) {
       hydratedCourseIdRef.current = c.id;
+      setTitleEn(ver?.titleEn ?? '');
       setTitleAr(ver?.titleAr ?? '');
       setSubtitleAr(ver?.subtitleAr ?? '');
       setDescriptionAr(ver?.descriptionAr ?? '');
@@ -357,6 +359,7 @@ export function CourseWizardEditor({
       ...(mode === 'admin' && instructorId ? { instructorId } : {}),
       slug: courseId ? (slug.trim() || undefined) : generatedSlug,
       titleAr: titleAr.trim(),
+      titleEn: titleEn.trim() || null,
       subtitleAr: subtitleAr.trim() || undefined,
       descriptionAr: descriptionAr.trim(),
       difficulty,
@@ -407,6 +410,7 @@ export function CourseWizardEditor({
     coverFocalY,
     coverFitMode,
     titleAr,
+    titleEn,
   ]);
 
   const performServerSave = useCallback(
@@ -569,6 +573,7 @@ export function CourseWizardEditor({
   }, [
     courseId,
     titleAr,
+    titleEn,
     subtitleAr,
     descriptionAr,
     categoryId,
@@ -1265,7 +1270,7 @@ export function CourseWizardEditor({
             </h2>
               {courseId && draft && <QuickEdit courseId={courseId} item={draft}
                 disabled={autoSaveState === 'SAVING' || dirtyRef.current || adding || publishingBusy}
-                onSaved={updated => {setTitleAr(updated.draftVersion.titleAr);setCourse(updated)}} />}
+                onSaved={updated => {setTitleAr(updated.draftVersion.titleAr);setTitleEn(updated.draftVersion.titleEn ?? '');setCourse(updated)}} />}
             </div>
           </div>
 
@@ -1396,6 +1401,12 @@ export function CourseWizardEditor({
                 />
               </Field>
             </div>
+
+            <Field id="wizard-title-en" label={isEn ? 'English course title' : 'اسم الكورس بالإنجليزي'}
+              hint={isEn ? 'Used for the English certificate.' : 'هيظهر على النسخة الإنجليزية من شهادة الحضور.'}>
+              <TextInput id="wizard-title-en" dir="ltr" maxLength={200} value={titleEn}
+                onChange={e=>{setTitleEn(e.target.value);markDirty()}} />
+            </Field>
 
             <Field label={isEn ? 'Category *' : 'التصنيف العلمي *'} error={fieldErrors.categoryId}>
               <SelectInput

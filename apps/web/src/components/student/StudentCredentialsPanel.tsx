@@ -1,5 +1,7 @@
 'use client';
 
+import { AttendanceDownloads } from '@/components/student/AttendanceDownloads';
+import { hasAttendancePdf } from '@/lib/certificate-download';
 import { TextInput } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -283,8 +285,8 @@ export function StudentCredentialsPanel({
         {certificates.length === 0 ? (
           <p className="text-sm text-bosla-muted">
             {isEn
-              ? 'Completion certificates are issued automatically upon reaching 100% completion of course or learning path lessons.'
-              : 'تُصدر شهادة الحضور والإتمام تلقائياً فور إنهاء 100% من دروس الكورس أو المسار التعليمي.'}
+              ? 'Certificates are issued automatically after completing all lessons and passing any required tests.'
+              : 'تُصدر شهادة الحضور تلقائيًا بعد إتمام كل الدروس واجتياز أي اختبارات مطلوبة.'}
           </p>
         ) : (
           <div className="space-y-2.5">
@@ -329,6 +331,9 @@ export function StudentCredentialsPanel({
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  {hasAttendancePdf(cert) ? (
+                    <AttendanceDownloads owner code={cert.certificateCode} options={cert.attendanceOptions} isEn={isEn} />
+                  ) : (
                   <Button
                     type="button"
                     variant="primary"
@@ -339,6 +344,7 @@ export function StudentCredentialsPanel({
                     <Printer className="h-3.5 w-3.5" />
                     {isEn ? 'View / Print PDF' : 'عرض / طباعة PDF'}
                   </Button>
+                  )}
                   <Link href={`/certificates/${encodeURIComponent(cert.certificateCode)}`}>
                     <Button variant="outline" size="sm">
                       {isEn ? 'Verification Record' : 'صفحة التحقق'}

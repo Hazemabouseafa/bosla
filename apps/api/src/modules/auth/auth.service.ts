@@ -172,6 +172,8 @@ export class AuthService {
       select: {
         id: true,
         fullName: true,
+        certificateNameAr: true,
+        certificateNameEn: true,
         email: true,
         emailVerifiedAt: true,
         phoneVerifiedAt: true,
@@ -1552,6 +1554,8 @@ export class AuthService {
     userId: string,
     rawInput: {
       fullName?: string;
+      certificateNameAr?: string | null;
+      certificateNameEn?: string | null;
       avatarUrl?: string | null;
       email?: string | null;
       headlineAr?: string | null;
@@ -1590,6 +1594,8 @@ export class AuthService {
     return this.prisma.user.update({
       where: { id: userId },
       data: {
+        certificateNameAr: input.certificateNameAr,
+        certificateNameEn: input.certificateNameEn,
         ...(input.fullName ? { fullName: input.fullName.trim() } : {}),
         ...(input.avatarUrl !== undefined ? { avatarUrl: input.avatarUrl } : {}),
         ...(normalizedEmail !== undefined ? { email: normalizedEmail } : {}),
@@ -1608,6 +1614,8 @@ export class AuthService {
       select: {
         id: true,
         fullName: true,
+        certificateNameAr: true,
+        certificateNameEn: true,
         email: true,
         emailVerifiedAt: true,
         phoneVerifiedAt: true,

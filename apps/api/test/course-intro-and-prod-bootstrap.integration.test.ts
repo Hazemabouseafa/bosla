@@ -606,6 +606,7 @@ describe('2. Course Intro Video — Strict Authorization, Draft Isolation & Zero
         slug: 'intro-lifecycle-paid-course',
         categoryId: cat.id,
         titleAr: 'كورس مقدمة الفيديو المدفوع',
+        titleEn: 'Paid Course Introduction',
         subtitleAr: 'اختبار كامل لدورة حياة مقدمة الكورس',
         descriptionAr: 'وصف تفصيلي لاختبار فصل المقدمة عن تقدم الدروس والشهادات.',
         isFree: false,
@@ -630,6 +631,7 @@ describe('2. Course Intro Video — Strict Authorization, Draft Isolation & Zero
       .set('X-CSRF-Token', instructor.csrf)
       .send({
         titleAr: 'كورس مقدمة الفيديو المدفوع',
+        titleEn: 'Paid Course Introduction',
         descriptionAr: 'وصف تفصيلي لاختبار فصل المقدمة عن تقدم الدروس والشهادات.',
         introVideoId: failedIntroAsset.id,
       })
@@ -647,6 +649,7 @@ describe('2. Course Intro Video — Strict Authorization, Draft Isolation & Zero
       .set('X-CSRF-Token', instructor.csrf)
       .send({
         titleAr: 'كورس مقدمة الفيديو المدفوع',
+        titleEn: 'Paid Course Introduction',
         descriptionAr: 'وصف تفصيلي لاختبار فصل المقدمة عن تقدم الدروس والشهادات.',
         introVideoId: pubIntroAsset.id,
       })
@@ -682,6 +685,7 @@ describe('2. Course Intro Video — Strict Authorization, Draft Isolation & Zero
       .set('X-CSRF-Token', instructor.csrf)
       .send({
         titleAr: 'كورس مقدمة الفيديو المدفوع',
+        titleEn: 'Paid Course Introduction',
         descriptionAr: 'مسودة أحدث بمقدمة غير منشورة.',
         introVideoId: draftIntroAsset.id,
       })
@@ -878,6 +882,8 @@ describe('2. Course Intro Video — Strict Authorization, Draft Isolation & Zero
     await prisma!.courseIntroState.deleteMany({
       where: { userId: enrolledStudent.user.id, courseId },
     });
+    await enrolledStudent.agent.patch('/api/v1/auth/profile').set('X-CSRF-Token', enrolledStudent.csrf)
+      .send({ certificateNameAr: 'أحمد محمد علي', certificateNameEn: 'Ahmed Mohamed Ali' }).expect(200);
     const progressRes = await enrolledStudent.agent
       .post(`/api/v1/learning/lessons/${realLesson.id}/progress`)
       .set('X-CSRF-Token', enrolledStudent.csrf)
@@ -894,6 +900,32 @@ describe('2. Course Intro Video — Strict Authorization, Draft Isolation & Zero
       where: { userId: enrolledStudent.user.id, courseId },
     });
     expect(certCount).toBe(1);
+    const cert = progressRes.body.issuedCertificate;
+    const pdfUrl = '/api/v1/lms/certificates/' + cert.certificateCode + '/download.pdf';
+    const pdf = await enrolledStudent.agent.get(pdfUrl).expect(200).expect('Content-Type', /application\/pdf/);
+    const { PDFDocument } = await import('pdf-lib');
+    const file = await PDFDocument.load(pdf.body);
+    expect(file.getPageCount()).toBe(1);
+    expect(file.getSubject()).toBe(cert.recipientNameAr + ' — ' + cert.titleAr.split(': ').slice(1).join(': '));
+    expect(file.getTitle()).toContain(cert.certificateCode);
+    expect(file.getSubject()).toBe('أحمد محمد علي — كورس مقدمة الفيديو المدفوع');
+    const enPdf = await enrolledStudent.agent.get(pdfUrl+'?locale=en').expect(200);
+    const enFile = await PDFDocument.load(enPdf.body);
+    expect(enFile.getSubject()).toBe('Ahmed Mohamed Ali — Paid Course Introduction');
+    expect(enFile.getTitle()).toBe(file.getTitle());
+    const check = await enrolledStudent.agent.get('/api/v1/learning/credentials/verify/'+cert.certificateCode).expect(200);
+    expect(check.body.attendanceOptions).toEqual({ar:'ready',en:'ready'});
+    expect(check.body.holderNameEn).toBe('Ahmed Mohamed Ali');
+    expect(await prisma!.notification.count({ where: { userId: enrolledStudent.user.id, dedupKey: 'attendance:' + cert.id } })).toBe(1);
+    await admin.agent.post('/api/v1/lms/certificates/' + cert.id + '/revoke')
+      .set('X-CSRF-Token', admin.csrf).send({ reasonAr: 'اختبار إلغاء الشهادة' }).expect(201);
+    await enrolledStudent.agent.get(pdfUrl).expect(410);
+    await enrolledStudent.agent.get(pdfUrl+'?locale=en').expect(410);
+    await enrolledStudent.agent.post('/api/v1/learning/lessons/' + realLesson.id + '/progress')
+      .set('X-CSRF-Token', enrolledStudent.csrf)
+      .send({ watchedSeconds: 180, durationSeconds: 180, progressPercent: 100, isCompleted: true, clientSequence: 2 })
+      .expect(201);
+    expect(await prisma!.certificate.count({ where: { userId: enrolledStudent.user.id, courseId } })).toBe(1);
 
     // Now remove introVideoId cleanly on draft + republish -> introVideo disappears & old token fails!
     await instructor.agent
@@ -901,6 +933,7 @@ describe('2. Course Intro Video — Strict Authorization, Draft Isolation & Zero
       .set('X-CSRF-Token', instructor.csrf)
       .send({
         titleAr: 'كورس مقدمة الفيديو المدفوع',
+        titleEn: 'Paid Course Introduction',
         descriptionAr: 'تمت إزالة مقدمة الكورس.',
         introVideoId: null,
       })

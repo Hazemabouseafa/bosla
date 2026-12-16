@@ -432,6 +432,8 @@ export class AuthController {
     @Body()
     body: {
       fullName?: string;
+      certificateNameAr?: string | null;
+      certificateNameEn?: string | null;
       avatarUrl?: string | null;
       email?: string | null;
       headlineAr?: string | null;

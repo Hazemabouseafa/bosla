@@ -309,6 +309,8 @@ enum JobApplicationStatus {
 model User {
   id                  String     @id @default(cuid())
   fullName            String
+  certificateNameAr   String?
+  certificateNameEn   String?
   email               String?    @unique
   googleSub           String?    @unique
   phoneE164           String?    @unique
@@ -1450,6 +1452,8 @@ model Certificate {
   diplomaId             String?
   templateId            String?
   recipientNameAr       String
+  recipientNameEn       String?
+  courseTitleEn         String?
   titleAr               String
   accreditingBodyNameAr String?
   accreditingBodyCode   String?

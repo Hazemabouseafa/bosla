@@ -128,7 +128,7 @@ export function QuickEdit({ courseId, item, lessonId, disabled, onSaved }: Props
                   required
                 />
               </label>
-              {(item.titleEn || isEn) && (
+              {(!lessonId || item.titleEn || isEn) && (
                 <label className="block">
                   {isEn ? 'English name' : 'الاسم بالإنجليزية'}
                   <input

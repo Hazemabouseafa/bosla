@@ -1,3 +1,4 @@
+import { attendanceOptions, certificateNames, courseNames, englishText } from './attendance-fields';
 import {
   BadRequestException,
   ForbiddenException,
@@ -21,7 +22,7 @@ import { PrismaService } from '../../core/prisma.service';
 import { AuditService } from '../../core/audit.service';
 import { MembershipService } from '../membership/membership.service';
 import { MediaStorageService } from '../video/media-storage.service';
-import { tryIssuePathAndDiplomaCertificates } from './certificate.helper';
+import { attendancePrefix, tryIssuePathAndDiplomaCertificates } from './certificate.helper';
 
 @Injectable()
 export class LearningService {
@@ -144,6 +145,7 @@ export class LearningService {
         this.prisma.certificate.findMany({
           where: { userId, revokedAt: null },
           include: {
+            user: { select: certificateNames },
             template: true,
             course: {
               select: {
@@ -528,9 +530,10 @@ export class LearningService {
       }),
     ]);
 
-    const mappedCertificates = certificates.map((c) => ({
+    const mappedCertificates = certificates.map(({user,...c}) => ({
       ...c,
-      isPreviewOnly: !c.template?.templateImageUrl,
+      attendanceOptions: c.kind === 'ATTENDANCE_COMPLETION' && c.targetType === 'COURSE' ? attendanceOptions({...c,user}) : undefined,
+      isPreviewOnly: !(c.targetType === 'COURSE' && c.kind === 'ATTENDANCE_COMPLETION') && !c.template?.templateImageUrl,
       instructorNameAr: c.course?.instructor?.fullName ?? null,
     }));
 
@@ -710,6 +713,7 @@ export class LearningService {
           }),
           this.prisma.certificate.findMany({
             where: { userId, courseId: course.id, revokedAt: null },
+            include: {user:{select:certificateNames},course:{select:courseNames}},
             orderBy: { issuedAt: 'desc' },
           }),
           this.prisma.competencyCertificateRequest.findMany({
@@ -824,7 +828,9 @@ export class LearningService {
         skippedAt: introStateRow?.skippedAt ?? null,
         lastPositionSeconds: introStateRow?.lastPositionSeconds ?? 0,
       },
-      certificates,
+      certificates: certificates.map(({user,course,...cert}) => ({
+        ...cert, attendanceOptions: attendanceOptions({...cert,user,course}),
+      })),
       competencyRequests,
       myReview,
     };
@@ -1291,10 +1297,11 @@ export class LearningService {
         targetType: 'COURSE',
         courseId,
         kind: 'ATTENDANCE_COMPLETION',
-        revokedAt: null,
       },
+      orderBy: [{ revokedAt: { sort: 'asc', nulls: 'first' } }, { issuedAt: 'desc' }],
     });
-    if (existing) return existing;
+    // Replaying lessons must not undo an administrative revocation.
+    if (existing) return existing.revokedAt ? null : existing;
 
     const [course, user, progress] = await Promise.all([
       this.prisma.course.findUnique({
@@ -1350,11 +1357,11 @@ export class LearningService {
           targetType: 'COURSE',
           courseId,
           kind: 'ATTENDANCE_COMPLETION',
-          revokedAt: null,
         },
+        orderBy: [{ revokedAt: { sort: 'asc', nulls: 'first' } }, { issuedAt: 'desc' }],
       });
       if (alreadyActive) {
-        return { cert: alreadyActive, newlyCreated: false };
+        return { cert: alreadyActive.revokedAt ? null : alreadyActive, newlyCreated: false };
       }
 
       const defaultTpl = await tx.certificateTemplate.findFirst({
@@ -1371,14 +1378,25 @@ export class LearningService {
           targetType: 'COURSE',
           courseId,
           templateId: defaultTpl?.id ?? null,
-          recipientNameAr: user.fullName,
-          titleAr: `شهادة إتمام الدورة (شهادة حضور): ${course.publishedVersion!.titleAr}`,
+          recipientNameAr: user.certificateNameAr || user.fullName,
+          recipientNameEn: user.certificateNameEn || englishText(user.fullName) || null,
+          courseTitleEn: englishText(course.publishedVersion!.titleEn) || null,
+          titleAr: attendancePrefix + course.publishedVersion!.titleAr,
+        },
+      });
+      await tx.notification.create({
+        data: {
+          userId, courseId, type: 'CERTIFICATE_ISSUED_NOTIFY', dedupKey: 'attendance:' + cert.id,
+          titleAr: 'شهادة حضورك جاهزة', titleEn: 'Your certificate is ready',
+          bodyAr: course.publishedVersion!.titleAr,
+          bodyEn: course.publishedVersion!.titleEn || course.publishedVersion!.titleAr,
+          actionUrl: '/certificates/' + code,
         },
       });
       return { cert, newlyCreated: true };
     });
 
-    if (issued.newlyCreated) {
+    if (issued.newlyCreated && issued.cert) {
       await this.audit.log({
         actorId: userId,
         action: 'CERTIFICATE_ISSUED',
