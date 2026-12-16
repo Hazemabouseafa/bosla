@@ -2,13 +2,15 @@
 
 import { useCourseProgress } from '@/components/learning/useCourseProgress';
 
+import { Discovery } from '../catalog/CourseDiscovery';
 import { useRef } from 'react';
 import Link from 'next/link';
-import { Award, BookOpen, Building2, CalendarDays, CreditCard, MessageSquare, Search, X } from 'lucide-react';
+import { Award, BookOpen, Building2, CalendarDays, CreditCard, MessageSquare, X } from 'lucide-react';
 import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
 
-export function HomeQuickLinks({ isEn }: { isEn: boolean }) {
-  const resume = useCourseProgress().find(course => course.lastWatchedAt && course.progressPercent < 100);
+export function HomeQuickLinks({ isEn, international }: { isEn: boolean; international:boolean }) {
+  const progress = useCourseProgress();
+  const resume = progress.find(course => course.lastWatchedAt && course.progressPercent < 100);
   const tour = useRef<HTMLDialogElement>(null);
   const links = [
     { href: '/courses', label: isEn ? 'Courses' : 'الكورسات', Icon: BookOpen },
@@ -37,15 +39,7 @@ export function HomeQuickLinks({ isEn }: { isEn: boolean }) {
             <span className="font-bold text-bosla-tealText">{Math.round(resume.progressPercent)}% · {isEn ? 'Resume' : 'استكمل'}</span>
           </Link>
         )}
-        <form action="/courses" role="search" className="flex items-center gap-2">
-          <label htmlFor="home-course-search" className="sr-only">{isEn ? 'Search courses' : 'ابحث عن كورس'}</label>
-          <input id="home-course-search" name="q" required maxLength={100} type="search"
-            placeholder={isEn ? 'Search by course name' : 'ابحث باسم الكورس'}
-            className="min-h-11 min-w-0 flex-1 rounded-lg border border-bosla-controlBorder bg-bosla-surface px-3 text-bosla-ink placeholder:text-bosla-muted" />
-          <button type="submit" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-bosla-primary px-4 font-semibold text-bosla-ctaInk hover:bg-bosla-primaryHover">
-            <Search className="h-4 w-4" aria-hidden="true" />{isEn ? 'Search' : 'بحث'}
-          </button>
-        </form>
+        <Discovery international={international} enrolled={progress.map(c=>c.courseId)} />
         <nav aria-label={isEn ? 'Quick access' : 'وصول سريع'} className="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-3 lg:grid-cols-6">
           {links.map(({ href, label, Icon }) => (
             <Link key={href} href={href} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-bosla-ink hover:bg-bosla-surfaceHover">

@@ -41,6 +41,12 @@ export class LearningController {
     private readonly recommendations: RecommendationsService,
   ) {}
 
+  @Get('study-library')
+  @UseGuards(SessionAuthGuard)
+  studyLibrary(@CurrentUser() user: AuthenticatedContextUser) {
+    return this.learning.studyLibrary(user.id, resolveEffectiveRoleForLegacyCheck(user), user.roles);
+  }
+
   @Get('dashboard')
   @UseGuards(SessionAuthGuard)
   @ApiOperation({ summary: 'Get personalized student learning dashboard' })

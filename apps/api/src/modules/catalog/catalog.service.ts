@@ -124,6 +124,7 @@ export class CatalogService {
           bioAr: true,
           bioEn: true,
           avatarUrl: true,
+          publicIntroId:true,
           createdAt: true,
           instructorProfile: {
             select: {
@@ -549,6 +550,7 @@ export class CatalogService {
             headlineEn: true,
             bioAr: true,
             bioEn: true,
+            publicIntroId:true,
             avatarUrl: true,
           },
         },
@@ -834,6 +836,14 @@ export class CatalogService {
     return { logoUrl: typeof logoUrl === 'string' ? logoUrl : null };
   }
 
+  async businessRequestFor(userId: string) {
+    const request = await this.prisma.leadSubmission.findUnique({
+      where: { businessAccountOwnerId: userId },
+      select: { id: true, companyName: true, teamSize: true, status: true },
+    });
+    return { request };
+  }
+
   async submitBusinessRequest(userId: string | null, input: object) {
     const body = input as Record<string, unknown>;
     const companyName = typeof body.companyName === 'string' ? body.companyName.trim() : '';
@@ -851,7 +861,11 @@ export class CatalogService {
     }) : null;
     const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : user?.fullName || '';
     const email = typeof body.email === 'string' ? body.email.trim() : user?.email || '';
-    const teamSize = typeof body.teamSize === 'string' ? body.teamSize.trim() : '';
+    const teamSize = typeof body.teamSize === 'number' ? String(body.teamSize)
+      : typeof body.teamSize === 'string' ? body.teamSize.trim() : '';
+    if (service === 'TEAM_TRAINING' && (!/^[1-9]\d{0,5}$/.test(teamSize) || Number(teamSize) > 100000 || !notes || !email)) {
+      throw new BadRequestException('أكمل بريد العمل وعدد أفراد الفريق وتفاصيل التدريب');
+    }
     if (fullName.length < 2 || fullName.length > 150 || teamSize.length > 80 ||
         (email && (email.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) ||
         (!user && (!email || !notes))) {
@@ -865,6 +879,19 @@ export class CatalogService {
         companyName, phoneE164, interest: serviceAr, need: serviceAr, notes: notes || null,
         teamSize: teamSize || null, businessRequestKind: service,
       };
+      if (service === 'TEAM_TRAINING' && userId) {
+        const previous = await tx.leadSubmission.findUnique({
+          where: { businessAccountOwnerId: userId },
+          select: { id: true, status: true, companyName: true, teamSize: true, fullName: true, email: true, phoneE164: true, notes: true },
+        });
+        if (previous) {
+          if (previous.companyName === companyName && previous.teamSize === teamSize &&
+              previous.fullName === fullName && previous.email === email && previous.phoneE164 === phoneE164 && previous.notes === notes) {
+            return { id: previous.id };
+          }
+          throw new BadRequestException('عندك طلب تدريب مسجّل بالفعل. راجع حالة الطلب وتواصل مع الإدارة لتعديله.');
+        }
+      }
       const lead = service === 'TEAM_TRAINING' && userId
         ? await tx.leadSubmission.upsert({
             where: { businessAccountOwnerId: userId }, update: { businessAccountOwnerId: userId },

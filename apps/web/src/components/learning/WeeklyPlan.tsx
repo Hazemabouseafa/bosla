@@ -55,15 +55,24 @@ export function WeeklyPlan({ owner, isEn, completed, schedule, attempts }: {
   const week = completed.filter(date => Date.parse(date) >= +start && Date.parse(date) <= Date.now()).length;
   const latest = Array.from(new Map([...attempts].reverse().map(attempt => [attempt.quiz.id, attempt])).values()).reverse();
   const calendar = schedule && (schedule.sessions.length || schedule.assignments.some(item => item.dueAt && !item.submission));
+  const completionDays=new Set(completed.map(date=>new Date(date).toDateString()));
+  const day=new Date(today);
+  if(!completionDays.has(day.toDateString()))day.setDate(day.getDate()-1);
+  let streak=0;
+  while(completionDays.has(day.toDateString())){
+    streak++;
+    day.setDate(day.getDate()-1);
+  }
   const reached = goal > 0 && week >= goal;
   return (
     <section className="space-y-3 rounded-2xl border border-bosla-line bg-bosla-surface p-4 text-bosla-ink sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-bold">
-            {reached && <Trophy size={20} className="text-bosla-tealText" />}
+            {reached && <Trophy size={20} className="text-bosla-tealText motion-safe:animate-[pulse_1s_ease-out_2]" />}
             {reached ? (isEn ? 'Weekly goal reached' : 'حققت هدف الأسبوع') : (isEn ? 'Weekly goal' : 'هدف الأسبوع')}
           </h2>
+          {streak>1 && <p className="mt-1 text-sm font-bold text-bosla-tealText">{isEn?'Consecutive days completing lessons':'أيام متتالية خلصت فيها دروس'} · {streak}</p>}
           <p className="mt-1 text-sm text-bosla-muted">{isEn ? 'Lessons completed since Sunday' : 'الدروس المكتملة من يوم الأحد'} · {week}{goal > 0 && ' / ' + goal}</p>
         </div>
         <select className="min-h-11 rounded-lg border border-bosla-controlBorder bg-bosla-surface px-3 text-sm"

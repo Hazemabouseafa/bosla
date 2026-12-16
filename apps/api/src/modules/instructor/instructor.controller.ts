@@ -45,6 +45,23 @@ export class InstructorController {
     private readonly recommendations: RecommendationsService,
   ) {}
 
+  @Get('public-intro')
+  publicIntro(@CurrentUser() user: AuthenticatedContextUser) {
+    return this.instructorService.publicIntro(user.id);
+  }
+
+  @Post('public-intro')
+  setPublicIntro(@CurrentUser() user: AuthenticatedContextUser, @Body() body: {videoId?:unknown}) {
+    const id=body?.videoId;
+    if(id!==null && (typeof id!=='string'|| !/^[a-zA-Z0-9_-]{11}$/.test(id))) throw new BadRequestException('رابط الفيديو غير صحيح');
+    return this.instructorService.publicIntro(user.id,id);
+  }
+
+  @Get('teaching-report')
+  teachingReport(@CurrentUser() user: AuthenticatedContextUser) {
+    return this.instructorService.teachingReport(user.id);
+  }
+
   @Get('dashboard')
   @ApiOperation({ summary: 'Instructor dashboard stats, courses, recent videos, and review feedback' })
   getDashboard(@CurrentUser() user: AuthenticatedContextUser) {

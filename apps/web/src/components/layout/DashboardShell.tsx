@@ -306,7 +306,7 @@ export function DashboardShell({
         <div inert={mobileOpen} className="min-w-0 flex-1 flex flex-col">
           {/* Top Integrated Workspace Header */}
           <header
-            className="bosla-dash-header sticky top-0 z-30 border-b border-bosla-line bg-bosla-void/95 backdrop-blur-md bosla-layout-gutter py-3"
+            className="bosla-dash-header relative lg:sticky top-0 z-30 border-b border-bosla-line bg-bosla-void/95 backdrop-blur-md bosla-layout-gutter py-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               {/* Page Context Title + Mobile Menu Trigger */}

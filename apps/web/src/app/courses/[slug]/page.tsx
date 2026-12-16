@@ -1,3 +1,5 @@
+import { IntroClip } from '@/components/instructor/TeachingDesk';
+import { CoursePlanner } from '@/components/catalog/CourseDiscovery';
 import { getCourseMarket } from '@/lib/course-market';
 import React from 'react';
 import type { Metadata } from 'next';
@@ -282,6 +284,7 @@ export default async function CourseDetailPage({
                 allowIndividualPurchase={(!isInternational || displayedPrice != null) && course.allowIndividualPurchase !== false}
                 communityEnabled={course.communitySettings?.isEnabled !== false}
               />
+            <CoursePlanner minutes={durationMinutes} id={course.id} />
             {totalLessons > 0 && <div className="border-t border-bosla-line pt-4">
               <h2 className="mb-3 font-extrabold">{isEn ? 'This course includes' : 'ماذا يشمل الكورس؟'}</h2>
               <ul className="grid grid-cols-2 gap-3 text-sm text-bosla-muted lg:grid-cols-1">
@@ -304,7 +307,7 @@ export default async function CourseDetailPage({
           {objectives.length > 0 && (
             <section className="rounded-xl border border-bosla-line p-5 sm:p-6">
               <h2 className="text-xl font-extrabold text-bosla-ink mb-4">
-                {t('courses.objectivesHeading')}
+                {isEn?'What will you be able to do?':'بعد الكورس ده هتقدر تعمل إيه؟'}
               </h2>
               <ul className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
                 {objectives.map((obj, idx) => (
@@ -419,6 +422,28 @@ export default async function CourseDetailPage({
               {courseDesc}
             </p>
           </section>
+          <section className="space-y-2 border-t border-bosla-line pt-5">
+            <h2 className="mb-3 text-xl font-bold">{isEn?'Course questions':'أسئلة عن الكورس'}</h2>
+            <details><summary className="cursor-pointer py-3 font-semibold">{isEn?'How do I get access?':'إزاي أبدأ الكورس؟'}</summary>
+              <p>{course.isFree ? (isEn?'Sign in to enroll for free.':'سجّل دخولك للالتحاق مجانًا.') :
+                [course.allowIndividualPurchase!==false && (isEn?'Individual purchase':'شراء الكورس بشكل منفرد'),course.includedInMembership!==false && (isEn?'A membership covering this course':'عضوية تشمل الكورس ده')].filter(Boolean).join(isEn?' or ':' أو ') || (isEn?'Contact the academy':'تواصل مع الأكاديمية')}</p>
+            </details>
+            <details><summary className="cursor-pointer py-3 font-semibold">{isEn?'Can I try a lesson?':'أقدر أجرب درس قبل الاشتراك؟'}</summary>
+              {sections.some(sec=>sec.lessons.some((ls:{isFreePreview:boolean})=>ls.isFreePreview))||course.isFree ?
+                <a className="underline" href="#course-curriculum">{isEn?'See available lessons':'شوف الدروس المتاحة في المحتوى'}</a> :
+                (isEn?'No free lessons right now.':'مفيش درس مجاني متاح حاليًا.')}
+            </details>
+            <details>
+              <summary className="cursor-pointer py-3 font-semibold">{isEn?'What does a certificate look like?':'شكل الشهادة بيكون إزاي؟'}</summary>
+              <div className="mx-auto my-4 max-w-lg space-y-3 rounded-lg border-4 border-double border-bosla-line bg-bosla-surface p-6 text-center">
+                <p className="text-sm font-bold text-bosla-tealText">BOSLA BUSINESS ACADEMY</p>
+                <p className="text-xl font-bold">{isEn?'Sample completion certificate':'نموذج شهادة إتمام'}</p>
+                <p>{isEn?'Learner name':'اسم المتدرب'}</p>
+                <strong>{courseTitle}</strong>
+                <p className="text-xs text-bosla-muted">{isEn?'Illustration only. Eligibility and final design depend on the program.':'نموذج توضيحي غير صالح للاعتماد. الشروط والتصميم النهائي حسب البرنامج.'}</p>
+              </div>
+            </details>
+          </section>
           <section id="course-instructor" className="scroll-mt-28 space-y-4 border-t border-bosla-line pt-6">
             <h2 className="text-xl font-extrabold">{isEn ? 'Instructor' : 'عن المدرب'}</h2>
             <div className="flex items-center gap-4">
@@ -428,6 +453,7 @@ export default async function CourseDetailPage({
                 <p className="text-sm text-bosla-muted">{instructorHeadline}</p>
               </div>
             </div>
+            <IntroClip id={course.instructor?.publicIntroId}/>
             {instructorBioOrHeadline !== instructorHeadline && <p className="leading-8 text-bosla-muted">{instructorBioOrHeadline}</p>}
           </section>
           {course.instructorAssignments?.length > 0 && (
@@ -491,6 +517,10 @@ export default async function CourseDetailPage({
                             <Star key={idx} className="h-3.5 w-3.5 fill-current" />
                           ))}
                         </span>
+                        {(rev.contentRating||rev.practiceRating) && <p className="my-2 flex flex-wrap gap-4 text-sm text-bosla-muted">
+                          {!!rev.contentRating && <span>{isEn?'Content':'المحتوى'} {rev.contentRating}/5</span>}
+                          {!!rev.practiceRating && <span>{isEn?'Practice':'التطبيق العملي'} {rev.practiceRating}/5</span>}
+                        </p>}
                         {rev.instructorRating && (
                           <span className="text-bosla-success">
                             {isEn ? 'Instructor: ' : 'المدرب: '}

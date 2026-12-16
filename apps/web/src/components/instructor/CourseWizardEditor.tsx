@@ -2204,7 +2204,7 @@ export function CourseWizardEditor({
                   )}
                   {newLessonType === 'VIDEO' && (
                     <label className="block space-y-2 text-sm text-bosla-ink">
-                      <span>{isEn ? 'Video chapters (optional, one timestamp per line)' : 'فصول الفيديو اختياري، اكتب توقيت وعنوان كل فصل في سطر'}</span>
+                      <span>{isEn ? 'Video chapters, one per line. Use 00:45 End intro to enable skipping.' : 'اكتب توقيت وعنوان كل فصل في سطر. لتفعيل تخطي المقدمة اكتب مثلًا 00:45 نهاية المقدمة'}</span>
                       <textarea rows={3} maxLength={1500} dir="auto" value={videoChapters}
                         onChange={event => setVideoChapters(event.target.value)}
                         placeholder={isEn ? '00:00 Introduction\n02:30 Example' : '00:00 المقدمة\n02:30 مثال عملي'}

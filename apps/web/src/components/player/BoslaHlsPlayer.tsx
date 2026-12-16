@@ -100,6 +100,8 @@ export function BoslaHlsPlayer({
   durationSeconds = 0,
   seekToSeconds = null,
   seekTriggerKey = 0,
+  markers = [],
+  chapterText = '',
   onProgressSaved,
   onTimeChange,
   onIntroEnded,
@@ -118,6 +120,8 @@ export function BoslaHlsPlayer({
   durationSeconds?: number;
   seekToSeconds?: number | null;
   seekTriggerKey?: number;
+  markers?: {at:number;text:string}[];
+  chapterText?: string;
   onProgressSaved?: (payload: any) => void;
   onTimeChange?: (currentSeconds: number, totalDurationSeconds: number) => void;
   onIntroEnded?: () => void;
@@ -678,9 +682,32 @@ export function BoslaHlsPlayer({
   const [offline, setOffline] = useState(false);
   const interrupted = useRef(false);
   const tapTimer = useRef<number | undefined>(undefined);
+  const [repeat,setRepeat] = useState<{a:number;b?:number}>();
+  // Sample low-resolution thumbnails only from already decoded frames. Never seek or fetch
+  // extra segments for hovering. The bounded frame set lives only for this player instance.
+  const frames=useRef(new Map<number,HTMLCanvasElement>());
+  const thumb=useRef<HTMLCanvasElement>(null);
+  const frameInterval=Math.max(1,Math.ceil(totalDuration/72));
+  const [hover,setHover] = useState<number>();
+  const previewFrame=hover===undefined?undefined:frames.current.get(Math.floor(hover/frameInterval));
+  useEffect(()=>{
+    if(previewFrame&&thumb.current)thumb.current.getContext('2d')?.drawImage(previewFrame,0,0);
+  },[previewFrame]);
+  useEffect(()=>{
+    frames.current.clear();
+    setRepeat(undefined);
+  },[lessonId,videoAssetId,frameInterval]);
+  const gesture = useRef<{x:number;y:number;start:number}|undefined>(undefined);
+  const ignoreTapUntil = useRef(0);
+  const chapters = chapterText.split(/\r?\n/).flatMap(line=>{
+    const m=line.trim().match(/^(?:(\d{1,2}):)?(\d{1,3}):([0-5]\d)\s+(.+)$/);
+    return m?[{at:Number(m[1]||0)*3600+Number(m[2])*60+Number(m[3]),title:m[4]!}]:[];
+  }).sort((a,b)=>a.at-b.at);
+  const introEnd=chapters.find(ch=>/^(نهاية المقدمة|end intro)$/i.test(ch.title.trim()))?.at;
   const tapSide = useRef(0);
   const touch = useRef(false);
   const handleVideoTap = (event: React.MouseEvent<HTMLVideoElement>) => {
+    if (performance.now() < ignoreTapUntil.current) return;
     if (!touch.current || !isPlaying) { togglePlay(); return; }
     const box = event.currentTarget.getBoundingClientRect();
     const ratio = (event.clientX - box.left) / box.width;
@@ -1064,9 +1091,24 @@ export function BoslaHlsPlayer({
             event.currentTarget.playbackRate = playbackRate;
           }}
           onResize={updateAspect}
-          onPointerDown={event => { touch.current = event.pointerType === 'touch'; }}
+          onPointerDown={event => {
+            touch.current = event.pointerType === 'touch';
+            gesture.current = touch.current && event.isPrimary ? {x:event.clientX,y:event.clientY,start:event.currentTarget.currentTime} : undefined;
+          }}
+          onPointerCancel={()=>{gesture.current=undefined}}
+          onPointerUp={event=>{
+            const start=gesture.current;
+            gesture.current=undefined;
+            if(!start)return;
+            const dx=event.clientX-start.x;
+            if(Math.abs(dx)<35 || Math.abs(dx)<Math.abs(event.clientY-start.y)*1.5)return;
+            ignoreTapUntil.current=performance.now()+350;
+            window.clearTimeout(tapTimer.current);
+            tapSide.current=0;
+            seek(start.start+Math.round(60*dx/Math.max(1,event.currentTarget.clientWidth)));
+          }}
           onClick={handleVideoTap}
-          style={{ touchAction: 'manipulation' }}
+          style={{ touchAction: 'pan-y pinch-zoom' }}
           preload="metadata"
           poster={posterUrl || undefined}
           className="h-full w-full object-contain"
@@ -1103,11 +1145,33 @@ export function BoslaHlsPlayer({
           onTimeUpdate={() => {
             const vid = videoRef.current;
             if (!vid) return;
+            if(repeat?.b && vid.currentTime>=repeat.b){seek(repeat.a);return}
             const nowSec = Math.floor(vid.currentTime);
             const durSec =
               vid.duration && !Number.isNaN(vid.duration)
                 ? Math.floor(vid.duration)
                 : totalDuration;
+            const slot=Math.floor(nowSec/frameInterval);
+            if(!vid.seeking && vid.readyState>=2 && vid.videoWidth>0 && slot>=0 && slot<72 &&
+               !frames.current.has(slot) && matchMedia('(hover:hover)').matches){
+              const small=document.createElement('canvas');
+              small.width=112;
+              small.height=63;
+              const ctx=small.getContext('2d');
+              if(ctx){
+                const scale=Math.min(112/vid.videoWidth,63/vid.videoHeight);
+                const width=vid.videoWidth*scale, height=vid.videoHeight*scale;
+                try{
+                  ctx.drawImage(vid,(112-width)/2,(63-height)/2,width,height);
+                  ctx.fillStyle='rgba(0,0,0,0.65)';
+                  ctx.fillRect(0,49,112,14);
+                  ctx.fillStyle='white';
+                  ctx.font='9px system-ui';
+                  ctx.fillText(session?.watermark?.text||session?.watermark?.fullName||'BOSLA',3,59,106);
+                  frames.current.set(slot,small);
+                }catch{/* use the lesson cover when frame drawing is unavailable */}
+              }
+            }
             setCurrentTime(nowSec);
             savedPositionRef.current = nowSec;
             if (vid.duration && !Number.isNaN(vid.duration)) {
@@ -1399,6 +1463,23 @@ export function BoslaHlsPlayer({
 
         <div className={styles.timeline} dir="ltr">
           <span>{formatTime(currentTime)}</span>
+          <div className="relative flex min-h-8 flex-1 items-center"
+            onPointerLeave={()=>setHover(undefined)}
+            onPointerMove={event=>{
+              if(event.pointerType!=='mouse')return;
+              const box=event.currentTarget.getBoundingClientRect();
+              setHover(Math.floor(totalDuration*Math.max(0,Math.min(1,(event.clientX-box.left)/box.width))));
+            }}>
+          {hover!==undefined && totalDuration>0 && <div className="pointer-events-none absolute bottom-full z-30 w-28 -translate-x-1/2 rounded-lg bg-slate-950 p-1 text-center text-xs text-white"
+            style={{left:'clamp(25px,'+(100*hover/totalDuration)+'%,calc(100% - 25px))'}}>
+            {previewFrame?<canvas ref={thumb} width={112} height={63} className="w-full rounded" />:
+              posterUrl && <img src={posterUrl} alt="" className="aspect-video w-full rounded object-cover"/>}
+            <bdi className="line-clamp-2">{chapters.filter(ch=>ch.at<=hover).at(-1)?.title}</bdi>{formatTime(hover)}
+          </div>}
+          {totalDuration>0 && markers.filter(m=>m.at<=totalDuration).map((m,i)=><button key={i} type="button"
+            style={{left:100*m.at/totalDuration+'%',width:14,height:16,top:-2,transform:'translateX(-50%)'}}
+            className="absolute z-10 text-amber-300" onClick={()=>seek(m.at)} title={m.text||formatTime(m.at)}
+            aria-label={formatTime(m.at)+' '+m.text}>▾</button>)}
           <input
             type="range"
             min={0}
@@ -1408,6 +1489,7 @@ export function BoslaHlsPlayer({
             aria-label={isEn ? 'Video progress' : 'شريط تقدم الفيديو'}
             className="h-1.5 w-full cursor-pointer accent-amber-500"
           />
+          </div>
           <span>{formatTime(totalDuration)}</span>
         </div>
 
@@ -1491,6 +1573,17 @@ export function BoslaHlsPlayer({
           </button>
       </div>
 
+      {playbackMode==='lesson' && !loading && !error && !isProcessingStage && <div className="flex flex-wrap items-center gap-1 bg-[#0c1531] px-3 text-xs text-slate-100">
+        {!fullscreen && <button className="min-h-10 px-2 hover:underline" type="button" aria-pressed={expanded}
+          onClick={()=>setExpanded(!expanded)}>{expanded?(isEn?'Exit focus':'إنهاء التركيز'):(isEn?'Focus mode':'وضع التركيز')}</button>}
+        <button className="min-h-10 px-2 hover:underline" type="button"
+          onClick={()=>setRepeat(!repeat?{a:currentTime}:repeat.b?undefined:currentTime>repeat.a?{a:repeat.a,b:currentTime}:undefined)}>
+          {!repeat?(isEn?'Start loop A':'بداية التكرار A'):repeat.b?(isEn?'Stop loop':'إيقاف التكرار'):(isEn?'End loop B':'نهاية التكرار B')}
+          {repeat && <bdi dir="ltr"> {formatTime(repeat.a)} {repeat.b && '– '+formatTime(repeat.b)}</bdi>}
+        </button>
+        {repeat && !repeat.b && <button type="button" className="min-h-10 px-2" onClick={()=>setRepeat(undefined)}>{isEn?'Cancel':'إلغاء'}</button>}
+        {!!introEnd && currentTime<introEnd && introEnd<totalDuration && <button type="button" className="ms-auto min-h-10 font-bold" onClick={()=>seek(introEnd)}>{isEn?'Skip intro':'تخطي المقدمة'}</button>}
+      </div>}
       {captions.length > 0 && !expanded && !fullscreen && playbackMode === 'lesson' && (
         <div className="bg-slate-900 px-3 text-sm text-white">
           <button type="button" className="min-h-11 font-bold" aria-expanded={showText} onClick={() => setShowText(!showText)}>

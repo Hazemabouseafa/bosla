@@ -1,6 +1,7 @@
 'use client';
 
 import { DataTable, DataTableEmptyRow } from '@/components/ui/DataTable';
+import {OverviewOrder} from './DeskTools';
 import React from 'react';
 import Link from 'next/link';
 import {
@@ -24,6 +25,7 @@ import {
 import { Badge, Button } from '@/components/ui/primitives';
 
 export function AdminOverviewLedger({
+  owner,
   overview,
   allCourses,
   queueCount,
@@ -39,6 +41,7 @@ export function AdminOverviewLedger({
   onSelectTab,
   onEditCourse,
 }: {
+  owner:string;
   overview: any;
   allCourses: any[];
   queueCount: number;
@@ -101,8 +104,7 @@ export function AdminOverviewLedger({
       : 'مستقرة';
 
   return (
-    <div className="space-y-5">
-      <h2 className='text-lg font-bold text-bosla-ink'>{isEn ? 'Daily tasks' : 'المهام اليومية'}</h2>
+    <OverviewOrder owner={owner}>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="primary" size="sm" onClick={onOpenCreateCourse}>
@@ -120,6 +122,13 @@ export function AdminOverviewLedger({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {([
+            ['media', overview.infrastructure?.videoStatusCounts?.FAILED, isEn ? 'Failed videos' : 'فيديوهات فشل تجهيزها'],
+            ['support', overview.queues?.pendingSupportRecoveries, isEn ? 'Recovery requests' : 'طلبات استعادة الحساب'],
+            ['cms_leads', overview.queues?.newLeads, isEn ? 'New inquiries' : 'استفسارات جديدة'],
+          ] as const).map(([tab, count, label]) => Number(count) > 0 && (
+            <Button key={tab} size="sm" variant="outline" onClick={() => onSelectTab(tab)}>{label} ({formatNumber(Number(count))})</Button>
+          ))}
           {queueCount > 0 && (
             <button
               type="button"
@@ -393,6 +402,7 @@ export function AdminOverviewLedger({
           )}
         </div>
 
+      </div>
         <details className="rounded-xl border border-bosla-line bg-bosla-surface">
           <summary className="cursor-pointer px-4 py-3 font-semibold text-bosla-ink">
             {isEn ? 'Events and popular courses' : 'الفعاليات والكورسات الأكثر تسجيلًا'}
@@ -420,7 +430,6 @@ export function AdminOverviewLedger({
           />
           </div>
         </details>
-      </div>
-    </div>
+    </OverviewOrder>
   );
 }

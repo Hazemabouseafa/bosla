@@ -615,7 +615,7 @@ function BoslaIntroHomeInner({
         {canonicalSections.map((sec) => (
           <React.Fragment key={sec.id}>
             {renderSection(sec)}
-            {sec.type === 'hero' && !editorActive && <HomeQuickLinks isEn={isEn} />}
+            {sec.type === 'hero' && !editorActive && <HomeQuickLinks international={market==='international'} isEn={isEn} />}
           </React.Fragment>
         ))}
         <section id="partners" data-bosla-section="partners"

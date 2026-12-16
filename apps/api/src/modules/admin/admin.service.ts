@@ -818,6 +818,31 @@ export class AdminService {
     return updated;
   }
 
+  removedCourses() {
+    return this.prisma.course.findMany({
+      where: { ...removedCourse, versions: { some: { status: 'ARCHIVED' } } },
+      select: { id: true, slug: true, versions: { take: 1, orderBy: { versionNumber: 'desc' }, select: { titleAr: true } } },
+    });
+  }
+
+  restoreRemoved(actorId: string, actorRole: UserRole, courseId: string) {
+    return this.prisma.$transaction(async tx => {
+      const source = await tx.courseVersion.findFirst({
+        where: { courseId, status: 'ARCHIVED' }, orderBy: { versionNumber: 'desc' },
+      });
+      if (!source) throw new NotFoundException('لا توجد نسخة محفوظة');
+      const result = await tx.course.updateMany({
+        where: { id: courseId, ...removedCourse },
+        data: { status: 'DRAFT', draftVersionId: source.id, scheduledPublishAt: null },
+      });
+      if (!result.count) throw new BadRequestException('الكورس خارج سلة المحذوفات');
+      await tx.courseVersion.update({ where: { id: source.id }, data: { status: 'DRAFT' } });
+      await tx.auditLog.create({ data: { actorId, actorRole, action: 'ADMIN_COURSE_RESTORED',
+        entityType: 'Course', entityId: courseId, metadata: { versionId: source.id } } });
+      return { id: courseId };
+    });
+  }
+
   deleteCourse(adminId: string, courseId: string, confirmation: CourseRemovalConfirmation, ip?: string, role: UserRole = 'ADMIN') {
     return deleteUnusedCourse(this.prisma, courseId, { id: adminId, role, isAdmin: true, ip, confirmation });
   }

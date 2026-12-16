@@ -73,6 +73,7 @@ export default function CoursePlayerPage() {
   const [introPlaying, setIntroPlaying] = useState(false);
   const [returnQuery, setReturnQuery] = useState('');
   const [outlineOpen, setOutlineOpen] = useState<boolean | null>(null);
+  const [markers,setMarkers] = useState<{at:number;text:string}[]>([]);
   const [widePlayer, setWidePlayer] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const [lessonSearch, setLessonSearch] = useState('');
@@ -96,6 +97,8 @@ export default function CoursePlayerPage() {
     hasNoneAvailable,
   } = useAvailablePaymentGateways();
 
+  const [contentRating,setContentRating]=useState(0);
+  const [practiceRating,setPracticeRating]=useState(0);
   const [revCourseRating, setRevCourseRating] = useState(5);
   const [revInstructorRating, setRevInstructorRating] = useState(5);
   const [revInstructorId, setRevInstructorId] = useState('');
@@ -177,6 +180,8 @@ export default function CoursePlayerPage() {
           setRevInstructorId((prev) => prev || res.course.instructor.id);
         }
         if (res?.myReview) {
+          setContentRating(res.myReview.contentRating??0);
+          setPracticeRating(res.myReview.practiceRating??0);
           setRevCourseRating(res.myReview.rating ?? 5);
           setRevInstructorRating(res.myReview.instructorRating ?? res.myReview.rating ?? 5);
           if (res.myReview.instructorId) setRevInstructorId(res.myReview.instructorId);
@@ -329,6 +334,7 @@ export default function CoursePlayerPage() {
     if (seconds === null) setSeekToSeconds(null);
     setPanel('content');
     setStartVideoId(null);
+    setMarkers([]);
     livePlaybackSecondsRef.current = 0;
     livePlaybackDurationRef.current = 0;
     setSelectedLessonId(targetLessonId);
@@ -505,6 +511,8 @@ export default function CoursePlayerPage() {
           courseId: data.course.id,
           instructorId: revInstructorId || data.course.instructor?.id,
           rating: Number(revCourseRating),
+          contentRating:contentRating||null,
+          practiceRating:practiceRating||null,
           instructorRating: Number(revInstructorRating),
           commentAr: revComment.trim() || undefined,
         }),
@@ -761,6 +769,8 @@ export default function CoursePlayerPage() {
                     <div className="-mx-4 sm:mx-0">
                       <FloatingLesson isEn={isEn} key={currentLesson.id}>
                         <BoslaHlsPlayer
+                          markers={showNotes ? markers : []}
+                          chapterText={description}
                           startPlaying={startVideoId === currentLesson.id}
                           nextVideo={autoNext && canAdvanceVideo && nextLesson ? {
                             id: nextLesson.id,
@@ -932,7 +942,7 @@ export default function CoursePlayerPage() {
                     </nav>
                     {showNotes && user && (
                       <div hidden={selectedPanel !== 'notes'}>
-                        <LessonNotebook key={user.id + ':' + currentLesson.id} owner={user.id} lesson={currentLesson.id} isEn={isEn}
+                        <LessonNotebook onMarkers={setMarkers} key={user.id + ':' + currentLesson.id} owner={user.id} lesson={currentLesson.id} isEn={isEn}
                           position={() => livePlaybackSecondsRef.current}
                           seek={seconds => {
                             setSeekToSeconds(seconds);
@@ -1438,6 +1448,16 @@ export default function CoursePlayerPage() {
                             ))}
                           </select>
                         </Field>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {([ [isEn?'Content quality':'جودة المحتوى',contentRating,setContentRating],
+                            [isEn?'Practical application':'التطبيق العملي',practiceRating,setPracticeRating] ] as const).map(([label,value,change])=>
+                          <label key={label} className="text-sm">{label}
+                            <select value={value} className={inputClassName} onChange={e=>change(Number(e.target.value))}>
+                              <option value={0}>{isEn?'Optional':'اختياري'}</option>
+                              {[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}
+                            </select>
+                          </label>)}
                       </div>
                       <Field
                         id="rev-comment"

@@ -235,6 +235,16 @@ export class AdminController {
     return this.admin.archiveCourseNow(admin.id, courseId, req.ip);
   }
 
+  @Get('removed-courses')
+  removedCourses() {
+    return this.admin.removedCourses();
+  }
+
+  @Post('removed-courses/:courseId/restore')
+  restoreRemoved(@CurrentUser() admin: AuthenticatedContextUser, @Param('courseId') courseId: string) {
+    return this.admin.restoreRemoved(admin.id, admin.role, courseId);
+  }
+
   @Delete('courses/:courseId')
   deleteCourse(
     @CurrentUser() admin: AuthenticatedContextUser,

@@ -454,6 +454,12 @@ export function BoslaUnifiedNavbar({
   const navLinkClass =
     'relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium text-bosla-muted hover:text-bosla-ink hover:bg-bosla-surfaceHover transition-colors whitespace-nowrap shrink-0 cursor-pointer';
 
+  const [compact,setCompact]=useState(false);
+  useEffect(()=>{
+    const update=()=>setCompact(old=>old?window.scrollY>55:window.scrollY>112);
+    update(); window.addEventListener('scroll',update,{passive:true});
+    return ()=>window.removeEventListener('scroll',update);
+  },[]);
   const headerClasses =
     variant === 'homepage'
       ? `bosla-site-header fixed inset-x-0 top-0 border-b transition-[background-color,border-color,box-shadow] duration-300 ${
@@ -558,7 +564,7 @@ export function BoslaUnifiedNavbar({
 
       <div
         ref={headerInnerRef}
-        className="bosla-site-container flex min-h-[76px] items-center justify-between gap-3 py-2"
+        className={`bosla-site-container flex items-center justify-between gap-3 motion-safe:transition-[min-height,padding] ${compact?'min-h-[60px] py-1':'min-h-[76px] py-2'}`}
       >
         {/* Brand Link */}
         <div ref={brandRef} className="flex shrink-0 items-center gap-2">

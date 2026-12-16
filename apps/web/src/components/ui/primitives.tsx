@@ -278,7 +278,7 @@ export function PasswordInput({
         disabled={disabled}
         aria-invalid={ariaInvalid}
         aria-describedby={ariaDescribedBy}
-        className={`${inputClassName} pe-12`}
+        className={`${inputClassName} pe-12 [&::-ms-reveal]:hidden`}
         dir="ltr"
       />
       <button

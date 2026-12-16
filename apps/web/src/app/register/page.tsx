@@ -113,6 +113,10 @@ function RegisterContent() {
   const passwordMismatch =
     confirmPassword.length > 0 && password !== confirmPassword;
 
+  const passwordValid = password.length>=8 && /[A-Za-z\u0600-\u06FF]/.test(password) && /\d/.test(password);
+  const strength=passwordValid?2+Number(password.length>=12)+Number(/[^\p{L}\d]/u.test(password)):1;
+  const contactValid=fullName.trim().length>=2 && Boolean(normalizePhoneToE164(phoneNumber.trim(),'+20'));
+  const registerStep=!contactValid?1:!passwordValid||password!==confirmPassword?2:3;
   const validateFields = (): FieldErrors => {
     const errs: FieldErrors = {};
     if (fullName.trim().length < 2) {
@@ -121,11 +125,7 @@ function RegisterContent() {
     if (!normalizePhoneToE164(phoneNumber.trim(), '+20')) {
       errs.phoneNumber = t('auth.errPhoneInvalid');
     }
-    if (
-      password.length < 8 ||
-      !/[A-Za-z\u0600-\u06FF]/.test(password) ||
-      !/\d/.test(password)
-    ) {
+    if (!passwordValid) {
       errs.password = t('auth.errPasswordPolicy');
     }
     if (password !== confirmPassword) {
@@ -295,7 +295,9 @@ function RegisterContent() {
         <>
           {error && <AlertBanner tone="danger">{error}</AlertBanner>}
 
-          <fieldset className="space-y-2.5">
+          {effectiveNextPath === '/business-training/company' ? (
+            <p className="text-sm leading-relaxed text-bosla-muted">{isEn?'Create the contact person’s login. After verification you can register the company and request team training.':'سجّل بيانات مسؤول التواصل. بعد التحقق هتكمّل بيانات الشركة وطلب تدريب الفريق.'}</p>
+          ) : <fieldset className="space-y-2.5">
             <legend className="text-xs sm:text-sm font-semibold text-[#D8CEFF] mb-2">
               {t('auth.registerTrackLegend')}
             </legend>
@@ -358,7 +360,10 @@ function RegisterContent() {
                 </span>
               </label>
             </div>
-          </fieldset>
+            <Link href="/business-training/company" className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-bosla-line px-3 text-sm font-bold hover:bg-bosla-surfaceHover">
+              {isEn?'Register a company':'تسجيل شركة وتدريب فريق'}<span aria-hidden="true">{isEn?'→':'←'}</span>
+            </Link>
+          </fieldset>}
 
           {accountTrack === 'instructor' && (
             <div
@@ -389,6 +394,12 @@ function RegisterContent() {
           )}
 
           <form onSubmit={handleRegister} noValidate className="space-y-4">
+        <div className="space-y-2 text-sm font-semibold" aria-live="polite">
+          {registerStep} / 3 · {(isEn?['Contact','Password','Terms']:['بيانات التواصل','كلمة المرور','الموافقات'])[registerStep-1]}
+          <progress max={3} value={registerStep} className="block h-1.5 w-full accent-bosla-primary"/>
+        </div>
+        <fieldset className="min-w-0 space-y-4">
+        <legend className="sr-only">{isEn?'Contact':'بيانات التواصل'}</legend>
         <Field
           id="reg-name"
           label={t('auth.fullNameLabel')}
@@ -445,6 +456,9 @@ function RegisterContent() {
           />
         </Field>
 
+        </fieldset>
+        <fieldset hidden={!contactValid && !password} className="min-w-0 space-y-4">
+        <legend className="sr-only">{isEn?'Password':'كلمة المرور'}</legend>
         <Field
           id="reg-pass"
           label={t('auth.passwordLabel')}
@@ -470,6 +484,10 @@ function RegisterContent() {
           </div>
         </Field>
 
+        {password && <div className="text-sm text-bosla-muted" role="status">
+          {isEn?'Password strength':'قوة كلمة المرور'} · {(isEn?['Incomplete','Basic','Good','Strong']:['غير مستوفية للشروط','مقبولة','جيدة','قوية'])[strength-1]}
+          <meter className="ms-3" min={0} max={4} low={2} high={3} optimum={4} value={strength}/>
+        </div>}
         <Field
           id="reg-pass-confirm"
           label={t('auth.confirmPasswordLabel')}
@@ -497,7 +515,8 @@ function RegisterContent() {
           </div>
         </Field>
 
-        <div className="space-y-2.5 pt-1 text-xs sm:text-sm text-[#EDEDFD]">
+        </fieldset>
+        <div hidden={registerStep<3 && !acceptTerms && !acceptPrivacy} className="space-y-2.5 pt-1 text-xs sm:text-sm text-[#EDEDFD]">
           <div>
             <label className="flex items-start gap-2.5 cursor-pointer">
               <input
@@ -557,7 +576,8 @@ function RegisterContent() {
           </div>
         </div>
 
-        <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>
+        {registerStep<3 && <p className="text-sm text-bosla-muted">{registerStep===1?(isEn?'Enter your name and a valid mobile number to continue.':'اكتب اسمك ورقم موبايل صحيح عشان تكمل.'):(isEn?'Enter and confirm a valid password to continue.':'اكتب كلمة مرور مستوفية للشروط وأكّدها عشان تكمل.')}</p>}
+        <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy||registerStep<3}>
           {busy ? t('auth.registerBusy') : t('auth.registerSubmit')}
         </Button>
       </form>

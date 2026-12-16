@@ -136,6 +136,12 @@ export class CatalogController {
     return this.catalog.submitLead(body);
   }
 
+  @Get('business-requests/mine')
+  @UseGuards(SessionAuthGuard)
+  myBusinessRequest(@CurrentUser() actor: AuthenticatedContextUser) {
+    return this.catalog.businessRequestFor(actor.id);
+  }
+
   @Post('business-requests')
   @UseGuards(SessionAuthGuard, CsrfGuard)
   @Throttle({ default: { limit: 4, ttl: 60_000 } })

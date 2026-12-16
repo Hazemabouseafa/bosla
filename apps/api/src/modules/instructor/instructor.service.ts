@@ -33,6 +33,49 @@ export class InstructorService {
     private readonly captionsAnalytics: VideoCaptionsAndAnalyticsService,
   ) {}
 
+  async publicIntro(id:string,publicIntroId?:string|null){
+    const select={publicIntroId:true};
+    if(publicIntroId===undefined)return this.prisma.user.findUniqueOrThrow({where:{id},select});
+    return this.prisma.user.update({where:{id},data:{publicIntroId},select});
+  }
+
+  async teachingReport(instructorId:string){
+    const now=new Date();
+    const start=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-5,1));
+    const [sessions,courses,entries]=await Promise.all([
+      this.prisma.trainingSession.findMany({
+        where:{endsAt:{gte:now},OR:[{instructorId},{instructorId:null,course:{instructorId}}]},
+        orderBy:{startsAt:'asc'},select:{id:true,titleAr:true,startsAt:true,endsAt:true},
+      }),
+      this.prisma.course.findMany({
+        where:{instructorId,status:'PUBLISHED'},
+        select:{id:true,publishedVersion:{select:{titleAr:true,sections:{select:{lessons:{select:{stableKey:true}}}}}},
+          lessonProgress:{select:{lessonStableKey:true,userId:true,user:{select:{fullName:true}},lastWatchedAt:true,isCompleted:true}}},
+      }),
+      this.prisma.instructorStatementEntry.findMany({where:{instructorId,createdAt:{gte:start},type:'DEBIT_INSTRUCTOR_SHARE'},
+        select:{createdAt:true,netAmountCents:true,account:{select:{currency:true}}}}),
+    ]);
+    const months=Array.from({length:6},(_,i)=>({month:new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+i,1)).toISOString().slice(0,7),EGP:0,USD:0}));
+    for(const e of entries){
+      const m=months.find(row=>row.month===e.createdAt.toISOString().slice(0,7));
+      if(m && (e.account.currency==='USD'||e.account.currency==='EGP'))m[e.account.currency]+=e.netAmountCents;
+    }
+    const inactive=courses.flatMap(course=>{
+      const keys=new Set(course.publishedVersion?.sections.flatMap(s=>s.lessons.map(l=>l.stableKey)));
+      const users=new Map<string,{name:string;last:Date;completed:number}>();
+      for(const row of course.lessonProgress){
+        if(!keys.has(row.lessonStableKey))continue;
+        const u=users.get(row.userId)??{name:row.user.fullName,last:row.lastWatchedAt,completed:0};
+        if(row.lastWatchedAt>u.last)u.last=row.lastWatchedAt;
+        if(row.isCompleted)u.completed++;
+        users.set(row.userId,u);
+      }
+      return Array.from(users.values()).filter(u=>u.completed<keys.size && +now - +u.last>=14*86400000)
+        .map(u=>({name:u.name,last:u.last,course:course.publishedVersion?.titleAr}));
+    });
+    return {sessions,months,inactive};
+  }
+
   async getDashboard(
     instructorId: string,
     userRole: UserRole = 'INSTRUCTOR',

@@ -28,6 +28,7 @@ import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { CourseWizardEditor } from '@/components/instructor/CourseWizardEditor';
 import { InstructorCommunitiesPanel } from '@/components/community/InstructorCommunitiesPanel';
 import { InstructorCollabPanel } from '@/components/instructor/InstructorCollabPanel';
+import { TeachingDesk } from '@/components/instructor/TeachingDesk';
 import { InstructorFinanceCompetencyPanel } from '@/components/instructor/InstructorFinanceCompetencyPanel';
 import { InstructorRecommendationsPanel } from '@/components/instructor/InstructorRecommendationsPanel';
 import { buildInstructorAccordionNavItems } from '@/components/instructor/InstructorNavMap';
@@ -378,6 +379,7 @@ export default function InstructorDashboardPage() {
         <InstructorFinanceCompetencyPanel />
       ) : (
         <div className="space-y-6">
+          <TeachingDesk />
           <div
             className="grid grid-cols-2 gap-3 xl:grid-cols-4"
             data-bosla-tour="instructor-metrics"

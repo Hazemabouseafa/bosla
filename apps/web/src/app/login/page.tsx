@@ -37,7 +37,7 @@ function LoginContent() {
   const initialPortal = searchParams.get('portal') === 'instructor' ? 'instructor' : 'default';
   const [entryPortal, setEntryPortal] = useState<'default' | 'instructor'>(initialPortal);
   const { refreshSession, pushToast } = useAuth();
-  const { locale, t, formatApiError } = useI18n();
+  const { locale, isEn, t, formatApiError } = useI18n();
 
   const envClientId = (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '').trim();
   const [providers, setProviders] = useState<{
@@ -337,7 +337,8 @@ function LoginContent() {
 
   return (
     <AuthSplitLayout
-      title={t('auth.loginTitle')}
+      title={nextPath === '/org' ? (isEn ? 'Organization admin sign-in' : 'دخول مسؤول الشركة') :
+        nextPath === '/business-training/company' ? (isEn ? 'Sign in for team training' : 'دخول لتسجيل الشركة') : t('auth.loginTitle')}
       titleKey="auth.loginTitle"
       formTestId="login-form-panel"
       visualTestId="login-visual-panel"

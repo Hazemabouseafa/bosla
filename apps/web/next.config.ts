@@ -16,7 +16,7 @@ const cspHeader = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "media-src 'self' blob: data:",
   "worker-src 'self' blob:",
-  "frame-src 'self' https://accounts.google.com https://accept.paymob.com https://payments.kashier.io https://gate.sha7nawy.com https://easykash.net https://muse.ai",
+  "frame-src 'self' https://www.youtube-nocookie.com https://accounts.google.com https://accept.paymob.com https://payments.kashier.io https://gate.sha7nawy.com https://easykash.net https://muse.ai",
   connectSrc,
   "object-src 'none'",
   "base-uri 'self'",

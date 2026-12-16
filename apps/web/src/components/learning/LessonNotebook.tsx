@@ -18,15 +18,17 @@ function timestamp(at: number) {
   return Math.floor(at / 60) + ':' + String(at % 60).padStart(2, '0');
 }
 
-export function LessonNotebook({ owner, lesson, isEn, position, seek }: {
+export function LessonNotebook({ owner, lesson, isEn, position, seek, onMarkers }: {
   owner: string;
   lesson: string;
   isEn: boolean;
+  onMarkers?: (items: Entry[]) => void;
   position: () => number;
   seek: (at: number) => void;
 }) {
   const key = `bosla.notes.v1:${owner}:${lesson}`;
   const [entries, setEntries] = useState<Entry[]>([]);
+  useEffect(() => { onMarkers?.(entries); }, [entries,onMarkers]);
   const [draft, setDraft] = useState('');
   const [anchor, setAnchor] = useState<number>();
   const [ready, setReady] = useState(false);

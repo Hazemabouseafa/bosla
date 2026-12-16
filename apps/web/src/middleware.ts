@@ -18,6 +18,12 @@ export function middleware(req: NextRequest) {
   if (requiresAuth) {
     const sessionCookie = req.cookies.get('bosla_session')?.value;
     if (!sessionCookie) {
+      // The public company entry is separate from the authenticated management portal.
+      if (pathname === '/org' && !req.nextUrl.searchParams.has('liveEdit')) {
+        const entry = req.nextUrl.clone();
+        entry.pathname = '/business-training';
+        return NextResponse.redirect(entry);
+      }
       const loginUrl = new URL('/login', req.url);
       loginUrl.searchParams.set('next', `${pathname}${search}`);
       const redirectRes = NextResponse.redirect(loginUrl);

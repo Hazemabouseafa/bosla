@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import {Placement,Glossary} from './FieldGuide';
 import Link from 'next/link';
 import { CheckCircle2, Compass } from 'lucide-react';
 import { useCourseProgress } from './useCourseProgress';
@@ -42,6 +43,7 @@ export function PathGuide({ paths, isEn }: { paths: LearningPathCardData[]; isEn
               );
             })}
           </ol>
+          <Placement key={path.slug} start={steps[current]?.course.slug}/>
           <details>
             <summary className="cursor-pointer py-2 font-bold">{isEn ? 'Practice case · comparing performance' : 'حالة عملية لتقييم مستواك في مقارنة الأداء'}</summary>
             <p className="py-3">{isEn ? 'Group A met 18 of 30 targets. Group B met 14 of 20. Which had the higher success rate?' :
@@ -62,6 +64,7 @@ export function PathGuide({ paths, isEn }: { paths: LearningPathCardData[]; isEn
           </Link>
         </div>
       )}
+      <Glossary/>
     </section>
   );
 }

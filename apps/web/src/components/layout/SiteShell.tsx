@@ -354,7 +354,7 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
             </p>
             <ul className="space-y-1.5 text-sm">
               <li><Link href="/student" prefetch={false} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="dashRoute.STUDENT">{t('dashRoute.STUDENT')}</span></Link></li>
-              <li><Link href="/org" prefetch={false} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.orgsB2b">{t('nav.orgsB2b')}</span></Link></li>
+              <li><Link href="/business-training" prefetch={false} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.orgsB2b">{t('nav.orgsB2b')}</span></Link></li>
               <li><BoslaEditorialLink href={fLink('footer.support', '/support')} linkId={!isRolePortal ? 'footer.support' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="dashRoute.SUPPORT">{t('dashRoute.SUPPORT')}</span></BoslaEditorialLink></li>
               <li><Link href="/recovery" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('auth.recoveryTitle')}</Link></li>
               <li><BoslaEditorialLink href={fLink('footer.partnerApply', '/partner-apply')} linkId={!isRolePortal ? 'footer.partnerApply' : undefined} data-testid="footer-partner-apply-link" className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.partnerApply">{t('nav.partnerApply')}</span></BoslaEditorialLink></li>

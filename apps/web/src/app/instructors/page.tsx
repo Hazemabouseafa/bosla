@@ -1,3 +1,4 @@
+import { IntroClip } from '@/components/instructor/TeachingDesk';
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -100,6 +101,7 @@ export default async function InstructorsPage() {
                       : 'خبرة ميدانية متخصصة في الإنتاج والتشغيل.')}
                 </p>
               </div>
+              <IntroClip id={inst.publicIntroId}/>
               <div className="mt-5 pt-4 border-t border-[#22307A] flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#EEF0FF]">
                   <BookOpen className="h-4 w-4 text-[#8CA2FF]" />

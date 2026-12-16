@@ -32,6 +32,8 @@ import {
   getEventRegistrationStatusMeta,
   getPaymentStatusMeta,
 } from '@/lib/labels';
+import {InterestChooser,useInterest} from '@/components/catalog/CourseDiscovery';
+import { StudyHub, Today } from '@/components/student/StudyHub';
 import { WeeklyPlan } from '@/components/learning/WeeklyPlan';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
@@ -50,7 +52,7 @@ import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { StudentCredentialsPanel } from '@/components/student/StudentCredentialsPanel';
 import { AlertBanner, Badge, Button, Card, EmptyNotice, EmptyState, SkeletonDashboardGrid } from '@/components/ui/primitives';
 
-type StudentWorkspaceTab = 'overview' | 'library' | 'tracks' | 'credentials';
+type StudentWorkspaceTab = 'study' | 'overview' | 'library' | 'tracks' | 'credentials';
 
 export default function StudentDashboardPage() {
   const router = useRouter();
@@ -142,6 +144,7 @@ export default function StudentDashboardPage() {
     }
   };
 
+  const [interest,setInterest]=useInterest(user?.id||'guest');
   const categoriesList = useMemo(() => {
     const map = new Map<string, string>();
     for (const c of catalogCourses) {
@@ -296,11 +299,11 @@ export default function StudentDashboardPage() {
       portalTitle={
         isEn ? (
           <>
-            Welcome, <bdi>{user?.fullName}</bdi>
+            {new Date().getHours()<12?'Good morning':'Good evening'}, <bdi>{user?.fullName}</bdi>
           </>
         ) : (
           <>
-            مرحباً <bdi>{user?.fullName}</bdi>
+            {new Date().getHours()<12?'صباح الخير':'مساء الخير'} <bdi>{user?.fullName}</bdi>
           </>
         )
       }
@@ -464,7 +467,7 @@ export default function StudentDashboardPage() {
           .map(course => course.category.slug));
         const enrolledIds = new Set(mergedCourses.map(course => course.courseId));
         const suggestions = catalogCourses.filter(course =>
-          !enrolledIds.has(course.id) && interests.has(course.category?.slug)).slice(0, 3);
+          !enrolledIds.has(course.id) && (interest ? interest===course.category?.slug : interests.has(course.category?.slug))).slice(0, 3);
         const certsCount = Number(data?.certificates?.length ?? 0);
         const entitledIds = new Set<string>(membership?.entitledCourseIds ?? []);
         const entitledCount = Number(membership?.entitledCourseIds?.length ?? 0);
@@ -522,6 +525,7 @@ export default function StudentDashboardPage() {
 
         const workspaceTabs: Array<{ id: StudentWorkspaceTab; label: string; count?: number }> = [
           { id: 'overview', label: isEn ? 'Overview & Activity' : 'نظرة عامة والنشاط' },
+          { id:'study',label:isEn?'Study and notes':'مذاكرتي وملاحظاتي' },
           { id: 'library', label: isEn ? 'Course Library' : 'مكتبة الكورسات', count: catalogCourses.length },
           {
             id: 'tracks',
@@ -636,6 +640,7 @@ export default function StudentDashboardPage() {
           })}
         </div>
 
+        {activeTab==='study' && <StudyHub key={user?.id} completed={data?.completedDates??[]} schedule={data?.lmsSchedule}/>}
         {activeTab === 'library' && (
           <section className="space-y-5">
             {!activeSub && (
@@ -999,8 +1004,13 @@ export default function StudentDashboardPage() {
             <span className="font-bold text-bosla-tealText underline">{isEn ? 'Review cart' : 'راجع السلة'}</span>
           </Link>
         )}
+        <Today schedule={data.lmsSchedule}/>
         {user && <WeeklyPlan key={user.id} owner={user.id} isEn={isEn} completed={data.completedDates ?? []}
           schedule={data.lmsSchedule} attempts={data.quizAttempts ?? []} />}
+        {user&&categoriesList.length>0&&<div>
+          <InterestChooser owner={user.id} interest={interest} setInterest={setInterest} categories={categoriesList.map(c=>[c.slug,c.name])}/>
+          {interest&&!suggestions.length&&<p className="py-2 text-sm text-bosla-muted">{isEn?'No new courses in this specialty right now.':'مفيش كورسات جديدة في التخصص ده حاليًا.'}</p>}
+        </div>}
         {suggestions.length > 0 && (
           <section className="space-y-3">
             <h2 className="text-lg font-bold text-bosla-ink">{isEn ? 'More in your specialties' : 'كورسات في نفس تخصصاتك'}</h2>

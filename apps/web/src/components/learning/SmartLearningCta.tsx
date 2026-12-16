@@ -389,6 +389,13 @@ export function SmartLearningCta({
     </div>
   );
 
+  const [pastPurchase,setPastPurchase]=useState(false);
+  useEffect(()=>{
+    const target=document.getElementById('course-purchase-options');
+    if(!target || typeof IntersectionObserver==='undefined')return;
+    const observer=new IntersectionObserver(([entry])=>setPastPurchase(Boolean(entry && entry.boundingClientRect.bottom<0)));
+    observer.observe(target);return ()=>observer.disconnect();
+  },[kind,slug,hasAccess,canBuyStandalone]);
   if (kind === 'course') {
     const showPurchase = !hasAccess && canBuyStandalone;
     const showPlans = !hasAccess && includedInMembership;
@@ -396,8 +403,13 @@ export function SmartLearningCta({
     const primaryLinkClass = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-bosla-primary px-5 font-semibold text-bosla-ctaInk hover:bg-bosla-primaryHover';
 
     return (
-      <div className="space-y-3">
+      <div id="course-purchase-options" className="scroll-mt-28 space-y-3">
+        {pastPurchase && (showPurchase||showPlans) && <a href="#course-purchase-options"
+          className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 flex min-h-12 items-center justify-center rounded-xl bg-bosla-primary px-4 font-bold text-bosla-ctaInk shadow-xl lg:hidden [body:has(.student-dock)_&]:bottom-[calc(5rem+env(safe-area-inset-bottom))]">
+          {showPurchase?(isEn?'View purchase options':'خيارات شراء الكورس'):(isEn?'View plans':'عرض العضويات')}
+        </a>}
         <div className="flex flex-col gap-2 [&>a]:w-full [&>button]:w-full">
+          {showPurchase && showPlans && <p className="pb-1 text-sm leading-relaxed text-bosla-muted">{isEn?'Buy this course separately or choose a plan that includes it for the membership period.':'اشترِ الكورس لوحده أو اختار باقة بتشمله طول فترة العضوية.'}</p>}
           {showPurchase && (
             <>
               <Button id="direct-buy-course-btn" type="button" variant="primary"

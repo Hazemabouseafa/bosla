@@ -79,7 +79,7 @@ test.describe('BOSLA Launch Remediation Security, RBAC, SSR Middleware, CMS & Co
       const res = await request.get(protectedRoute, { maxRedirects: 0 });
       expect([301, 302, 303, 307, 308]).toContain(res.status());
       const loc = res.headers()['location'] || '';
-      expect(loc).toContain('/login');
+      expect(loc).toContain(protectedRoute === '/org' ? '/business-training' : '/login');
     }
 
     // Store initial evidence (will be merged with perf data in Test 4)

@@ -71,7 +71,12 @@ export function StudentCredentialsPanel({
   catalogPaths: any[];
   onReload?: () => void;
 }) {
-  const { pushToast } = useAuth();
+  const { user,pushToast } = useAuth();
+  const [skills,setSkills]=useState('');
+  useEffect(()=>{
+    if(!user)return;
+    try{setSkills(localStorage.getItem('bosla.skills.'+user.id)||'')}catch{setSkills('')}
+  },[user?.id]);
   const { isEn, pick, formatDate, formatNumber, formatApiError } = useI18n();
   const [recommendations, setRecommendations] = useState<any[]>([]);
   const [recLoading, setRecLoading] = useState(true);
@@ -231,6 +236,25 @@ export function StudentCredentialsPanel({
 
   return (
     <div className="space-y-6">
+      <details className="rounded-xl border border-bosla-line bg-bosla-surface p-5">
+        <summary className="cursor-pointer font-bold">{isEn?'My professional portfolio':'ملفي المهني'}</summary>
+        <article className="space-y-3 py-4">
+          <h2 className="text-xl font-bold">{user?.fullName}</h2>
+          <label className="block text-sm">{isEn?'Self-reported skills and achievements':'مهاراتي وإنجازاتي الشخصية'}
+            <textarea rows={3} maxLength={600} className="mt-2 block w-full rounded-lg border border-bosla-line bg-bosla-surface p-3"
+              value={skills} onChange={e=>{setSkills(e.target.value);try{if(user)localStorage.setItem('bosla.skills.'+user.id,e.target.value)}catch{/* temporary */}}}/>
+          </label>
+          <p className="text-sm text-bosla-muted">{isEn?'Saved on this device. Sharing includes your name, text and certificate links.':'النص محفوظ على الجهاز ده. المشاركة تشمل اسمك والنص وروابط شهاداتك.'}</p>
+          {certificates.map(cert=><a key={cert.id} className="block underline" href={'/certificates/'+encodeURIComponent(cert.certificateCode)}>{pick(cert,'title').text||cert.titleAr}</a>)}
+          <button type="button" className="min-h-11 rounded-lg bg-bosla-primary px-4 text-bosla-ctaInk" onClick={async()=>{
+            const text=[user?.fullName,skills,...certificates.map(cert=>(pick(cert,'title').text||cert.titleAr)+' '+location.origin+'/certificates/'+encodeURIComponent(cert.certificateCode))].filter(Boolean).join('\n');
+            try{
+              if(navigator.share)await navigator.share({text});
+              else{await navigator.clipboard.writeText(text);pushToast(isEn?'Copied':'اتنسخ الملف','success')}
+            }catch(e){if(!(e instanceof Error&&e.name==='AbortError'))pushToast(isEn?'Could not share':'تعذرت المشاركة','error')}
+          }}>{isEn?'Share portfolio':'مشاركة الملف المهني'}</button>
+        </article>
+      </details>
       {/* Issued Certificates */}
       <Card className="p-6 space-y-4">
         <h2 className="flex items-center gap-2 text-lg font-extrabold text-bosla-ink">

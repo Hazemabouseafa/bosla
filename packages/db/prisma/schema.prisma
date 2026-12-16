@@ -321,6 +321,7 @@ model User {
   failedLoginAttempts Int        @default(0)
   lockedUntil         DateTime?
   avatarUrl             String?
+  publicIntroId         String?
   headlineAr            String?
   headlineEn            String?
   bioAr                 String?
@@ -820,6 +821,8 @@ model CourseReview {
   userId           String
   rating           Int
   instructorRating Int?
+  contentRating    Int?
+  practiceRating   Int?
   commentAr        String?
   isPublished      Boolean  @default(true)
   createdAt        DateTime @default(now())

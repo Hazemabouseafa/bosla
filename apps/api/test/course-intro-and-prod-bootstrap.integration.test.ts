@@ -408,6 +408,8 @@ describe('1. Clean Production Bootstrap, Demo Guards & Real Course E2E Lifecycle
     const note = { id: 'test-note', at: 12, text: 'مراجعة الدرس' };
     expect((await sync([note])).body).toEqual([note]);
     expect((await sync([])).body).toEqual([note]);
+    const library=await studentSession.agent.get('/api/v1/learning/study-library').expect(200);
+    expect(library.body.courses[0].lessons[0].notes[0]).toMatchObject(note);
     expect((await sync([{ ...note, removed: true }])).body).toEqual([]);
     expect((await sync([note])).body).toEqual([]);
     expect((await studentSession.agent.get('/api/v1/learning/dashboard').expect(200)).body.completedDates).toEqual([]);
@@ -721,6 +723,23 @@ describe('2. Course Intro Video — Strict Authorization, Draft Isolation & Zero
     const copiedLesson = draftCopy.draftVersion!.sections[0]!.lessons[0]!;
     expect(copiedLesson.stableKey).not.toBe(realLesson.stableKey);
     expect(copiedLesson.articleContentAr).toBe(realLesson.articleContentAr);
+
+    const statements=await instructor.agent.get('/api/v1/instructor/teaching-report').expect(200);
+    expect(statements.body.months).toHaveLength(6);
+    await instructor.agent.post('/api/v1/instructor/public-intro').set('X-CSRF-Token',instructor.csrf)
+      .send({videoId:'12345678901'}).expect(201);
+    expect((await instructor.agent.get('/api/v1/instructor/public-intro')).body.publicIntroId).toBe('12345678901');
+    await enrolledStudent.agent.post('/api/v1/learning/reviews').set('X-CSRF-Token',enrolledStudent.csrf)
+      .send({courseId,rating:5,contentRating:4,practiceRating:3}).expect(201);
+    expect(await prisma!.courseReview.findFirst({where:{courseId,userId:enrolledStudent.user.id}})).toMatchObject({contentRating:4,practiceRating:3});
+    await prisma!.courseEnrollment.create({data:{courseId:draftCopy.id,userId:enrolledStudent.user.id}});
+    await admin.agent.delete('/api/v1/admin/courses/'+draftCopy.id).set('X-CSRF-Token',admin.csrf)
+      .send({courseId:draftCopy.id,slug:draftCopy.slug}).expect(200);
+    const removed=await admin.agent.get('/api/v1/admin/removed-courses').expect(200);
+    expect(removed.body).toContainEqual(expect.objectContaining({id:draftCopy.id}));
+    await admin.agent.post('/api/v1/admin/removed-courses/'+draftCopy.id+'/restore').set('X-CSRF-Token',admin.csrf).expect(201);
+    const restored=await prisma!.course.findUniqueOrThrow({where:{id:draftCopy.id},include:{_count:{select:{enrollments:true}}}});
+    expect(restored).toMatchObject({status:'DRAFT',draftVersionId:draftCopy.draftVersionId,publishedVersionId:null,_count:{enrollments:1}});
 
     // Outsider student MUST receive 403 on intro readiness, session, state, and stream
     await outsiderStudent.agent

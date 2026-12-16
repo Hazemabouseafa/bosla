@@ -1,5 +1,6 @@
 'use client';
 
+import { DeskLinks, QuickPanel, RemovedCourses, ViewOptions, type Preview } from './DeskTools';
 import { DeleteCourseButton } from '@/components/ui/ConfirmRemoval';
 
 import { TextInput } from '@/components/ui/FormControls';
@@ -157,6 +158,8 @@ export function AdminControlCenterWorkspace({
   const [overviewCoursePage, setOverviewCoursePage] = useState(1);
   const [courseWorkspace, setCourseWorkspace] = useState<'catalog' | 'review' | null>(null);
   const [userSearch, setUserSearch] = useState('');
+  const [record, setRecord] = useState<Preview>();
+  const [hiddenColumns, hideColumns] = useState<number[]>([]);
   const [userRoleFilter, setUserRoleFilter] = useState<string>('ALL');
 
   // Editorial review state
@@ -982,7 +985,9 @@ export function AdminControlCenterWorkspace({
           <>
         {/* TAB: OVERVIEW (Architectural Cobalt Operations Ledger) */}
         {activeSection === 'overview' && overview && (
-          <AdminOverviewLedger
+          <>
+          {user && <DeskLinks key={user.id} owner={user.id} items={navItems} />}
+          <AdminOverviewLedger owner={user?.id||''} key={user?.id}
             overview={overview}
             allCourses={allCourses}
             queueCount={overview.queues?.pendingEditorialReviews ?? queue.length}
@@ -1001,6 +1006,7 @@ export function AdminControlCenterWorkspace({
             }}
             onEditCourse={openEditCoursePanel}
           />
+          </>
         )}
 
         {activeSection === 'overview' && !overview && !loading && (
@@ -1143,6 +1149,7 @@ export function AdminControlCenterWorkspace({
 
             {/* Full Courses Management */}
             <div className="space-y-5" hidden={activeCourseWorkspace !== 'catalog'}>
+              {isFullAdmin && <RemovedCourses reload={loadEverything} />}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-extrabold text-bosla-ink tabular-nums">
@@ -1304,7 +1311,7 @@ export function AdminControlCenterWorkspace({
                                 )}
                               </div>
                               <h3 className="text-sm font-extrabold text-bosla-ink line-clamp-2">
-                                <bdi>{title}</bdi>
+                                <button className="text-start hover:underline" type="button" onClick={()=>setRecord({id:c.id,type:'Course',title,fields:[c.instructor?.fullName,c.slug,getCourseStatusMeta(c.status,locale).label]})}><bdi>{title}</bdi></button>
                               </h3>
                               <p className="text-[11px] text-bosla-muted tabular-nums">
                                 {isEn ? 'Instructor: ' : 'المدرب: '}
@@ -1368,8 +1375,8 @@ export function AdminControlCenterWorkspace({
 
                           <DeleteCourseButton name={title} onConfirm={() => handleDeleteCourse(c.id, c.slug)}
                             impact={isEn
-                              ? `Removing this course affects all instructors (${trainers}) and enrolled learners (${c._count?.enrollments ?? 0}). It will disappear from the catalog and dashboards.`
-                              : `هيتم حذف الكورس من الكتالوج ولوحات التحكم لكل المدربين. عدد المدربين: ${trainers}، المتدربين المسجلين: ${c._count?.enrollments ?? 0}، الشهادات: ${c._count?.certificates ?? 0}.`} />
+                              ? `Removing this course affects all instructors (${trainers}) and enrolled learners (${c._count?.enrollments ?? 0}). Courses without linked records are permanently deleted.`
+                              : `هيتم حذف الكورس من الكتالوج ولوحات التحكم لكل المدربين. عدد المدربين: ${trainers}، المتدربين المسجلين: ${c._count?.enrollments ?? 0}، الشهادات: ${c._count?.certificates ?? 0}. لو مفيش سجلات مرتبطة، الحذف نهائي.`} />
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#8CA2FF]/15">
@@ -1408,6 +1415,11 @@ export function AdminControlCenterWorkspace({
         )}
 
 
+        {record && <QuickPanel item={record} logs={auditLogs} close={() => setRecord(undefined)} more={() => {
+          setRecord(undefined);
+          if(record.type === 'User') setSelectedUserId(record.id);
+          else { const found = allCourses.find(row => row.id === record.id); if(found) openEditCoursePanel(found); }
+        }}/>}
         {activeSection === 'media' && <AdminMediaControlPanel infrastructure={overview?.infrastructure} />}
 
         {activeSection === 'users' && (
@@ -1484,15 +1496,18 @@ export function AdminControlCenterWorkspace({
               </div>
             </div>
 
+            {user && <ViewOptions owner={user.id} role={userRoleFilter} hidden={hiddenColumns} apply={(role,cols)=>{
+              setUserRoleFilter(role); rememberFilter('user',role); hideColumns(cols);
+            }} />}
             <Card className="overflow-hidden p-0 border-bosla-line bg-[var(--bosla-surface-card)]">
               <div className="overflow-x-auto">
-                <DataTable className="min-w-[780px] text-start text-sm">
+                <DataTable aria-label={isEn?'Accounts and roles':'إدارة الحسابات والأدوار'} className="w-full text-start text-sm">
                   <thead>
                     <tr className="text-bosla-muted">
                       <th className="py-3.5 px-4 text-start">{isEn ? 'Name' : 'الاسم'}</th>
-                      <th className="py-3.5 px-4 text-start">{isEn ? 'Phone / Email' : 'الهاتف / البريد'}</th>
-                      <th className="py-3.5 px-4 text-start">{isEn ? 'Role' : 'الدور'}</th>
-                      <th className="py-3.5 px-4 text-start">{isEn ? 'Status' : 'الحالة'}</th>
+                      <th hidden={hiddenColumns.includes(0)} className="py-3.5 px-4 text-start">{isEn ? 'Phone / Email' : 'الهاتف / البريد'}</th>
+                      <th hidden={hiddenColumns.includes(1)} className="py-3.5 px-4 text-start">{isEn ? 'Role' : 'الدور'}</th>
+                      <th hidden={hiddenColumns.includes(2)} className="py-3.5 px-4 text-start">{isEn ? 'Status' : 'الحالة'}</th>
                       <th className="py-3.5 px-4 text-start">{isEn ? 'Quick Actions' : 'التحكم السريع'}</th>
                     </tr>
                   </thead>
@@ -1509,12 +1524,12 @@ export function AdminControlCenterWorkspace({
                       return (
                         <tr key={u.id} className="hover:bg-[var(--bosla-surface-raised)] transition-colors">
                           <td className="py-3 px-4 font-bold text-bosla-ink whitespace-nowrap">
-                            <bdi>{u.fullName}</bdi>
+                            <button className="hover:underline" onClick={()=>setRecord({id:u.id,type:'User',title:u.fullName,fields:[getRoleLabel(u.role,locale),u.phoneE164,u.email]})}><bdi>{u.fullName}</bdi></button>
                           </td>
-                          <td className="py-3 px-4 text-bosla-muted font-mono text-xs whitespace-nowrap" dir="ltr">
+                          <td hidden={hiddenColumns.includes(0)} className="py-3 px-4 text-bosla-muted font-mono text-xs whitespace-nowrap" dir="ltr">
                             {u.phoneE164 || u.email || '—'}
                           </td>
-                          <td className="py-3 px-4">
+                          <td hidden={hiddenColumns.includes(1)} className="py-3 px-4">
                             <div className="flex flex-wrap gap-1.5">
                               <Badge tone={getRoleBadgeTone(u.role)} className="bosla-admin-pill-nowrap">
                                 {getRoleLabel(u.role, locale)}
@@ -1529,7 +1544,7 @@ export function AdminControlCenterWorkspace({
                                 ))}
                             </div>
                           </td>
-                          <td className="py-3 px-4 whitespace-nowrap">
+                          <td hidden={hiddenColumns.includes(2)} className="py-3 px-4 whitespace-nowrap">
                             <Badge tone={uMeta.tone} className="bosla-admin-pill-nowrap">
                               <span
                                 aria-hidden="true"

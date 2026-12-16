@@ -38,6 +38,7 @@ export function LessonPerformance({ course, isEn }: { course: string; isEn: bool
         <div key={row.lessonId} className="space-y-1 border-t border-bosla-line py-3">
           <strong>{row.titleAr}</strong>
           <p className="text-bosla-muted">{isEn ? 'Viewers' : 'المشاهدون'} {row.uniqueViewers} · {isEn ? 'Completed' : 'الإكمال'} {row.completionRatePercent}%</p>
+          <progress aria-label={row.titleAr} className="h-2 w-full accent-bosla-primary" max={100} value={row.completionRatePercent}/>
           {row.lastPosition && <p className="text-bosla-muted">
             {isEn ? 'Most common last recorded position in unfinished sessions' : 'أكثر توقيت توقفت عنده جلسات غير مكتملة'} · {row.lastPosition.minute}:00 ({row.lastPosition.sessions})
           </p>}

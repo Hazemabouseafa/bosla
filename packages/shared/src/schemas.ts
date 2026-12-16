@@ -760,6 +760,8 @@ export const courseInstructorReviewSchema = z.object({
   learningPathId: z.string().trim().optional().nullable(),
   diplomaId: z.string().trim().optional().nullable(),
   rating: z.coerce.number().int().min(1, 'التقييم من 1 إلى 5').max(5, 'التقييم من 1 إلى 5'),
+  contentRating: z.number().int().min(1).max(5).optional().nullable(),
+  practiceRating: z.number().int().min(1).max(5).optional().nullable(),
   instructorRating: z.coerce.number().int().min(1).max(5).optional().nullable(),
   commentAr: z.string().trim().max(2000).optional().nullable(),
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import { priceFor } from './CourseDiscovery';
 import { useCourseProgress } from '@/components/learning/useCourseProgress';
 import { normalizeSearch } from '@/lib/learning-navigation';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -77,19 +78,9 @@ export function CourseCatalogClient({
   const { user, pushToast } = useAuth();
   const { locale, isEn, t, formatEgp, formatNumber, formatApiError } = useI18n();
   const international = market === 'international';
-  const priceLabel = (course: CatalogCourseCard) => {
-    if (!international) return formatEgp(course.priceCents ?? 45000);
-    if (course.internationalPriceCents == null) {
-      return isEn ? 'Contact us for pricing' : 'تواصل معنا لمعرفة السعر';
-    }
-    const cents = course.internationalPriceCents;
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
-      maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
-    }).format(cents / 100);
-  };
+  const priceLabel = (course: CatalogCourseCard) => priceFor(course,international,isEn,formatEgp);
+  const [comparison,compare]=useState<string[]>([]);
+  const selection=courses.filter(c=>comparison.includes(c.id));
   const [search, setSearch] = useState(initialSearch);
   const [category, setCategory] = useState(initialCategory);
   const [difficulty, setDifficulty] = useState(initialDifficulty);
@@ -211,7 +202,7 @@ export function CourseCatalogClient({
       if (!q) return true;
       const version = c.publishedVersion;
       const text = normalizeSearch([version?.titleAr, version?.titleEn, version?.subtitleAr,
-        version?.subtitleEn, version?.descriptionAr, version?.descriptionEn, c.instructor.fullName].join(' '));
+        version?.subtitleEn, version?.descriptionAr, version?.descriptionEn, c.category?.nameAr, c.category?.nameEn, c.instructor.fullName].join(' '));
       return q.split(' ').every((word) => text.includes(word));
     });
   }, [courses, search, category, difficulty, price, duration, international]);
@@ -314,6 +305,24 @@ export function CourseCatalogClient({
         </div>
       </Card>
 
+      {selection.length>0 && <section id="compare-courses" tabIndex={-1} aria-label={isEn?'Comparison':'مقارنة الكورسات'} className="mb-6 scroll-mt-24 rounded-xl border border-bosla-line bg-bosla-surface p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-bold">{isEn?'Compare up to 3 courses':'قارن حتى ٣ كورسات'}</h2>
+          <button className="min-h-10 text-sm text-bosla-tealText underline" onClick={()=>{
+            compare([]);
+            import('sonner').then(({toast})=>toast(isEn?'Comparison cleared':'تم مسح المقارنة',{action:{label:isEn?'Undo':'تراجع',onClick:()=>compare(ids=>ids.length?ids:comparison)}}));
+          }}>{isEn?'Clear':'مسح المقارنة'}</button>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {selection.map(c=><div className="space-y-1 border-t border-bosla-line pt-3 text-sm" key={c.id}>
+            <Link className="font-bold text-bosla-tealText underline" href={'/courses/'+c.slug}>{isEn&&c.publishedVersion?.titleEn||c.publishedVersion?.titleAr}</Link>
+            <p>{c.instructor.fullName}</p>
+            <p>{difficultyLabelAr(c.difficulty,locale)} · {c.publishedVersion?.durationMinutes||'—'} {isEn?'min':'دقيقة'}</p>
+            <p>{priceLabel(c)} {c.includedInMembership!==false && c.allowIndividualPurchase!==false && !c.isFree && (isEn?' · Membership':' · ضمن العضوية')}</p>
+            <button className="min-h-10 text-bosla-muted underline" onClick={()=>compare(ids=>ids.filter(id=>id!==c.id))}>{isEn?'Remove':'إزالة'}</button>
+          </div>)}
+        </div>
+      </section>}
       {filtered.length === 0 ? (
         <EmptyState
           title={t('courses.noCourses')}
@@ -446,6 +455,12 @@ export function CourseCatalogClient({
                       <span>{difficultyLabelAr(course.difficulty, locale).split('—')[0]}</span>
                     </div>
 
+                    <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm text-bosla-muted">
+                      <input type="checkbox" checked={comparison.includes(course.id)} disabled={comparison.length>=3&&!comparison.includes(course.id)}
+                        onChange={event=>compare(event.target.checked?[...comparison,course.id]:comparison.filter(id=>id!==course.id))}/>
+                      {isEn?'Compare':'قارن'} {comparison.includes(course.id)&&'('+comparison.length+'/3)'}
+                    </label>
+                    {comparison.length>=2 && comparison.includes(course.id) && <a href="#compare-courses" className="inline-flex min-h-10 items-center text-sm font-bold text-bosla-tealText underline">{isEn?'See comparison':'شوف المقارنة'}</a>}
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <div className="flex items-center gap-2 min-w-0">
                         <img

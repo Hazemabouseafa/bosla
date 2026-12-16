@@ -1,17 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
-async function signIn(page: Page, role: 'student' | 'instructor' | 'admin') {
-  const accounts = {
-    student: ['01000000201', 'BoslaStudent#2026'],
-    instructor: ['01000000101', 'BoslaInstructor#2026'],
-    admin: ['01000000001', 'BoslaAdmin#2026'],
-  };
-  await page.goto('/login');
-  await page.fill('#login-phone', accounts[role][0]);
-  await page.fill('#login-pass', accounts[role][1]);
-  await page.getByRole('button', { name: 'دخول', exact: true }).click();
-  await page.waitForURL(url => url.pathname.startsWith('/' + role));
-}
+import {expect,test} from '@playwright/test';
+import {signIn} from './sign-in';
 
 test('student shortcuts are mobile-only and lead to catalog and wishlist', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

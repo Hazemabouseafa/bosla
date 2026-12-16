@@ -32,6 +32,44 @@ export class LearningService {
     @Inject(MediaStorageService) private readonly storage: MediaStorageService,
   ) {}
 
+  async studyLibrary(userId: string, userRole: UserRole, userRoles: SystemRoleCode[]) {
+    const [notes, enrolled, sessions] = await Promise.all([
+      this.prisma.lessonNote.findMany({where:{userId,removed:false},
+        select:{courseId:true,lessonStableKey:true,id:true,at:true,text:true},orderBy:{at:'asc'}}),
+      this.prisma.courseEnrollment.findMany({where:{userId},select:{courseId:true}}),
+      this.prisma.videoPlaybackSession.findMany({
+        where:{userId,lessonId:{not:null},activeWatchSeconds:{gt:0},startedAt:{gte:new Date(Date.now()-366*86400000)}},
+        select:{startedAt:true,activeWatchSeconds:true},
+      }),
+    ]);
+    const ids = Array.from(new Set([...notes,...enrolled].map(row=>row.courseId)));
+    const allowed: string[]=[];
+    for(let offset=0;offset<ids.length;offset+=5){
+      const batch=await Promise.all(ids.slice(offset,offset+5).map(async courseId=>{
+        const access=await this.membership.checkCourseAccessForUser({userId,userRole,userRoles,courseId,isLessonFreePreview:false});
+        return access.allowed?courseId:null;
+      }));
+      for(const id of batch)if(id)allowed.push(id);
+    }
+    const courses=await this.prisma.course.findMany({
+      where:{id:{in:allowed},status:'PUBLISHED'},
+      select:{id:true,slug:true,publishedVersion:{select:{titleAr:true,titleEn:true,sections:{
+        orderBy:{sortOrder:'asc'},select:{lessons:{orderBy:{sortOrder:'asc'},select:{
+          id:true,titleAr:true,titleEn:true,stableKey:true,
+          attachments:{where:{isDownloadable:true},select:{id:true,titleAr:true}},
+        }}},
+      }}}},
+    });
+    return {sessions,courses:courses.flatMap(c=>{
+      const v=c.publishedVersion;
+      if(!v)return [];
+      const lessons=v.sections.flatMap(section=>section.lessons.map(lesson=>({
+        ...lesson,notes:notes.filter(n=>n.courseId===c.id&&n.lessonStableKey===lesson.stableKey),
+      }))).filter(l=>l.notes.length||l.attachments.length);
+      return lessons.length?[{slug:c.slug,titleAr:v.titleAr,titleEn:v.titleEn,lessons}]:[];
+    })};
+  }
+
   async syncNotes(userId: string, userRole: UserRole, userRoles: SystemRoleCode[], lessonId: string,
     changes: Array<{ id: string; at: number; text: string; removed?: boolean }>) {
     const lesson = await this.prisma.lesson.findUnique({
@@ -2077,6 +2115,8 @@ export class LearningService {
         learningPathId: parsed.learningPathId ?? null,
         diplomaId: parsed.diplomaId ?? null,
         rating: parsed.rating,
+        contentRating: parsed.contentRating,
+        practiceRating: parsed.practiceRating,
         instructorRating: targetInstructorRating,
         commentAr: parsed.commentAr ?? null,
         isPublished: true,
@@ -2088,6 +2128,8 @@ export class LearningService {
         diplomaId: parsed.diplomaId ?? null,
         userId,
         rating: parsed.rating,
+        contentRating: parsed.contentRating,
+        practiceRating: parsed.practiceRating,
         instructorRating: targetInstructorRating,
         commentAr: parsed.commentAr ?? null,
         isPublished: true,
@@ -2107,6 +2149,8 @@ export class LearningService {
         courseId: course.id,
         instructorId: targetInstructorId,
         rating: parsed.rating,
+        contentRating: parsed.contentRating,
+        practiceRating: parsed.practiceRating,
         instructorRating: targetInstructorRating,
       },
     });
