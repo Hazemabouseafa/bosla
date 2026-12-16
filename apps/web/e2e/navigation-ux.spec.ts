@@ -64,3 +64,51 @@ test('visitor can save a course without following its cover link', async ({ page
   await expect(page).toHaveURL(/\/courses$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 });
+
+test('weekly goal survives a reload', async ({ page }) => {
+  await signIn(page, 'student');
+  const target = page.getByRole('combobox', { name: 'عدد الدروس في الأسبوع' });
+  await target.selectOption('5');
+  await page.reload();
+  await expect(target).toHaveValue('5');
+});
+
+test('instructor can create a separate course draft', async ({ page }) => {
+  await signIn(page, 'instructor');
+  page.once('dialog', dialog => dialog.accept());
+  const response = page.waitForResponse(r => r.url().endsWith('/copy') && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'نسخ لمسودة' }).first().click();
+  const result = await response;
+  expect(result.ok()).toBeTruthy();
+  const copy = await result.json();
+  expect(copy.id).toBeTruthy();
+  expect(result.url()).not.toContain('/' + copy.id + '/copy');
+  await expect(page).toHaveURL(new RegExp('/instructor/courses/' + copy.id + '$'));
+});
+
+test('mobile visitors can explore a path and compare plans', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/learning-paths');
+  await page.getByRole('combobox', { name: /عايز تتخصص/ }).selectOption({ index: 1 });
+  await page.getByText(/حالة عملية لتقييم/).click();
+  await page.getByRole('button', { name: 'المجموعة ب' }).click();
+  await expect(page.getByText(/إجابة صحيحة/)).toBeVisible();
+  await page.goto('/pricing');
+  await page.getByText(/قارن الباقات حسب/).click();
+  await page.getByRole('searchbox', { name: 'اسم البرنامج' }).fill('دواجن');
+  await expect(page.locator('details table tbody tr').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+});
+
+test('production offline fallback handles navigation', async ({ page, context }) => {
+  await page.goto('/courses');
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload();
+  await context.setOffline(true);
+  try {
+    await page.goto('/courses?offline-test=true');
+    await expect(page.getByRole('heading', { name: 'الاتصال انقطع' })).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
+});

@@ -1,0 +1,24 @@
+{
+  "name": "أكاديمية بوصلة",
+  "short_name": "بوصلة",
+  "id": "/",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#0c1444",
+  "background_color": "#0c1444",
+  "icons": [
+    {
+      "src": "/icons/bosla/app-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/bosla/app-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

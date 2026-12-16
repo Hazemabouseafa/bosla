@@ -180,6 +180,7 @@ export function CourseWizardEditor({
   const [newLessonType, setNewLessonType] = useState<'VIDEO' | 'ARTICLE' | 'QUIZ'>('VIDEO');
   const newLessonTitle = lessonNames[newLessonType];
   const setNewLessonTitle = (value: string) => setLessonNames((prev) => ({ ...prev, [newLessonType]: value }));
+  const [videoChapters, setVideoChapters] = useState('');
   const [newLessonDurationMin, setNewLessonDurationMin] = useState(10);
   const [newLessonVideoId, setNewLessonVideoId] = useState('');
   const [newLessonQuizId, setNewLessonQuizId] = useState('');
@@ -766,6 +767,7 @@ export function CourseWizardEditor({
           method: 'POST',
           body: JSON.stringify({
             titleAr: newLessonTitle.trim(),
+            descriptionAr: newLessonType === 'VIDEO' ? videoChapters.trim() || undefined : undefined,
             type: newLessonType,
             articleContentAr: newLessonType === 'ARTICLE' ? articleText.trim() : null,
             durationSeconds: durationSec,
@@ -778,6 +780,7 @@ export function CourseWizardEditor({
       setCourse(updated);
       setNewLessonDurationMin(10);
       setNewLessonTitle('');
+      if (newLessonType === 'VIDEO') setVideoChapters('');
       if (newLessonType === 'ARTICLE') setArticleText('');
       setComposer(null);
       if (newLessonType === 'VIDEO') setNewLessonVideoId('');
@@ -2200,6 +2203,15 @@ export function CourseWizardEditor({
                     </div>
                   )}
                   {newLessonType === 'VIDEO' && (
+                    <label className="block space-y-2 text-sm text-bosla-ink">
+                      <span>{isEn ? 'Video chapters (optional, one timestamp per line)' : 'فصول الفيديو اختياري، اكتب توقيت وعنوان كل فصل في سطر'}</span>
+                      <textarea rows={3} maxLength={1500} dir="auto" value={videoChapters}
+                        onChange={event => setVideoChapters(event.target.value)}
+                        placeholder={isEn ? '00:00 Introduction\n02:30 Example' : '00:00 المقدمة\n02:30 مثال عملي'}
+                        className="w-full rounded-xl border border-bosla-line bg-bosla-deep p-3" />
+                    </label>
+                  )}
+                  {newLessonType === 'VIDEO' && (
                     <Field label={isEn ? 'Link to Library Video' : 'ربط بفيديو من المكتبة'}>
                       <SelectInput
                         data-testid="wizard-new-lesson-video"
@@ -2678,6 +2690,27 @@ export function CourseWizardEditor({
                                 {isEn ? 'Attachments' : 'المرفقات'} (
                                 {formatNumber(lesson.attachments?.length ?? 0)})
                               </Button>
+
+                              <button type="button" disabled={adding || videosPending || autoSaveState === 'SAVING'}
+                                className="min-h-11 px-2 text-sm font-bold text-bosla-tealText disabled:opacity-60"
+                                onClick={async () => {
+                                  if (!courseId || !window.confirm(isEn ? 'Copy this lesson without its attachments?' : 'نسخ الدرس في نفس القسم من غير المرفقات؟')) return;
+                                  setAdding(true);
+                                  try {
+                                    const result = await apiFetch(`/instructor/courses/${courseId}/sections/${sec.id}/lessons`, {
+                                      method: 'POST', body: JSON.stringify({
+                                        titleAr: ('نسخة من ' + lesson.titleAr).slice(0, 150),
+                                        titleEn: lesson.titleEn, descriptionAr: lesson.descriptionAr,
+                                        descriptionEn: lesson.descriptionEn, type: lesson.type,
+                                        articleContentAr: lesson.articleContentAr, articleContentEn: lesson.articleContentEn,
+                                        durationSeconds: lesson.durationSeconds, isFreePreview: lesson.isFreePreview,
+                                        videoAssetId: lesson.videoAssetId, quizId: lesson.quizId,
+                                      }),
+                                    });
+                                    setCourse(result);
+                                  } catch { pushToast(isEn ? 'Could not copy lesson' : 'تعذر نسخ الدرس', 'error'); }
+                                  finally { setAdding(false); }
+                                }}>{isEn ? 'Copy lesson' : 'نسخ الدرس'}</button>
 
                               <ConfirmRemoval
                                 label={lesson.type === 'VIDEO' ? (isEn ? 'Delete episode' : 'حذف الحلقة')

@@ -78,6 +78,14 @@ const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2] as const;
 const MAX_AUTO_RECOVERY_ATTEMPTS = 3;
 const isPreparing = (status?: string | null) => ['QUEUED', 'UPLOADED_QUEUED', 'PROCESSING', 'INITIATED'].includes(status ?? '');
 
+function readPlayerSetting(key: string) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function savePlayerSetting(key: string, value: string) {
+  try { localStorage.setItem(key, value); } catch { /* Private browsing can block storage. */ }
+}
+
 export function BoslaHlsPlayer({
   lessonId,
   playbackMode = 'lesson',
@@ -210,11 +218,11 @@ export function BoslaHlsPlayer({
   // Load persisted player preferences
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const savedSpeed = Number(window.localStorage.getItem('bosla_player_speed') || '1');
+    const savedSpeed = Number(readPlayerSetting('bosla_player_speed') || '1');
     if (SPEED_OPTIONS.includes(savedSpeed as any)) {
       setPlaybackRate(savedSpeed);
     }
-    const savedCaptionLang = window.localStorage.getItem('bosla_player_caption_lang');
+    const savedCaptionLang = readPlayerSetting('bosla_player_caption_lang');
     if (savedCaptionLang === 'off') {
       setActiveCaptionId('off');
     }
@@ -413,7 +421,7 @@ export function BoslaHlsPlayer({
         setCaptions(readyCaptions);
         const savedCaptionLang =
           typeof window !== 'undefined'
-            ? window.localStorage.getItem('bosla_player_caption_lang')
+            ? readPlayerSetting('bosla_player_caption_lang')
             : null;
         if (savedCaptionLang && savedCaptionLang !== 'off') {
           const match = readyCaptions.find((c) => c.languageCode === savedCaptionLang);
@@ -427,7 +435,7 @@ export function BoslaHlsPlayer({
         if (typeof serverPrefRate === 'number' && SPEED_OPTIONS.includes(serverPrefRate as any)) {
           setPlaybackRate(serverPrefRate);
           if (typeof window !== 'undefined') {
-            window.localStorage.setItem('bosla_player_speed', String(serverPrefRate));
+            savePlayerSetting('bosla_player_speed', String(serverPrefRate));
           }
         }
 
@@ -484,13 +492,17 @@ export function BoslaHlsPlayer({
               bitrate: lvl.bitrate || 0,
             }));
             setLevels(parsedLevels);
-            setSelectedLevel(-1);
+            const height = Number(readPlayerSetting('bosla_player_height'));
+            const selected = !compatibilityMode && height > 0
+              ? parsedLevels.find(level => level.height === height)?.index ?? -1 : -1;
+            if (selected >= 0) hls.nextLevel = selected;
+            setSelectedLevel(selected);
 
             const preferredRate =
               typeof serverPrefRate === 'number' && SPEED_OPTIONS.includes(serverPrefRate as any)
                 ? serverPrefRate
                 : typeof window !== 'undefined'
-                ? Number(window.localStorage.getItem('bosla_player_speed') || '1')
+                ? Number(readPlayerSetting('bosla_player_speed') || '1')
                 : 1;
             if (SPEED_OPTIONS.includes(preferredRate as any)) {
               setPlaybackRate(preferredRate);
@@ -663,6 +675,56 @@ export function BoslaHlsPlayer({
     return () => window.clearInterval(timer);
   }, [readiness?.status, readiness?.readyForPlayback, initialVideoStatus, checkReadiness, initializePlayer]);
 
+  const [offline, setOffline] = useState(false);
+  const interrupted = useRef(false);
+  const tapTimer = useRef<number | undefined>(undefined);
+  const tapSide = useRef(0);
+  const touch = useRef(false);
+  const handleVideoTap = (event: React.MouseEvent<HTMLVideoElement>) => {
+    if (!touch.current || !isPlaying) { togglePlay(); return; }
+    const box = event.currentTarget.getBoundingClientRect();
+    const ratio = (event.clientX - box.left) / box.width;
+    const side = ratio < 0.38 ? -1 : ratio > 0.62 ? 1 : 0;
+    window.clearTimeout(tapTimer.current);
+    if (!side) { tapSide.current = 0; togglePlay(); return; }
+    if (tapSide.current === side) {
+      tapSide.current = 0;
+      seekBy(side * 10);
+      return;
+    }
+    tapSide.current = side;
+    tapTimer.current = window.setTimeout(() => {
+      tapSide.current = 0;
+      togglePlay();
+    }, 300);
+  };
+  useEffect(() => () => window.clearTimeout(tapTimer.current), []);
+  useEffect(() => {
+    const disconnected = () => {
+      interrupted.current = Boolean(videoRef.current && !videoRef.current.paused);
+      setOffline(true);
+    };
+    const reconnected = () => {
+      setOffline(false);
+      const video = videoRef.current;
+      if (error || (interrupted.current && video && !video.ended && video.readyState < 2)) {
+        const resume = interrupted.current;
+        const at = Math.floor(video?.currentTime || savedPositionRef.current || 0);
+        void initializePlayer(at).then(() => {
+          if (resume && video === videoRef.current) void video?.play().catch(() => {});
+        });
+      }
+      interrupted.current = false;
+    };
+    if (!navigator.onLine) setOffline(true);
+    window.addEventListener('offline', disconnected);
+    window.addEventListener('online', reconnected);
+    return () => {
+      window.removeEventListener('offline', disconnected);
+      window.removeEventListener('online', reconnected);
+    };
+  }, [error, initializePlayer]);
+
   const handleManualRetry = async () => {
     const pos = Math.floor(videoRef.current?.currentTime || savedPositionRef.current || 0);
     await initializePlayer(pos);
@@ -810,6 +872,7 @@ export function BoslaHlsPlayer({
   };
 
   const handleQualityChange = (levelIndex: number) => {
+    savePlayerSetting('bosla_player_height', String(levels.find(level => level.index === levelIndex)?.height ?? 0));
     setSelectedLevel(levelIndex);
     if (hlsRef.current) {
       hlsRef.current.currentLevel = levelIndex;
@@ -822,7 +885,7 @@ export function BoslaHlsPlayer({
       videoRef.current.playbackRate = rate;
     }
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem('bosla_player_speed', String(rate));
+      savePlayerSetting('bosla_player_speed', String(rate));
     }
     if (user) {
       try {
@@ -839,7 +902,7 @@ export function BoslaHlsPlayer({
   const handleCaptionChange = (captionId: string | 'off', langCode?: string) => {
     setActiveCaptionId(captionId);
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem('bosla_player_caption_lang', langCode || 'off');
+      savePlayerSetting('bosla_player_caption_lang', langCode || 'off');
     }
   };
 
@@ -920,6 +983,39 @@ export function BoslaHlsPlayer({
     return `${formatNumber(m)}:${r < 10 ? formatNumber(0) : ''}${formatNumber(r)}`;
   };
 
+  const [showText, setShowText] = useState(false);
+  const [searchCaption, setSearchCaption] = useState('');
+  const [lines, setLines] = useState<Array<{ start: number; text: string }>>([]);
+  const [textUnavailable, setTextUnavailable] = useState(false);
+  useEffect(() => {
+    if (!showText) return;
+    setLines([]);
+    setTextUnavailable(false);
+    const index = Math.max(0, captions.findIndex(c => c.id === activeCaptionId));
+    const track = videoRef.current?.querySelectorAll('track')[index];
+    if (!track) return;
+    const read = () => {
+      const cues = Array.from(track.track.cues ?? []);
+      const rows = cues.map(cue => ({
+        start: cue.startTime,
+        text: (cue as VTTCue).getCueAsHTML?.().textContent ?? (cue as VTTCue).text ?? '',
+      }));
+      setLines(rows);
+      setTextUnavailable(!rows.length);
+    };
+    const fail = () => setTextUnavailable(true);
+    track.addEventListener('load', read);
+    track.addEventListener('error', fail);
+    if (track.track.mode === 'disabled') track.track.mode = 'hidden';
+    if (track.readyState === 2) read();
+    if (track.readyState === 3) fail();
+    return () => {
+      track.removeEventListener('load', read);
+      track.removeEventListener('error', fail);
+      if (track.track.mode === 'hidden') track.track.mode = 'disabled';
+    };
+  }, [captions, activeCaptionId, showText, loading]);
+
   const autoQualityLabel = activeAutoHeight
     ? `${t('player.qualityAuto')} (${formatNumber(activeAutoHeight)}p)`
     : t('player.qualityAuto');
@@ -963,9 +1059,14 @@ export function BoslaHlsPlayer({
       <div className={styles.stage} style={{ aspectRatio: aspect }}>
         <video
           ref={videoRef}
-          onLoadedMetadata={updateAspect}
+          onLoadedMetadata={event => {
+            updateAspect(event);
+            event.currentTarget.playbackRate = playbackRate;
+          }}
           onResize={updateAspect}
-          onClick={togglePlay}
+          onPointerDown={event => { touch.current = event.pointerType === 'touch'; }}
+          onClick={handleVideoTap}
+          style={{ touchAction: 'manipulation' }}
           preload="metadata"
           poster={posterUrl || undefined}
           className="h-full w-full object-contain"
@@ -1237,6 +1338,11 @@ export function BoslaHlsPlayer({
           )}
       </div>
 
+      {offline && (
+        <p role="status" className="bg-slate-900 px-3 py-2 text-center text-sm text-white">
+          {isEn ? 'Offline. Playback will retry when you reconnect.' : 'الاتصال انقطع. هنحاول نكمّل الفيديو لما الإنترنت يرجع.'}
+        </p>
+      )}
       {/* Custom Accessible Control Bar */}
       <div className={styles.controls} dir="ltr">
         <div className="flex items-center gap-1">
@@ -1385,6 +1491,33 @@ export function BoslaHlsPlayer({
           </button>
       </div>
 
+      {captions.length > 0 && !expanded && !fullscreen && playbackMode === 'lesson' && (
+        <div className="bg-slate-900 px-3 text-sm text-white">
+          <button type="button" className="min-h-11 font-bold" aria-expanded={showText} onClick={() => setShowText(!showText)}>
+            {isEn ? 'Search transcript' : 'بحث في نص الفيديو'}
+          </button>
+          {showText && (
+            <div className="space-y-2 pb-3">
+              <input type="search" value={searchCaption} onChange={e => setSearchCaption(e.target.value)}
+                className="min-h-11 w-full rounded-lg border border-slate-500 bg-slate-800 px-3 text-white"
+                aria-label={isEn ? 'Search captions' : 'ابحث في الترجمة'} placeholder={isEn ? 'Search captions' : 'ابحث في الترجمة'} />
+              <div className="max-h-52 overflow-y-auto">
+                {textUnavailable ? (isEn ? 'Transcript unavailable' : 'النص غير متاح') :
+                  !lines.length ? (isEn ? 'Loading…' : 'جاري التحميل…') :
+                  !lines.some(line => line.text.toLowerCase().includes(searchCaption.trim().toLowerCase())) ?
+                    (isEn ? 'No matches' : 'لا توجد نتائج') : null}
+                {lines.filter(line => line.text.toLowerCase().includes(searchCaption.trim().toLowerCase())).map(line => (
+                  <button key={line.start + line.text} type="button" onClick={() => seek(line.start)}
+                    className="flex min-h-11 w-full items-center gap-3 border-t border-slate-700 py-2 text-start hover:bg-slate-800">
+                    <bdi dir="ltr" className="text-indigo-200">{formatTime(Math.floor(line.start))}</bdi>
+                    <span dir="auto">{line.text}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {captions.length === 0 && !isProcessingStage && !error && (
         <div
           data-testid="player-captions-notice"

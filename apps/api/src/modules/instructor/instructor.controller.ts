@@ -57,6 +57,11 @@ export class InstructorController {
     return this.instructorService.listCourses(user.id, user.role, user.roles);
   }
 
+  @Post('courses/:courseId/copy')
+  copyCourse(@CurrentUser() user: AuthenticatedContextUser, @Param('courseId') courseId: string) {
+    return this.instructorService.copyCourse(courseId, user.id);
+  }
+
   @Delete('courses/:courseId')
   deleteCourse(
     @CurrentUser() user: AuthenticatedContextUser,

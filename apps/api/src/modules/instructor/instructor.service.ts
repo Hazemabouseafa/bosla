@@ -1827,7 +1827,12 @@ export class InstructorService {
     };
   }
 
-  private async cloneNewDraftVersion(courseId: string, instructorId: string) {
+  async copyCourse(courseId: string, instructorId: string) {
+    const version = await this.cloneNewDraftVersion(courseId, instructorId, true);
+    return { id: version.courseId };
+  }
+
+  private async cloneNewDraftVersion(courseId: string, instructorId: string, separateCourse = false) {
     const course = await this.prisma.course.findUniqueOrThrow({
       where: { id: courseId },
       include: {
@@ -1849,16 +1854,34 @@ export class InstructorService {
       },
     });
 
+    if (separateCourse && course.instructorId !== instructorId) {
+      throw new ForbiddenException('يمكنك نسخ كورساتك فقط');
+    }
     const source = course.versions[0];
-    const nextVersionNumber = (source?.versionNumber ?? 0) + 1;
+    if (separateCourse && (!source || course.status === 'ARCHIVED' ||
+      (source.id !== course.draftVersionId && source.id !== course.publishedVersionId))) {
+      throw new BadRequestException('لا توجد نسخة حالية قابلة للنسخ');
+    }
+    const nextVersionNumber = separateCourse ? 1 : (source?.versionNumber ?? 0) + 1;
 
     const created = await this.prisma.$transaction(async (tx) => {
+      const targetId = separateCourse ? (await tx.course.create({
+        data: {
+          instructorId, categoryId: course.categoryId, difficulty: course.difficulty,
+          slug: 'draft-' + crypto.randomBytes(12).toString('hex'), status: 'DRAFT',
+          isFree: course.isFree, priceCents: course.priceCents, currency: course.currency,
+          internationalPriceCents: course.internationalPriceCents, compareAtPriceCents: course.compareAtPriceCents,
+          includedInMembership: course.includedInMembership, allowIndividualPurchase: course.allowIndividualPurchase,
+          requireQuizPassForCertificate: course.requireQuizPassForCertificate,
+          deliveryMode: course.deliveryMode, accessDurationDays: course.accessDurationDays,
+        },
+      })).id : courseId;
       const version = await tx.courseVersion.create({
         data: {
-          courseId,
+          courseId: targetId,
           versionNumber: nextVersionNumber,
           status: 'DRAFT',
-          titleAr: source?.titleAr ?? 'مسودة جديدة',
+          titleAr: separateCourse ? ('نسخة من ' + source!.titleAr).slice(0, 150) : source?.titleAr ?? 'مسودة جديدة',
           titleEn: source?.titleEn ?? null,
           subtitleAr: source?.subtitleAr ?? null,
           subtitleEn: source?.subtitleEn ?? null,
@@ -1894,7 +1917,7 @@ export class InstructorService {
             const newLes = await tx.lesson.create({
               data: {
                 sectionId: newSec.id,
-                stableKey: les.stableKey,
+                stableKey: separateCourse ? 'lesson_' + crypto.randomBytes(12).toString('hex') : les.stableKey,
                 titleAr: les.titleAr,
                 titleEn: les.titleEn,
                 descriptionAr: les.descriptionAr,
@@ -1925,7 +1948,7 @@ export class InstructorService {
       }
 
       await tx.course.update({
-        where: { id: courseId },
+        where: { id: targetId },
         data: { draftVersionId: version.id },
       });
 
@@ -1948,10 +1971,10 @@ export class InstructorService {
     await this.audit.log({
       actorId: instructorId,
       actorRole: 'INSTRUCTOR',
-      action: 'COURSE_VERSION_CLONED',
+      action: separateCourse ? 'COURSE_COPIED' : 'COURSE_VERSION_CLONED',
       entityType: 'CourseVersion',
       entityId: created.id,
-      metadata: { courseId, versionNumber: nextVersionNumber },
+      metadata: { courseId: created.courseId, sourceCourseId: courseId, versionNumber: nextVersionNumber },
     });
 
     return created;

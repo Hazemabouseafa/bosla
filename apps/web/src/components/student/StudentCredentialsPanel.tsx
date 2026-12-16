@@ -239,6 +239,23 @@ export function StudentCredentialsPanel({
             ? `Verified Completion & Attendance Certificates (${formatNumber(certificates.length)})`
             : `شهادات الحضور والإتمام المعتمدة (${formatNumber(certificates.length)})`}
         </h2>
+        {certificates.length > 0 && (
+          <button type="button" className="min-h-11 font-bold text-bosla-tealText hover:underline"
+            onClick={async () => {
+              const text = certificates.map(cert =>
+                (pick(cert, 'title').text || cert.titleAr) + '\n' + window.location.origin + '/certificates/' + encodeURIComponent(cert.certificateCode)
+              ).join('\n\n');
+              try {
+                if (navigator.share) await navigator.share({ title: isEn ? 'My Bosla certificates' : 'شهاداتي من بوصلة', text });
+                else {
+                  await navigator.clipboard.writeText(text);
+                  pushToast(isEn ? 'Certificate links copied' : 'تم نسخ روابط الشهادات', 'success');
+                }
+              } catch (error) {
+                if (!(error instanceof Error && error.name === 'AbortError')) pushToast(isEn ? 'Sharing is unavailable' : 'المشاركة غير متاحة', 'error');
+              }
+            }}>{isEn ? 'Share my verified certificates' : 'مشاركة روابط التحقق من شهاداتي'}</button>
+        )}
         {certificates.length === 0 ? (
           <p className="text-sm text-bosla-muted">
             {isEn

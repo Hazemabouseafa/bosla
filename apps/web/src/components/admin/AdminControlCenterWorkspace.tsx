@@ -15,7 +15,6 @@ import {
   CheckCircle2,
   Command,
   Copy,
-  Download,
   Edit3,
   ExternalLink,
   FileEdit,
@@ -31,7 +30,7 @@ import {
 } from 'lucide-react';
 import { slugifyTitle } from '@bosla/shared';
 import { apiFetch } from '@/lib/api';
-import { downloadCsv } from '@/lib/csv-export';
+import { ReportExport } from './ReportExport';
 import {
   ALL_ASSIGNABLE_ROLES,
   getCourseStatusMeta,
@@ -131,6 +130,7 @@ export function AdminControlCenterWorkspace({
   const [diplomas, setDiplomas] = useState<any[]>([]);
   const [submissions, setSubmissions] = useState<any[]>([]);
   const [plans, setPlans] = useState<any[]>([]);
+  const [orderFilter, setOrderFilter] = useState('');
   const [paymentsData, setPaymentsData] = useState<any | null>(null);
   const [certificates, setCertificates] = useState<any[]>([]);
   const [recoveryRequests, setRecoveryRequests] = useState<any[]>([]);
@@ -141,6 +141,18 @@ export function AdminControlCenterWorkspace({
 
   // Search & filter state
   const [courseSearch, setCourseSearch] = useState('');
+  const rememberFilter = (kind: 'course' | 'user', value: string) => {
+    if (!user) return;
+    try { localStorage.setItem('bosla.filter.' + user.id + '.' + kind, value); }
+    catch { /* Filters can still be used for this visit. */ }
+  };
+  useEffect(() => {
+    if (!user) return;
+    try {
+      setCourseStatusFilter(localStorage.getItem('bosla.filter.' + user.id + '.course') || 'ALL');
+      setUserRoleFilter(localStorage.getItem('bosla.filter.' + user.id + '.user') || 'ALL');
+    } catch { /* Storage is optional. */ }
+  }, [user?.id]);
   const [courseStatusFilter, setCourseStatusFilter] = useState<string>('ALL');
   const [overviewCoursePage, setOverviewCoursePage] = useState(1);
   const [courseWorkspace, setCourseWorkspace] = useState<'catalog' | 'review' | null>(null);
@@ -198,6 +210,7 @@ export function AdminControlCenterWorkspace({
     if (typeof window === 'undefined') return;
     const sp = new URLSearchParams(window.location.search);
     if (sp.get('area') === 'sections') setLiveArea('sections');
+    setOrderFilter(sp.get('order') ?? '');
     const secParam = sp.get('section');
     if (secParam === 'paymob' || secParam === 'payments') setSettingsFocus('paymob');
     else if (secParam === 'assistant') setSettingsFocus('assistant');
@@ -668,14 +681,14 @@ export function AdminControlCenterWorkspace({
         : []),
       { id: 'act-refresh', label: isEn ? 'Refresh Dashboard Data Now' : 'تحديث بيانات لوحة التحكم الآن', category: catAction, onSelect: () => void loadEverything() },
     ];
-    const courseCmds: CommandItem[] = allCourses.slice(0, 30).map((c) => ({
+    const courseCmds: CommandItem[] = (canManageCourses ? allCourses : []).map((c) => ({
       id: `course-${c.id}`,
       label: pick(c.publishedVersion || c.draftVersion, 'title').text || c.slug,
       subtitle: `${c.instructor?.fullName || ''} • /${c.slug}`,
       category: catCourse,
       onSelect: () => openEditCoursePanel(c),
     }));
-    const userCmds: CommandItem[] = users.slice(0, 30).map((u) => ({
+    const userCmds: CommandItem[] = (canManageUsers ? users : []).map((u) => ({
       id: `user-${u.id}`,
       label: u.fullName,
       subtitle: `${u.phoneE164 || u.email || ''} • ${getRoleLabel(u.role, locale)}`,
@@ -686,8 +699,21 @@ export function AdminControlCenterWorkspace({
         setSelectedUserId(u.id);
       },
     }));
-    return [...quickCmds, ...navCmds, ...courseCmds, ...userCmds];
-  }, [allCourses, users, loadEverything, openEditCoursePanel, navigateToSection, router, isEn, locale, pick, user, hasPerm]);
+    const orders: CommandItem[] = canAccessAdminSection('memberships', user)
+      ? (paymentsData?.payments ?? []).filter((tx: { merchantOrderId?: string }) => tx.merchantOrderId)
+        .map((tx: { merchantOrderId: string; status: string }) => ({
+          id: 'payment-' + tx.merchantOrderId,
+          label: tx.merchantOrderId,
+          subtitle: (isEn ? 'Payment' : 'عملية دفع') + ' · ' + tx.status,
+          category: catNav,
+          onSelect: () => {
+            setOrderFilter(tx.merchantOrderId);
+            router.push('/admin/memberships?order=' + encodeURIComponent(tx.merchantOrderId) + '#transactions');
+            document.getElementById('transactions')?.scrollIntoView();
+          },
+        })) : [];
+    return [...quickCmds, ...navCmds, ...courseCmds, ...userCmds, ...orders];
+  }, [allCourses, users, paymentsData, loadEverything, openEditCoursePanel, navigateToSection, router, isEn, locale, pick, user, hasPerm]);
 
   const navItems: DashboardNavItem[] = useMemo(
     () =>
@@ -773,6 +799,8 @@ export function AdminControlCenterWorkspace({
   const instructorCount = Number(overview?.usersByRole?.INSTRUCTOR ?? 0);
   const adminCount = Number(overview?.usersByRole?.ADMIN ?? 0);
 
+  const matchingPayments = (paymentsData?.payments ?? []).filter((tx: { merchantOrderId?: string }) =>
+    !orderFilter.trim() || tx.merchantOrderId?.toLowerCase().includes(orderFilter.trim().toLowerCase()));
   const filteredCourses = allCourses.filter((c) => {
     if (courseStatusFilter !== 'ALL' && c.status !== courseStatusFilter) return false;
     if (!courseSearch.trim()) return true;
@@ -1143,7 +1171,7 @@ export function AdminControlCenterWorkspace({
                   <select
                     aria-label={isEn ? 'Filter by status' : 'تصفية حسب الحالة'}
                     value={courseStatusFilter}
-                    onChange={(e) => setCourseStatusFilter(e.target.value)}
+                    onChange={e => { setCourseStatusFilter(e.target.value); rememberFilter('course', e.target.value); }}
                     className="min-h-[44px] rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)] px-3 text-sm font-bold text-bosla-ink focus:border-[var(--bosla-accent)] focus:outline-none"
                   >
                     <option value="ALL">{isEn ? 'All Statuses' : 'جميع الحالات'}</option>
@@ -1153,11 +1181,7 @@ export function AdminControlCenterWorkspace({
                     <option value="UNPUBLISHED">{isEn ? 'Unpublished' : 'موقوف'}</option>
                     <option value="ARCHIVED">{isEn ? 'Archived' : 'مؤرشف'}</option>
                   </select>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      downloadCsv(
+                  <ReportExport report={() => [
                         'bosla-courses',
                         isEn
                           ? ['ID', 'Title', 'Slug', 'Status', 'Instructor', 'Category', 'Free', 'Learners']
@@ -1172,12 +1196,7 @@ export function AdminControlCenterWorkspace({
                           c.isFree ? (isEn ? 'Yes' : 'نعم') : isEn ? 'No' : 'لا',
                           c._count?.enrollments ?? 0,
                         ]),
-                      )
-                    }
-                  >
-                    <Download className="h-4 w-4" />
-                    {isEn ? 'Export CSV' : 'تصدير CSV'}
-                  </Button>
+                    ]} />
                 </div>
               </div>
 
@@ -1427,7 +1446,7 @@ export function AdminControlCenterWorkspace({
                 <select
                   aria-label={isEn ? 'Filter by role' : 'تصفية حسب الدور'}
                   value={userRoleFilter}
-                  onChange={(e) => setUserRoleFilter(e.target.value)}
+                  onChange={e => { setUserRoleFilter(e.target.value); rememberFilter('user', e.target.value); }}
                   className="min-h-[44px] rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)] px-3 text-xs font-bold text-bosla-ink focus:border-[var(--bosla-accent)] focus:outline-none"
                 >
                   <option value="ALL">
@@ -1447,11 +1466,7 @@ export function AdminControlCenterWorkspace({
                   <UserPlus className="h-4 w-4" />
                   {isEn ? 'Add Instructor' : 'إضافة مدرب جديد'}
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    downloadCsv(
+                <ReportExport report={() => [
                       'bosla-users',
                       isEn
                         ? ['ID', 'Name', 'Phone', 'Email', 'Role', 'Status', 'Created']
@@ -1465,12 +1480,7 @@ export function AdminControlCenterWorkspace({
                         u.status,
                         formatDate(u.createdAt),
                       ]),
-                    )
-                  }
-                >
-                  <Download className="h-4 w-4" />
-                  {isEn ? 'Export CSV' : 'تصدير CSV'}
-                </Button>
+                    ]} />
               </div>
             </div>
 
@@ -2005,11 +2015,7 @@ export function AdminControlCenterWorkspace({
                         ? `Active & Past Subscriptions (${formatNumber((paymentsData.subscriptions ?? []).length)})`
                         : `الاشتراكات النشطة والسابقة (${formatNumber((paymentsData.subscriptions ?? []).length)})`}
                     </h3>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        downloadCsv(
+                    <ReportExport report={() => [
                           'bosla-subscriptions',
                           isEn
                             ? ['Subscriber', 'Phone', 'Plan', 'Status', 'Expires At']
@@ -2021,12 +2027,7 @@ export function AdminControlCenterWorkspace({
                             s.status,
                             formatDate(s.currentPeriodEnd),
                           ]),
-                        )
-                      }
-                    >
-                      <Download className="h-4 w-4" />
-                      {isEn ? 'Export Subscriptions CSV' : 'تصدير الاشتراكات CSV'}
-                    </Button>
+                    ]} />
                   </div>
                   {(paymentsData.subscriptions ?? []).length === 0 ? (
                     <p className="text-xs text-bosla-muted">
@@ -2085,12 +2086,15 @@ export function AdminControlCenterWorkspace({
                   )}
                 </Card>
 
-                <Card className="p-6 space-y-4">
+                <Card id="transactions" className="scroll-mt-24 p-6 space-y-4">
+                  <input type="search" value={orderFilter} onChange={event => setOrderFilter(event.target.value)}
+                    aria-label={isEn ? 'Order number' : 'رقم الطلب'} placeholder={isEn ? 'Search by order number' : 'ابحث برقم الطلب'}
+                    className="min-h-11 w-full rounded-lg border border-bosla-line bg-bosla-surface px-3 text-bosla-ink" />
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-lg font-extrabold text-bosla-ink tabular-nums">
                       {isEn
-                        ? `Recent Payment Transactions (${formatNumber((paymentsData.payments ?? []).length)})`
-                        : `أحدث معاملات الدفع (${formatNumber((paymentsData.payments ?? []).length)})`}
+                        ? `Recent Payment Transactions (${formatNumber(matchingPayments.length)})`
+                        : `أحدث معاملات الدفع (${formatNumber(matchingPayments.length)})`}
                     </h3>
                     <div className="flex flex-wrap gap-2">
                       <Button
@@ -2107,37 +2111,28 @@ export function AdminControlCenterWorkspace({
                             ? `Inspect Webhooks (${formatNumber((paymentsData.webhooks ?? []).length)})`
                             : `فحص سجل Webhooks (${formatNumber((paymentsData.webhooks ?? []).length)})`}
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          downloadCsv(
+                      <ReportExport report={() => [
                             'bosla-payments',
                             isEn
                               ? ['Customer', 'Plan / Event', 'Order ID', 'Amount (EGP)', 'Status']
                               : ['العميل', 'الباقة / الفعالية', 'رقم الطلب', 'المبلغ (جنيه)', 'الحالة'],
-                            (paymentsData.payments ?? []).map((tx: any) => [
+                            matchingPayments.map((tx: any) => [
                               tx.user?.fullName || '',
                               tx.plan?.nameAr || tx.event?.titleAr || '',
                               tx.merchantOrderId,
                               (tx.amountCents / 100).toFixed(2),
                               tx.status,
                             ]),
-                          )
-                        }
-                      >
-                        <Download className="h-4 w-4" />
-                        {isEn ? 'Export Payments CSV' : 'تصدير المدفوعات CSV'}
-                      </Button>
+                    ]} />
                     </div>
                   </div>
-                  {(paymentsData.payments ?? []).length === 0 ? (
+                  {matchingPayments.length === 0 ? (
                     <p className="text-xs text-bosla-muted">
                       {isEn ? 'No payment transactions recorded yet.' : 'لا توجد معاملات دفع مسجلة حتى الآن.'}
                     </p>
                   ) : (
                     <div className="space-y-2 text-xs">
-                      {(paymentsData.payments ?? []).slice(0, 20).map((tx: any) => {
+                      {matchingPayments.slice(0, 20).map((tx: any) => {
                         const pMeta = getPaymentStatusMeta(tx.status, locale);
                         return (
                           <div

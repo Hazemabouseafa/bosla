@@ -1,3 +1,4 @@
+import { PathGuide } from '@/components/learning/PathGuide';
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -43,6 +44,7 @@ export default async function LearningPathsPage() {
       />
 
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+        {paths && paths.length > 0 && <PathGuide paths={paths} isEn={isEn} />}
         {!paths || paths.length === 0 ? (
           <EmptyState
             title={isEn ? 'No published learning paths yet' : 'لا توجد مسارات منشورة حالياً'}

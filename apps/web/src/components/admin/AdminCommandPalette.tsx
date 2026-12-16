@@ -112,7 +112,7 @@ export function AdminCommandPalette({
       }}
       {...({ closedby: 'any' } as any)}
       aria-label={isEn ? 'Command Palette & Quick Search' : 'لوحة الأوامر والوصول السريع'}
-      className="bosla-dash-dialog bosla-admin-scope w-[min(94vw,680px)] overflow-hidden rounded-xl border border-bosla-line bg-bosla-surface p-0 text-bosla-ink bosla-overlay-elevation"
+      className="bosla-dash-dialog bosla-admin-scope max-sm:mt-auto max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none max-sm:pb-[env(safe-area-inset-bottom)] w-[min(94vw,680px)] overflow-hidden rounded-xl border border-bosla-line bg-bosla-surface p-0 text-bosla-ink bosla-overlay-elevation"
     >
       <div className="flex items-center gap-3 border-b border-bosla-line bg-bosla-deep px-4 py-3">
         <Search className="h-5 w-5 shrink-0 text-bosla-tealText" />

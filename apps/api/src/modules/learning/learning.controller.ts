@@ -10,6 +10,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { z } from 'zod';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
@@ -21,6 +22,15 @@ import { resolveEffectiveRoleForLegacyCheck } from '../../core/rbac-resolver';
 import { ZodValidationPipe } from '../../core/zod-validation.pipe';
 import { LearningService } from './learning.service';
 import { RecommendationsService } from './recommendations.service';
+
+const syncNotesSchema = z.object({
+  changes: z.array(z.object({
+    id: z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/),
+    at: z.number().int().min(0).max(2147483647),
+    text: z.string().max(1500),
+    removed: z.boolean().optional(),
+  })).max(50),
+});
 
 @ApiTags('Student Learning Experience')
 @Controller('learning')
@@ -84,6 +94,16 @@ export class LearningController {
       courseId,
       body,
     });
+  }
+
+  @Post('lessons/:lessonId/notes/sync')
+  @UseGuards(SessionAuthGuard, CsrfGuard)
+  syncNotes(
+    @Param('lessonId') lessonId: string,
+    @CurrentUser() user: AuthenticatedContextUser,
+    @Body(new ZodValidationPipe(syncNotesSchema)) body: z.infer<typeof syncNotesSchema>,
+  ) {
+    return this.learning.syncNotes(user.id, resolveEffectiveRoleForLegacyCheck(user), user.roles, lessonId, body.changes);
   }
 
   @Post('lessons/:lessonId/progress')

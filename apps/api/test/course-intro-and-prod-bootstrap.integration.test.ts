@@ -401,6 +401,17 @@ describe('1. Clean Production Bootstrap, Demo Guards & Real Course E2E Lifecycle
     expect(playerBefore.body.introVideo?.id).toBe(introAsset.id);
     expect(playerBefore.body.introState?.seenOrSkipped).toBe(false);
 
+    const sync = (changes: object[]) => studentSession.agent
+      .post(`/api/v1/learning/lessons/${lesson.id}/notes/sync`)
+      .set('X-CSRF-Token', studentSession.csrf)
+      .send({ changes }).expect(201);
+    const note = { id: 'test-note', at: 12, text: 'مراجعة الدرس' };
+    expect((await sync([note])).body).toEqual([note]);
+    expect((await sync([])).body).toEqual([note]);
+    expect((await sync([{ ...note, removed: true }])).body).toEqual([]);
+    expect((await sync([note])).body).toEqual([]);
+    expect((await studentSession.agent.get('/api/v1/learning/dashboard').expect(200)).body.completedDates).toEqual([]);
+
     await studentSession.agent
       .post(`/api/v1/learning/courses/${courseId}/intro-state`)
       .set('X-CSRF-Token', studentSession.csrf)
@@ -689,6 +700,27 @@ describe('2. Course Intro Video — Strict Authorization, Draft Isolation & Zero
         source: 'PURCHASE',
       },
     });
+
+    const copied = await instructor.agent
+      .post(`/api/v1/instructor/courses/${courseId}/copy`)
+      .set('X-CSRF-Token', instructor.csrf)
+      .expect(201);
+    const draftCopy = await prisma!.course.findUniqueOrThrow({
+      where: { id: copied.body.id },
+      include: {
+        draftVersion: { include: { sections: { include: { lessons: true } } } },
+        _count: { select: { enrollments: true } },
+      },
+    });
+    expect(draftCopy.id).not.toBe(courseId);
+    expect(draftCopy.status).toBe('DRAFT');
+    expect(draftCopy.publishedVersionId).toBeNull();
+    expect(draftCopy._count.enrollments).toBe(0);
+    expect(await prisma!.directPurchase.count({ where: { courseId: draftCopy.id } })).toBe(0);
+    expect(draftCopy.draftVersion?.introVideoId).toBe(draftIntroAsset.id);
+    const copiedLesson = draftCopy.draftVersion!.sections[0]!.lessons[0]!;
+    expect(copiedLesson.stableKey).not.toBe(realLesson.stableKey);
+    expect(copiedLesson.articleContentAr).toBe(realLesson.articleContentAr);
 
     // Outsider student MUST receive 403 on intro readiness, session, state, and stream
     await outsiderStudent.agent

@@ -1,5 +1,6 @@
 'use client';
 
+import { FloatingLesson } from '@/components/player/FloatingLesson';
 import { LessonNotebook } from '@/components/learning/LessonNotebook';
 import { chooseLesson, normalizeSearch } from '@/lib/learning-navigation';
 import { TextArea, TextInput } from '@/components/ui/FormControls';
@@ -344,6 +345,7 @@ export default function CoursePlayerPage() {
     });
   };
 
+  const description: string = currentLesson ? pick(currentLesson, 'description').text || '' : '';
   const canAdvanceVideo = Boolean(user && data?.access?.allowed && currentLesson?.hasAccess &&
     currentLesson.videoAssetId && !currentLesson.quiz && nextLesson?.hasAccess &&
     nextLesson.videoAssetId && !nextLesson.quiz);
@@ -757,47 +759,48 @@ export default function CoursePlayerPage() {
                   {/* Theatre Video Player Stage */}
                   {currentLesson.videoAssetId && (
                     <div className="-mx-4 sm:mx-0">
-                      <BoslaHlsPlayer
-                        key={currentLesson.id}
-                        startPlaying={startVideoId === currentLesson.id}
-                        nextVideo={autoNext && canAdvanceVideo && nextLesson ? {
-                          id: nextLesson.id,
-                          title: pick(nextLesson, 'title').text,
-                          play: () => {
-                            jumpToLessonAndSeek(nextLesson.id, null);
-                            setStartVideoId(nextLesson.id);
-                          },
-                        } : undefined}
-                        lessonId={currentLesson.id}
-                        posterUrl={currentLesson.videoAsset?.posterUrl || data.course.thumbnailUrl}
-                        videoAssetId={currentLesson.videoAssetId}
-                        initialVideoStatus={currentLesson.videoAsset?.status}
-                        canRetranscode={Boolean(
-                          user &&
-                            (user.role === 'INSTRUCTOR' ||
-                              user.role === 'ADMIN' ||
-                              user.role === 'SUPER_ADMIN'),
-                        )}
-                        initialWatchedSeconds={currentProgress?.isCompleted ? 0 : currentProgress?.watchedSeconds ?? 0}
-                        durationSeconds={currentLesson.durationSeconds ?? 0}
-                        seekToSeconds={seekToSeconds}
-                        seekTriggerKey={seekTriggerKey}
-                        onTimeChange={(secs, dur) => {
-                          livePlaybackSecondsRef.current = secs;
-                          livePlaybackDurationRef.current = dur;
-                        }}
-                        onProgressSaved={(res) => {
-                          if (res?.issuedCertificate) {
-                            pushToast(
-                              isEn
-                                ? `Congratulations! Your certificate was issued: ${res.issuedCertificate.certificateCode}`
-                                : `مبروك! صدرت شهادتك برمز ${res.issuedCertificate.certificateCode}`,
-                              'success',
-                            );
-                          }
-                          void loadPlayer({ silent: true });
-                        }}
-                      />
+                      <FloatingLesson isEn={isEn} key={currentLesson.id}>
+                        <BoslaHlsPlayer
+                          startPlaying={startVideoId === currentLesson.id}
+                          nextVideo={autoNext && canAdvanceVideo && nextLesson ? {
+                            id: nextLesson.id,
+                            title: pick(nextLesson, 'title').text,
+                            play: () => {
+                              jumpToLessonAndSeek(nextLesson.id, null);
+                              setStartVideoId(nextLesson.id);
+                            },
+                          } : undefined}
+                          lessonId={currentLesson.id}
+                          posterUrl={currentLesson.videoAsset?.posterUrl || data.course.thumbnailUrl}
+                          videoAssetId={currentLesson.videoAssetId}
+                          initialVideoStatus={currentLesson.videoAsset?.status}
+                          canRetranscode={Boolean(
+                            user &&
+                              (user.role === 'INSTRUCTOR' ||
+                                user.role === 'ADMIN' ||
+                                user.role === 'SUPER_ADMIN'),
+                          )}
+                          initialWatchedSeconds={currentProgress?.isCompleted ? 0 : currentProgress?.watchedSeconds ?? 0}
+                          durationSeconds={currentLesson.durationSeconds ?? 0}
+                          seekToSeconds={seekToSeconds}
+                          seekTriggerKey={seekTriggerKey}
+                          onTimeChange={(secs, dur) => {
+                            livePlaybackSecondsRef.current = secs;
+                            livePlaybackDurationRef.current = dur;
+                          }}
+                          onProgressSaved={(res) => {
+                            if (res?.issuedCertificate) {
+                              pushToast(
+                                isEn
+                                  ? `Congratulations! Your certificate was issued: ${res.issuedCertificate.certificateCode}`
+                                  : `مبروك! صدرت شهادتك برمز ${res.issuedCertificate.certificateCode}`,
+                                'success',
+                              );
+                            }
+                            void loadPlayer({ silent: true });
+                          }}
+                        />
+                      </FloatingLesson>
                     </div>
                   )}
                 {canAdvanceVideo && (
@@ -949,10 +952,26 @@ export default function CoursePlayerPage() {
                     </div>
                   )}
 
-                  {currentLesson.descriptionAr && (
-                    <p className="text-sm text-[#A9B1E0] leading-relaxed">
-                      {pick(currentLesson, 'description').text}
-                    </p>
+                  {description && (
+                    <div className="space-y-1 text-sm leading-relaxed text-bosla-muted">
+                      {description.split(/\r?\n/).map((line, index) => {
+                        const parts = currentLesson.videoAssetId && line.trim().match(/^(?:(\d{1,2}):)?(\d{1,3}):([0-5]\d)\s+(.+)$/);
+                        if (!parts) return <p key={index}>{line}</p>;
+                        const at = Number(parts[1] || 0) * 3600 + Number(parts[2]) * 60 + Number(parts[3]);
+                        if (currentLesson.durationSeconds > 0 && at >= currentLesson.durationSeconds) return <p key={index}>{line}</p>;
+                        return (
+                          <button key={index} type="button" className="flex min-h-11 w-full items-center gap-3 border-b border-bosla-line text-start hover:text-bosla-tealText"
+                            onClick={() => {
+                              setSeekToSeconds(at);
+                              setSeekTriggerKey(n => n + 1);
+                              playerContainerRef.current?.scrollIntoView({ block: 'start' });
+                            }}>
+                            <bdi dir="ltr" className="font-bold text-bosla-tealText">{parts[0].split(/\s/)[0]}</bdi>
+                            {parts[4]}
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
 
                   {/* Interactive Quiz */}

@@ -354,6 +354,7 @@ model User {
   grantedSubscriptions    Subscription[]               @relation("GrantedSubscriptions")
   payments                PaymentTransaction[]
   lessonProgress          LessonProgress[]
+  lessonNotes LessonNote[]
   quizAttempts            QuizAttempt[]
   createdQuizzes          Quiz[]
   diplomaSubmissions      DiplomaProjectSubmission[] @relation("StudentDiplomaSubmissions")
@@ -647,6 +648,7 @@ model Course {
   planCourseAssignments  MembershipPlanCourse[]
   reviews                CourseReview[]
   lessonProgress         LessonProgress[]
+  lessonNotes LessonNote[]
   certificates           Certificate[]
   specializationMappings SpecializationLeaf[]
 
@@ -1337,6 +1339,21 @@ model WebhookEvent {
 // ============================================================
 // 5. STUDENT PROGRESS, QUIZZES & CERTIFICATES
 // ============================================================
+
+model LessonNote {
+  userId          String
+  courseId        String
+  lessonStableKey String
+  id              String
+  at              Int
+  text            String
+  removed         Boolean @default(false)
+  user            User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course          Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@id([userId, courseId, lessonStableKey, id])
+  @@index([courseId])
+}
 
 model LessonProgress {
   id              String    @id @default(cuid())

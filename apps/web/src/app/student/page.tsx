@@ -32,6 +32,7 @@ import {
   getEventRegistrationStatusMeta,
   getPaymentStatusMeta,
 } from '@/lib/labels';
+import { WeeklyPlan } from '@/components/learning/WeeklyPlan';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { DashboardTour } from '@/components/layout/DashboardTour';
@@ -992,6 +993,14 @@ export default function StudentDashboardPage() {
 
         {activeTab === 'overview' && (
         <>
+        {data.savedCartCount > 0 && (
+          <Link href="/cart" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line bg-bosla-surface p-4 text-sm text-bosla-ink hover:border-bosla-tealText">
+            <span>{isEn ? 'You still have courses in your cart.' : 'لسه فيه كورسات محفوظة في سلتك.'}</span>
+            <span className="font-bold text-bosla-tealText underline">{isEn ? 'Review cart' : 'راجع السلة'}</span>
+          </Link>
+        )}
+        {user && <WeeklyPlan key={user.id} owner={user.id} isEn={isEn} completed={data.completedDates ?? []}
+          schedule={data.lmsSchedule} attempts={data.quizAttempts ?? []} />}
         {suggestions.length > 0 && (
           <section className="space-y-3">
             <h2 className="text-lg font-bold text-bosla-ink">{isEn ? 'More in your specialties' : 'كورسات في نفس تخصصاتك'}</h2>

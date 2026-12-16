@@ -1,3 +1,4 @@
+import { ConnectionStatus } from '@/components/layout/ConnectionStatus';
 import { StudentDock } from '@/components/layout/StudentDock';
 import { BoslaBrandProvider, BoslaPreloader } from '@/components/layout/BoslaBrand';
 import type { Metadata } from 'next';
@@ -23,6 +24,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const baseUrl = resolvePublicSiteUrl();
 
   return {
+    manifest: '/manifest.webmanifest',
+    icons: { apple: '/icons/bosla/app-192.png' },
     title: {
       default: isEn
         ? 'BOSLA Academy | From Student to Field Director'
@@ -117,6 +120,7 @@ export default async function RootLayout({
               <BoslaBrandProvider logoUrl={brand?.logoUrl}>
                 <BoslaPreloader />
                 {children}
+                <ConnectionStatus />
                 <StudentDock />
               </BoslaBrandProvider>
             </BoslaLiveThemeProvider>

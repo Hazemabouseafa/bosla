@@ -32,6 +32,43 @@ export class LearningService {
     @Inject(MediaStorageService) private readonly storage: MediaStorageService,
   ) {}
 
+  async syncNotes(userId: string, userRole: UserRole, userRoles: SystemRoleCode[], lessonId: string,
+    changes: Array<{ id: string; at: number; text: string; removed?: boolean }>) {
+    const lesson = await this.prisma.lesson.findUnique({
+      where: { id: lessonId },
+      select: { stableKey: true, section: { select: { courseVersion: {
+        select: { id: true, course: { select: { id: true, publishedVersionId: true, instructorId: true } } },
+      } } } },
+    });
+    if (!lesson) throw new NotFoundException('الدرس غير موجود');
+    const { course, id } = lesson.section.courseVersion;
+    if (id !== course.publishedVersionId && course.instructorId !== userId && !isAdminRole(userRole, userRoles)) {
+      throw new ForbiddenException('الدرس غير متاح');
+    }
+    const access = await this.membership.checkCourseAccessForUser({
+      userId, userRole, userRoles, courseId: course.id, isLessonFreePreview: false,
+    });
+    if (!access.allowed) throw new ForbiddenException('الدرس غير متاح');
+    const scope = { userId, courseId: course.id, lessonStableKey: lesson.stableKey };
+    return this.prisma.$transaction(async tx => {
+      // Entries are immutable. A deletion wins over queued inserts from an offline device.
+      for (const change of changes) {
+        const identity = { ...scope, id: change.id };
+        const removed = Boolean(change.removed);
+        await tx.lessonNote.upsert({
+          where: { userId_courseId_lessonStableKey_id: identity },
+          create: { ...identity, at: change.at, text: removed ? '' : change.text, removed },
+          update: removed ? { text: '', removed: true } : {},
+        });
+      }
+      return tx.lessonNote.findMany({
+        where: { ...scope, removed: false },
+        select: { id: true, at: true, text: true },
+        orderBy: [{ at: 'asc' }, { id: 'asc' }],
+      });
+    });
+  }
+
   async getStudentDashboard(userId: string) {
     const [progressRows, membershipSummary, certificates, quizAttempts, paths, diplomas, enrollments, diplomaSubmissions] =
       await Promise.all([
@@ -337,6 +374,7 @@ export class LearningService {
       assignments,
       recommendations,
       wishlistCount,
+      savedCartCount,
     ] = await Promise.all([
       this.prisma.offlineEventRegistration.findMany({
         where: { userId },
@@ -447,6 +485,9 @@ export class LearningService {
         take: 25,
       }),
       this.prisma.wishlistItem.count({ where: { userId } }),
+      this.prisma.cartItem.count({
+        where: { userId, addedAt: { lte: new Date(scheduleNow.getTime() - 86400000) } },
+      }),
     ]);
 
     const mappedCertificates = certificates.map((c) => ({
@@ -456,6 +497,8 @@ export class LearningService {
     }));
 
     return {
+      savedCartCount,
+      completedDates: progressRows.flatMap(row => row.isCompleted && row.completedAt ? [row.completedAt] : []),
       continueWatching: Array.from(progressByCourse.values()).slice(0, 6),
       enrolledCourses,
       membership: membershipSummary,

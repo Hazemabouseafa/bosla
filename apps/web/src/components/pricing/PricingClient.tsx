@@ -39,6 +39,24 @@ export interface PublicPlan {
   };
 }
 
+function coveredPrograms(plan: PublicPlan) {
+  const content = plan.includedContent;
+  if (!content) return [];
+  return [...content.courses.map(item => 'course:' + item.id),
+    ...content.learningPaths.map(item => 'path:' + item.id),
+    ...content.diplomas.map(item => 'diploma:' + item.id)].sort();
+}
+
+function savings(plan: PublicPlan, plans: PublicPlan[]) {
+  if (plan.interval !== 'ANNUAL') return 0;
+  const programs = coveredPrograms(plan);
+  if (!programs.length) return 0;
+  const matches = plans.filter(other => other.interval === 'MONTHLY' && other.currency === plan.currency &&
+    coveredPrograms(other).join('|') === programs.join('|'));
+  if (!matches.length) return 0;
+  return Math.max(0, Math.min(...matches.map(other => other.priceCents)) * 12 - plan.priceCents);
+}
+
 export function PricingClient({
   plans,
   highlightedSlug,
@@ -54,6 +72,7 @@ export function PricingClient({
   const ArrowIcon = isEn ? ArrowRight : ArrowLeft;
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [interest, setInterest] = useState('');
   const [couponCode, setCouponCode] = useState('');
   const [planPreviews, setPlanPreviews] = useState<
     Record<string, { discountCents: number; finalAmountCents: number; couponCode: string }>
@@ -193,6 +212,36 @@ export function PricingClient({
               </DropdownMenu.Content>
             </DropdownMenu.Root>
           </div>
+      {plans.length > 1 && (
+        <details className="mx-auto max-w-4xl rounded-2xl border border-bosla-line bg-bosla-surface p-4 text-bosla-ink sm:p-6">
+          <summary className="cursor-pointer font-bold">{isEn ? 'Compare plans by program' : 'قارن الباقات حسب البرنامج اللي عايزه'}</summary>
+          <input className={inputClassName + ' my-4'} type="search" value={interest} onChange={e => setInterest(e.target.value)}
+            aria-label={isEn ? 'Program name' : 'اسم البرنامج'} placeholder={isEn ? 'Course, path or diploma name' : 'اسم كورس أو مسار أو دبلومة'} />
+          <div className="overflow-x-auto">
+            <table className="w-full text-start text-sm">
+              <thead><tr>{[isEn ? 'Plan' : 'الباقة', isEn ? 'Price' : 'السعر', isEn ? 'Courses' : 'كورسات', isEn ? 'Paths' : 'مسارات', isEn ? 'Diplomas' : 'دبلومات'].map(title =>
+                <th className="whitespace-nowrap p-3 text-start" key={title}>{title}</th>)}</tr></thead>
+              <tbody>{plans.map(plan => {
+                const items = plan.includedContent;
+                const names = [...(items?.courses ?? []).map(c => c.publishedVersion), ...(items?.learningPaths ?? []), ...(items?.diplomas ?? [])];
+                const match = names.some(item => [item?.titleAr, item?.titleEn].some(name => name?.toLowerCase().includes(interest.trim().toLowerCase())));
+                return (
+                  <tr key={plan.id} className="border-t border-bosla-line">
+                    <th className="min-w-40 p-3 text-start">
+                      <a className="text-bosla-tealText underline" href={`#plan-${plan.id}`}>{isEn ? plan.nameEn || plan.nameAr : plan.nameAr}</a>
+                      {interest.trim() && <span className="mt-1 block text-xs text-bosla-muted">
+                        {match ? (isEn ? 'Included' : 'البرنامج مشمول') : (isEn ? 'No match listed' : 'لا يوجد تطابق بالقائمة')}
+                      </span>}
+                    </th>
+                    <td className="whitespace-nowrap p-3">{formatEgp(planPreviews[plan.id]?.finalAmountCents ?? plan.priceCents)}</td>
+                    <td className="p-3">{items?.courses.length ?? '—'}</td><td className="p-3">{items?.learningPaths.length ?? '—'}</td><td className="p-3">{items?.diplomas.length ?? '—'}</td>
+                  </tr>
+                );
+              })}</tbody>
+            </table>
+          </div>
+        </details>
+      )}
       <div id="membership-plans" className="scroll-mt-28 grid gap-5 md:grid-cols-2 max-w-4xl mx-auto">
         {plans.map((plan) => {
           const isHighlighted = highlightedSlug
@@ -223,15 +272,17 @@ export function PricingClient({
                 'وصول لمجتمع المشتركين العام للأسئلة والأجوبة بالإضافة لمجتمعات الكورسات',
               ];
 
+          const annualSaving = !Object.keys(planPreviews).length ? savings(plan, plans) : 0;
           const planTitle = isEn ? plan.nameEn || plan.nameAr : plan.nameAr;
           const planDesc = isEn ? plan.descriptionEn || plan.descriptionAr : plan.descriptionAr;
 
           return (
             <div
               key={plan.id}
+              id={`plan-${plan.id}`}
               data-testid={`pricing-card-${plan.id}`}
               data-highlighted={isHighlighted ? 'true' : 'false'}
-              className={`flex flex-col justify-between rounded-2xl p-7 ${
+              className={`flex scroll-mt-28 flex-col justify-between rounded-2xl p-7 ${
                 isHighlighted
                   ? 'border-2 border-bosla-borderActive bg-bosla-surface text-bosla-ink'
                   : 'border border-bosla-line bg-bosla-surface text-bosla-ink'
@@ -254,6 +305,10 @@ export function PricingClient({
                 <h2 className="text-2xl font-extrabold text-bosla-ink">{planTitle}</h2>
                 <p className="mt-2 text-base leading-[1.7] text-bosla-muted">{planDesc}</p>
 
+                {annualSaving > 0 && <p className="mt-3 text-sm font-bold text-bosla-tealText">
+                  {isEn ? `Save ${formatEgp(annualSaving)} over 12 monthly payments for the same programs` :
+                    `وفّر ${formatEgp(annualSaving)} مقارنة بدفع ١٢ شهر لنفس البرامج`}
+                </p>}
                 <div className="mt-6 flex flex-wrap items-baseline gap-2 border-y border-bosla-line py-4 tabular-nums">
                   <span className="text-4xl font-extrabold text-bosla-ink">
                     {formatEgp(planPreviews[plan.id]?.finalAmountCents ?? plan.priceCents)}
@@ -363,18 +418,18 @@ export function PricingClient({
       )}
 
       {/* Included Content Preview */}
-      {plans[0]?.includedContent && (
-        <Card className="scroll-reveal-up p-6 max-w-4xl mx-auto">
+      {plans.map(plan => plan.includedContent && (
+        <Card key={plan.id} className="scroll-reveal-up p-6 max-w-4xl mx-auto">
           <h3 className="text-base font-extrabold text-bosla-ink mb-4">
-            {isEn ? `Included in ${plans[0].nameEn || plans[0].nameAr}` : `المحتوى المشمول في ${plans[0].nameAr}`}
+            {isEn ? `Included in ${plan.nameEn || plan.nameAr}` : `المحتوى المشمول في ${plan.nameAr}`}
           </h3>
           <div className="grid gap-4 sm:grid-cols-3 text-sm">
             <div className="rounded-xl border border-bosla-line bg-bosla-deep p-4">
               <p className="font-extrabold text-bosla-tealText mb-2">
-                {t('nav.courses')} ({plans[0].includedContent.courses.length})
+                {t('nav.courses')} ({plan.includedContent.courses.length})
               </p>
               <ul className="space-y-1.5 text-bosla-muted">
-                {plans[0].includedContent.courses.map((c) => (
+                {plan.includedContent.courses.map((c) => (
                   <li key={c.id}>
                     <Link href={`/courses/${c.slug}`} className="hover:text-bosla-tealText hover:underline font-bold">
                       • {(isEn ? c.publishedVersion?.titleEn || c.publishedVersion?.titleAr : c.publishedVersion?.titleAr) || c.slug}
@@ -385,10 +440,10 @@ export function PricingClient({
             </div>
             <div className="rounded-xl border border-bosla-line bg-bosla-deep p-4">
               <p className="font-extrabold text-bosla-tealText mb-2">
-                {t('nav.learningPaths')} ({plans[0].includedContent.learningPaths.length})
+                {t('nav.learningPaths')} ({plan.includedContent.learningPaths.length})
               </p>
               <ul className="space-y-1.5 text-bosla-muted">
-                {plans[0].includedContent.learningPaths.map((p) => (
+                {plan.includedContent.learningPaths.map((p) => (
                   <li key={p.id}>
                     <Link
                       href={`/learning-paths/${p.slug}`}
@@ -402,10 +457,10 @@ export function PricingClient({
             </div>
             <div className="rounded-xl border border-bosla-line bg-bosla-deep p-4">
               <p className="font-extrabold text-bosla-tealText mb-2">
-                {t('nav.diplomas')} ({plans[0].includedContent.diplomas.length})
+                {t('nav.diplomas')} ({plan.includedContent.diplomas.length})
               </p>
               <ul className="space-y-1.5 text-bosla-muted">
-                {plans[0].includedContent.diplomas.map((d) => (
+                {plan.includedContent.diplomas.map((d) => (
                   <li key={d.id}>
                     <Link href={`/diplomas/${d.slug}`} className="hover:text-bosla-tealText hover:underline font-bold">
                       • {isEn ? d.titleEn || d.titleAr : d.titleAr}
@@ -416,7 +471,7 @@ export function PricingClient({
             </div>
           </div>
         </Card>
-      )}
+      ))}
       <section id="membership-faq" className="mx-auto max-w-4xl scroll-mt-28 space-y-3">
         <h2 className="text-xl font-bold">{isEn ? 'Membership FAQs' : 'أسئلة شائعة عن العضوية'}</h2>
         <details className="rounded-xl border border-bosla-line bg-bosla-surface p-4">

@@ -2,6 +2,7 @@
 
 import { DeleteCourseButton } from '@/components/ui/ConfirmRemoval';
 
+import { LessonPerformance } from '@/components/instructor/LessonPerformance';
 import { normalizeSearch } from '@/lib/learning-navigation';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -50,6 +51,7 @@ export default function InstructorDashboardPage() {
   const { locale, isEn, t, pick, formatNumber, formatEgp, formatApiError } = useI18n();
   useI18nScopes(['dashboard']);
 
+  const [copyingId, setCopyingId] = useState('');
   const [courseQuery, setCourseQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [courses, setCourses] = useState<any[]>([]);
@@ -593,6 +595,7 @@ export default function InstructorDashboardPage() {
                           </div>
                         </div>
 
+                        {isPublished && <LessonPerformance course={c.id} isEn={isEn} />}
                         {ver?.reviewFeedbackAr && (
                           <AlertBanner
                             tone="warning"
@@ -621,6 +624,18 @@ export default function InstructorDashboardPage() {
                         </Link>
 
                         <div className="flex flex-wrap items-center gap-2">
+                          {c.instructorId === user.id && user.role === 'INSTRUCTOR' && c.status !== 'ARCHIVED' && (
+                            <button type="button" disabled={Boolean(copyingId)} className="min-h-11 px-2 text-sm font-bold text-bosla-tealText disabled:opacity-60"
+                              onClick={async () => {
+                                if (!window.confirm(isEn ? 'Copy content to a new draft? Videos and quizzes stay linked. Students and sales are not copied.' : 'نسخ المحتوى لمسودة جديدة؟ الفيديوهات والاختبارات بتفضل مرتبطة بالأصل. الطلاب والمبيعات مش هيتنسخوا.')) return;
+                                setCopyingId(c.id);
+                                try {
+                                  const copy = await apiFetch<{ id: string }>(`/instructor/courses/${c.id}/copy`, { method: 'POST' });
+                                  router.push('/instructor/courses/' + copy.id);
+                                } catch { pushToast(isEn ? 'Could not copy course' : 'تعذر نسخ الكورس', 'error'); }
+                                finally { setCopyingId(''); }
+                              }}>{copyingId === c.id ? '…' : isEn ? 'Copy to draft' : 'نسخ لمسودة'}</button>
+                          )}
                           {c.instructorId === user.id && user.role === 'INSTRUCTOR' && (
                             <DeleteCourseButton name={pick(ver, 'title').text || c.slug} onConfirm={() => deleteCourse(c.id)} />
                           )}

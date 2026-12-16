@@ -505,6 +505,7 @@ export class VideoCaptionsAndAnalyticsService {
           videoAssetId: true,
           activeWatchSeconds: true,
           maxPositionSeconds: true,
+          lastPositionSeconds: true,
         },
       }),
       this.prisma.lessonProgress.findMany({
@@ -547,12 +548,22 @@ export class VideoCaptionsAndAnalyticsService {
         ...lesProgress.filter((p) => p.watchedSeconds > 0 || p.isCompleted).map((p) => p.userId),
       ]);
       const lesWatchSeconds = lesSessions.reduce((acc, s) => acc + s.activeWatchSeconds, 0);
+      const minutes = new Map<number, number>();
+      const finished = new Set(lesProgress.filter(row => row.isCompleted).map(row => row.userId));
+      for (const row of lesSessions) {
+        if (row.lessonId !== les.id || row.activeWatchSeconds < 1 || finished.has(row.userId) ||
+            row.lastPositionSeconds <= 0 || row.lastPositionSeconds >= les.durationSeconds) continue;
+        const minute = Math.floor(row.lastPositionSeconds / 60);
+        minutes.set(minute, (minutes.get(minute) ?? 0) + 1);
+      }
+      const mostFrequent = Array.from(minutes).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
       const completionCount = lesProgress.filter((p) => p.isCompleted).length;
       const completionRatePercent =
         lesViewers.size > 0 ? Math.round((completionCount / lesViewers.size) * 100) : 0;
 
       return {
         lessonId: les.id,
+        lastPosition: mostFrequent ? { minute: mostFrequent[0], sessions: mostFrequent[1] } : null,
         stableKey: les.stableKey,
         titleAr: les.titleAr,
         durationSeconds: les.durationSeconds,
