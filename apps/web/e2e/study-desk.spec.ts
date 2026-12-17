@@ -97,6 +97,7 @@ test('lesson focus, intro and A–B practice with synthetic HLS media', async ({
         introVideo: { id: 'demo-intro', status: 'READY', durationSeconds: 5 },
         access: { allowed: true },
         hasStartedCourse: true,
+        introState: { seenOrSkipped: true },
         progress: [],
         sections: [
           {
@@ -142,7 +143,7 @@ test('lesson focus, intro and A–B practice with synthetic HLS media', async ({
     r.fulfill({ json: { readyForPlayback: true, status: 'READY' } }));
   await page.route('**/api/v1/learning/courses/demo/intro/playback-session*', r =>
     r.fulfill({ json: { manifestUrl: '/api/test/640x360.m3u8', watermark: { text: 'BOSLA QA' } } }));
-  await page.goto('/learn/demo?intro=1');
+  await page.goto('/learn/demo');
   const intro = page.getByTestId('course-intro-player-stage').locator('video');
   await expect.poll(() => intro.evaluate((el: HTMLVideoElement) =>
     el.muted && !el.paused && el.currentTime > 0)).toBe(true);
@@ -191,4 +192,31 @@ test('visitors can review their level without enrolling', async ({ page }) => {
   const rows = page.locator('fieldset').filter({ has: page.locator('input[type=radio][name^=case-]') });
   for (const [i, j] of [0, 1, 2, 0].entries()) await rows.nth(i).getByRole('radio').nth(j).check();
   await expect(page.getByText(/جاهز للتدريبات التطبيقية/)).toBeVisible();
+});
+
+test('published course starts its authorized intro muted without a click', async ({page}) => {
+  const folder = process.env.BOSLA_TEST_HLS_FOLDER;
+  const slug = process.env.BOSLA_TEST_INTRO_SLUG;
+  test.skip(!folder || !slug, 'Requires a published course with a ready intro and synthetic HLS');
+  await page.goto('/courses/' + slug);
+  await expect(page.getByTestId('course-page-intro')).toHaveCount(0);
+  await signIn(page, 'student');
+  await page.route('**/api/v1/learning/courses/*/intro/playback-readiness*', r =>
+    r.fulfill({ json: { readyForPlayback: true, status: 'READY' } }));
+  await page.route('**/api/v1/learning/courses/*/intro/playback-session*', r =>
+    r.fulfill({ json: { manifestUrl: '/api/test/640x360.m3u8', watermark: { text: 'BOSLA QA' } } }));
+  await page.route('**/api/test/**', r => {
+    const file = new URL(r.request().url()).pathname.split('/').pop()!;
+    if (!/^640x360(\d+\.ts|\.m3u8)$/.test(file)) return r.abort();
+    return r.fulfill({ path: folder + '/' + file,
+      contentType: file.endsWith('m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp2t' });
+  });
+  for (const width of [1366,390]) {
+    await page.setViewportSize({width,height:844});
+    await page.goto('/courses/' + slug);
+    const video = page.getByTestId('course-page-intro').locator('video');
+    await expect.poll(() => video.evaluate((el: HTMLVideoElement) =>
+      el.muted && !el.paused && el.currentTime > 0)).toBe(true);
+    await page.screenshot({path:test.info().outputPath('course-' + width + '.png')});
+  }
 });

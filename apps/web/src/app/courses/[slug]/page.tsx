@@ -1,3 +1,4 @@
+import { CourseIntroPreview } from '@/components/player/CourseIntroPreview';
 import { IntroClip } from '@/components/instructor/TeachingDesk';
 import { CoursePlanner } from '@/components/catalog/CourseDiscovery';
 import { getCourseMarket } from '@/lib/course-market';
@@ -224,6 +225,9 @@ export default async function CourseDetailPage({
 
         <aside aria-label={isEn ? 'Course preview and enrollment' : 'معاينة الكورس والاشتراك'}
           className="z-10 min-w-0 self-start lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:mt-8 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:rounded-xl lg:border lg:border-bosla-line lg:bg-bosla-void lg:shadow-xl">
+          <CourseIntroPreview courseId={course.id} slug={course.slug}
+            introId={version?.introVideo?.status === 'READY' ? version.introVideo.id : undefined}
+            posterUrl={introPoster || version?.thumbnailUrl}>
               <div className="relative bosla-preserve-dark bosla-image-frame aspect-video overflow-hidden rounded-xl lg:rounded-b-none bg-[#0B1440]">
                 <img
                   src={introPoster || version?.thumbnailUrl || '/images/brand/course-biosecurity.webp'}
@@ -245,6 +249,7 @@ export default async function CourseDetailPage({
                   </Link>
                 )}
               </div>
+          </CourseIntroPreview>
           <div className="space-y-3 pt-4 lg:p-5">
               <div className="flex flex-wrap items-center gap-3">
                 {course.isFree ? <strong className="text-xl text-bosla-success">{isEn ? 'Free course' : 'كورس مجاني'}</strong> : (

@@ -2568,16 +2568,20 @@ export function CourseWizardEditor({
                           <div
                             key={lesson.id}
                             draggable
-                            onDragStart={() =>
-                              setDraggedLesson({ sectionId: sec.id, lessonId: lesson.id })
-                            }
+                            onDragStart={event => {
+                              if (event.currentTarget.querySelector('button[aria-expanded="true"]')) {
+                                event.preventDefault();
+                                return;
+                              }
+                              setDraggedLesson({ sectionId: sec.id, lessonId: lesson.id });
+                            }}
                             onDragOver={(e) => e.preventDefault()}
                             onDragEnd={() => setDraggedLesson(null)}
                             onDrop={() => void handleDropLesson(sec, lesson.id)}
                             data-testid={`wizard-lesson-row-${lesson.id}`}
                             className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line bg-bosla-surface px-3.5 py-2.5 text-xs transition-colors hover:border-bosla-controlBorder"
                           >
-                            <div className="flex w-full items-center gap-2.5 min-w-0 md:flex-1">
+                            <div className="flex flex-1 basis-[calc(100%-3.5rem)] items-center gap-2.5 min-w-0 md:basis-0">
                               {/* Keyboard & Mobile Accessible Up/Down Reorder Controls */}
                               <div className="flex flex-col gap-0.5">
                                 <button
@@ -2610,14 +2614,6 @@ export function CourseWizardEditor({
                                     {formatNumber(lIdx + 1)}.{' '}
                                     {pick(lesson, 'title').text || lesson.titleAr}
                                   </span>
-                                  {courseId && draft?.status !== 'SUBMITTED_FOR_REVIEW' &&
-                                    <QuickEdit courseId={courseId} lessonId={lesson.id} item={lesson}
-                                      disabled={autoSaveState === 'SAVING' || dirtyRef.current || adding || publishingBusy}
-                                      videos={videos} quizzes={quizzes} freeCourse={isFree}
-                                      onUploaded={asset => setVideos(prev => [asset, ...prev.filter(v => v.id !== asset.id)])}
-                                      onAttachments={updated => setAttachmentDrawerLesson(updated ?? lesson)}
-                                      onSaved={setCourse} />
-                                  }
                                   <Badge tone="info">
                                     {isEn
                                       ? lesson.type === 'VIDEO'
@@ -2670,6 +2666,14 @@ export function CourseWizardEditor({
                               </div>
                             </div>
 
+                            {courseId && draft?.status !== 'SUBMITTED_FOR_REVIEW' &&
+                              <QuickEdit courseId={courseId} lessonId={lesson.id} item={lesson}
+                                disabled={autoSaveState === 'SAVING' || dirtyRef.current || adding || publishingBusy}
+                                videos={videos} quizzes={quizzes} freeCourse={isFree}
+                                onUploaded={asset => setVideos(prev => [asset, ...prev.filter(v => v.id !== asset.id)])}
+                                onAttachments={updated => setAttachmentDrawerLesson(updated ?? lesson)}
+                                onSaved={setCourse} />
+                            }
                             {/* Free Preview vs Locked Toggle + Attachments + Delete */}
                             <div className="flex flex-wrap items-center gap-2">
                               <button

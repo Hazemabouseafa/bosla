@@ -171,7 +171,7 @@ export default function CoursePlayerPage() {
           const shouldAutoShowIntro = Boolean(
             res?.access?.allowed &&
               res?.introVideo?.status === 'READY' &&
-              (search.get('intro') === '1' || (!search.has('lesson') && !search.has('tab') && !res?.progress?.length && !res?.introState?.seenOrSkipped)),
+              (search.get('intro') === '1' || (!search.has('lesson') && !search.has('tab'))),
           );
           setIntroViewActive(shouldAutoShowIntro);
         }
