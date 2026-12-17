@@ -1,4 +1,4 @@
-import { attendanceFields, certificateNames, courseNames } from '../learning/attendance-fields';
+import { attendanceFields, attendanceOptions, certificateNames, courseNames } from '../learning/attendance-fields';
 import {
   BadRequestException,
   ForbiddenException,
@@ -1037,6 +1037,7 @@ export class LmsAdvancedService {
     const cert = await this.prisma.certificate.findUnique({
       where: { certificateCode },
       include: {
+        user: { select: certificateNames },
         template: true,
         course: { select: { slug: true, publishedVersion: { select: { titleAr: true, titleEn: true } } } },
         learningPath: { select: { slug: true, titleAr: true, titleEn: true } },
@@ -1079,11 +1080,14 @@ export class LmsAdvancedService {
           }`
         : 'Digitally issued by BOSLA Academy for Practical Training and verifiable via unique credential ID or QR code.';
 
-    const { userId: _omitUserId, ...publicSafeCert } = cert;
+    const { userId: _omitUserId, user, ...publicSafeCert } = cert;
     void _omitUserId;
 
     return {
       ...publicSafeCert,
+      attendanceOptions: isValid && cert.kind === 'ATTENDANCE_COMPLETION' && cert.targetType === 'COURSE'
+        ? attendanceOptions({ ...publicSafeCert, user })
+        : undefined,
       kindLabelAr,
       kindLabelEn,
       isValid,

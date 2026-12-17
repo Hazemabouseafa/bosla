@@ -1273,6 +1273,14 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
       (c: any) => c.courseId === courseId && c.kind === 'ATTENDANCE_COMPLETION',
     );
     expect(attendanceCert).toBeTruthy();
+    const downloadPath = '/api/v1/lms/certificates/' + attendanceCert.certificateCode + '/download.pdf';
+    const pdf = await studentAgent.get(downloadPath + '?locale=ar')
+      .expect(200)
+      .expect('Content-Type', /application\/pdf/)
+      .expect('Content-Disposition', /attachment;.*-ar\.pdf"/);
+    expect(pdf.body.subarray(0, 5).toString()).toBe('%PDF-');
+    const { PDFDocument } = await import('pdf-lib');
+    expect((await PDFDocument.load(pdf.body)).getPageCount()).toBe(1);
 
     const compReqRes = await studentAgent
       .post('/api/v1/learning/competency-requests')

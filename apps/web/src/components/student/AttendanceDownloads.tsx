@@ -1,5 +1,8 @@
+'use client';
+
+import { useState } from 'react';
 import Link from 'next/link';
-import { attendancePdfUrl } from '@/lib/certificate-download';
+import { downloadAttendancePdf } from '@/lib/certificate-download';
 import { Button } from '@/components/ui/primitives';
 
 type Options = Partial<Record<'ar' | 'en', 'ready' | 'name' | 'course'>>;
@@ -15,6 +18,30 @@ export function AttendanceDownloads({
   isEn: boolean;
   owner?: boolean;
 }) {
+  const [pending, setPending] = useState<'ar' | 'en' | null>(null);
+  const [error, setError] = useState('');
+  async function download(lang: 'ar' | 'en') {
+    if (pending) return;
+    setPending(lang);
+    setError('');
+    try {
+      const result = await downloadAttendancePdf(code, lang);
+      if (result === 'saved') return;
+      const messages = {
+        missing: isEn ? 'Certificate not found.' : 'الشهادة غير موجودة.',
+        revoked: isEn ? 'This certificate was revoked.' : 'تم إلغاء هذه الشهادة.',
+        incomplete: isEn ? 'The name or course title is missing in this language.' : 'اسم المتدرب أو عنوان الدورة غير متوفر باللغة المختارة.',
+        limited: isEn ? 'Try again in a minute.' : 'حاول التحميل مرة أخرى بعد دقيقة.',
+        failed: isEn ? 'Could not prepare the PDF. Please retry.' : 'تعذّر تجهيز الشهادة بصيغة PDF. حاول مرة أخرى.',
+      };
+      setError(messages[result]);
+    } catch {
+      setError(isEn ? 'Download interrupted. Please retry.' : 'تعذّر تحميل الشهادة. تحقق من اتصالك وحاول مرة أخرى.');
+    } finally {
+      setPending(null);
+    }
+  }
+
   return (
     <div className="flex flex-wrap items-center gap-2">
       {(['ar', 'en'] as const).map((lang) => {
@@ -45,16 +72,20 @@ export function AttendanceDownloads({
         return (
           <Button
             key={lang}
-            asChild
+            type="button"
+            disabled={pending !== null}
+            aria-busy={pending === lang}
+            onClick={() => void download(lang)}
             size="sm"
             variant={lang === (isEn ? 'en' : 'ar') ? 'primary' : 'outline'}
           >
-            <a href={attendancePdfUrl(code, lang)} hrefLang={lang} download>
-              {isEn ? 'Download ' + label : 'تحميل ' + label} PDF
-            </a>
+            {pending === lang
+              ? (isEn ? 'Preparing PDF…' : 'جارٍ تجهيز الشهادة…')
+              : (isEn ? 'Download ' + label : 'تحميل ' + label) + ' PDF'}
           </Button>
         );
       })}
+      {error && <p role="alert" className="basis-full text-sm text-bosla-danger">{error}</p>}
     </div>
   );
 }
