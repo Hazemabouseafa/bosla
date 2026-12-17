@@ -42,6 +42,8 @@ export function AdminMembershipPlanModal({
   const [courseIds, setCourseIds] = useState<string[]>([]);
   const [pathIds, setPathIds] = useState<string[]>([]);
   const [diplomaIds, setDiplomaIds] = useState<string[]>([]);
+  const [saveError, setSaveError] = useState('');
+  useEffect(() => { setSaveError(''); }, [open, plan]);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -84,7 +86,9 @@ export function AdminMembershipPlanModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSaveError('');
     if (descriptionAr.trim().length < 5) {
+      setSaveError(isEn ? 'Use at least five characters in the description.' : 'اكتب وصفًا للباقة من ٥ أحرف على الأقل.');
       pushToast(isEn ? 'Enter a clear plan description' : 'أدخل وصفاً واضحاً للباقة', 'error');
       return;
     }
@@ -132,7 +136,10 @@ export function AdminMembershipPlanModal({
       onClose();
       await onSaved();
     } catch (err: any) {
-      pushToast(err?.message || (isEn ? 'Unable to save membership plan' : 'تعذر حفظ باقة العضوية'), 'error');
+      const message = err?.errors?.[0]?.message || err?.message ||
+        (isEn ? 'Unable to save this plan. Check the fields and retry.' : 'تعذر حفظ الباقة. راجع البيانات وحاول مرة أخرى.');
+      setSaveError(message);
+      pushToast(message, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -357,6 +364,7 @@ export function AdminMembershipPlanModal({
           )}
         </div>
 
+        {saveError && <p role="alert" className="text-sm font-semibold text-bosla-danger">{saveError}</p>}
         <Button type="submit" variant="primary" className="w-full" disabled={submitting}>
           <CreditCard className="h-4 w-4" />
           {submitting

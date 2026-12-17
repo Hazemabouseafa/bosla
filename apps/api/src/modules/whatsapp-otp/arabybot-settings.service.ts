@@ -358,7 +358,9 @@ export class ArabyBotSettingsService {
     const hasDifferentUnverifiedDbKey =
       Boolean(dbPublicKey) &&
       envCfg.publicKey !== dbPublicKey &&
-      row?.lastVerifyStatus !== 'CONNECTED';
+      row?.lastVerifyStatus === 'INVALID_CREDENTIALS' &&
+      Boolean(envCfg.publicKey);
+    // Keep working database credentials during transient failures. Never mix key pairs.
     const shouldOverrideBrokenDbWithEnv =
       Boolean(envCfg.publicKey) &&
       (envCfg.forceEnv || !dbPublicKey || hasDifferentUnverifiedDbKey);
@@ -379,7 +381,7 @@ export class ArabyBotSettingsService {
 
     const apiPublicKey = useEnvCredentials ? envCfg.publicKey : dbPublicKey;
     const apiSecretKey = useEnvCredentials
-      ? (envCfg.forceEnv ? envCfg.secretKey : dbSecretKey || envCfg.secretKey)
+      ? envCfg.secretKey
       : dbSecretKey;
 
     const hasAnyDbPolicy = Object.values(cfg.policies).some(Boolean);

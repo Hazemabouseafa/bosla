@@ -46,7 +46,7 @@ async function main() {
   const repoRoot = path.resolve(currentDir, '../..');
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bosla-backup-verify-'));
   const pgDir = path.join(tmpDir, 'pg-data');
-  const pgPort = 54391;
+  const pgPort = 55000 + crypto.randomInt(8000);
   let pg = null;
 
   try {
@@ -61,8 +61,14 @@ async function main() {
     });
     await pg.initialise();
     await pg.start();
-    await pg.createDatabase('bosla_src');
-    await pg.createDatabase('bosla_dst');
+    const setup = pg.getPgClient('postgres', '127.0.0.1');
+    await setup.connect();
+    try {
+      await setup.query('CREATE DATABASE bosla_src');
+      await setup.query('CREATE DATABASE bosla_dst');
+    } finally {
+      await setup.end();
+    }
 
     const migrationsDir = path.join(repoRoot, 'packages/db/prisma/migrations');
     const migrationDirs = (await fs.readdir(migrationsDir, { withFileTypes: true }))
@@ -70,8 +76,8 @@ async function main() {
       .map((e) => e.name)
       .sort();
 
-    const srcClient = pg.getPgClient('bosla_src');
-    const dstClient = pg.getPgClient('bosla_dst');
+    const srcClient = pg.getPgClient('bosla_src', '127.0.0.1');
+    const dstClient = pg.getPgClient('bosla_dst', '127.0.0.1');
     await srcClient.connect();
     await dstClient.connect();
 
@@ -83,15 +89,11 @@ async function main() {
     }
 
     const seedPath = path.join(repoRoot, 'packages/db/prisma/seed.ts');
-    const tsxBin = path.join(
-      repoRoot,
-      'node_modules/.bin',
-      process.platform === 'win32' ? 'tsx.cmd' : 'tsx',
-    );
+    const tsxBin = path.join(repoRoot, 'node_modules/tsx/dist/cli.mjs');
     const dbUrl = `postgresql://bosla_verify:bosla_verify_password@127.0.0.1:${pgPort}/bosla_src?schema=public`;
-    await execFileAsync(tsxBin, [seedPath], {
+    await execFileAsync(process.execPath, [tsxBin, seedPath], {
       env: { ...process.env, DATABASE_URL: dbUrl },
-      shell: process.platform === 'win32',
+      windowsHide: true,
     });
 
     const catsRes = await srcClient.query('SELECT * FROM "Category"');
@@ -227,14 +229,22 @@ async function main() {
         attachmentHashVerified: true,
       },
     };
-    console.log(JSON.stringify(report, null, 2));
+    for (const [name, count] of Object.entries(report.database.source)) {
+      if (count !== report.database.restored[name]) throw new Error('Restored count mismatch for ' + name);
+    }
+    await new Promise((resolve, reject) => {
+      process.stdout.write(JSON.stringify(report, null, 2) + '\n', err => err ? reject(err) : resolve());
+    });
+  } catch (error) {
+    console.error('Restore verification failed', error.message);
+    process.exitCode = 1;
+    throw error;
   } finally {
     if (pg) await pg.stop().catch(() => {});
     await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
+main().catch(() => {
+  process.exitCode = 1;
 });

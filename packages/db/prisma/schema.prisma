@@ -97,6 +97,7 @@ enum VideoProcessingStatus {
 
 enum MembershipInterval {
   MONTHLY
+  QUARTERLY
   ANNUAL
 }
 
@@ -246,6 +247,7 @@ enum CommunityReportStatus {
 }
 
 enum NotificationType {
+  SECURITY_ALERT
   COMMUNITY_NEW_LESSON_QUESTION
   COMMUNITY_NEW_COURSE_QUESTION
   COMMUNITY_INSTRUCTOR_REPLY
@@ -470,6 +472,7 @@ model User {
 }
 
 model Session {
+  staffVerifiedAt DateTime?
   id               String    @id @default(cuid())
   userId           String
   tokenHash        String    @unique
@@ -2149,6 +2152,7 @@ enum DeliveryMode {
 enum AccountingClassification {
   COURSE_PURCHASE
   MONTHLY_MEMBERSHIP
+  QUARTERLY_MEMBERSHIP
   ANNUAL_MEMBERSHIP
 }
 
@@ -3787,6 +3791,7 @@ enum OtpVerificationPurpose {
   CHANGE_PHONE
   PASSWORD_RECOVERY
   PASSWORDLESS_LOGIN
+  STAFF_LOGIN
   GOOGLE_PHONE_LINK
   ADMIN_TEST
 }

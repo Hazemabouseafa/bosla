@@ -54,6 +54,16 @@ function LoginContent() {
     whatsappDefaultCountryCode: '+20',
   });
   const [loginMethod, setLoginMethod] = useState<'phone' | 'email' | 'whatsapp'>('phone');
+  const [staffStep, setStaffStep] = useState(false);
+  function enterStaffStep(error: unknown) {
+    if (!(error instanceof ApiError) || error.code !== 'STAFF_MFA_REQUIRED' || !error.challenge) return false;
+    setStaffStep(true);
+    setWaChallenge(error.challenge as WhatsAppOtpChallengeView);
+    setWaOtpError(null);
+    setWaAttemptsRemaining(null);
+    setWaCooldownUntilMs(null);
+    return true;
+  }
   const [waChallenge, setWaChallenge] = useState<WhatsAppOtpChallengeView | null>(null);
   const [waOtpError, setWaOtpError] = useState<string | null>(null);
   const [waAttemptsRemaining, setWaAttemptsRemaining] = useState<number | null>(null);
@@ -187,6 +197,7 @@ function LoginContent() {
       pushToast(t('auth.loginSuccessToast'), 'success');
       routeAfterAuth(res.user, res.requiresPasskeyEnrollment);
     } catch (err: any) {
+      if (enterStaffStep(err)) return;
       setError(formatApiError(err?.code, err?.message) || t('auth.loginFailed'));
     } finally {
       setBusy(false);
@@ -214,6 +225,7 @@ function LoginContent() {
       pushToast(t('auth.loginSuccessToast'), 'success');
       routeAfterAuth(res.user, res.requiresPasskeyEnrollment);
     } catch (err: any) {
+      if (enterStaffStep(err)) return;
       setError(formatApiError(err?.code, err?.message) || t('auth.loginFailed'));
     } finally {
       setBusy(false);
@@ -254,7 +266,7 @@ function LoginContent() {
     setWaOtpError(null);
     try {
       const res = await apiFetch<{ user: any; requiresPasskeyEnrollment?: boolean }>(
-        '/auth/login/whatsapp/verify',
+        staffStep ? '/auth/login/staff/verify' : '/auth/login/whatsapp/verify',
         {
           method: 'POST',
           skipCsrf: true,
@@ -283,7 +295,7 @@ function LoginContent() {
     setWaResending(true);
     setWaOtpError(null);
     try {
-      const next = await apiFetch<WhatsAppOtpChallengeView>('/auth/login/whatsapp/resend', {
+      const next = await apiFetch<WhatsAppOtpChallengeView>(staffStep ? '/auth/login/staff/resend' : '/auth/login/whatsapp/resend', {
         method: 'POST',
         skipCsrf: true,
         body: JSON.stringify({
@@ -417,6 +429,7 @@ function LoginContent() {
           aria-selected={loginMethod === 'phone'}
           onClick={() => {
             setLoginMethod('phone');
+            setStaffStep(false);
             setWaChallenge(null);
             setError(null);
           }}
@@ -435,6 +448,7 @@ function LoginContent() {
           aria-selected={loginMethod === 'email'}
           onClick={() => {
             setLoginMethod('email');
+            setStaffStep(false);
             setWaChallenge(null);
             setError(null);
           }}
@@ -454,6 +468,7 @@ function LoginContent() {
             aria-selected={loginMethod === 'whatsapp'}
             onClick={() => {
               setLoginMethod('whatsapp');
+              if (staffStep) { setStaffStep(false); setWaChallenge(null); }
               setError(null);
               setWaOtpError(null);
             }}
@@ -469,12 +484,12 @@ function LoginContent() {
         )}
       </div>
 
-      {loginMethod === 'whatsapp' ? (
+      {staffStep || loginMethod === 'whatsapp' ? (
         waChallenge ? (
           <WhatsAppOtpStepCard
             surface="auth"
             challenge={waChallenge}
-            title={t('auth.otpTitle')}
+            title={staffStep ? (isEn ? 'Staff verification' : 'التحقق الإضافي للفريق') : t('auth.otpTitle')}
             subtitle={t('auth.otpSubtitle')}
             submitLabel={t('auth.otpConfirmBtn')}
             resendLabel={t('auth.otpResendBtn')}
@@ -482,6 +497,7 @@ function LoginContent() {
             onVerify={handleVerifyWhatsappLogin}
             onResend={handleResendWhatsappLogin}
             onChangePhone={() => {
+              setStaffStep(false);
               setWaChallenge(null);
               setWaOtpError(null);
               setWaAttemptsRemaining(null);

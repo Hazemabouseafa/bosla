@@ -605,7 +605,7 @@ describe('ArabyBotSettingsService Env Bootstrap & One-Step Save (Unit)', () => {
       expect(testedCandidate.ok).toBe(true);
       expect(testedCandidate.connectionStatus).toBe('CONNECTED');
 
-      // 5. Env var overrides stale DISCONNECTED DB row cleanly when keys differ
+      // 5. Transient disconnects preserve the saved key unless the operator forces env
       dbRow = {
         ...dbRow,
         lastVerifyStatus: 'DISCONNECTED',
@@ -615,6 +615,11 @@ describe('ArabyBotSettingsService Env Bootstrap & One-Step Save (Unit)', () => {
         },
       };
       process.env.ARABYBOT_PUBLIC_KEY = 'ab_otp_good_key';
+      process.env.ARABYBOT_FORCE_ENV = 'false';
+      const saved = await settingsService.resolveRuntimeConfig();
+      expect(saved.credentialSource).toBe('database');
+      expect(saved.apiPublicKey).toBe('ab_otp_old_disconnected_key');
+      process.env.ARABYBOT_FORCE_ENV = 'true';
       const overridden = await settingsService.resolveRuntimeConfig();
       expect(overridden.credentialSource).toBe('env');
       expect(overridden.apiPublicKey).toBe('ab_otp_good_key');

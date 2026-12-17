@@ -559,6 +559,22 @@ export class AuthController {
     );
   }
 
+  @Post('login/staff/resend')
+  @SkipCsrf()
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  resendStaffChallenge(@Body() body: unknown, @Req() req: Request) {
+    return this.authService.resendStaffChallenge(body, req.ip);
+  }
+
+  @Post('login/staff/verify')
+  @SkipCsrf()
+  @Throttle({ default: { limit: 12, ttl: 60_000 } })
+  async verifyStaffLogin(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const result = await this.authService.verifyStaffLogin(body, req.ip, req.headers['user-agent']);
+    this.setSessionCookie(req, res, result.rawToken, result.expiresAt);
+    return { user: result.user, csrfToken: result.csrfSecret, requiresPasskeyEnrollment: false };
+  }
+
   @Post('login/whatsapp/resend')
   @SkipCsrf()
   @Throttle({ default: { limit: 6, ttl: 60_000 } })

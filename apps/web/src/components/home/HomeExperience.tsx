@@ -63,7 +63,7 @@ export interface HomeBundle {
     id: string;
     slug: string;
     nameAr: string;
-    interval: 'MONTHLY' | 'ANNUAL';
+    interval: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL';
     priceCents: number;
     discountLabelAr: string | null;
   }>;

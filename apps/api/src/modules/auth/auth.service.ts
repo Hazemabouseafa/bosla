@@ -1,3 +1,4 @@
+import { securityAlert, staffMfaRequired } from '../../core/security-policy';
 import {
   BadRequestException,
   ServiceUnavailableException,
@@ -106,7 +107,64 @@ export class AuthService {
     return { rpName, rpId, expectedOrigins: configuredOrigins, effectiveOrigin };
   }
 
+  private async recordPasswordFailure(id: string) {
+    const nextFailed = await this.prisma.$transaction(async tx => {
+      await tx.user.updateMany({
+        where: { id, lockedUntil: { lte: new Date() } },
+        data: { lockedUntil: null, failedLoginAttempts: 0 },
+      });
+      const row = await tx.user.update({
+        where: { id }, data: { failedLoginAttempts: { increment: 1 } },
+        select: { failedLoginAttempts: true },
+      });
+      if (row.failedLoginAttempts === MAX_FAILED_LOGINS) {
+        await tx.user.update({ where: { id }, data: { lockedUntil: new Date(Date.now() + LOCKOUT_DURATION_MS) } });
+      }
+      return row.failedLoginAttempts;
+    });
+    if (nextFailed === MAX_FAILED_LOGINS) await securityAlert(this.prisma, 'lockout', id);
+    return { nextFailed, shouldLock: nextFailed >= MAX_FAILED_LOGINS };
+  }
+
+  private async staffChallenge(user: User, ip?: string, ua?: string) {
+    if (process.env.STAFF_MFA_REQUIRED !== 'true') return;
+    const access = await resolveUserAccess(this.prisma, user.id, user.role);
+    if (!staffMfaRequired(access.roles)) return;
+    if (!user.phoneVerifiedAt || !user.phoneE164) {
+      throw new ForbiddenException('يجب توثيق رقم حساب الفريق قبل تسجيل الدخول. راجع الإدارة.');
+    }
+    const challenge = await this.whatsappOtp.issueChallenge({
+      userId: user.id, phoneE164: user.phoneE164, purpose: 'STAFF_LOGIN',
+      lang: user.preferredLocale === 'en' ? 'en' : 'ar', ipAddress: ip, userAgent: ua,
+    });
+    throw new UnauthorizedException({ code: 'STAFF_MFA_REQUIRED', message: 'أدخل رمز تحقق الفريق', challenge });
+  }
+
+  async resendStaffChallenge(body: unknown, ip?: string) {
+    const { challengeToken } = whatsappOtpResendSchema.parse(body);
+    return this.whatsappOtp.resendChallenge({ challengeToken, expectedPurpose: 'STAFF_LOGIN', ipAddress: ip });
+  }
+
+  async verifyStaffLogin(body: unknown, ip?: string, ua?: string) {
+    const { challengeToken, code } = whatsappOtpVerifySchema.parse(body);
+    const verified = await this.whatsappOtp.verifyChallenge({
+      challengeToken, code, expectedPurpose: 'STAFF_LOGIN', consumeImmediately: true, ipAddress: ip,
+    });
+    const user = verified.userId && await this.prisma.user.findUnique({ where: { id: verified.userId } });
+    if (!user || user.status !== 'ACTIVE' || !user.phoneVerifiedAt || user.phoneE164 !== verified.phoneE164 ||
+        (user.lockedUntil && user.lockedUntil > new Date()) ||
+        !staffMfaRequired((await resolveUserAccess(this.prisma, user.id, user.role)).roles)) {
+      throw new UnauthorizedException('تعذر إتمام التحقق من الحساب.');
+    }
+    await this.prisma.user.update({ where: { id: user.id }, data: { failedLoginAttempts: 0, lockedUntil: null } });
+    const result = await this.createSessionForUser({ user, ipAddress: ip, userAgent: ua, staffVerified: true });
+    await this.audit.log({ actorId: user.id, actorRole: user.role, entityType: 'User',
+      entityId: user.id, action: 'STAFF_MFA_LOGIN_SUCCESS', ipAddress: ip });
+    return { ...result, requiresPasskeyEnrollment: false };
+  }
+
   async createSessionForUser(params: {
+    staffVerified?: boolean;
     user: Pick<User, 'id' | 'role' | 'status' | 'fullName' | 'email' | 'phoneE164' | 'authProvider'> & {
       preferredLocale?: string | null;
       preferredTheme?: string | null;
@@ -115,6 +173,10 @@ export class AuthService {
     ipAddress?: string;
     userAgent?: string;
   }) {
+    if (!params.staffVerified && process.env.STAFF_MFA_REQUIRED === 'true' &&
+        staffMfaRequired((await resolveUserAccess(this.prisma, params.user.id, params.user.role)).roles)) {
+      throw new ForbiddenException('استخدم كلمة المرور ورمز التحقق لتسجيل دخول الفريق.');
+    }
     const rawToken = randomBytes(32).toString('base64url');
     const tokenHash = hashSessionToken(rawToken);
     const csrfSecret = randomBytes(24).toString('base64url');
@@ -124,6 +186,7 @@ export class AuthService {
       data: {
         userId: params.user.id,
         tokenHash,
+        staffVerifiedAt: params.staffVerified ? new Date() : null,
         csrfSecret,
         ipAddress: params.ipAddress,
         userAgent: params.userAgent,
@@ -657,6 +720,7 @@ export class AuthService {
         })
       : await this.prisma.user.findUnique({ where: { phoneE164: phoneE164! } });
     if (!user || !user.passwordHash) {
+      await this.audit.log({ action: 'LOGIN_FAILED', entityType: 'User', ipAddress: ip });
       throw new UnauthorizedException('بيانات الدخول غير صحيحة');
     }
 
@@ -672,15 +736,7 @@ export class AuthService {
 
     const valid = await argon2.verify(user.passwordHash, parsed.password);
     if (!valid) {
-      const nextFailed = user.failedLoginAttempts + 1;
-      const shouldLock = nextFailed >= MAX_FAILED_LOGINS;
-      await this.prisma.user.update({
-        where: { id: user.id },
-        data: {
-          failedLoginAttempts: nextFailed,
-          lockedUntil: shouldLock ? new Date(Date.now() + LOCKOUT_DURATION_MS) : null,
-        },
-      });
+      const { nextFailed, shouldLock } = await this.recordPasswordFailure(user.id);
       await this.audit.log({
         actorId: user.id,
         actorRole: user.role,
@@ -693,6 +749,7 @@ export class AuthService {
       throw new UnauthorizedException('بيانات الدخول غير صحيحة');
     }
 
+    await this.staffChallenge(user, ip, ua);
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
@@ -1129,15 +1186,7 @@ export class AuthService {
     }
     const ok = await argon2.verify(user.passwordHash, password);
     if (!ok) {
-      const nextFailed = user.failedLoginAttempts + 1;
-      const shouldLock = nextFailed >= MAX_FAILED_LOGINS;
-      await this.prisma.user.update({
-        where: { id: user.id },
-        data: {
-          failedLoginAttempts: nextFailed,
-          lockedUntil: shouldLock ? new Date(Date.now() + LOCKOUT_DURATION_MS) : null,
-        },
-      });
+      await this.recordPasswordFailure(user.id);
       throw new UnauthorizedException('كلمة المرور غير صحيحة');
     }
     await this.prisma.user.update({
@@ -1662,6 +1711,7 @@ export class AuthService {
 
     const user = await this.prisma.user.findUnique({ where: { email } });
     if (!user || !user.passwordHash) {
+      await this.audit.log({ action: 'LOGIN_FAILED', entityType: 'User', ipAddress: ip });
       throw new UnauthorizedException('بيانات الدخول غير صحيحة');
     }
 
@@ -1684,15 +1734,7 @@ export class AuthService {
 
     const valid = await argon2.verify(user.passwordHash, password);
     if (!valid) {
-      const nextFailed = user.failedLoginAttempts + 1;
-      const shouldLock = nextFailed >= MAX_FAILED_LOGINS;
-      await this.prisma.user.update({
-        where: { id: user.id },
-        data: {
-          failedLoginAttempts: nextFailed,
-          lockedUntil: shouldLock ? new Date(Date.now() + LOCKOUT_DURATION_MS) : null,
-        },
-      });
+      await this.recordPasswordFailure(user.id);
       await this.audit.log({
         actorId: user.id,
         actorRole: user.role,
@@ -1704,6 +1746,7 @@ export class AuthService {
       throw new UnauthorizedException('بيانات الدخول غير صحيحة');
     }
 
+    await this.staffChallenge(user, ip, ua);
     await this.prisma.user.update({
       where: { id: user.id },
       data: {

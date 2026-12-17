@@ -232,6 +232,73 @@ describe('ArabyBot WhatsApp OTP Integration, Flows & Security Audit', () => {
     expect(goodPing.body.providerSnapshot?.appName).toBe('BOSLA Academy Official');
   });
 
+  it('creates a separate admin and audits role changes and logout', async () => {
+    const phoneNumber = '+201000003697';
+    const password = 'LocalTest#9471';
+    const created = await admin.agent.post('/api/v1/admin/users').set('X-CSRF-Token', admin.csrf)
+      .send({ fullName: 'Test Operator', phoneNumber, password, role: 'ADMIN' }).expect(201);
+    expect(created.body.id).not.toBe(admin.user.id);
+    const second = await loginPhone(app, phoneNumber, password);
+    expect(second.user.id).toBe(created.body.id);
+    await second.agent.post('/api/v1/auth/logout').set('X-CSRF-Token', second.csrf);
+    expect(await prisma.auditLog.findFirst({ where: { actorId: second.user.id, action: 'USER_LOGOUT' } })).toBeTruthy();
+    await admin.agent.patch('/api/v1/admin/users/' + second.user.id + '/profile')
+      .set('X-CSRF-Token', admin.csrf).send({ role: 'SUPPORT', extraRoles: [] }).expect(200);
+    expect(await prisma.auditLog.findFirst({ where: { entityId: second.user.id, action: 'ADMIN_USER_ROLES_CHANGED' } })).toBeTruthy();
+  });
+
+  it('saves a hidden quarterly plan in the isolated database', async () => {
+    const plan = { nameAr: 'اختبار ربع سنوي', slug: 'test-quarterly', descriptionAr: 'باقة للاختبار',
+      interval: 'QUARTERLY', priceCents: 119000, isActive: false, isVisible: false };
+    const result = await admin.agent.post('/api/v1/admin/membership-plans')
+      .set('X-CSRF-Token', admin.csrf).send(plan);
+    expect(result.status, JSON.stringify(result.body)).toBeLessThan(300);
+    expect(await prisma.membershipPlan.findUnique({ where: { slug: plan.slug } })).toMatchObject(plan);
+  });
+
+  it('locks on five failures, audits and notifies admins, then resets after expiry', async () => {
+    const phoneNumber = '+201000000101';
+    const user = await prisma.user.findUniqueOrThrow({ where: { phoneE164: phoneNumber } });
+    const fail = () => request(app.getHttpServer()).post('/api/v1/auth/login/phone')
+      .send({ phoneNumber, password: 'Incorrect#5943' });
+    for (let i = 0; i < 5; i++) await fail().expect(401);
+    await fail().expect(403);
+    const locked = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(locked.lockedUntil!.getTime() - Date.now()).toBeGreaterThan(14 * 60_000);
+    expect(await prisma.auditLog.count({ where: { entityId: user.id, action: 'PHONE_LOGIN_FAILED' } })).toBe(5);
+    expect(await prisma.notification.count({ where: { userId: admin.user.id,
+      dedupKey: { startsWith: 'security:lockout:' + user.id + ':' } } })).toBe(1);
+    await prisma.user.update({ where: { id: user.id }, data: { lockedUntil: new Date(0) } });
+    await fail().expect(401);
+    expect(await prisma.user.findUnique({ where: { id: user.id } })).toMatchObject({ failedLoginAttempts: 1, lockedUntil: null });
+  });
+
+  it('requires a separate one-time staff challenge while student password login stays independent', async () => {
+    const phoneNumber = '+201000000001';
+    await prisma.user.update({ where: { id: admin.user.id }, data: { phoneVerifiedAt: new Date() } });
+    const previous = process.env.STAFF_MFA_REQUIRED;
+    process.env.STAFF_MFA_REQUIRED = 'true';
+    try {
+      const client = request.agent(app.getHttpServer());
+      const first = await client.post('/api/v1/auth/login/phone')
+        .send({ phoneNumber, countryCode: '+20', password: 'BoslaAdmin#2026' }).expect(401);
+      expect(first.body.code).toBe('STAFF_MFA_REQUIRED');
+      expect(first.headers['set-cookie']).toBeUndefined();
+      const { challengeToken } = first.body.challenge;
+      const verify = (code: string) => client.post('/api/v1/auth/login/staff/verify').send({ challengeToken, code });
+      await verify('000000').expect(401);
+      const code = gateway.latestCodeForPhone(phoneNumber)!;
+      await verify(code).expect(201);
+      await client.get('/api/v1/auth/me').expect(200);
+      expect((await verify(code)).status).toBeGreaterThanOrEqual(400);
+      await loginPhone(app, '+201000000201', 'BoslaStudent#2026');
+      await admin.agent.get('/api/v1/auth/me').expect(401);
+    } finally {
+      if (previous === undefined) delete process.env.STAFF_MFA_REQUIRED;
+      else process.env.STAFF_MFA_REQUIRED = previous;
+    }
+  });
+
   it('2. Supports Admin Live Test Lab (send, wrong code, cooldown block, expired block, verify, /status, monitoring)', async () => {
     const reqBefore = gateway.requests.length;
     const sendRes = await admin.agent
@@ -339,6 +406,9 @@ describe('ArabyBot WhatsApp OTP Integration, Flows & Security Audit', () => {
         acceptPrivacy: true,
       })
       .expect(503);
+    expect(await prisma.notification.findFirst({ where: {
+      userId: admin.user.id, type: 'SECURITY_ALERT', dedupKey: { startsWith: 'security:otp:provider:' },
+    } })).toBeTruthy();
     expect(gateway.requests.length - callsBeforeFail).toBe(1); // ZERO automatic retries
     expect(
       await prisma.user.findUnique({ where: { phoneE164: '+20109988766' } }),
@@ -470,6 +540,7 @@ describe('ArabyBot WhatsApp OTP Integration, Flows & Security Audit', () => {
     // Old active session MUST be revoked
     await oldSessionAgent.get('/api/v1/auth/me').expect(401);
 
+    expect(await prisma.auditLog.findFirst({ where: { action: 'PASSWORD_RESET_COMPLETED_SESSIONS_REVOKED' } })).toBeTruthy();
     // New password logs in cleanly
     await request(app.getHttpServer())
       .post('/api/v1/auth/login/phone')

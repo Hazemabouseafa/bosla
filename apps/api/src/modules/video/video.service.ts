@@ -896,6 +896,7 @@ export class VideoService {
    * - .ts segments via Nginx X-Accel-Redirect (production) or streaming ReadStream (local dev)
    */
   async authorizeAndResolveStream(params: {
+    rawSession?: string;
     videoAssetId: string;
     assetPath: string;
     token: string;
@@ -913,7 +914,7 @@ export class VideoService {
       throw new UnauthorizedException('رمز تشغيل الفيديو غير صالح أو منتهي الصلاحية');
     }
 
-    await this.captionsAnalytics.assertPlaybackSessionAlive(payload);
+    await this.captionsAnalytics.assertPlaybackSessionAlive(payload, params.rawSession);
 
     const cleanPath = params.assetPath.replace(/^\/+/, '');
     if (!ALLOWED_HLS_PATH_RE.test(cleanPath)) {
@@ -1086,13 +1087,14 @@ export class VideoService {
     token: string,
     originHeader?: string,
     refererHeader?: string,
+    rawSession?: string,
   ) {
     this.captionsAnalytics.assertAllowedStreamOrigin(originHeader, refererHeader);
     const payload = this.storage.verifyPlaybackToken(token);
     if (!payload || payload.videoAssetId !== videoAssetId) {
       throw new UnauthorizedException('رمز الوصول غير صالح');
     }
-    await this.captionsAnalytics.assertPlaybackSessionAlive(payload);
+    await this.captionsAnalytics.assertPlaybackSessionAlive(payload, rawSession);
     const asset = await this.prisma.videoAsset.findUnique({ where: { id: videoAssetId } });
     if (!asset?.thumbnailPath) throw new NotFoundException('الصورة المصغرة غير موجودة');
 

@@ -1,3 +1,4 @@
+import { SESSION_COOKIE_NAME } from '../../core/guards';
 import {
   BadRequestException,
   Body,
@@ -258,6 +259,7 @@ export class VideoController {
   ) {
     const assetPath = Array.isArray(assetPathParam) ? assetPathParam.join('/') : assetPathParam;
     const result = await this.videoService.authorizeAndResolveStream({
+      rawSession: req.cookies?.[SESSION_COOKIE_NAME],
       videoAssetId,
       assetPath,
       token,
@@ -317,6 +319,7 @@ export class VideoController {
       token,
       req.headers.origin as string | undefined,
       req.headers.referer as string | undefined,
+      req.cookies?.[SESSION_COOKIE_NAME],
     );
     if (process.env.USE_NGINX_ACCEL === 'true') {
       res.setHeader('Content-Type', 'image/jpeg');
@@ -462,12 +465,14 @@ export class VideoController {
   async streamCaptionVtt(
     @Param('videoAssetId') videoAssetId: string,
     @Param('langFile') langFile: string,
+    @Req() req: Request,
     @Query('token') token: string | undefined,
     @Headers('origin') originHeader: string | undefined,
     @Headers('referer') refererHeader: string | undefined,
     @Res() res: Response,
   ) {
     const resolved = await this.captionsAnalytics.resolveAuthorizedCaptionFile({
+      rawSession: req.cookies?.[SESSION_COOKIE_NAME],
       videoAssetId,
       langFilename: langFile,
       token,

@@ -1,0 +1,14 @@
+finalvit
+ Test Files  9 passed (9)
+      Tests  44 passed (44)
+   Duration  72.26s (transform 5.02s, setup 0ms, import 33.57s, tests 33.90s, environment 4ms)
+
+smtp
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Duration  47.46s (transform 4.84s, setup 0ms, import 14.57s, tests 32.35s, environment 0ms)
+
+ui
+[1/2] apps\web\e2e\launch-security.spec.ts:4:1 › guest admin requests redirect before rendering any admin page
+[2/2] apps\web\e2e\launch-security.spec.ts:15:1 › admin can correct a validation error and save a quarterly plan
+  2 passed (1.4m)

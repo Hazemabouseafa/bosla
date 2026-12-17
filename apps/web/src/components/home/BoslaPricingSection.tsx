@@ -14,7 +14,7 @@ export interface HomepagePricingPlanItem {
   nameEn?: string | null;
   descriptionAr?: string | null;
   descriptionEn?: string | null;
-  interval: 'MONTHLY' | 'ANNUAL' | string;
+  interval: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | string;
   priceCents: number;
   currency: string;
   features?: string[];
@@ -55,7 +55,7 @@ export function BoslaPricingSection({
   const resolvedBadge = badgeAr?.trim() || t('pricing.badge');
   const resolvedTitle = titleAr?.trim() || t('pricing.title');
   const resolvedSubtitle = subtitleAr?.trim() || t('pricing.subtitle');
-  const [intervalFilter, setIntervalFilter] = useState<'ALL' | 'MONTHLY' | 'ANNUAL'>('ALL');
+  const [intervalFilter, setIntervalFilter] = useState<'ALL' | 'MONTHLY' | 'QUARTERLY' | 'ANNUAL'>('ALL');
 
   const hasMonthly = useMemo(
     () => plans.some((p) => p.interval === 'MONTHLY'),
@@ -65,7 +65,8 @@ export function BoslaPricingSection({
     () => plans.some((p) => p.interval === 'ANNUAL'),
     [plans],
   );
-  const hasBothIntervals = hasMonthly && hasAnnual;
+  const hasQuarterly = plans.some(p => p.interval === 'QUARTERLY');
+  const hasBothIntervals = [hasMonthly, hasQuarterly, hasAnnual].filter(Boolean).length > 1;
 
   const visiblePlans = useMemo(() => {
     if (!hasBothIntervals || intervalFilter === 'ALL') return plans;
@@ -144,7 +145,7 @@ export function BoslaPricingSection({
           {hasBothIntervals && (
             <div
               data-testid="homepage-pricing-interval-switcher"
-              className="inline-flex items-center rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-1.5 mt-2 shadow-sm"
+              className="inline-flex flex-wrap justify-center items-center rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-1.5 mt-2 shadow-sm"
               role="tablist"
               aria-label={isEn ? 'Filter plans by billing interval' : 'تصفية الباقات حسب مدة الاشتراك'}
             >
@@ -165,7 +166,7 @@ export function BoslaPricingSection({
               >
                 {isEn ? 'All Plans' : 'جميع الباقات'}
               </button>
-              <button
+              {hasMonthly && (<button
                 type="button"
                 role="tab"
                 aria-selected={intervalFilter === 'MONTHLY'}
@@ -181,8 +182,25 @@ export function BoslaPricingSection({
                 }`}
               >
                 {isEn ? 'Monthly' : 'اشتراك شهري'}
-              </button>
-              <button
+              </button>)}
+              {hasQuarterly && (<button
+                type="button"
+                role="tab"
+                aria-selected={intervalFilter === 'QUARTERLY'}
+                data-testid="pricing-filter-quarterly"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIntervalFilter('QUARTERLY');
+                }}
+                className={`min-h-[38px] rounded-xl px-4 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
+                  intervalFilter === 'QUARTERLY'
+                    ? 'bg-[var(--bosla-color-purple-royal)] text-[var(--bosla-color-white)]'
+                    : 'text-[var(--bosla-color-ink-muted)] hover:bg-[var(--bosla-color-surface-elevated)] hover:text-[var(--bosla-color-ink)]'
+                }`}
+              >
+                {isEn ? 'Quarterly' : 'ربع سنوي'}
+              </button>)}
+              {hasAnnual && (<button
                 type="button"
                 role="tab"
                 aria-selected={intervalFilter === 'ANNUAL'}
@@ -198,7 +216,7 @@ export function BoslaPricingSection({
                 }`}
               >
                 {isEn ? 'Annual' : 'اشتراك سنوي'}
-              </button>
+              </button>)}
             </div>
           )}
         </div>
@@ -216,7 +234,7 @@ export function BoslaPricingSection({
           {visiblePlans.map((plan) => {
             const isFeatured = Boolean(plan.isFeatured);
             const intervalLabel =
-              plan.interval === 'ANNUAL' ? (isEn ? 'Annual' : 'سنوياً') : isEn ? 'Monthly' : 'شهرياً';
+              plan.interval === 'QUARTERLY' ? (isEn ? 'Quarterly' : 'كل ٣ أشهر') : plan.interval === 'ANNUAL' ? (isEn ? 'Annual' : 'سنوياً') : isEn ? 'Monthly' : 'شهرياً';
             const targetPricingPath = `/pricing?plan=${encodeURIComponent(plan.id)}`;
             const ctaHref = user
               ? targetPricingPath
@@ -302,7 +320,7 @@ export function BoslaPricingSection({
                           : 'border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)] text-[var(--bosla-color-ink)]'
                       }`}
                     >
-                      {plan.interval === 'ANNUAL'
+                      {plan.interval === 'QUARTERLY' ? (isEn ? 'Quarterly Membership' : 'عضوية ربع سنوية') : plan.interval === 'ANNUAL'
                         ? isEn
                           ? 'Annual Membership'
                           : 'عضوية سنوية'

@@ -1,3 +1,4 @@
+import { membershipEnd } from './period-end';
 import {
   BadRequestException,
   ForbiddenException,
@@ -1530,8 +1531,7 @@ export class MembershipService {
             orderBy: { currentPeriodEnd: 'desc' },
           });
           const baseStart = existingActive ? existingActive.currentPeriodEnd : now;
-          const durationDays = tx.plan.interval === 'ANNUAL' ? 365 : 30;
-          const periodEnd = new Date(baseStart.getTime() + durationDays * 24 * 60 * 60 * 1000);
+          const periodEnd = membershipEnd(baseStart, tx.plan.interval);
           const sub = await db.subscription.create({
             data: {
               userId: tx.userId,

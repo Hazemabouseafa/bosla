@@ -1246,7 +1246,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
     }
 
     const accountingType =
-      plan.interval === 'ANNUAL' ? 'ANNUAL_MEMBERSHIP' : 'MONTHLY_MEMBERSHIP';
+      plan.interval === 'QUARTERLY' ? 'QUARTERLY_MEMBERSHIP' : plan.interval === 'ANNUAL' ? 'ANNUAL_MEMBERSHIP' : 'MONTHLY_MEMBERSHIP';
     const seq = Math.floor(1000 + Math.random() * 9000);
     const orderNumber = `MEM-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}-${seq}`;
 

@@ -1,0 +1,29 @@
+{
+  "verifiedAt": "2026-12-17T20:22:00.956Z",
+  "status": "PASSED",
+  "database": {
+    "source": {
+      "users": 16,
+      "courses": 4,
+      "membershipPlans": 2,
+      "categories": 9
+    },
+    "restored": {
+      "users": 16,
+      "courses": 4,
+      "membershipPlans": 2,
+      "categories": 9
+    },
+    "artifactBytes": 7711,
+    "sha256": "374b0f2c4aea6daf4f26b626e76bf71fe622b8caa436eaff8c2fa519ba54f703",
+    "durationMs": 10669
+  },
+  "mediaHls": {
+    "archiveBytes": 4643,
+    "sha256": "1e316ed8398860e122d6b93562e5f52f03186a91a053a2581dc2aa1af2fde816",
+    "restoredFileCount": 4,
+    "uploadsTmpExcluded": true,
+    "hlsMasterAndSegmentHashVerified": true,
+    "attachmentHashVerified": true
+  }
+}

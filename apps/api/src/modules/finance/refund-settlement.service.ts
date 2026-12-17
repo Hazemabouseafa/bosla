@@ -1325,6 +1325,10 @@ export class RefundSettlementService {
         orders
           .filter((o) => o.accountingType === 'MONTHLY_MEMBERSHIP')
           .reduce((s, o) => s + toPiasters(o.paidAmount.toString()), 0) / 100,
+      QUARTERLY_MEMBERSHIP:
+        orders
+          .filter((o) => o.accountingType === 'QUARTERLY_MEMBERSHIP')
+          .reduce((s, o) => s + toPiasters(o.paidAmount.toString()), 0) / 100,
       ANNUAL_MEMBERSHIP:
         orders
           .filter((o) => o.accountingType === 'ANNUAL_MEMBERSHIP')

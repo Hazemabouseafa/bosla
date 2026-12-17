@@ -796,8 +796,8 @@ export function AdminWhatsAppOtpSettingsPanel() {
                       ? 'Env Secrets'
                       : 'متغيرات البيئة'
                     : isEn
-                      ? 'Encrypted DB'
-                      : 'قاعدة البيانات'}
+                      ? 'Encrypted database · no environment API key required'
+                      : 'قاعدة البيانات المشفّرة · مفتاح البيئة غير مطلوب'}
                 </Badge>
               )}
             </div>

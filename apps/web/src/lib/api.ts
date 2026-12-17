@@ -12,6 +12,7 @@ export class ApiError extends Error {
     errors?: Array<{ path: string; message: string }>,
     retryAfterSeconds?: number,
     attemptsRemaining?: number,
+    readonly challenge?: unknown,
   ) {
     super(message);
     this.status = status;
@@ -137,6 +138,7 @@ export async function apiFetch<T = any>(
       payload?.errors,
       typeof payload?.retryAfterSeconds === 'number' ? payload.retryAfterSeconds : undefined,
       typeof payload?.attemptsRemaining === 'number' ? payload.attemptsRemaining : undefined,
+      payload?.code === 'STAFF_MFA_REQUIRED' ? payload.challenge : undefined,
     );
   }
 

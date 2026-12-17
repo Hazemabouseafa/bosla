@@ -1,3 +1,4 @@
+import { securityAlert } from '../../core/security-policy';
 import {
   BadRequestException,
   HttpException,
@@ -68,6 +69,7 @@ export class WhatsAppOtpService {
   private async getConfiguredProviderCredentials(options?: { allowWhenDisabled?: boolean }) {
     const rt = await this.settings.resolveRuntimeConfig();
     if (!rt.apiPublicKey) {
+      await securityAlert(this.prisma, 'otp');
       throw new ServiceUnavailableException({
         message: 'خدمة التحقق عبر واتساب غير مهيأة حاليًا من قبل الإدارة.',
         code: 'WHATSAPP_OTP_NOT_CONFIGURED',
@@ -80,6 +82,7 @@ export class WhatsAppOtpService {
       });
     }
     if (rt.hmacEnabled && !rt.apiSecretKey) {
+      await securityAlert(this.prisma, 'otp');
       throw new ServiceUnavailableException({
         message: 'إعدادات التوقيع الأمني للتحقق عبر واتساب غير مكتملة.',
         code: 'WHATSAPP_OTP_MISCONFIGURED',
@@ -196,6 +199,7 @@ export class WhatsAppOtpService {
       });
 
       if (!sendResult.ok || !sendResult.requestId) {
+        await securityAlert(this.prisma, 'otp');
         await this.prisma.otpVerificationChallenge.update({
           where: { id: challenge.id },
           data: {
@@ -433,6 +437,7 @@ export class WhatsAppOtpService {
           (typeof verifyRes.httpStatus === 'number' && verifyRes.httpStatus >= 500);
 
         if (isProviderAuthOrOutageError) {
+          await securityAlert(this.prisma, 'otp');
           await this.prisma.otpVerificationChallenge.update({
             where: { id: freshChallenge.id },
             data: {
@@ -712,6 +717,7 @@ export class WhatsAppOtpService {
       });
 
       if (!resendRes.ok) {
+        await securityAlert(this.prisma, 'otp');
         await this.prisma.otpVerificationChallenge.update({
           where: { id: fresh.id },
           data: {

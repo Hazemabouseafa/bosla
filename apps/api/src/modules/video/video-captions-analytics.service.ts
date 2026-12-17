@@ -1,3 +1,4 @@
+import { hashSessionToken } from '../../core/guards';
 import {
   BadRequestException,
   ForbiddenException,
@@ -120,14 +121,16 @@ export class VideoCaptionsAndAnalyticsService {
     }
   }
 
-  async assertPlaybackSessionAlive(payload: PlaybackTokenPayload): Promise<void> {
-    if (!payload.sessionId) return;
+  async assertPlaybackSessionAlive(payload: PlaybackTokenPayload, rawSession?: string): Promise<void> {
+    if (!payload.sessionId && payload.userId === 'visitor') return;
+    if (!payload.sessionId || !rawSession) throw new UnauthorizedException('سجّل الدخول لمشاهدة الفيديو');
     const session = await this.prisma.session.findUnique({
       where: { id: payload.sessionId },
-      select: { id: true, revokedAt: true, expiresAt: true, userId: true },
+      select: { id: true, tokenHash: true, revokedAt: true, expiresAt: true, userId: true },
     });
     if (
       !session ||
+      session.tokenHash !== hashSessionToken(rawSession) ||
       session.userId !== payload.userId ||
       session.revokedAt !== null ||
       session.expiresAt <= new Date()
@@ -741,6 +744,7 @@ export class VideoCaptionsAndAnalyticsService {
   }
 
   async resolveAuthorizedCaptionFile(params: {
+    rawSession?: string;
     videoAssetId: string;
     langFilename: string;
     token?: string;
@@ -755,7 +759,7 @@ export class VideoCaptionsAndAnalyticsService {
     if (!payload || payload.videoAssetId !== params.videoAssetId) {
       throw new UnauthorizedException('رمز صلاحية ملف الترجمة غير صالح أو منتهي');
     }
-    await this.assertPlaybackSessionAlive(payload);
+    await this.assertPlaybackSessionAlive(payload, params.rawSession);
 
     const lang = params.langFilename.replace(/\.vtt$/i, '').trim().toLowerCase();
     const track = await this.prisma.videoCaptionTrack.findUnique({

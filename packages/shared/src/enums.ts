@@ -17,6 +17,7 @@ export type CourseDeliveryMode = (typeof COURSE_DELIVERY_MODES)[number];
 export const ORDER_CLASSIFICATIONS = [
   'COURSE_PURCHASE',
   'MONTHLY_MEMBERSHIP',
+  'QUARTERLY_MEMBERSHIP',
   'ANNUAL_MEMBERSHIP',
 ] as const;
 export type OrderClassification = (typeof ORDER_CLASSIFICATIONS)[number];
@@ -78,7 +79,7 @@ export const EDITORIAL_STATUSES = [
 ] as const;
 export type EditorialStatus = (typeof EDITORIAL_STATUSES)[number];
 
-export const MEMBERSHIP_INTERVALS = ['MONTHLY', 'ANNUAL'] as const;
+export const MEMBERSHIP_INTERVALS = ['MONTHLY', 'QUARTERLY', 'ANNUAL'] as const;
 export type MembershipInterval = (typeof MEMBERSHIP_INTERVALS)[number];
 
 export const DIFFICULTY_LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const;

@@ -14,7 +14,6 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/core/prisma.service';
-import { IntegrationsMailService } from '../src/modules/integrations-mail/integrations-mail.service';
 import { configureApp } from '../src/main';
 import {
   applySqlMigrationsSafely,
@@ -380,12 +379,24 @@ describe('BOSLA Platform Expansion — RBAC Support Grant, Google/SMTP Mail, Cer
       .send({ email: 'student.exp@boslaagri.com', password: 'BoslaStudent#2026' })
       .expect(403);
 
-    const mailService = app.get(IntegrationsMailService);
-    const verifyTok = await mailService.issueEmailActionToken({
-      userId: student.user.id,
-      email: 'student.exp@boslaagri.com',
-      purpose: 'EMAIL_VERIFY',
-    });
+    function deliveredToken(parameter: string) {
+      const message = mockSmtp.received.at(-1)!;
+      expect(message).toContain('student.exp@boslaagri.com');
+      const parts = message.split(/\r\n--[^\r\n]+\r\n/);
+      for (const part of parts) {
+        const [headers, ...body] = part.split('\r\n\r\n');
+        const raw = body.join('\r\n\r\n');
+        const decoded = /encoding: base64/i.test(headers)
+          ? Buffer.from(raw, 'base64').toString()
+          : raw.replace(/=\r\n/g, '').replace(/=3D/gi, '=');
+        const match = decoded.match(new RegExp(parameter + '=([A-Za-z0-9_-]{43})'));
+        if (match) return match[1];
+      }
+      throw new Error('Expected a one-time link in the locally delivered message');
+    }
+    await student.agent.post('/api/v1/auth/email/verify/request')
+      .set('X-CSRF-Token', student.csrf).send({}).expect(201);
+    const verifyTok = { rawToken: deliveredToken('verifyEmailToken') };
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/email/verify/confirm')
@@ -405,11 +416,9 @@ describe('BOSLA Platform Expansion — RBAC Support Grant, Google/SMTP Mail, Cer
       .expect(201);
 
     // E. Verified-email password reset single-use token
-    const resetTok = await mailService.issueEmailActionToken({
-      userId: student.user.id,
-      email: 'student.exp@boslaagri.com',
-      purpose: 'PASSWORD_RESET',
-    });
+    await request(app.getHttpServer()).post('/api/v1/auth/recovery/email/request')
+      .send({ email: 'student.exp@boslaagri.com' }).expect(201);
+    const resetTok = { rawToken: deliveredToken('token') };
     await request(app.getHttpServer())
       .post('/api/v1/auth/recovery/email/confirm')
       .send({ token: resetTok.rawToken, newPassword: 'BoslaStudentNew#2026' })

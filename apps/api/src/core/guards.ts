@@ -1,3 +1,4 @@
+import { staffMfaRequired } from './security-policy';
 import {
   CanActivate,
   ExecutionContext,
@@ -76,6 +77,9 @@ export class SessionAuthGuard implements CanActivate {
     }
 
     const access = await resolveUserAccess(this.prisma, session.user.id, session.user.role);
+    if (staffMfaRequired(access.roles) && !session.staffVerifiedAt) {
+      throw new UnauthorizedException('سجّل الدخول مجددًا لتأكيد حساب الفريق');
+    }
     const authUser: AuthenticatedContextUser = {
       id: session.user.id,
       sessionId: session.id,
@@ -114,6 +118,7 @@ export class OptionalSessionAuthGuard implements CanActivate {
 
     if (session && !session.revokedAt && session.expiresAt > new Date() && session.user.status === 'ACTIVE') {
       const access = await resolveUserAccess(this.prisma, session.user.id, session.user.role);
+      if (staffMfaRequired(access.roles) && !session.staffVerifiedAt) return true;
       request.authUser = {
         id: session.user.id,
         sessionId: session.id,

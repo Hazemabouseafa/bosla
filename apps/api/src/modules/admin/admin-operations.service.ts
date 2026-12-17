@@ -1,3 +1,4 @@
+import { membershipEnd } from '../membership/period-end';
 import {
   BadRequestException,
   ConflictException,
@@ -231,6 +232,7 @@ export class AdminOperationsService {
         if (dupPhone && dupPhone.id !== targetUserId) {
           throw new ConflictException('رقم الموبايل مستخدم لحساب آخر');
         }
+        updateData.phoneVerifiedAt = null;
       }
       updateData.phoneE164 = phoneE164;
     }
@@ -325,6 +327,7 @@ export class AdminOperationsService {
       parsed.status === 'SUSPENDED' ||
       parsed.status === 'LOCKED' ||
       roleChanged ||
+      updated.phoneE164 !== existing.phoneE164 ||
       passwordReset
     ) {
       await this.prisma.session.updateMany({
@@ -336,10 +339,11 @@ export class AdminOperationsService {
     await this.audit.log({
       actorId: adminId,
       actorRole: 'ADMIN',
-      action: passwordReset ? 'ADMIN_USER_PROFILE_AND_PASSWORD_UPDATED' : 'ADMIN_USER_PROFILE_UPDATED',
+      action: roleChanged ? 'ADMIN_USER_ROLES_CHANGED' : passwordReset ? 'ADMIN_USER_PROFILE_AND_PASSWORD_UPDATED' : 'ADMIN_USER_PROFILE_UPDATED',
       entityType: 'User',
       entityId: targetUserId,
-      metadata: { updatedFields: Object.keys(parsed).filter((k) => k !== 'newPassword') },
+      metadata: { updatedFields: Object.keys(parsed).filter((k) => k !== 'newPassword'), passwordReset,
+        ...(roleChanged ? { previousRole: existing.role, role: updated.role, prevExtraRoles, nextExtraRoles } : {}) },
       ipAddress: ip,
     });
 
@@ -391,9 +395,9 @@ export class AdminOperationsService {
       throw new BadRequestException('الباقة المحددة لا تحتوي على إصدار صالح');
     }
 
-    const days = parsed.durationDays ?? (plan.interval === 'ANNUAL' ? 365 : 30);
     const now = new Date();
-    const end = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+    const end = membershipEnd(now, plan.interval, parsed.durationDays);
+    const days = (end.getTime() - now.getTime()) / 86400000;
 
     const subscription = await this.prisma.subscription.create({
       data: {
