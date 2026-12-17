@@ -218,6 +218,13 @@ export function CourseWizardEditor({
     lessonId: string;
   } | null>(null);
   const [attachmentDrawerLesson, setAttachmentDrawerLesson] = useState<any | null>(null);
+  const attachmentPanel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (attachmentDrawerLesson) {
+      attachmentPanel.current?.focus({ preventScroll: true });
+      attachmentPanel.current?.scrollIntoView({ block: 'center' });
+    }
+  }, [attachmentDrawerLesson]);
   const [attTitle, setAttTitle] = useState('');
   const [attFile, setAttFile] = useState<File | null>(null);
   const [attBusy, setAttBusy] = useState(false);
@@ -2606,6 +2613,9 @@ export function CourseWizardEditor({
                                   {courseId && draft?.status !== 'SUBMITTED_FOR_REVIEW' &&
                                     <QuickEdit courseId={courseId} lessonId={lesson.id} item={lesson}
                                       disabled={autoSaveState === 'SAVING' || dirtyRef.current || adding || publishingBusy}
+                                      videos={videos} quizzes={quizzes} freeCourse={isFree}
+                                      onUploaded={asset => setVideos(prev => [asset, ...prev.filter(v => v.id !== asset.id)])}
+                                      onAttachments={updated => setAttachmentDrawerLesson(updated ?? lesson)}
                                       onSaved={setCourse} />
                                   }
                                   <Badge tone="info">
@@ -2747,7 +2757,7 @@ export function CourseWizardEditor({
 
             {/* Inline Attachment Upload Panel when a lesson is selected */}
             {attachmentDrawerLesson && (
-              <div className="rounded-2xl border border-indigo-500/30 bg-slate-900 p-4 space-y-3">
+              <div ref={attachmentPanel} tabIndex={-1} className="rounded-2xl border border-indigo-500/30 bg-slate-900 p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-extrabold text-indigo-300">
                     {isEn ? 'Manage lesson attachments:' : 'إدارة مرفقات الدرس:'}{' '}

@@ -60,7 +60,6 @@ export default function CoursePlayerPage() {
   // Community & Video Timestamp Integration state
   const [panel, setPanel] = useState<'content' | 'resources' | 'notes' | 'questions'>('content');
   const [autoNext, setAutoNext] = useState(false);
-  const [startVideoId, setStartVideoId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'lesson' | 'community'>('lesson');
   const [seekToSeconds, setSeekToSeconds] = useState<number | null>(null);
   const [seekTriggerKey, setSeekTriggerKey] = useState<number>(0);
@@ -71,7 +70,6 @@ export default function CoursePlayerPage() {
   const autoEnrolledCourseRef = useRef<string | null>(null);
   const introInitCourseRef = useRef<string | null>(null);
   const [introViewActive, setIntroViewActive] = useState(false);
-  const [introPlaying, setIntroPlaying] = useState(false);
   const [returnQuery, setReturnQuery] = useState('');
   const [outlineOpen, setOutlineOpen] = useState<boolean | null>(null);
   const [markers,setMarkers] = useState<{at:number;text:string}[]>([]);
@@ -329,12 +327,10 @@ export default function CoursePlayerPage() {
   ) => {
     setActiveTab('lesson');
     setIntroViewActive(false);
-    setIntroPlaying(false);
     setOutlineOpen(false);
     setLessonSearch('');
     if (seconds === null) setSeekToSeconds(null);
     setPanel('content');
-    setStartVideoId(null);
     setMarkers([]);
     livePlaybackSecondsRef.current = 0;
     livePlaybackDurationRef.current = 0;
@@ -576,8 +572,6 @@ export default function CoursePlayerPage() {
                 onClick={() => {
                   setActiveTab('lesson');
                   setOutlineOpen(false);
-                  setIntroPlaying(false);
-                  setStartVideoId(null);
                   setIntroViewActive(true);
                 }}>
                 <PlayCircle size={17} />
@@ -667,13 +661,12 @@ export default function CoursePlayerPage() {
                   </Button>
                 </div>
                 <div className="bosla-image-frame bg-[#050A24]">
-                  {introPlaying ? (
                   <BoslaHlsPlayer
                     playbackMode="intro"
                     startPlaying
                     courseId={data.course.id}
                     lessonId={`intro:${data.course.id}`}
-                    posterUrl={data.introVideo.posterUrl}
+                    posterUrl={data.introVideo.posterUrl || data.course.thumbnailUrl}
                     videoAssetId={data.introVideo.id}
                     initialVideoStatus={data.introVideo.status}
                     canRetranscode={Boolean(
@@ -690,18 +683,7 @@ export default function CoursePlayerPage() {
                     }}
                     onIntroEnded={() => void handlePersistIntroOutcome('WATCHED')}
                   />
-                  ) : (
-                    <button type="button" onClick={() => setIntroPlaying(true)}
-                      className="bosla-preserve-dark relative grid aspect-video w-full cursor-pointer place-items-center overflow-hidden bg-slate-950 text-white">
-                      <img src={data.introVideo.posterUrl || data.course.thumbnailUrl || '/images/brand/course-biosecurity.webp'} alt=""
-                        className="absolute inset-0 h-full w-full object-cover" />
-                      <span className="absolute inset-0 bg-black/40" aria-hidden="true" />
-                      <span className="relative inline-flex items-center gap-2 rounded-full bg-slate-950/90 px-5 py-3 font-bold">
-                        <PlayCircle className="h-6 w-6" aria-hidden="true" />
-                        {isEn ? 'Play course introduction' : 'شغّل الفيديو التعريفي'}
-                      </span>
-                    </button>
-                  )}
+
                 </div>
               </Card>
             ) : !currentLesson ? (
@@ -772,13 +754,12 @@ export default function CoursePlayerPage() {
                         <BoslaHlsPlayer
                           markers={showNotes ? markers : []}
                           chapterText={description}
-                          startPlaying={startVideoId === currentLesson.id}
+                          startPlaying
                           nextVideo={autoNext && canAdvanceVideo && nextLesson ? {
                             id: nextLesson.id,
                             title: pick(nextLesson, 'title').text,
                             play: () => {
                               jumpToLessonAndSeek(nextLesson.id, null);
-                              setStartVideoId(nextLesson.id);
                             },
                           } : undefined}
                           lessonId={currentLesson.id}

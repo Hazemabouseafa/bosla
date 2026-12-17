@@ -94,6 +94,7 @@ test('lesson focus, intro and A–B practice with synthetic HLS media', async ({
     r.fulfill({
       json: {
         course: { id: 'demo', slug: 'demo', titleAr: 'تجربة' },
+        introVideo: { id: 'demo-intro', status: 'READY', durationSeconds: 5 },
         access: { allowed: true },
         hasStartedCourse: true,
         progress: [],
@@ -137,8 +138,21 @@ test('lesson focus, intro and A–B practice with synthetic HLS media', async ({
       contentType: file.endsWith('m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp2t',
     });
   });
+  await page.route('**/api/v1/learning/courses/demo/intro/playback-readiness*', r =>
+    r.fulfill({ json: { readyForPlayback: true, status: 'READY' } }));
+  await page.route('**/api/v1/learning/courses/demo/intro/playback-session*', r =>
+    r.fulfill({ json: { manifestUrl: '/api/test/640x360.m3u8', watermark: { text: 'BOSLA QA' } } }));
+  await page.goto('/learn/demo?intro=1');
+  const intro = page.getByTestId('course-intro-player-stage').locator('video');
+  await expect.poll(() => intro.evaluate((el: HTMLVideoElement) =>
+    el.muted && !el.paused && el.currentTime > 0)).toBe(true);
+  await page.getByRole('button', { name: 'إلغاء كتم الصوت' }).click();
+  await expect(intro).toHaveJSProperty('muted', false);
   await page.goto('/learn/demo?lesson=example');
   const video = page.locator('video').first();
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) =>
+    el.muted && !el.paused && el.currentTime > 0)).toBe(true);
+  await video.evaluate((el: HTMLVideoElement) => el.pause());
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.duration)).toBeGreaterThan(3);
   await page.getByRole('button', { name: 'تخطي المقدمة' }).click();
   await page.getByRole('button', { name: 'بداية التكرار A' }).click();

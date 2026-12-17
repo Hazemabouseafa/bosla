@@ -183,7 +183,7 @@ export function BoslaHlsPlayer({
   }, [upNext, remaining, nextVideo?.id]);
 
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
   const [currentTime, setCurrentTime] = useState(initialWatchedSeconds);
   const lastSavedPositionRef = useRef(initialWatchedSeconds);
   const [totalDuration, setTotalDuration] = useState(durationSeconds);
@@ -1109,7 +1109,10 @@ export function BoslaHlsPlayer({
           }}
           onClick={handleVideoTap}
           style={{ touchAction: 'pan-y pinch-zoom' }}
-          preload="metadata"
+          muted={isMuted}
+          autoPlay={startPlaying}
+          onVolumeChange={(event) => setIsMuted(event.currentTarget.muted)}
+          preload={startPlaying ? 'auto' : 'metadata'}
           poster={posterUrl || undefined}
           className="h-full w-full object-contain"
           playsInline
@@ -1119,7 +1122,7 @@ export function BoslaHlsPlayer({
           onCanPlay={(event) => {
             if (!startPlaying || attemptedStart.current) return;
             attemptedStart.current = true;
-            void event.currentTarget.play().catch(() => {});
+            void event.currentTarget.play().catch(() => setIsPlaying(false));
           }}
           onPlaying={() => setRecoveringMessage(null)}
           onError={() => {
