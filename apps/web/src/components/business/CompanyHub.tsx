@@ -112,11 +112,11 @@ export function CompanyHub({ unlinked = false }: { unlinked?: boolean }) {
         <div className="py-1 [&>section]:py-5 [&>p]:py-5">
           <TrainingStatus>
             {option(
-              '/business-training/company',
+              user ? '/business-training/company' : '/register?next=%2Fbusiness-training%2Fcompany',
               isEn ? 'Register a company for team training' : 'تسجيل شركة لتدريب الفريق',
               isEn
-                ? 'Use an existing account or create one, then tell us about your team.'
-                : 'استخدم حسابك الحالي أو أنشئ حسابًا، ثم حدّد عدد أفراد الفريق واحتياجات التدريب.',
+                ? 'Register the company contact and tell us about your team’s training needs.'
+                : 'سجّل بيانات مسؤول التواصل والشركة وحدّد عدد أفراد الفريق واحتياجات التدريب.',
             )}
           </TrainingStatus>
         </div>

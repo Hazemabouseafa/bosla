@@ -3,11 +3,12 @@ import { TextInput } from '@/components/ui/FormControls';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
-import { AlertBanner, Button, Field, inputClassName } from '@/components/ui/primitives';
+import { AlertBanner, Button, Field } from '@/components/ui/primitives';
 import { useAuth } from '@/lib/auth-context';
 import { apiFetch } from '@/lib/api';
 import { useI18n } from '@/i18n/I18nProvider';
 
+import { CompanyFields } from './CompanyFields';
 import { TrainingStatus } from './CompanyHub';
 
 function RequestGate({ team, children }: { team: boolean; children: React.ReactNode }) {
@@ -98,8 +99,8 @@ export function CompanyIntake({ mode }: { mode: 'consultation' | 'team' }) {
               <div className="space-y-6">
                 <p className="leading-8">
                   {isEn
-                    ? 'First, sign in as the company contact. Then add company details and submit the training request for review.'
-                    : 'ابدأ بحساب مسؤول التواصل. بعدها هتضيف بيانات الشركة وتبعت طلب التدريب للمراجعة.'}
+                    ? 'Register your company and contact person together, or sign in with an existing account.'
+                    : 'سجّل بيانات الشركة ومسؤول التواصل مع بعض، أو ادخل بحسابك الحالي.'}
                 </p>
                 <div className="flex flex-wrap items-center gap-6">
                   <Link
@@ -125,25 +126,12 @@ export function CompanyIntake({ mode }: { mode: 'consultation' | 'team' }) {
                       : 'هنراجع طلبك ونتواصل معاك قبل تفعيل لوحة الشركة.'}
                   </p>
                 )}
-                <Field id="company" label={isEn ? 'Company name' : 'اسم الشركة'} required>
-                  <TextInput id="company" name="companyName" minLength={2} maxLength={150} required />
-                </Field>
                 <Field id="representative" label={isEn ? 'Contact name' : 'اسم مسؤول التواصل'} required>
                   <TextInput
                     id="representative"
                     name="fullName"
                     defaultValue={user?.fullName ?? ''}
                     minLength={2}
-                    maxLength={150}
-                    required
-                  />
-                </Field>
-                <Field id="company-email" label={isEn ? 'Work email' : 'بريد العمل'} required>
-                  <TextInput
-                    id="company-email"
-                    name="email"
-                    defaultValue={user?.email ?? ''}
-                    type="email"
                     maxLength={150}
                     required
                   />
@@ -160,30 +148,7 @@ export function CompanyIntake({ mode }: { mode: 'consultation' | 'team' }) {
                     required
                   />
                 </Field>
-                {team && (
-                  <Field id="company-team-size" label={isEn ? 'Team size' : 'عدد أفراد الفريق'} required>
-                    <TextInput
-                      id="company-team-size"
-                      name="teamSize"
-                      type="number"
-                      min={1}
-                      max={100000}
-                      required
-                    />
-                  </Field>
-                )}
-                <div className="sm:col-span-2">
-                  <Field id="company-needs" label={isEn ? 'What do you need?' : 'إيه احتياج شركتك؟'} required>
-                    <textarea
-                      id="company-needs"
-                      name="notes"
-                      maxLength={1000}
-                      rows={4}
-                      required
-                      className={inputClassName}
-                    />
-                  </Field>
-                </div>
+                <CompanyFields team={team} initial={{ email: user?.email ?? '' }} />
                 <Button type="submit" disabled={busy || isLoading}>
                   {busy
                     ? isEn

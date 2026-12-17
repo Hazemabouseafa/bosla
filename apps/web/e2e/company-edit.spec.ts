@@ -21,10 +21,74 @@ test('company entry, mobile navigation and dedicated signup', async ({ page }) =
   ).toHaveCount(1);
   await page.getByTestId('nav-mobile-drawer').getByRole('link', { name: 'للشركات', exact: true }).click();
   await page.getByRole('link', { name: /تسجيل شركة لتدريب/ }).click();
-  await page.getByRole('link', { name: 'إنشاء حساب الشركة' }).click();
   await expect(page).toHaveURL(/register\?next=/);
   await expect(page.getByText('إنشاء حساب شركة', { exact: true }).first()).toBeVisible();
+  await expect(page.locator('#company')).toBeVisible();
+  await expect(page.locator('#reg-name')).toBeVisible();
+  await expect(page.locator('#reg-phone')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('company-registration.png'), fullPage: true });
+  await page.goto('/register');
   await expect(page.locator('#company')).toHaveCount(0);
+  await page.getByRole('link', { name: /تسجيل شركة وتدريب فريق/ }).click();
+  await expect(page.locator('#company')).toBeVisible();
+});
+
+test('company signup submits training only after OTP and can retry separately', async ({ page }) => {
+  let registrations = 0;
+  let verified = false;
+  const requests: unknown[] = [];
+  await page.route('**/api/v1/auth/register/phone', route => {
+    registrations++;
+    return route.fulfill({ status: 201, json: {
+      requiresPhoneOtp: true, registrationToken: 'registration_test_1234567890',
+      challenge: {
+        challengeId: 'company_otp', challengeToken: 'challenge_test_1234567890',
+        maskedPhone: '+2010****5544', purpose: 'REGISTRATION', codeLength: 6,
+        expiresAt: new Date(Date.now() + 300000).toISOString(),
+        nextResendAt: new Date(Date.now() + 60000).toISOString(), resendCooldownSeconds: 60,
+      },
+    } });
+  });
+  await page.route('**/api/v1/auth/register/phone/verify-otp', route => {
+    verified = true;
+    return route.fulfill({ json: { csrfToken: 'test-session' } });
+  });
+  await page.route('**/api/v1/catalog/business-requests', route => {
+    expect(verified).toBe(true);
+    requests.push(route.request().postDataJSON());
+    return requests.length === 1
+      ? route.fulfill({ status: 503, json: { message: 'Temporarily unavailable' } })
+      : route.fulfill({ status: 201, json: { id: 'test-lead' } });
+  });
+
+  await page.goto('/register?next=%2Fbusiness-training%2Fcompany');
+  await page.fill('#reg-name', 'مسؤول التدريب');
+  await page.fill('#reg-phone', '01099665544');
+  await page.fill('#company', 'شركة الاختبار');
+  await page.fill('#company-email', 'team@example.com');
+  await page.fill('#company-team-size', '0');
+  await page.fill('#company-needs', 'تدريب فريق الإدارة');
+  await page.fill('#reg-pass', 'BoslaTestPass#2026');
+  await page.fill('#reg-pass-confirm', 'BoslaTestPass#2026');
+  const form = page.locator('form:has(#reg-name)');
+  for (const checkbox of await form.locator('input[type=checkbox]').all()) await checkbox.check();
+  await form.locator('button[type=submit]').click();
+  expect(registrations).toBe(0);
+  await page.fill('#company-team-size', '12');
+  await form.locator('button[type=submit]').click();
+  const otp = page.locator('input[name=whatsappOtpCode]');
+  await expect(otp).toBeAttached();
+  expect(requests).toHaveLength(0);
+  await otp.fill('123456');
+  await page.getByRole('button', { name: 'إعادة إرسال الطلب' }).click();
+  await expect(page).toHaveURL(/\/business-training\/company$/);
+  expect(registrations).toBe(1);
+  expect(requests).toHaveLength(2);
+  expect(requests[0]).toEqual({
+    fullName: 'مسؤول التدريب', phoneNumber: '01099665544', service: 'TEAM_TRAINING',
+    companyName: 'شركة الاختبار', email: 'team@example.com', teamSize: '12', notes: 'تدريب فريق الإدارة',
+  });
+  expect(requests[1]).toEqual(requests[0]);
 });
 
 test('linked company admin still opens the seat dashboard', async ({ page }) => {

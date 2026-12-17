@@ -1,5 +1,6 @@
 'use client';
 
+import { CompanyFields, readCompanyDetails, type CompanyDetails } from '@/components/business/CompanyFields';
 import { TextInput } from '@/components/ui/FormControls';
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -59,6 +60,10 @@ function RegisterContent() {
       clearPendingPostAuthNext();
     }
   }, [effectiveNextPath]);
+
+  const companySignup = effectiveNextPath === '/business-training/company';
+  const [company, setCompany] = useState<CompanyDetails>();
+  const [companyRetry, setCompanyRetry] = useState(false);
 
   const [otpStep, setOtpStep] = useState<{
     registrationToken: string;
@@ -140,7 +145,7 @@ function RegisterContent() {
     return errs;
   };
 
-  const handleRegister = async (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
 
@@ -148,6 +153,16 @@ function RegisterContent() {
     setFieldErrors(errs);
     if (Object.keys(errs).length > 0) {
       return;
+    }
+
+    if (companySignup) {
+      if (!e.currentTarget.reportValidity()) return;
+      const details = readCompanyDetails(e.currentTarget);
+      if (!/^[1-9]\d{0,5}$/.test(details.teamSize) || Number(details.teamSize) > 100000) {
+        setError(isEn ? 'Enter a team size between 1 and 100,000.' : 'اكتب عدد أفراد الفريق من 1 إلى 100000.');
+        return;
+      }
+      setCompany(details);
     }
 
     setBusy(true);
@@ -202,6 +217,30 @@ function RegisterContent() {
     }
   };
 
+  async function submitVerifiedCompany(details: CompanyDetails) {
+    setBusy(true);
+    try {
+      await apiFetch('/catalog/business-requests', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...details,
+          fullName: fullName.trim(),
+          phoneNumber: phoneNumber.trim(),
+          service: 'TEAM_TRAINING',
+        }),
+      });
+      clearPendingPostAuthNext();
+      window.location.assign('/business-training/company');
+    } catch {
+      // The login already exists. Retry only the idempotent training request.
+      setCompanyRetry(true);
+      setOtpStep(null);
+      setPassword('');
+      setConfirmPassword('');
+      setBusy(false);
+    }
+  }
+
   const handleVerifyRegisterOtp = async (code: string) => {
     if (!otpStep) return;
     setOtpVerifying(true);
@@ -216,6 +255,10 @@ function RegisterContent() {
           code,
         }),
       });
+      if (companySignup && company) {
+        await submitVerifiedCompany(company);
+        return;
+      }
       await refreshSession();
       pushToast(t('auth.registerSuccessToast'), 'success');
       window.location.assign(effectiveNextPath || '/student/settings');
@@ -262,14 +305,41 @@ function RegisterContent() {
     }
   };
 
+  const googleSignup = hasGoogleAuth ? (
+          <GoogleSignInButton
+            mode="signup"
+            clientIdOverride={providers.googleClientId}
+            codeFlowEnabled={providers.googleOAuthCodeFlowEnabled}
+            nextPath={effectiveNextPath}
+            onSuccess={() => {
+              clearPendingPostAuthNext();
+              window.location.assign(effectiveNextPath || '/student');
+            }}
+          />
+  ) : null;
+
   return (
     <AuthSplitLayout
-      title={otpStep ? t('auth.otpTitle') : effectiveNextPath === '/business-training/company' ? (isEn ? 'Create a company account' : 'إنشاء حساب شركة') : t('auth.registerTitle')}
-      titleKey="auth.registerTitle"
+      title={otpStep ? t('auth.otpTitle') : companySignup ? (isEn ? 'Create a company account' : 'إنشاء حساب شركة') : t('auth.registerTitle')}
+      titleKey={companySignup ? undefined : 'auth.registerTitle'}
       formTestId="register-form-panel"
       visualTestId="register-visual-panel"
     >
-      {otpStep ? (
+      {companyRetry && company ? (
+        <div className="space-y-4">
+          <AlertBanner tone="danger">
+            {isEn
+              ? 'Your account is verified. We could not confirm the training request. Retry without signing up again.'
+              : 'حسابك اتفعّل، لكن مقدرناش نأكد وصول طلب التدريب. أعد إرسال الطلب من غير تسجيل جديد.'}
+          </AlertBanner>
+          <Button type="button" disabled={busy} onClick={() => void submitVerifiedCompany(company)}>
+            {isEn ? 'Retry request' : 'إعادة إرسال الطلب'}
+          </Button>
+          <Link className="block underline" href="/business-training/company">
+            {isEn ? 'Check status or edit details' : 'مراجعة حالة الطلب أو تعديل البيانات'}
+          </Link>
+        </div>
+      ) : otpStep ? (
         <WhatsAppOtpStepCard
           surface="auth"
           challenge={otpStep.challenge}
@@ -295,8 +365,8 @@ function RegisterContent() {
         <>
           {error && <AlertBanner tone="danger">{error}</AlertBanner>}
 
-          {effectiveNextPath === '/business-training/company' ? (
-            <p className="text-sm leading-relaxed text-bosla-muted">{isEn?'Create the contact person’s login. After verification you can register the company and request team training.':'سجّل بيانات مسؤول التواصل. بعد التحقق هتكمّل بيانات الشركة وطلب تدريب الفريق.'}</p>
+          {companySignup ? (
+            <p className="text-sm leading-relaxed text-bosla-muted">{isEn?'Use the contact person’s mobile number. Once verified, your team training request goes to the academy for review.':'سجّل برقم موبايل مسؤول التواصل. بعد تأكيد الرقم، طلب تدريب الفريق هيوصل للإدارة للمراجعة.'}</p>
           ) : <fieldset className="space-y-2.5">
             <legend className="text-xs sm:text-sm font-semibold text-[#D8CEFF] mb-2">
               {t('auth.registerTrackLegend')}
@@ -360,7 +430,7 @@ function RegisterContent() {
                 </span>
               </label>
             </div>
-            <Link href="/business-training/company" className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-bosla-line px-3 text-sm font-bold hover:bg-bosla-surfaceHover">
+            <Link href={user ? "/business-training/company" : "/register?next=%2Fbusiness-training%2Fcompany"} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-bosla-line px-3 text-sm font-bold hover:bg-bosla-surfaceHover">
               {isEn?'Register a company':'تسجيل شركة وتدريب فريق'}<span aria-hidden="true">{isEn?'→':'←'}</span>
             </Link>
           </fieldset>}
@@ -393,22 +463,33 @@ function RegisterContent() {
             </div>
           )}
 
+          {companySignup && hasGoogleAuth && (
+            <div className="space-y-2 border-b border-white/15 pb-4">
+              {googleSignup}
+              <p className="text-xs text-bosla-muted">
+                {isEn ? 'With Google, add company details after sign-in. Or register by mobile below.' : 'مع جوجل هتكمّل بيانات الشركة بعد الدخول. أو سجّل بالموبايل من هنا.'}
+              </p>
+            </div>
+          )}
           <form onSubmit={handleRegister} noValidate className="space-y-4">
-        <div className="space-y-2 text-sm font-semibold" aria-live="polite">
+        {companySignup ? (
+          <h2 className="font-bold text-white">{isEn ? 'Contact person' : 'بيانات مسؤول التواصل'}</h2>
+        ) : <div className="space-y-2 text-sm font-semibold" aria-live="polite">
           {registerStep} / 3 · {(isEn?['Contact','Password','Terms']:['بيانات التواصل','كلمة المرور','الموافقات'])[registerStep-1]}
           <progress max={3} value={registerStep} className="block h-1.5 w-full accent-bosla-primary"/>
-        </div>
+        </div>}
         <fieldset className="min-w-0 space-y-4">
         <legend className="sr-only">{isEn?'Contact':'بيانات التواصل'}</legend>
         <Field
           id="reg-name"
-          label={t('auth.fullNameLabel')}
+          label={companySignup ? (isEn ? 'Contact person’s full name' : 'اسم مسؤول التواصل بالكامل') : t('auth.fullNameLabel')}
           error={fieldErrors.fullName}
           required
         >
           <TextInput
             id="reg-name"
             name="fullName"
+            maxLength={companySignup ? 150 : undefined}
             type="text"
             autoComplete="name"
             enterKeyHint="next"
@@ -457,6 +538,14 @@ function RegisterContent() {
         </Field>
 
         </fieldset>
+        {companySignup && (
+          <fieldset className="min-w-0 space-y-4 border-t border-white/15 pt-4">
+            <legend className="pe-3 text-base font-bold text-white">
+              {isEn ? 'Company and team details' : 'بيانات الشركة والفريق'}
+            </legend>
+            <CompanyFields initial={company} />
+          </fieldset>
+        )}
         <fieldset hidden={!contactValid && !password} className="min-w-0 space-y-4">
         <legend className="sr-only">{isEn?'Password':'كلمة المرور'}</legend>
         <Field
@@ -578,11 +667,13 @@ function RegisterContent() {
 
         {registerStep<3 && <p className="text-sm text-bosla-muted">{registerStep===1?(isEn?'Enter your name and a valid mobile number to continue.':'اكتب اسمك ورقم موبايل صحيح عشان تكمل.'):(isEn?'Enter and confirm a valid password to continue.':'اكتب كلمة مرور مستوفية للشروط وأكّدها عشان تكمل.')}</p>}
         <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy||registerStep<3}>
-          {busy ? t('auth.registerBusy') : t('auth.registerSubmit')}
+          {busy ? t('auth.registerBusy') : companySignup
+            ? (isEn ? 'Verify mobile and register company' : 'تأكيد الموبايل وتسجيل الشركة')
+            : t('auth.registerSubmit')}
         </Button>
       </form>
 
-      {hasGoogleAuth && (
+      {!companySignup && hasGoogleAuth && (
         <>
           <div className="flex items-center gap-3 text-xs text-[#C2C9EC]">
             <span className="h-px flex-1 bg-[#EDEDFD]/14" />
@@ -590,16 +681,7 @@ function RegisterContent() {
             <span className="h-px flex-1 bg-[#EDEDFD]/14" />
           </div>
 
-          <GoogleSignInButton
-            mode="signup"
-            clientIdOverride={providers.googleClientId}
-            codeFlowEnabled={providers.googleOAuthCodeFlowEnabled}
-            nextPath={effectiveNextPath}
-            onSuccess={() => {
-              clearPendingPostAuthNext();
-              window.location.assign(effectiveNextPath || '/student');
-            }}
-          />
+          {googleSignup}
         </>
       )}
 
