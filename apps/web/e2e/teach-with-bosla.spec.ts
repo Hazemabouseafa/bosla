@@ -84,6 +84,7 @@ test.describe('BOSLA Teach With BOSLA (/teaching) Public Landing, State Routing 
 
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.getByTestId('nav-group-trigger-bosla_more').click();
     const desktopNavLink = page.getByTestId('nav-teach-desktop');
     await expect(desktopNavLink).toBeVisible({ timeout: 15_000 });
     await expect(desktopNavLink).toContainText('درّب مع بوصلة');
@@ -226,6 +227,7 @@ test.describe('BOSLA Teach With BOSLA (/teaching) Public Landing, State Routing 
 
     await mobile.goto('/');
     await mobile.locator('button[aria-expanded]').first().click();
+    await mobile.getByTestId('mobile-group-trigger-bosla_more').click();
     const mobileNavLink = mobile.getByTestId('nav-teach-mobile');
     await expect(mobileNavLink).toBeVisible({ timeout: 10_000 });
     await mobileNavLink.click();
@@ -318,7 +320,9 @@ test.describe('BOSLA Teach With BOSLA (/teaching) Public Landing, State Routing 
 
     // Signed-in non-applicant visits /teaching -> CTAs route straight to /apply-instructor
     await guest.goto('/teaching');
+    await guest.getByTestId('nav-group-trigger-bosla_more').click();
     await expect(guest.getByTestId('nav-teach-desktop')).toBeVisible();
+    await guest.keyboard.press('Escape');
     await expect(guest.getByTestId('teach-hero-primary-cta')).toHaveAttribute(
       'data-state-href',
       '/apply-instructor',
@@ -452,7 +456,9 @@ test.describe('BOSLA Teach With BOSLA (/teaching) Public Landing, State Routing 
     await loginWithPhone(instPage, '01000000101', 'BoslaInstructor#2026', 'instructor');
     await expect(instPage).toHaveURL(/\/instructor/, { timeout: 15_000 });
     await instPage.goto('/teaching');
+    await instPage.getByTestId('nav-group-trigger-bosla_more').click();
     await expect(instPage.getByTestId('nav-teach-desktop')).toBeVisible();
+    await instPage.keyboard.press('Escape');
     await expect(instPage.getByTestId('teach-hero-primary-cta')).toContainText('افتح لوحة المدرب', {
       timeout: 15_000,
     });

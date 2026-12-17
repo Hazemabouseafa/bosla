@@ -321,7 +321,9 @@ test.describe('Unified Navbar, Sitewide/Custom Fonts & Expanded Live Editor', ()
     await guest.goto('/');
     await expect(guest.getByTestId('nav-group-trigger-group_learning')).toBeVisible();
     await expect(guest.getByTestId('nav-group-trigger-group_about')).toBeVisible();
+    await guest.getByTestId('nav-group-trigger-bosla_more').click();
     await expect(guest.getByTestId('nav-teach-desktop')).toBeVisible();
+    await guest.keyboard.press('Escape');
     await guest.screenshot({ path: path.join(SHOT_DIR, 'navbar-unified-desktop.png') });
 
     // Verify EN unified navbar across / and /login as well
@@ -330,7 +332,9 @@ test.describe('Unified Navbar, Sitewide/Custom Fonts & Expanded Live Editor', ()
       await assertNavbarSingleLineAndNoOverflow(guest, `EN Desktop ${enRoute}`);
       await expect(guest.getByTestId('nav-group-trigger-group_learning')).toBeVisible();
       await expect(guest.getByTestId('nav-group-trigger-group_about')).toBeVisible();
+      await guest.getByTestId('nav-group-trigger-bosla_more').click();
       await expect(guest.getByTestId('nav-teach-desktop')).toBeVisible();
+      await guest.keyboard.press('Escape');
     }
 
     await mob.goto('/');

@@ -20,7 +20,6 @@ import {
   Play,
   Search,
   ShieldCheck,
-  MessageCircle,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -173,14 +172,15 @@ export function BoslaUnifiedNavbar({
     [activeLocale, isEn, liveConfig, pathname],
   );
 
-  const { visibleGroups, visibleStandalone, groupItemsMap } = useMemo(() => {
+  const verifyLabel = t('nav.verifyCert');
+  const { visibleGroups, groupItemsMap } = useMemo(() => {
     const itemsMap = new Map<string, Array<{ item: LiveHeaderNavItem; resolvedHref: string }>>();
     const standalone: Array<{ item: LiveHeaderNavItem; resolvedHref: string }> = [];
 
     for (const item of navModel.navItems) {
       if (item.visible === false) continue;
       const resolvedHref = resolveNavItemHref(item);
-      if (!isRolePortal && ['/pricing','/certificates/verify','/business-training','/org'].includes(normalizePathOnly(resolvedHref))) continue;
+      if (!isRolePortal && ['/pricing','/certificates/verify','/business-training','/org',assistantHref].includes(normalizePathOnly(resolvedHref))) continue;
       if (item.groupId) {
         const list = itemsMap.get(item.groupId) ?? [];
         list.push({ item, resolvedHref });
@@ -200,14 +200,29 @@ export function BoslaUnifiedNavbar({
           groups.push(group);
         }
       }
+      const more: LiveHeaderNavGroup = {
+        id: 'bosla_more', labelAr: 'المزيد', labelEn: 'More', visible: true, order: groups.length,
+      };
+      const shortcut = (id: string, href: string, label: string) => ({
+        item: {
+          id, groupId: more.id, labelAr: label, labelEn: label,
+          hrefAr: href, hrefEn: href, visible: true, order: 0,
+        },
+        resolvedHref: href,
+      });
+      groups.push(more);
+      itemsMap.set(more.id, [
+        ...standalone,
+        shortcut('bosla_verify', '/certificates/verify', verifyLabel),
+        shortcut('bosla_assistant', assistantHref, assistantLabel),
+      ]);
     }
 
     return {
       visibleGroups: groups,
-      visibleStandalone: isRolePortal ? [] : standalone,
       groupItemsMap: itemsMap,
     };
-  }, [isRolePortal, navModel.navGroups, navModel.navItems, resolveNavItemHref]);
+  }, [isRolePortal, navModel.navGroups, navModel.navItems, resolveNavItemHref, assistantHref, assistantLabel, verifyLabel]);
 
   const rolePortalItems = useMemo(() => {
     if (!isRolePortal || !user) return [];
@@ -323,14 +338,15 @@ export function BoslaUnifiedNavbar({
 
       header.classList.add('is-measuring');
       try {
-        const availableWidth = inner.clientWidth;
+        const style = window.getComputedStyle(inner);
+        const availableWidth = inner.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
         if (window.innerWidth < 768 || availableWidth < 700) {
           setIsWide(false);
           setHasMeasured(true);
           return;
         }
         const neededWidth =
-          brand.offsetWidth + measureNav.scrollWidth + actions.offsetWidth + 32;
+          brand.offsetWidth + measureNav.scrollWidth + actions.scrollWidth + 48;
         const wrapped = measureNav.offsetHeight > 54;
         setIsWide(!wrapped && neededWidth <= availableWidth);
         setHasMeasured(true);
@@ -345,6 +361,8 @@ export function BoslaUnifiedNavbar({
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => measureLayoutFit());
     if (headerInnerRef.current) ro.observe(headerInnerRef.current);
+    if (brandRef.current) ro.observe(brandRef.current);
+    if (actionsMeasureRef.current) ro.observe(actionsMeasureRef.current);
     if (measureNavRef.current) ro.observe(measureNavRef.current);
     window.addEventListener('resize', measureLayoutFit, { passive: true });
     if (typeof document !== 'undefined' && document.fonts?.ready) {
@@ -358,7 +376,6 @@ export function BoslaUnifiedNavbar({
     measureLayoutFit,
     activeLocale,
     visibleGroups,
-    visibleStandalone,
     effectiveUser,
     requiresPasskeyEnrollment,
     brandName,
@@ -454,18 +471,23 @@ export function BoslaUnifiedNavbar({
   const navLinkClass =
     'relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium text-bosla-muted hover:text-bosla-ink hover:bg-bosla-surfaceHover transition-colors whitespace-nowrap shrink-0 cursor-pointer';
 
+  function menuItemTestId(item: LiveHeaderNavItem, layout: 'desktop' | 'mobile') {
+    if (item.id === 'nav_teaching' || item.linkId === 'header.navTeaching') return `nav-teach-${layout}`;
+    if (item.id === 'bosla_assistant') return `nav-ask-bosla-${layout}`;
+    return `${layout === 'mobile' ? 'mobile-' : ''}nav-item-${item.id}`;
+  }
+
   const utilityLinks = (place: 'measure' | 'desktop' | 'drawer' | 'compact') => {
     if (isRolePortal) return null;
     return [
       { href: '/business-training', label: isEn ? 'Companies' : 'للشركات' },
       { href: '/pricing', label: isEn ? 'Pricing' : 'الأسعار' },
-      { href: '/certificates/verify', label: t('nav.verifyCert') },
     ].map(({href,label},index) => {
       if (place === 'compact' && index !== 0) return null;
       const active = isRouteMatch(pathname,href) || (index === 0 && isRouteMatch(pathname,'/org'));
       const style = navLinkClass.replace('font-medium text-bosla-muted', 'font-bold text-bosla-ink') +
         (active ? ' underline decoration-2 underline-offset-8' : '') +
-        (place === 'compact' ? ' max-[374px]:!hidden' : '') +
+        (place === 'compact' ? ' max-[389px]:!hidden' : '') +
         (place === 'drawer' ? ' min-h-11 justify-center px-2' : '');
       return place === 'measure' ? <span key={href} className={style}>{label}</span> :
         <Link key={href} href={href} aria-current={active ? 'page' : undefined}
@@ -528,16 +550,11 @@ export function BoslaUnifiedNavbar({
         className="pointer-events-none invisible absolute top-0 left-0 right-0 overflow-hidden h-0"
       >
         <div className="bosla-site-container flex items-center justify-between gap-4">
-          <div ref={measureNavRef} className="flex items-center gap-1 whitespace-nowrap">
+          <div ref={measureNavRef} className="flex w-max shrink-0 items-center gap-1 whitespace-nowrap">
             {visibleGroups.map((g) => (
               <span key={g.id} className={navLinkClass}>
-                <span>{isEn ? g.labelEn : g.labelAr}</span>
+                <span>{isEn ? g.labelEn || g.labelAr : g.labelAr}</span>
                 <ChevronDown className="h-3.5 w-3.5" />
-              </span>
-            ))}
-            {visibleStandalone.map(({ item }) => (
-              <span key={item.id} className={navLinkClass}>
-                <span>{isEn ? item.labelEn : item.labelAr}</span>
               </span>
             ))}
             {rolePortalItems.map((rp) => (
@@ -546,14 +563,9 @@ export function BoslaUnifiedNavbar({
               </span>
             ))}
             {utilityLinks("measure")}
-                {!isRolePortal && (
-              <span className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold whitespace-nowrap">
-                <MessageCircle className="h-3.5 w-3.5" />
-                <span>{assistantLabel}</span>
-              </span>
-            )}
           </div>
-          <div ref={actionsMeasureRef} className="flex items-center gap-2 whitespace-nowrap">
+          <div ref={actionsMeasureRef} className="flex w-max shrink-0 items-center gap-2 whitespace-nowrap">
+            {onToggleMotion && <span className="h-10 w-10" />}
             {onOpenSearch && isUnlocked && <span className="h-10 w-10" />}
             <span className="inline-flex h-9 w-24" />
             {isRolePortal && <span className="inline-flex h-9 w-9" />}
@@ -585,7 +597,7 @@ export function BoslaUnifiedNavbar({
             <div className="flex h-12 shrink-0 items-center">
               <BoslaBrandLogo alt={brandName} className="h-11 w-auto max-w-28 object-contain" />
             </div>
-            <div className="min-w-0 leading-tight">
+            <div className="min-w-0 max-w-36 max-sm:max-w-28 max-[359px]:hidden leading-tight">
               <span
                 data-bosla-live-field="header.brandName"
                 className="block truncate text-base min-[440px]:text-lg font-black tracking-tight text-bosla-ink"
@@ -684,7 +696,7 @@ export function BoslaUnifiedNavbar({
                               key={item.id}
                               href={resolvedHref}
                               linkId={item.linkId}
-                              data-testid={`nav-item-${item.id}`}
+                              data-testid={menuItemTestId(item, 'desktop')}
                               data-bosla-nav-item-id={item.id}
                               aria-current={itemActive ? 'page' : undefined}
                               onAnchorClick={onAnchorNavigate}
@@ -704,7 +716,7 @@ export function BoslaUnifiedNavbar({
                                   : 'text-bosla-muted hover:bg-bosla-surfaceHover hover:text-bosla-ink'
                               }`}
                             >
-                              <span>{label}</span>
+                              <span data-bosla-live-field={item.id === 'bosla_assistant' ? 'assistant.buttonLabel' : undefined}>{label}</span>
                               {itemActive && (
                                 <span className="h-1.5 w-1.5 rounded-full bg-[#A490FF] shrink-0" />
                               )}
@@ -714,33 +726,6 @@ export function BoslaUnifiedNavbar({
                       </div>
                     </div>
                   </div>
-                );
-              })}
-
-              {visibleStandalone.map(({ item, resolvedHref }) => {
-                const label = isEn ? item.labelEn || item.labelAr : item.labelAr;
-                const active = isRouteMatch(pathname, resolvedHref);
-                const testId =
-                  item.id === 'nav_teaching' || item.linkId === 'header.navTeaching'
-                    ? 'nav-teach-desktop'
-                    : `nav-standalone-${item.id}`;
-                return (
-                  <BoslaEditorialLink
-                    key={item.id}
-                    href={resolvedHref}
-                    linkId={item.linkId}
-                    data-testid={testId}
-                    data-bosla-nav-item-id={item.id}
-                    aria-current={active ? 'page' : undefined}
-                    onAnchorClick={onAnchorNavigate}
-                    className={`${navLinkClass} ${
-                      active
-                        ? 'text-bosla-ink font-bold underline decoration-2 underline-offset-8'
-                        : ''
-                    }`}
-                  >
-                    <span>{label}</span>
-                  </BoslaEditorialLink>
                 );
               })}
 
@@ -763,18 +748,6 @@ export function BoslaUnifiedNavbar({
               })}
 
               {utilityLinks("desktop")}
-                {!isRolePortal && (
-                <a
-                    href={assistantHref}
-                    data-testid="nav-ask-bosla-desktop"
-                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-bosla-ink hover:bg-bosla-surfaceHover transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5 shrink-0" />
-                    <span data-bosla-live-field="assistant.buttonLabel">
-                      {assistantLabel}
-                    </span>
-                  </a>
-              )}
             </div>
           )}
 
@@ -828,26 +801,26 @@ export function BoslaUnifiedNavbar({
                   <Lock className="h-3.5 w-3.5 text-[#8CA2FF]" />
                   <span data-bosla-i18n-key="nav.login">{headerLoginLabel}</span>
                 </BoslaEditorialLink>
-                <BoslaEditorialLink
-                  href={headerPrimaryCtaHref}
-                  linkId={!isRolePortal ? 'header.primaryCta' : undefined}
-                  liveField={!isRolePortal ? 'header.primaryCtaLabel' : undefined}
-                  data-testid="nav-guest-register"
-                >
-                  <Button variant="primary" size="sm" className="whitespace-nowrap">
+                <Button asChild variant="primary" size="sm" className="whitespace-nowrap">
+                  <BoslaEditorialLink
+                    href={headerPrimaryCtaHref}
+                    linkId={!isRolePortal ? 'header.primaryCta' : undefined}
+                    liveField={!isRolePortal ? 'header.primaryCtaLabel' : undefined}
+                    data-testid="nav-guest-register"
+                  >
                     <span data-bosla-i18n-key="nav.startJourney">{headerCtaLabel}</span>
-                  </Button>
-                </BoslaEditorialLink>
+                  </BoslaEditorialLink>
+                </Button>
               </div>
             )}
 
             {isWide && effectiveUser && requiresPasskeyEnrollment && (
-              <Link href="/security/passkey-setup" className="bosla-nav-desktop-row">
-                <Button variant="gold" size="sm" className="whitespace-nowrap">
+              <Button asChild variant="gold" size="sm" className="whitespace-nowrap">
+                <Link href="/security/passkey-setup" className="bosla-nav-desktop-row">
                   <ShieldCheck className="h-4 w-4" />
                   {t('nav.completeVerification')}
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             )}
 
             {isWide && isUnlocked && effectiveUser && (
@@ -1045,7 +1018,7 @@ export function BoslaUnifiedNavbar({
                                 key={item.id}
                                 href={resolvedHref}
                                 linkId={item.linkId}
-                                data-testid={`mobile-nav-item-${item.id}`}
+                                data-testid={menuItemTestId(item, 'mobile')}
                                 aria-current={itemActive ? 'page' : undefined}
                                 onAnchorClick={onAnchorNavigate}
                                 onClick={() => setMobileOpen(false)}
@@ -1055,7 +1028,7 @@ export function BoslaUnifiedNavbar({
                                     : 'text-bosla-muted hover:bg-white/[0.07] hover:text-bosla-ink'
                                 }`}
                               >
-                                <span>{label}</span>
+                                <span data-bosla-live-field={item.id === 'bosla_assistant' ? 'assistant.buttonLabel' : undefined}>{label}</span>
                               </BoslaEditorialLink>
                             );
                           })}
@@ -1064,47 +1037,6 @@ export function BoslaUnifiedNavbar({
                     </div>
                   );
                 })}
-
-                {visibleStandalone.map(({ item, resolvedHref }) => {
-                  const label = isEn ? item.labelEn || item.labelAr : item.labelAr;
-                  const active = isRouteMatch(pathname, resolvedHref);
-                  const testId =
-                    item.id === 'nav_teaching' || item.linkId === 'header.navTeaching'
-                      ? 'nav-teach-mobile'
-                      : `mobile-nav-standalone-${item.id}`;
-                  return (
-                    <BoslaEditorialLink
-                      key={item.id}
-                      href={resolvedHref}
-                      linkId={item.linkId}
-                      data-testid={testId}
-                      aria-current={active ? 'page' : undefined}
-                      onAnchorClick={onAnchorNavigate}
-                      onClick={() => setMobileOpen(false)}
-                      className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-sm font-bold ${
-                        active
-                          ? 'border-[#A490FF] bg-[#5E22DC]/25 text-bosla-ink'
-                          : 'border-[#8CA2FF]/20 bg-bosla-surface/70 text-bosla-ink hover:bg-bosla-surface'
-                      }`}
-                    >
-                      <span>{label}</span>
-                    </BoslaEditorialLink>
-                  );
-                })}
-
-                {!isRolePortal && (
-                  <a
-                      href={assistantHref}
-                      data-testid="nav-ask-bosla-mobile"
-                      onClick={() => setMobileOpen(false)}
-                      className="flex items-center justify-center gap-2 rounded-lg border border-bosla-line px-4 py-3 text-sm font-bold text-bosla-ink"
-                    >
-                      <MessageCircle className="h-4 w-4" />
-                      <span data-bosla-live-field="assistant.buttonLabel">
-                        {assistantLabel}
-                      </span>
-                    </a>
-                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/15">
                   <LanguageSwitcher variant="pill" />
@@ -1149,26 +1081,26 @@ export function BoslaUnifiedNavbar({
 
                 {!effectiveUser ? (
                   <div className="grid grid-cols-1 gap-2 pt-2">
-                    <BoslaEditorialLink
-                      href={headerLoginHref}
-                      linkId={!isRolePortal ? 'header.login' : undefined}
-                      liveField={!isRolePortal ? 'header.loginLabel' : undefined}
-                      onClick={() => setMobileOpen(false)}
-                    >
-                      <Button variant="outline" className="w-full">
+                    <Button asChild variant="outline" className="w-full">
+                      <BoslaEditorialLink
+                        href={headerLoginHref}
+                        linkId={!isRolePortal ? 'header.login' : undefined}
+                        liveField={!isRolePortal ? 'header.loginLabel' : undefined}
+                        onClick={() => setMobileOpen(false)}
+                      >
                         {headerLoginLabel}
-                      </Button>
-                    </BoslaEditorialLink>
-                    <BoslaEditorialLink
-                      href={headerPrimaryCtaHref}
-                      linkId={!isRolePortal ? 'header.primaryCta' : undefined}
-                      liveField={!isRolePortal ? 'header.primaryCtaLabel' : undefined}
-                      onClick={() => setMobileOpen(false)}
-                    >
-                      <Button variant="primary" className="w-full">
+                      </BoslaEditorialLink>
+                    </Button>
+                    <Button asChild variant="primary" className="w-full">
+                      <BoslaEditorialLink
+                        href={headerPrimaryCtaHref}
+                        linkId={!isRolePortal ? 'header.primaryCta' : undefined}
+                        liveField={!isRolePortal ? 'header.primaryCtaLabel' : undefined}
+                        onClick={() => setMobileOpen(false)}
+                      >
                         {headerCtaLabel}
-                      </Button>
-                    </BoslaEditorialLink>
+                      </BoslaEditorialLink>
+                    </Button>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-2 pt-2">
@@ -1181,36 +1113,36 @@ export function BoslaUnifiedNavbar({
                       return (
                         <>
                           {primaryDash.href !== '/student' && (
-                            <Link href={primaryDash.href} onClick={() => setMobileOpen(false)}>
-                              <Button variant="gold" className="w-full">
+                            <Button asChild variant="gold" className="w-full">
+                              <Link href={primaryDash.href} onClick={() => setMobileOpen(false)}>
                                 {primaryDash.label}
-                              </Button>
-                            </Link>
+                              </Link>
+                            </Button>
                           )}
                           {allRoles.has('INSTRUCTOR') && primaryDash.href !== '/instructor' && (
-                            <Link href="/instructor" onClick={() => setMobileOpen(false)}>
-                              <Button variant="outline" className="w-full">
+                            <Button asChild variant="outline" className="w-full">
+                              <Link href="/instructor" onClick={() => setMobileOpen(false)}>
                                 {t('nav.instructorPortal')}
-                              </Button>
-                            </Link>
+                              </Link>
+                            </Button>
                           )}
                           {allRoles.has('AFFILIATE_SELLER') && primaryDash.href !== '/seller' && (
-                            <Link href="/seller" onClick={() => setMobileOpen(false)}>
-                              <Button variant="outline" className="w-full">
+                            <Button asChild variant="outline" className="w-full">
+                              <Link href="/seller" onClick={() => setMobileOpen(false)}>
                                 {t('nav.sellerPortal')}
-                              </Button>
-                            </Link>
+                              </Link>
+                            </Button>
                           )}
-                          <Link
-                            href={requiresPasskeyEnrollment ? '/security/passkey-setup' : '/student'}
-                            onClick={() => setMobileOpen(false)}
-                          >
-                            <Button variant="primary" className="w-full">
+                          <Button asChild variant="primary" className="w-full">
+                            <Link
+                              href={requiresPasskeyEnrollment ? '/security/passkey-setup' : '/student'}
+                              onClick={() => setMobileOpen(false)}
+                            >
                               {requiresPasskeyEnrollment
                                 ? t('nav.completeVerification')
                                 : t('dashRoute.STUDENT')}
-                            </Button>
-                          </Link>
+                            </Link>
+                          </Button>
                           <Button
                             type="button"
                             variant="ghost"

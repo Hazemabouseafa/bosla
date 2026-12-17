@@ -1017,7 +1017,7 @@ export default function StudentDashboardPage() {
           </div>
         </section>
 
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_316px] items-start">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_316px] items-start">
           {/* CENTER MAIN COLUMN */}
           <div className="min-w-0 space-y-6">
             {/* 3 Illustrated Bento Course Cards */}
@@ -1127,7 +1127,7 @@ export default function StudentDashboardPage() {
                             className="h-12 w-16 shrink-0 rounded-lg object-cover border border-bosla-line"
                           />
                           <div className="min-w-0">
-                            <p className="text-sm font-extrabold text-bosla-ink truncate">{cTitle}</p>
+                            <p className="text-sm font-extrabold text-bosla-ink leading-relaxed">{cTitle}</p>
                             <p className="text-[11px] text-bosla-muted mt-0.5 tabular-nums">
                               {isEn
                                 ? `${formatNumber(c.completedLessons)} of ${formatNumber(c.totalLessons)} lessons • ${formatNumber(c.progressPercent)}%`
@@ -1223,7 +1223,7 @@ export default function StudentDashboardPage() {
           </div>
 
           {/* END INSIGHTS RAIL */}
-          <div className="w-full space-y-5">
+          <div className="min-w-0 w-full space-y-5">
             <EventDatesCalendarCard
               title={isEn ? 'Upcoming Events & Live Sessions' : 'مواعيد الفعاليات والمحاضرات'}
               events={studentCalendarEvents}

@@ -167,7 +167,7 @@ export function AdminOverviewLedger({
       </div>
 
       {/* Unified Hairline Architectural Operational Pulse Strip */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 overflow-hidden rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)]">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-4 overflow-hidden rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)]">
         <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b xl:border-b-0 sm:border-e border-bosla-line">
           <div className="min-w-0 space-y-1">
             <p className="text-xs font-medium text-bosla-muted">
@@ -202,7 +202,7 @@ export function AdminOverviewLedger({
 
         </div>
 
-        <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b sm:border-b-0 sm:border-e border-bosla-line">
+        <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b min-[420px]:border-b-0 sm:border-e border-bosla-line">
           <div className="min-w-0 space-y-1">
             <p className="text-xs font-medium text-bosla-muted">
               {isEn ? 'Users & Certificates' : 'المستخدمون والشهادات'}
@@ -298,10 +298,10 @@ export function AdminOverviewLedger({
                                 </div>
                               )}
                               <div className="min-w-0">
-                                <p className="font-semibold text-bosla-ink truncate max-w-[175px] xl:max-w-[230px]">
+                                <p className="font-semibold text-bosla-ink leading-relaxed max-w-[175px] xl:max-w-[230px]">
                                   <bdi>{title}</bdi>
                                 </p>
-                                <p className="text-[11px] text-bosla-muted truncate max-w-[175px] xl:max-w-[230px]">
+                                <p className="text-[11px] text-bosla-muted leading-relaxed max-w-[175px] xl:max-w-[230px]">
                                   <bdi>{c.instructor?.fullName || (isEn ? 'Unassigned' : 'غير محدد')}</bdi>
                                   {c.category ? ` • ${pick(c.category, 'name').text || c.category.nameAr}` : ''}
                                 </p>

@@ -52,8 +52,8 @@ export function BentoKpiCard({
         <p className="text-xl sm:text-2xl leading-tight font-semibold text-bosla-ink tabular-nums">
           {typeof value === 'number' ? formatNumber(value) : value}
         </p>
-        <p className="text-xs sm:text-[13px] font-medium text-bosla-muted leading-snug line-clamp-2">{label}</p>
-        {delta && <p className={`text-xs font-medium tabular-nums ${deltaColor} line-clamp-1`}>{delta}</p>}
+        <p className="text-xs sm:text-[13px] font-medium text-bosla-muted leading-snug">{label}</p>
+        {delta && <p className={`text-xs font-medium tabular-nums ${deltaColor}`}>{delta}</p>}
       </div>
       <span
         className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${iconBgClass}`}
@@ -143,8 +143,8 @@ export function BentoCourseSpotlightCard({
         </div>
 
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold text-bosla-ink line-clamp-1">{title}</h3>
-          {subtitle && <p className="text-xs text-bosla-muted truncate">{subtitle}</p>}
+          <h3 className="text-sm font-semibold text-bosla-ink leading-relaxed">{title}</h3>
+          {subtitle && <p className="text-xs text-bosla-muted leading-relaxed">{subtitle}</p>}
           <div className="flex items-center gap-2.5">
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-bosla-deep">
               <div
@@ -186,7 +186,7 @@ export function BentoProgressRingCard({
       className="bosla-liquid-glass flex items-center justify-between gap-4 rounded-2xl p-4 sm:p-5"
     >
       <div className="min-w-0 space-y-1.5">
-        <p className="text-sm font-semibold text-bosla-ink truncate">{title}</p>
+        <p className="text-sm font-semibold text-bosla-ink leading-relaxed">{title}</p>
         {subtitle && (
           <p className="text-xs text-bosla-muted leading-relaxed line-clamp-2">{subtitle}</p>
         )}
@@ -594,10 +594,10 @@ export function EventDatesCalendarCard({
 
   return (
     <div className="min-w-0 w-full overflow-hidden bosla-liquid-glass rounded-xl p-4 sm:p-5 space-y-3.5">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-bosla-ink flex items-center gap-1.5 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-bosla-ink flex items-center gap-1.5 min-w-0 grow basis-40">
           <CalendarIcon className="h-4 w-4 shrink-0 text-bosla-tealText" />
-          <span className="truncate">{resolvedTitle}</span>
+          <span className="leading-relaxed">{resolvedTitle}</span>
         </h3>
         {onSeeAllClick ? (
           <button
@@ -669,12 +669,12 @@ export function EventDatesCalendarCard({
       {activeDayEvents.length > 0 && (
         <div className="rounded-xl border border-bosla-line bg-bosla-deep p-2.5 text-xs space-y-1">
           {activeDayEvents.slice(0, 2).map((ev) => (
-            <div key={ev.id} className="flex items-center justify-between gap-2">
-              <span className="font-bold text-bosla-ink truncate">
+            <div key={ev.id} className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-bosla-ink leading-relaxed">
                 <bdi>{ev.title}</bdi>
               </span>
               {ev.city && (
-                <Badge tone="info" className="shrink-0 !text-[10px]">
+                <Badge tone="info" className="max-w-full whitespace-normal !text-[10px]">
                   <bdi>{ev.city}</bdi>
                 </Badge>
               )}

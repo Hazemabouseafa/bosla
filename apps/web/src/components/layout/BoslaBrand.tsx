@@ -38,7 +38,9 @@ export function BoslaBrandLogo({
 
 export function BoslaPreloader() {
   return (
-    <div aria-hidden="true" className="bosla-preloader fixed inset-0 z-[10000] grid place-items-center bg-[var(--bosla-navy-deep,#080F3A)]"
+    <div
+      aria-hidden="true"
+      className="bosla-preloader"
       onAnimationEnd={(event) => {
         if (event.target !== event.currentTarget) return;
         document.documentElement.setAttribute('data-bosla-intro-seen', '');

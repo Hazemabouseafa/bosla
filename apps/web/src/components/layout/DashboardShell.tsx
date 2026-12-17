@@ -325,11 +325,11 @@ export function DashboardShell({
                       {typeof portalTitle === 'string' && breadcrumbLabel.endsWith(" / " + portalTitle) ? breadcrumbLabel.slice(0, -portalTitle.length - 3) : breadcrumbLabel}
                     </p>
                   )}
-                  <h1 className="bosla-title-workspace text-bosla-ink truncate">
+                  <h1 className="bosla-title-workspace text-bosla-ink leading-snug">
                     {portalTitle}
                   </h1>
                   {portalSubtitle && (
-                    <p className="hidden sm:block text-xs text-bosla-muted truncate mt-0.5">{portalSubtitle}</p>
+                    <p className="hidden sm:block text-xs text-bosla-muted leading-relaxed mt-0.5">{portalSubtitle}</p>
                   )}
                 </div>
               </div>
