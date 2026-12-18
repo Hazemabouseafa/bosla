@@ -1,4 +1,5 @@
 'use client';
+import { editorCourseTitle } from '@/lib/course-title';
 import { QuickEdit } from '@/components/instructor/QuickEdit';
 
 import { DeskLinks, QuickPanel, RemovedCourses, ViewOptions, type Preview } from './DeskTools';
@@ -688,7 +689,7 @@ export function AdminControlCenterWorkspace({
     ];
     const courseCmds: CommandItem[] = (canManageCourses ? allCourses : []).map((c) => ({
       id: `course-${c.id}`,
-      label: pick(c.draftVersion ?? c.publishedVersion, 'title').text || c.slug,
+      label: editorCourseTitle(c, locale),
       subtitle: `${c.instructor?.fullName || ''} • /${c.slug}`,
       category: catCourse,
       onSelect: () => openEditCoursePanel(c),
@@ -1257,7 +1258,7 @@ export function AdminControlCenterWorkspace({
                   {filteredCourses.map((c) => {
                     const st = getCourseStatusMeta(c.status, locale);
                     const ver = c.draftVersion ?? c.publishedVersion;
-                    const title = pick(ver, 'title').text || c.slug;
+                    const title = editorCourseTitle(c, locale);
                     const trainers = new Set([c.instructorId, ...(c.instructorAssignments ?? []).map(
                       (row: { instructorId: string }) => row.instructorId,
                     )].filter(Boolean)).size;

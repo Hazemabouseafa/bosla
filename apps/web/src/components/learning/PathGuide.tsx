@@ -1,5 +1,6 @@
 'use client';
 
+import { publishedCourseTitle } from '@/lib/course-title';
 import React, { useState } from 'react';
 import {Placement,Glossary} from './FieldGuide';
 import Link from 'next/link';
@@ -13,7 +14,7 @@ export function PathGuide({ paths, isEn }: { paths: LearningPathCardData[]; isEn
   const progress = useCourseProgress();
   const path = paths.find(p => p.slug === chosen);
   const steps = [...(path?.courses ?? [])].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
-  const current = steps.findIndex(item => !progress.some(c => c.slug === item.course.slug && c.progressPercent >= 100));
+  const current = steps.findIndex(item => item.course.publishedVersion && !progress.some(c => c.slug === item.course.slug && c.progressPercent >= 100));
   return (
     <section className="mb-8 rounded-2xl border border-bosla-line bg-bosla-surface p-5 text-bosla-ink sm:p-7">
       <h2 className="flex items-center gap-2 text-xl font-bold"><Compass className="text-bosla-tealText" />
@@ -32,12 +33,19 @@ export function PathGuide({ paths, isEn }: { paths: LearningPathCardData[]; isEn
           <p className="text-sm text-bosla-muted">{isEn && path.subtitleEn || path.subtitleAr}</p>
           <ol className="divide-y divide-bosla-line">
             {steps.map(({ course }, index) => {
-              const done = progress.some(c => c.slug === course.slug && c.progressPercent >= 100);
-              const title = isEn && course.publishedVersion?.titleEn || course.publishedVersion?.titleAr || course.slug;
+              const done = course.publishedVersion && progress.some(c => c.slug === course.slug && c.progressPercent >= 100);
+              const title = publishedCourseTitle(course, isEn ? 'en' : 'ar');
               return (
                 <li key={course.slug} className="flex items-center gap-3 py-3">
                   {done ? <CheckCircle2 size={19} className="text-bosla-tealText" /> : <span className="font-bold">{index + 1}</span>}
-                  <Link href={`/courses/${course.slug}`} className="flex-1 hover:underline">{title}</Link>
+                  {course.publishedVersion ? (
+                    <Link href={`/courses/${course.slug}`} className="flex-1 hover:underline">{title}</Link>
+                  ) : (
+                    <>
+                      <bdi className="min-w-0 flex-1 break-words">{title}</bdi>
+                      <span className="text-xs text-bosla-muted">{isEn ? 'Coming soon' : 'قريبًا'}</span>
+                    </>
+                  )}
                   {index === current && <strong className="text-xs text-bosla-tealText">{isEn ? 'Next step' : 'خطوتك الجاية'}</strong>}
                 </li>
               );

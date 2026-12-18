@@ -1,3 +1,4 @@
+import { publishedCourseTitle } from '@/lib/course-title';
 import { CourseIntroPreview } from '@/components/player/CourseIntroPreview';
 import { IntroClip } from '@/components/instructor/TeachingDesk';
 import { CoursePlanner } from '@/components/catalog/CourseDiscovery';
@@ -62,8 +63,8 @@ export async function generateMetadata({
   return buildLocalizedPageMetadata({
     locale,
     pathname: `/courses/${course.slug}`,
-    titleAr: `${version?.titleAr || course.slug} | بوصلة`,
-    titleEn: `${resolveLocalizedField(version?.titleAr || course.slug, version?.titleEn, 'en').value} | BOSLA Academy`,
+    titleAr: `${publishedCourseTitle(course, 'ar')} | بوصلة`,
+    titleEn: `${publishedCourseTitle(course, 'en')} | BOSLA Academy`,
     descriptionAr:
       version?.subtitleAr ||
       (version?.descriptionAr || '').slice(0, 160) ||
@@ -128,11 +129,7 @@ export default async function CourseDetailPage({
     locale,
   ).items;
 
-  const courseTitle = resolveLocalizedField(
-    version?.titleAr || course.slug,
-    version?.titleEn,
-    locale,
-  ).value;
+  const courseTitle = publishedCourseTitle(course, locale);
   const courseSubtitleOrDesc = resolveLocalizedField(
     version?.subtitleAr || version?.descriptionAr || '',
     version?.subtitleEn || version?.descriptionEn,
@@ -278,7 +275,7 @@ export default async function CourseDetailPage({
                 kind="course"
                 targetId={course.id}
                 slug={course.slug}
-                titleAr={version?.titleAr || course.slug}
+                titleAr={publishedCourseTitle(course, 'ar')}
                 titleEn={version?.titleEn}
                 thumbnailUrl={version?.thumbnailUrl}
                 isFree={Boolean(course.isFree)}

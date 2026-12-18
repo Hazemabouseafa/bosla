@@ -1,5 +1,6 @@
 'use client';
 
+import { editorCourseTitle } from '@/lib/course-title';
 import { TextInput } from '@/components/ui/FormControls';
 import React, { useEffect, useState } from 'react';
 import { CreditCard, FileEdit } from 'lucide-react';
@@ -307,7 +308,7 @@ export function AdminMembershipPlanModal({
                   className="h-4 w-4 accent-bosla-primary"
                 />
                 <span>
-                  {pick(c.publishedVersion ?? c.draftVersion, 'title').text || c.slug}
+                  {editorCourseTitle(c, isEn ? 'en' : 'ar')}
                 </span>
               </label>
             ))}

@@ -9,6 +9,33 @@ import {
 import { ensurePoliciesImportedNonDestructive } from '../../core/policy-cms.helper';
 import { PrismaService } from '../../core/prisma.service';
 
+const pathTitleSelection = { select: { titleAr: true, titleEn: true } } as const;
+type PathCourse = {
+  status: string;
+  publishedVersion: unknown;
+  draftVersion: { titleAr: string; titleEn: string | null } | null;
+};
+
+// A published path can announce a forthcoming course without publishing the draft.
+function publicPath<P extends { courses: { course: PathCourse }[] }>({ courses, ...path }: P) {
+  return {
+    ...path,
+    courses: courses.map(({ course: source, ...link }: P['courses'][number]) => {
+      const { draftVersion, ...course } = source;
+      const upcoming = course.status === 'DRAFT' && !course.publishedVersion;
+      return {
+        ...link,
+        course: {
+          ...course,
+          listingTitle: upcoming && draftVersion
+            ? { titleAr: draftVersion.titleAr, titleEn: draftVersion.titleEn }
+            : null,
+        },
+      };
+    }),
+  };
+}
+
 const PARTNERSHIP_INTEREST_LABELS: Record<string, string> = {
   CORPORATE_TRAINING: 'تأهيل وتدريب فرق الشركات والمزارع',
   CURRICULUM_SPONSORSHIP: 'رعاية محتوى أو برنامج تخصصي',
@@ -76,6 +103,7 @@ export class CatalogService {
             include: {
               course: {
                 include: {
+                  draftVersion: pathTitleSelection,
                   publishedVersion: {
                     select: { titleAr: true, titleEn: true, thumbnailUrl: true, durationMinutes: true },
                   },
@@ -228,7 +256,7 @@ export class CatalogService {
       homePage,
       categories,
       courses: featuredCourses,
-      learningPaths: featuredPaths,
+      learningPaths: featuredPaths.map(path => publicPath(path)),
       diplomas: featuredDiplomas,
       offlineEvents: offlineEvents.map((ev) => {
         const seatsBooked = bookedMap.get(ev.id) ?? 0;
@@ -643,7 +671,7 @@ export class CatalogService {
   }
 
   async listPublishedLearningPaths() {
-    return this.prisma.learningPath.findMany({
+    const paths = await this.prisma.learningPath.findMany({
       where: { status: 'PUBLISHED' },
       include: {
         courses: {
@@ -656,6 +684,7 @@ export class CatalogService {
                 status: true,
                 isFree: true,
                 difficulty: true,
+                draftVersion: pathTitleSelection,
                 publishedVersion: {
                   select: { titleAr: true, titleEn: true, subtitleAr: true, subtitleEn: true, thumbnailUrl: true, durationMinutes: true },
                 },
@@ -666,6 +695,7 @@ export class CatalogService {
       },
       orderBy: [{ featuredOrder: 'asc' }, { publishedAt: 'desc' }],
     });
+    return paths.map(path => publicPath(path));
   }
 
   async getPublishedLearningPathBySlug(slug: string) {
@@ -684,6 +714,7 @@ export class CatalogService {
             course: {
               include: {
                 instructor: { select: { id: true, fullName: true, avatarUrl: true } },
+                draftVersion: pathTitleSelection,
                 publishedVersion: {
                   select: {
                     titleAr: true,
@@ -703,7 +734,7 @@ export class CatalogService {
       },
     });
     if (!path) throw new NotFoundException('المسار التعليمي غير موجود أو غير منشور');
-    return path;
+    return publicPath(path);
   }
 
   async listPublishedDiplomas() {

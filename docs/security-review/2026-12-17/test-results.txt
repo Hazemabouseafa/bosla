@@ -1,0 +1,30 @@
+ FAIL  apps/api/test/course-intro-and-prod-bootstrap.integration.test.ts > 2. Course Intro Video — Strict Authorization, Draft Isolation & Zero Progress Coupling > enforces draft isolation, strict course entitlement for intro HLS streaming, independent student watch/skip state & zero LessonProgress/certificate impact
+Error: expected 200 "OK", got 401 "Unauthorized"
+ ❯ apps/api/test/course-intro-and-prod-bootstrap.integration.test.ts:826:8
+ Test Files  1 failed | 23 passed (24)
+      Tests  1 failed | 117 passed (118)
+   Start at  15:51:10
+   Duration  285.49s (transform 6.04s, setup 0ms, import 97.88s, tests 175.46s, environment 9ms)
+
+ FAIL  test/api.integration.test.ts > BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAuthn + FFmpeg HLS) > enforces RBAC, Editorial Workflow, Course Revision Versioning, Resumable FFmpeg HLS Upload, Paymob HMAC Webhook, Entitlements, Quizzes & Certificates
+Error: expected 200 "OK", got 401 "Unauthorized"
+ ❯ test/api.integration.test.ts:774:65
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  15:52:56
+   Duration  80.34s (transform 8.55s, setup 0ms, import 17.78s, tests 61.92s, environment 0ms)
+
+Temporary session-aware rerun — security-session-final
+ FAIL  test/course-intro-and-prod-bootstrap.integration.test.ts > 2. Course Intro Video — Strict Authorization, Draft Isolation & Zero Progress Coupling > enforces draft isolation, strict course entitlement for intro HLS streaming, independent student watch/skip state & zero LessonProgress/certificate impact
+Error: expected 403 "Forbidden", got 401 "Unauthorized"
+ ❯ test/course-intro-and-prod-bootstrap.integration.test.ts:955:8
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 9 passed (10)
+   Start at  15:56:10
+   Duration  127.15s (transform 5.12s, setup 0ms, import 21.15s, tests 104.92s, environment 1ms)
+
+Temporary session-aware rerun — security-intro-final
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  15:56:27
+   Duration  74.36s (transform 4.73s, setup 0ms, import 14.39s, tests 59.43s, environment 0ms)

@@ -1,0 +1,75 @@
+{
+  "origin": "https://bosla.academy",
+  "time": "2026-12-17T23:51:21.912Z",
+  "pages": [
+    {
+      "path": "/",
+      "status": 200,
+      "verified": true,
+      "protocol": "TLSv1.3",
+      "validTo": "Feb 28 21:30:58 2027 GMT",
+      "issuer": "Let's Encrypt",
+      "headers": {
+        "strict-transport-security": null,
+        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://accounts.google.com https://accept.paymob.com https://payments.kashier.io https://gate.sha7nawy.com https://easykash.net https://muse.ai; connect-src 'self' https: wss:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
+        "content-security-policy-report-only": null,
+        "x-frame-options": "SAMEORIGIN",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "permissions-policy": "camera=(self), microphone=(self), geolocation=()",
+        "cache-control": "private, no-cache, no-store, max-age=0, must-revalidate",
+        "cross-origin-opener-policy": null,
+        "cross-origin-resource-policy": null
+      },
+      "cookieAttributes": [],
+      "hasMetaCsp": false,
+      "mixedContentTags": 0
+    },
+    {
+      "path": "/login",
+      "status": 200,
+      "verified": true,
+      "protocol": "TLSv1.3",
+      "validTo": "Feb 28 21:30:58 2027 GMT",
+      "issuer": "Let's Encrypt",
+      "headers": {
+        "strict-transport-security": null,
+        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://accounts.google.com https://accept.paymob.com https://payments.kashier.io https://gate.sha7nawy.com https://easykash.net https://muse.ai; connect-src 'self' https: wss:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
+        "content-security-policy-report-only": null,
+        "x-frame-options": "SAMEORIGIN",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "permissions-policy": "camera=(self), microphone=(self), geolocation=()",
+        "cache-control": "private, no-cache, no-store, max-age=0, must-revalidate",
+        "cross-origin-opener-policy": null,
+        "cross-origin-resource-policy": null
+      },
+      "cookieAttributes": [],
+      "hasMetaCsp": false,
+      "mixedContentTags": 0
+    },
+    {
+      "path": "/learning-paths",
+      "status": 200,
+      "verified": true,
+      "protocol": "TLSv1.3",
+      "validTo": "Feb 28 21:30:58 2027 GMT",
+      "issuer": "Let's Encrypt",
+      "headers": {
+        "strict-transport-security": null,
+        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://accounts.google.com https://accept.paymob.com https://payments.kashier.io https://gate.sha7nawy.com https://easykash.net https://muse.ai; connect-src 'self' https: wss:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
+        "content-security-policy-report-only": null,
+        "x-frame-options": "SAMEORIGIN",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "permissions-policy": "camera=(self), microphone=(self), geolocation=()",
+        "cache-control": "private, no-cache, no-store, max-age=0, must-revalidate",
+        "cross-origin-opener-policy": null,
+        "cross-origin-resource-policy": null
+      },
+      "cookieAttributes": [],
+      "hasMetaCsp": false,
+      "mixedContentTags": 0
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { publishedCourseTitle } from '@/lib/course-title';
 import React from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Layers } from 'lucide-react';
@@ -24,6 +25,7 @@ export interface LearningPathCardData {
     sortOrder?: number;
     course: {
       slug: string;
+      listingTitle?: { titleAr: string; titleEn?: string | null } | null;
       publishedVersion: {
         titleAr: string;
         titleEn?: string | null;
@@ -102,12 +104,12 @@ export function LearningPathCard({
               {isEn ? 'sequential courses' : 'كورسات متدرجة'}
             </span>
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#22307A] bg-[#0B1440] px-3.5 py-1.5 text-xs font-bold text-[#EEF0FF] tabular-nums">
+          {totalMinutes > 0 && <span className="inline-flex items-center gap-1.5 rounded-full border border-[#22307A] bg-[#0B1440] px-3.5 py-1.5 text-xs font-bold text-[#EEF0FF] tabular-nums">
             <Clock className="h-3.5 w-3.5 shrink-0 text-[#C084FC]" />
             <span>
               {formatLocaleNumber(totalHours, locale)} {isEn ? 'hrs' : 'ساعة'}
             </span>
-          </span>
+          </span>}
         </div>
 
         <header className="space-y-2">
@@ -137,18 +139,24 @@ export function LearningPathCard({
               <Layers className="h-4 w-4 text-[#8CA2FF]" />
               {isEn ? 'Courses Inside This Path' : 'خطة الكورسات داخل المسار'}
             </span>
-            <span className="text-[#8CA2FF]">
+            {totalMinutes > 0 && <span className="text-[#8CA2FF]">
               {formatLocaleNumber(totalMinutes, locale)}{' '}
               {isEn ? 'training minutes' : 'دقيقة تدريبية'}
-            </span>
+            </span>}
           </div>
 
           <ol className="mt-4 space-y-2.5">
             {path.courses.slice(0, 4).map((item, cIdx) => {
-              const courseTitle =
-                (isEn
-                  ? item.course.publishedVersion?.titleEn || item.course.publishedVersion?.titleAr
-                  : item.course.publishedVersion?.titleAr) || item.course.slug;
+              const courseTitle = publishedCourseTitle(item.course, locale);
+              if (!item.course.publishedVersion) {
+                return (
+                  <li key={item.id} className="flex items-center gap-3 rounded-xl border border-bosla-line px-3.5 py-3">
+                    <span className="text-xs tabular-nums text-bosla-muted">{String(cIdx + 1).padStart(2, '0')}</span>
+                    <bdi className="min-w-0 flex-1 break-words text-sm font-bold text-bosla-ink">{courseTitle}</bdi>
+                    <span className="text-xs font-semibold text-bosla-muted">{isEn ? 'Coming soon' : 'قريبًا'}</span>
+                  </li>
+                );
+              }
               const courseMins = item.course.publishedVersion?.durationMinutes ?? 0;
               return (
                 <li key={item.id}>

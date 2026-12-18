@@ -1,3 +1,4 @@
+import { publishedCourseTitle } from '@/lib/course-title';
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -112,14 +113,14 @@ export default async function LearningPathDetailPage({
           </div>
           <h1 className="hero-seq-2 text-3xl font-extrabold text-[#EEF0FF] sm:text-4xl">{pathTitle}</h1>
           <p className="hero-seq-3 max-w-3xl text-base leading-[1.8] text-[#A9B1E0]">{pathDescription}</p>
-          <div className="hero-seq-3 flex flex-wrap gap-4 pt-1 text-sm font-semibold text-[#EEF0FF] tabular-nums">
+          {totalMinutes > 0 && <div className="hero-seq-3 flex flex-wrap gap-4 pt-1 text-sm font-semibold text-[#EEF0FF] tabular-nums">
             <span className="inline-flex items-center gap-1.5">
               <Clock className="h-4 w-4 text-[#8CA2FF]" />
               {isEn
                 ? `Total duration: ~${formatLocaleNumber(Math.max(1, Math.round(totalMinutes / 60)), locale)} hours`
                 : `المدة الإجمالية: ${formatLocaleNumber(Math.max(1, Math.round(totalMinutes / 60)), locale)} ساعات تقريباً`}
             </span>
-          </div>
+          </div>}
           {path.instructorAssignments?.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <span className="text-xs font-semibold text-[#A9B1E0]">
@@ -149,7 +150,7 @@ export default async function LearningPathDetailPage({
               compareAtPriceCents={path.compareAtPriceCents}
               includedInMembership={path.includedInMembership !== false}
               allowIndividualPurchase={path.allowIndividualPurchase !== false}
-              firstCourseSlug={path.courses?.[0]?.course?.slug}
+              firstCourseSlug={path.courses?.find((item: { course: { publishedVersion: unknown } }) => item.course.publishedVersion)?.course.slug}
             />
           </div>
         </div>
@@ -192,9 +193,9 @@ export default async function LearningPathDetailPage({
                     </span>
                     <div>
                       <h3 className="text-lg font-extrabold text-[#EEF0FF]">
-                        {resolveLocalizedField(v?.titleAr || c?.slug, v?.titleEn, locale).value}
+                        {publishedCourseTitle(c, locale)}
                       </h3>
-                      <p className="mt-1 text-sm text-[#A9B1E0]">
+                      {v && <p className="mt-1 text-sm text-[#A9B1E0]">
                         {
                           resolveLocalizedField(
                             v?.subtitleAr || v?.descriptionAr || '',
@@ -202,16 +203,17 @@ export default async function LearningPathDetailPage({
                             locale,
                           ).value
                         }
-                      </p>
-                      <p className="mt-2 text-xs sm:text-sm font-semibold text-[#8CA2FF] tabular-nums">
+                      </p>}
+                      {v && <p className="mt-2 text-xs sm:text-sm font-semibold text-[#8CA2FF] tabular-nums">
                         {isEn ? 'Instructor: ' : 'المدرب: '}
                         {c?.instructor?.fullName} •{' '}
                         {t('courses.durationMinutes', {
                           count: formatLocaleNumber(v?.durationMinutes ?? 0, locale),
                         })}
-                      </p>
+                      </p>}
                     </div>
                   </div>
+                  {!v ? <Badge tone="info">{isEn ? 'Coming soon' : 'قريبًا'}</Badge> : (
                   <div className="flex gap-2 shrink-0">
                     <Link href={`/courses/${c.slug}`}>
                       <Button variant="outline" size="sm">
@@ -224,7 +226,7 @@ export default async function LearningPathDetailPage({
                         <ArrowIcon className="h-4 w-4" />
                       </Button>
                     </Link>
-                  </div>
+                  </div>)}
                 </Card>
               );
             })}

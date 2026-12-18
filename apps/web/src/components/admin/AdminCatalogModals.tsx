@@ -1,5 +1,6 @@
 'use client';
 
+import { editorCourseTitle, publishedCourseTitle } from '@/lib/course-title';
 import { TextInput } from '@/components/ui/FormControls';
 import React, { useEffect, useState } from 'react';
 import { Award, Check } from 'lucide-react';
@@ -297,12 +298,6 @@ export function AdminPathFormModal({
           {allCourses.map((c) => {
             const idx = courseIds.indexOf(c.id);
             const checked = idx !== -1;
-            const courseTitle = isEn
-              ? pick(c.publishedVersion || c.draftVersion, 'title').text ||
-                c.publishedVersion?.titleAr ||
-                c.draftVersion?.titleAr ||
-                c.slug
-              : c.publishedVersion?.titleAr || c.draftVersion?.titleAr || c.slug;
             return (
               <label key={c.id} className="flex items-center justify-between gap-2 py-1 cursor-pointer">
                 <span className="flex items-center gap-2">
@@ -316,7 +311,7 @@ export function AdminPathFormModal({
                     }
                     className="h-4 w-4 accent-bosla-primary"
                   />
-                  <span className="font-semibold">{courseTitle}</span>
+                  <CourseName course={c} isEn={isEn} />
                 </span>
                 {checked && <Badge tone="info">#{idx + 1}</Badge>}
               </label>
@@ -667,12 +662,6 @@ export function AdminDiplomaFormModal({
           </p>
           {allCourses.map((c) => {
             const checked = courseIds.includes(c.id);
-            const courseTitle = isEn
-              ? pick(c.publishedVersion || c.draftVersion, 'title').text ||
-                c.publishedVersion?.titleAr ||
-                c.draftVersion?.titleAr ||
-                c.slug
-              : c.publishedVersion?.titleAr || c.draftVersion?.titleAr || c.slug;
             return (
               <label key={c.id} className="flex items-center gap-2 py-1 cursor-pointer">
                 <input
@@ -685,7 +674,7 @@ export function AdminDiplomaFormModal({
                   }
                   className="h-4 w-4 accent-bosla-primary"
                 />
-                <span className="font-semibold">{courseTitle}</span>
+                <CourseName course={c} isEn={isEn} />
               </label>
             );
           })}
@@ -871,5 +860,22 @@ export function AdminGradeSubmissionModal({
         </form>
       )}
     </NativeModal>
+  );
+}
+
+function CourseName({ course, isEn }: { course: Parameters<typeof editorCourseTitle>[0]; isEn: boolean }) {
+  const locale = isEn ? 'en' : 'ar';
+  const title = editorCourseTitle(course, locale);
+  const published = course.publishedVersion && publishedCourseTitle(course, locale);
+  return (
+    <span className="min-w-0 break-words font-semibold">
+      <bdi>{title}</bdi>
+      {published && published !== title && (
+        <small className="block font-normal text-bosla-muted">
+          {isEn ? 'Currently published as ' : 'الاسم المنشور حاليًا '}
+          <bdi>{published}</bdi>
+        </small>
+      )}
+    </span>
   );
 }
