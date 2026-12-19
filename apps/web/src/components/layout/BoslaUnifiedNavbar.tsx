@@ -86,7 +86,7 @@ export function BoslaUnifiedNavbar({
 }: BoslaUnifiedNavbarProps) {
   const pathname = usePathname() || '/';
   const router = useRouter();
-  const { user, requiresPasskeyEnrollment, logout } = useAuth();
+  const { user, isLoading: loadingSession, requiresPasskeyEnrollment, logout } = useAuth();
   const { locale, t } = useI18n();
   const reducedMotion = useReducedMotion();
   const { liveConfig, editorContentLocale, editorGuestPreview } = useBoslaLiveTheme();
@@ -789,7 +789,7 @@ export function BoslaUnifiedNavbar({
               </div>
             )}
 
-            {isWide && !effectiveUser && (
+            {isWide && !loadingSession && !effectiveUser && (
               <div className="bosla-nav-desktop-row flex items-center gap-2 shrink-0">
                 <BoslaEditorialLink
                   href={headerLoginHref}
@@ -1079,7 +1079,7 @@ export function BoslaUnifiedNavbar({
                   )}
                 </div>
 
-                {!effectiveUser ? (
+                {loadingSession ? null : !effectiveUser ? (
                   <div className="grid grid-cols-1 gap-2 pt-2">
                     <Button asChild variant="outline" className="w-full">
                       <BoslaEditorialLink

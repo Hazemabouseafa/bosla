@@ -1,3 +1,4 @@
+import { securityAlert } from '../../core/security-policy';
 import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import nodemailer from 'nodemailer';
@@ -19,6 +20,14 @@ export interface ResolvedGoogleOAuthConfig {
   isEnabled: boolean;
   clientId: string;
   clientSecret: string;
+}
+
+function smtpErrorMessage(error: unknown) {
+  const failure = error as { code?: string; responseCode?: number };
+  if (failure?.code === 'EAUTH' || failure?.responseCode === 535) {
+    return 'رفض خادم البريد بيانات الدخول. تأكد من اسم المستخدم وكلمة مرور التطبيق، ثم أعد اختبار الإرسال.';
+  }
+  return 'تعذر إرسال البريد. راجع اتصال الخادم والمنفذ ونوع التشفير ثم أعد الاختبار.';
 }
 
 export interface ResolvedSmtpConfig {
@@ -327,7 +336,7 @@ export class IntegrationsMailService {
       readiness: {
         hasHost: Boolean(resolved.host),
         hasFromEmail: Boolean(resolved.fromEmail),
-        ready: Boolean(resolved.isEnabled && resolved.host && resolved.fromEmail),
+        ready: Boolean(resolved.isEnabled && resolved.host && resolved.fromEmail && row?.lastVerifyStatus === 'VERIFIED'),
       },
       source: row ? 'DATABASE' : resolved.host ? 'ENV_FALLBACK' : 'UNCONFIGURED',
       lastVerifiedAt: row?.lastVerifiedAt ?? null,
@@ -352,10 +361,9 @@ export class IntegrationsMailService {
     let nextPasswordEnc = existingSecrets.passwordEnc || null;
     if (parsed.password !== undefined) {
       const candidate = (parsed.password || '').trim();
-      if (!candidate) {
-        nextPasswordEnc = null;
-      } else if (!isMaskedSecretPlaceholder(candidate)) {
-        nextPasswordEnc = this.encryptSecret(candidate);
+      if (candidate && !isMaskedSecretPlaceholder(candidate)) {
+        const gmail = parsed.host?.trim().toLowerCase() === 'smtp.gmail.com';
+        nextPasswordEnc = this.encryptSecret(gmail ? candidate.replace(/\s+/g, '') : candidate);
       }
     }
 
@@ -380,6 +388,9 @@ export class IntegrationsMailService {
           fromName,
           fromEmail,
         },
+        lastVerifyStatus: null,
+        lastVerifiedAt: null,
+        lastVerifyMessageAr: null,
         encryptedSecrets: { passwordEnc: nextPasswordEnc },
         updatedById: actor.id,
         updatedByName: actor.fullName,
@@ -535,7 +546,7 @@ export class IntegrationsMailService {
         logId: log.id,
       };
     } catch (err: any) {
-      const errMsg = String(err?.message || 'فشل الاتصال بخادم SMTP').slice(0, 400);
+      const errMsg = smtpErrorMessage(err);
       await this.prisma.systemIntegrationConfig
         .update({
           where: { providerKey: 'SMTP_MAIL' },
@@ -662,9 +673,9 @@ export class IntegrationsMailService {
 
       return { logId, status: 'SENT', ok: true };
     } catch (err: any) {
-      const errMsg = String(err?.message || 'خطأ في إرسال البريد').slice(0, 400);
+      const errMsg = smtpErrorMessage(err);
       const nextAttempt = logRow.attemptCount + 1;
-      const canRetry = nextAttempt < logRow.maxAttempts && process.env.NODE_ENV !== 'test';
+      const canRetry = err?.code !== 'EAUTH' && err?.responseCode !== 535 && nextAttempt < logRow.maxAttempts && process.env.NODE_ENV !== 'test';
       const delayMs = canRetry ? Math.min(60000, 3000 * Math.pow(2, nextAttempt - 1)) : 0;
 
       await this.prisma.emailDispatchLog.update({
@@ -677,6 +688,13 @@ export class IntegrationsMailService {
         },
       });
 
+      if (!canRetry) {
+        await securityAlert(this.prisma, 'mail');
+        await this.prisma.systemIntegrationConfig.updateMany({
+          where: { providerKey: 'SMTP_MAIL' },
+          data: { lastVerifyStatus: 'ERROR', lastVerifyMessageAr: errMsg, lastVerifiedAt: new Date() },
+        });
+      }
       if (canRetry) {
         this.logger.warn(`Scheduling email retry (${nextAttempt}/${logRow.maxAttempts}) for ${logId}`);
         setTimeout(() => {

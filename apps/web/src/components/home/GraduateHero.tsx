@@ -124,8 +124,8 @@ export function GraduateHero({ isEn, paused }: Props) {
         <div className={styles.copy}>
           <h1 data-bosla-live-field="hero.title">{isEn ? 'Turn knowledge into experience' : 'معرفة تتحوّل إلى خبرة'}</h1>
           <p data-bosla-live-field="hero.subtitle">{isEn
-            ? 'An applied learning platform offering accredited courses, structured learning paths, and professional diplomas in poultry, veterinary medicine, nutrition, and business management.'
-            : 'منصة تعليمية تطبيقية تجمع بين الكورسات المعتمدة، المسارات المتدرجة، والدبلومات المهنية في الدواجن والطب البيطري والتغذية وإدارة الأعمال.'}</p>
+            ? 'An applied learning platform offering courses, structured learning paths, and professional diplomas in poultry, veterinary medicine, nutrition, and business management.'
+            : 'منصة تعليمية تطبيقية تجمع بين الكورسات، المسارات المتدرجة، والدبلومات المهنية في الدواجن والطب البيطري والتغذية وإدارة الأعمال.'}</p>
         </div>
       </div>
     </div>

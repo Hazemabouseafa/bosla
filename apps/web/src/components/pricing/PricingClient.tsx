@@ -1,5 +1,6 @@
 'use client';
 
+import { planContentLabel } from '@/lib/content-count';
 import { m, useReducedMotion } from 'motion/react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import React, { useState } from 'react';
@@ -22,7 +23,8 @@ export interface PublicPlan {
   nameEn?: string | null;
   descriptionAr: string;
   descriptionEn?: string | null;
-  interval: 'MONTHLY' | 'ANNUAL';
+  interval: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL';
+  hasCoupons?: boolean;
   priceCents: number;
   compareAtPriceCents?: number | null;
   discountLabelAr?: string | null;
@@ -201,7 +203,7 @@ export function PricingClient({
                 >
                 {[
                   { href: '#membership-plans', label: isEn ? 'Membership plans' : 'الباقات والأسعار' },
-                  { href: '#membership-payment', label: isEn ? 'Payment and promo codes' : 'الدفع وكوبونات الخصم' },
+                  ...(plans.some(plan => plan.hasCoupons) ? [{ href: '#membership-payment', label: isEn ? 'Payment and promo codes' : 'الدفع وكوبونات الخصم' }] : []),
                   { href: '#membership-faq', label: isEn ? 'Frequently asked questions' : 'الأسئلة الشائعة' },
                 ].map(({ href, label }) => (
                   <DropdownMenu.Item asChild key={href}>
@@ -249,26 +251,19 @@ export function PricingClient({
               plan.id === highlightedSlug ||
               (plan as any).code === highlightedSlug
             : plan.interval === 'ANNUAL';
-          const includedCount =
-            (plan.includedContent?.courses?.length ?? 0) +
-            (plan.includedContent?.learningPaths?.length ?? 0) +
-            (plan.includedContent?.diplomas?.length ?? 0);
-
+          const contentLabel = planContentLabel(isEn, plan.includedContent?.courses?.length,
+            plan.includedContent?.learningPaths?.length, plan.includedContent?.diplomas?.length);
           const features = isEn
             ? [
-                includedCount > 0
-                  ? `Automatically unlocks ${plan.includedContent?.courses?.length ?? 0} courses, ${plan.includedContent?.learningPaths?.length ?? 0} learning paths, and ${plan.includedContent?.diplomas?.length ?? 0} diplomas`
-                  : 'Full access to all included courses and learning paths',
+                contentLabel,
                 'Downloadable PDF & Excel operational checklists',
-                'Interactive quizzes & official QR-verified completion and competency certificates',
+                'Interactive quizzes & Bosla completion and competency certificates',
                 'Access to subscriber Q&A community and course discussion spaces',
               ]
             : [
-                includedCount > 0
-                  ? `تفتح تلقائياً ${plan.includedContent?.courses?.length ?? 0} كورسات و${plan.includedContent?.learningPaths?.length ?? 0} مسار و${plan.includedContent?.diplomas?.length ?? 0} دبلومة`
-                  : 'وصول كامل لجميع الكورسات والمسارات المشمولة بالعضوية',
+                contentLabel,
                 'تحميل المرفقات والملفات التشغيلية PDF و Excel',
-                'الاختبارات التفاعلية والشهادات الرسمية (شهادة الحضور + طلب شهادة الكفاءة)',
+                'الاختبارات التفاعلية وشهادات بوصلة (شهادة الحضور + طلب شهادة الكفاءة)',
                 'وصول لمجتمع المشتركين العام للأسئلة والأجوبة بالإضافة لمجتمعات الكورسات',
               ];
 
@@ -292,7 +287,7 @@ export function PricingClient({
                 <div className="flex items-center justify-between gap-2 mb-4">
                   <Badge tone={plan.interval === 'ANNUAL' ? 'purple' : 'info'}>
                     {(isEn ? plan.discountLabelEn || plan.discountLabelAr : plan.discountLabelAr) ||
-                      (plan.interval === 'ANNUAL'
+                      (plan.interval === 'QUARTERLY' ? (isEn ? 'Quarterly plan' : 'خطة ربع سنوية') : plan.interval === 'ANNUAL'
                         ? isEn
                           ? 'Annual plan'
                           : 'خطة سنوية'
@@ -314,7 +309,7 @@ export function PricingClient({
                     {formatEgp(planPreviews[plan.id]?.finalAmountCents ?? plan.priceCents)}
                   </span>
                   <span className="text-sm font-bold text-bosla-tealText">
-                    / {plan.interval === 'ANNUAL' ? (isEn ? 'Full Year' : 'سنة كاملة') : isEn ? 'Month' : 'شهر'}
+                    / {plan.interval === 'QUARTERLY' ? (isEn ? '3 months' : '٣ أشهر') : plan.interval === 'ANNUAL' ? (isEn ? 'Full Year' : 'سنة كاملة') : isEn ? 'Month' : 'شهر'}
                   </span>
                   {planPreviews[plan.id] ? (
                     <span className="text-sm line-through ms-2 text-bosla-success">
@@ -343,7 +338,7 @@ export function PricingClient({
                   size="lg"
                   className="w-full"
                   loading={busyPlanId === plan.id}
-                  disabled={authLoading || (Boolean(user) && (Boolean(busyPlanId) || hasNoneAvailable))}
+                  disabled={authLoading || gatewaysLoading || hasNoneAvailable || Boolean(busyPlanId)}
                   onClick={() => handleSubscribe(plan)}
                 >
                   {busyPlanId === plan.id
@@ -361,7 +356,7 @@ export function PricingClient({
         })}
       </div>
 
-      <Card id="membership-payment" className="scroll-mt-28 max-w-4xl mx-auto p-4 flex flex-wrap items-center justify-between gap-3">
+      {plans.some(plan => plan.hasCoupons) && <Card id="membership-payment" className="scroll-mt-28 max-w-4xl mx-auto p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs font-extrabold text-bosla-ink">
           <Tag className="h-4 w-4 text-bosla-tealText" />
           <span>{isEn ? 'Have a membership promo code?' : 'هل لديك كوبون خصم للعضوية؟'}</span>
@@ -372,7 +367,7 @@ export function PricingClient({
             dir="ltr"
             data-testid="pricing-coupon-input"
             className={`${inputClassName} py-1.5 text-xs`}
-            placeholder="PLAN20"
+            placeholder={isEn ? 'Coupon code' : 'رمز الخصم'}
             value={couponCode}
             onChange={(e) => {
               setCouponCode(e.target.value);
@@ -397,7 +392,7 @@ export function PricingClient({
               : `تم تطبيق الكوبون ${Object.values(planPreviews)[0]?.couponCode} بنجاح — تم تحديث الأسعار أدناه.`}
           </p>
         )}
-      </Card>
+      </Card>}
 
       {(activeGateways.length > 1 || hasNoneAvailable) && (
         <div className="max-w-xl mx-auto">
@@ -410,10 +405,10 @@ export function PricingClient({
         </div>
       )}
 
-          <p className="mx-auto flex max-w-4xl items-center gap-2 text-sm text-bosla-muted">
+          {!hasNoneAvailable && <p className="mx-auto flex max-w-4xl items-center gap-2 text-sm text-bosla-muted">
             <ShieldCheck aria-hidden="true" className="h-4 w-4 shrink-0 text-bosla-tealText" />
             {isEn ? 'Your membership starts after payment is confirmed.' : 'عضويتك بتبدأ بعد تأكيد الدفع.'}
-          </p>
+          </p>}
         </div>
       )}
 

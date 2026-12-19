@@ -88,6 +88,7 @@ export default function StudentSettingsPage() {
     defaultCountryCode: string;
   } | null>(null);
 
+  const [googleId, setGoogleId] = useState('');
   const loadSecurityData = async () => {
     try {
       const [pks, prefs, provs] = await Promise.all([
@@ -95,6 +96,7 @@ export default function StudentSettingsPage() {
         apiFetch<any>('/notifications/preferences').catch(() => null),
         apiFetch<any>('/auth/providers').catch(() => null),
       ]);
+      setGoogleId(provs?.googleEnabled && provs.googleClientId && !provs.googleClientId.includes('placeholder') ? provs.googleClientId : '');
       setPasskeys(pks);
       if (prefs) setNotifPrefs(prefs);
       if (provs?.whatsappOtp) {
@@ -944,7 +946,7 @@ export default function StudentSettingsPage() {
           )}
         </Card>
 
-          <Card className="p-6 space-y-4">
+          {(user.hasGoogleLinked || googleId) && <Card className="p-6 space-y-4">
             <h2 className="text-lg font-extrabold text-bosla-ink">
               {isEn ? 'Link Google Account' : 'ربط حساب Google'}
             </h2>
@@ -961,12 +963,13 @@ export default function StudentSettingsPage() {
               <Badge tone="success">{isEn ? 'Linked to Google' : 'مرتبط بحساب Google'}</Badge>
             ) : (
               <GoogleSignInButton
+                clientIdOverride={googleId}
                 endpoint="/auth/google/link"
                 mode="link"
                 onSuccess={() => void refreshSession()}
               />
             )}
-          </Card>
+          </Card>}
 
         {/* Notification Preferences */}
         <Card className="p-6 space-y-4">

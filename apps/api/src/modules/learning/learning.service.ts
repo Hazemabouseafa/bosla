@@ -258,7 +258,8 @@ export class LearningService {
       const existing = progressByCourse.get(row.courseId);
       if (!existing) {
         const courseRows = progressRows.filter((p) => p.courseId === row.courseId);
-        const completedCount = courseRows.filter((p) => p.isCompleted).length;
+        const done = new Set(courseRows.filter(p => p.isCompleted).map(p => p.lessonStableKey));
+        const completedCount = allLessons.filter(l => done.has(l.stableKey)).length;
         const matchedLesson = allLessons.find((l) => l.stableKey === row.lessonStableKey);
         progressByCourse.set(row.courseId, {
           courseId: row.courseId,
@@ -270,7 +271,7 @@ export class LearningService {
           coverFitMode: version.coverFitMode ?? 'COVER',
           completedLessons: completedCount,
           totalLessons,
-          progressPercent: totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0,
+          progressPercent: totalLessons > 0 ? Math.floor((completedCount / totalLessons) * 100) : 0,
           lastLessonStableKey: row.lessonStableKey,
           lastLessonTitleAr: matchedLesson?.titleAr ?? null,
           lastWatchedAt: row.lastWatchedAt,

@@ -602,6 +602,8 @@ function BoslaIntroHomeInner({
 
   return (
     <HomepageShell
+      showPartners={partnerLogos.length > 0}
+      showTrainers={Boolean(liveLayout?.trainers?.length && canonicalSections.some(sec => sec.type === 'trainers' && getSectionRenderState(sec) !== 'omit'))}
       motionPaused={motionPaused}
       onToggleMotion={onToggleMotion}
       liveConfig={liveConfig}
@@ -618,7 +620,7 @@ function BoslaIntroHomeInner({
             {sec.type === 'hero' && !editorActive && <HomeQuickLinks international={market==='international'} isEn={isEn} />}
           </React.Fragment>
         ))}
-        <section id="partners" data-bosla-section="partners"
+        {partnerLogos.length > 0 && <section id="partners" data-bosla-section="partners"
           className="bg-[var(--bosla-color-surface)] px-4 py-12 text-center sm:px-8 sm:py-16"
           aria-labelledby="home-partners-heading">
           <h2 id="home-partners-heading" className="text-2xl font-extrabold text-[var(--bosla-color-ink)]">
@@ -634,7 +636,7 @@ function BoslaIntroHomeInner({
               ))}
             </ul>
           ) : null}
-        </section>
+        </section>}
       </div>
     </HomepageShell>
   );

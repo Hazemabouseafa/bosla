@@ -1,9 +1,7 @@
-import { AttendanceDownloads } from '@/components/student/AttendanceDownloads';
-import { hasAttendancePdf } from '@/lib/certificate-download';
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Award, CheckCircle2, Download, ShieldAlert } from 'lucide-react';
+import { Award, CheckCircle2, ShieldAlert } from 'lucide-react';
 import {
   formatLocaleDate,
   formatLocaleNumber,
@@ -41,7 +39,7 @@ function getCertKindMeta(kind: string | undefined, locale: BoslaLocale): {
   const isEn = locale === 'en';
   if (kind === 'ACCREDITED_PROGRAM') {
     return {
-      label: isEn ? 'Accredited Training Program Certificate' : 'شهادة برنامج تدريبي معتمد',
+      label: isEn ? 'Professional Training Program Certificate' : 'شهادة برنامج تدريبي معتمد',
       tone: 'purple',
     };
   }
@@ -282,16 +280,9 @@ export default async function CertificatePublicRecordPage({
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               {!isRevoked && !isRecommendation && resolvedCode && (
-                hasAttendancePdf(cert) ? (
-                  <AttendanceDownloads code={resolvedCode} options={cert.attendanceOptions} isEn={isEn} />
-                ) : (
-                  <Button asChild variant="primary" size="sm">
-                    <a href={`/api/v1/lms/certificates/${encodeURIComponent(resolvedCode)}/download.svg?locale=${locale}`} target="_blank" rel="noopener noreferrer">
-                      <Download className="size-4" />
-                      {isEn ? 'Download document' : 'تحميل الوثيقة'}
-                    </a>
-                  </Button>
-                )
+                <Link href="/student?tab=credentials" className="font-semibold underline">
+                    {isEn ? 'My certificates and downloads' : 'شهاداتي والتحميل من حسابي'}
+                  </Link>
               )}
               <Link href="/certificates/verify">
                 <Button variant="outline">

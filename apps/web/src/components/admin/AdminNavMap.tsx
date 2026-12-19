@@ -392,7 +392,7 @@ export function hasExactSuperAdminAuthority(user: SessionUser | null): boolean {
 export function hasFullAdminAuthority(user: SessionUser | null): boolean {
   if (!user) return false;
   const roles = new Set([user.role, ...(user.roles || [])]);
-  return roles.has('ADMIN') || roles.has('SUPER_ADMIN');
+  return roles.has('SUPER_ADMIN');
 }
 
 export function canAccessAdminSection(section: AdminSectionKey, user: SessionUser | null): boolean {
@@ -404,6 +404,7 @@ export function canAccessAdminSection(section: AdminSectionKey, user: SessionUse
   if (hasFullAdminAuthority(user)) return true;
   if (section === 'overview') {
     const allowedPortalRoles = [
+      'ADMIN',
       'ACADEMY_MANAGER',
       'TRAINING_COORDINATOR',
       'FINANCE_OFFICER',

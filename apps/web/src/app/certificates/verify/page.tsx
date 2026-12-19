@@ -1,11 +1,9 @@
 'use client';
 
-import { AttendanceDownloads } from '@/components/student/AttendanceDownloads';
-import { hasAttendancePdf } from '@/lib/certificate-download';
 import { TextInput } from '@/components/ui/FormControls';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Award, CheckCircle2, Download, FileCheck2, Search, ShieldAlert } from 'lucide-react';
+import { Award, CheckCircle2, FileCheck2, Search, ShieldAlert } from 'lucide-react';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useI18n } from '@/i18n/I18nProvider';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
@@ -13,7 +11,7 @@ import { PageHero } from '@/components/layout/PageHero';
 import { AlertBanner, Badge, Button, Card, Field } from '@/components/ui/primitives';
 
 export default function VerifyCertificatePage() {
-  const { locale, isEn, pick, formatDate } = useI18n();
+  const { isEn, pick, formatDate } = useI18n();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<any | null>(null);
@@ -94,7 +92,7 @@ export default function VerifyCertificatePage() {
         : 'خطاب توصية معتمد من المدرب'
       : result?.kind === 'ACCREDITED_PROGRAM'
         ? isEn
-          ? 'Accredited Training Program Certificate'
+          ? 'Professional Training Program Certificate'
           : 'شهادة برنامج تدريبي معتمد'
         : result?.kind === 'COMPETENCY'
           ? isEn
@@ -215,7 +213,7 @@ export default function VerifyCertificatePage() {
                         : 'خطاب توصية موثّق وساري من مدرب في أكاديمية بوصلة'
                       : isEn
                         ? 'Verified & Valid Certificate from BOSLA Academy'
-                        : 'شهادة معتمدة وسارية من أكاديمية بوصلة'}
+                        : 'شهادة سارية من أكاديمية بوصلة'}
                   </span>
                   <Badge tone={result.kind === 'ACCREDITED_PROGRAM' ? 'purple' : 'info'}>
                     {kindLabel}
@@ -299,16 +297,9 @@ export default function VerifyCertificatePage() {
                     </Button>
                   </Link>
                   {!isRevoked && (
-                    hasAttendancePdf(result) ? (
-                  <AttendanceDownloads code={resolvedCode} options={result.attendanceOptions} isEn={isEn} />
-                ) : (
-                  <Button asChild variant="primary" size="sm">
-                    <a href={`/api/v1/lms/certificates/${encodeURIComponent(resolvedCode)}/download.svg?locale=${locale}`} target="_blank" rel="noopener noreferrer">
-                      <Download className="size-4" />
-                      {isEn ? 'Download document' : 'تحميل الوثيقة'}
-                    </a>
-                  </Button>
-                )
+                    <Link href="/student?tab=credentials" className="font-semibold underline">
+                    {isEn ? 'My certificates and downloads' : 'شهاداتي والتحميل من حسابي'}
+                  </Link>
                   )}
                 </div>
               )}

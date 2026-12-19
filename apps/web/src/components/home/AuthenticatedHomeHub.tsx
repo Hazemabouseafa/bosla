@@ -77,7 +77,7 @@ export function AuthenticatedHomeHub({
                 أهلاً بعودتك، {user.fullName}
               </h1>
               <p className="text-sm sm:text-base leading-relaxed text-[#A9B1E0]">
-                جميع الكورسات التطبيقية والمسارات المهنية والدبلومات المعتمدة والفعاليات متاحة لك الآن.
+                جميع الكورسات التطبيقية والمسارات المهنية والدبلومات والفعاليات متاحة لك الآن.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -328,7 +328,7 @@ export function AuthenticatedHomeHub({
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
               <h2 className="text-2xl sm:text-3xl font-semibold text-[#EEF0FF]">
-                الدبلومات التطبيقية المعتمدة حتى 140 ساعة
+                الدبلومات التطبيقية حتى 140 ساعة
               </h2>
               <Link href="/diplomas" className="text-sm font-semibold text-[#8CA2FF] hover:underline">
                 تصفح الدبلومات ←

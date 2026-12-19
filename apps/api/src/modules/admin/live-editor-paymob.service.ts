@@ -1,3 +1,4 @@
+import { publicOffers } from '../membership/public-offers';
 import {
   BadRequestException,
   ConflictException,
@@ -685,7 +686,7 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
           { role: 'INSTRUCTOR' },
           { assignedUserRoles: { some: { role: { code: 'INSTRUCTOR' } } } },
         ],
-        NOT: { instructorProfile: { is: { showOnHomepage: false } } },
+        NOT: { instructorProfile: { is: { OR: [{ showOnHomepage: false }, { approvalStatus: { not: 'APPROVED' } }] } } },
       },
     });
     const careers = await this.prisma.careerOpportunity.count({
@@ -2264,25 +2265,7 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
       sectionDataCounts,
       subVisibility,
     ] = await Promise.all([
-      this.prisma.membershipPlan.findMany({
-        where: { isActive: true, isVisible: true },
-        include: {
-          revisions: {
-            orderBy: { versionNumber: 'desc' },
-            take: 1,
-            include: {
-              _count: {
-                select: {
-                  courses: true,
-                  learningPaths: true,
-                  diplomas: true,
-                },
-              },
-            },
-          },
-        },
-        orderBy: { sortOrder: 'asc' },
-      }),
+      publicOffers(this.prisma),
       this.prisma.cmsPartner.findMany({
         where: { isPublished: true },
         orderBy: { sortOrder: 'asc' },
@@ -2316,6 +2299,7 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
               specializations: true,
               yearsExperience: true,
               showOnHomepage: true,
+              approvalStatus: true,
               homepageSortOrder: true,
             },
           },
@@ -2337,7 +2321,7 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
     ]);
 
     const visibleTrainers = rawTrainers.filter(
-      (t) => t.instructorProfile?.showOnHomepage !== false,
+      (t) => !t.instructorProfile || (t.instructorProfile.showOnHomepage && t.instructorProfile.approvalStatus === 'APPROVED'),
     );
     const selectedOrder = layout.trainers.selectedInstructorIds || [];
     const orderedTrainers = [...visibleTrainers].sort((a, b) => {
@@ -2379,9 +2363,9 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
         layout.pricing.featuredPlanId
           ? p.id === layout.pricing.featuredPlanId
           : p.interval === 'ANNUAL',
-      coursesCount: p.revisions[0]?._count?.courses ?? 0,
-      pathsCount: p.revisions[0]?._count?.learningPaths ?? 0,
-      diplomasCount: p.revisions[0]?._count?.diplomas ?? 0,
+      coursesCount: p.coursesCount,
+      pathsCount: p.pathsCount,
+      diplomasCount: p.diplomasCount,
       autoRenewSupported: false,
     }));
 

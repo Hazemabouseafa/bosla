@@ -55,6 +55,7 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
     sessionRequests: [] as any[],
   };
   const sha7nawyState = {
+    unavailable: false,
     expectedPublicKey: 'sh7_pub_mock_9002',
     expectedSecretKey: 'sh7_sec_mock_9002',
     expectedAppName: 'BOSLA-Academy-Test',
@@ -206,6 +207,11 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
             return;
           }
           const key = decodeURIComponent(url.pathname.replace('/api/v2/payment-link/info/', ''));
+          if (sha7nawyState.unavailable) {
+            res.writeHead(503);
+            res.end();
+            return;
+          }
           const found = sha7nawyState.links.get(key);
           if (!found) {
             res.writeHead(404, { 'Content-Type': 'application/json' });
@@ -501,6 +507,13 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
     expect(shaDb!.liveApiKeyEnc?.startsWith('enc:v1:')).toBe(true);
     expect(shaDb!.liveSecretKeyEnc?.startsWith('enc:v1:')).toBe(true);
 
+    sha7nawyState.unavailable = true;
+    const offline = await admin.agent.post('/api/v1/admin/payments/gateways/sha7nawy/verify')
+      .set('X-CSRF-Token', admin.csrf).expect(201);
+    expect(offline.body.connectionVerified).toBe(false);
+    const unavailable = await request(app.getHttpServer()).get('/api/v1/payments/config').expect(200);
+    expect(JSON.stringify(unavailable.body)).not.toContain('SHA7NAWY');
+    sha7nawyState.unavailable = false;
     const shaVerify = await admin.agent
       .post('/api/v1/admin/payments/gateways/sha7nawy/verify')
       .set('X-CSRF-Token', admin.csrf)

@@ -1105,11 +1105,17 @@ export class LmsAdvancedService {
     };
   }
 
-  async attendancePdf(certificateCode: string, locale: 'ar'|'en') {
+  private requireCertificateOwner(actor: AuthenticatedContextUser, ownerId: string) {
+    if (actor.id !== ownerId && actor.role !== 'SUPER_ADMIN' && !actor.roles?.includes('SUPER_ADMIN')) {
+      throw new ForbiddenException('تحميل الشهادة متاح لصاحبها أو للمدير الأعلى فقط');
+    }
+  }
+
+  async attendancePdf(certificateCode: string, locale: 'ar'|'en', actor: AuthenticatedContextUser) {
     const cert = await this.prisma.certificate.findUnique({
       where: { certificateCode },
       select: {
-        kind: true, targetType: true, revokedAt: true, issuedAt: true, titleAr: true, recipientNameAr: true,
+        userId: true, kind: true, targetType: true, revokedAt: true, issuedAt: true, titleAr: true, recipientNameAr: true,
         recipientNameEn: true, courseTitleEn: true, user: { select: certificateNames },
         course: { select: courseNames },
       },
@@ -1117,6 +1123,7 @@ export class LmsAdvancedService {
     if (!cert || cert.targetType !== 'COURSE' || cert.kind !== 'ATTENDANCE_COMPLETION') {
       throw new NotFoundException('شهادة الحضور غير موجودة');
     }
+    this.requireCertificateOwner(actor, cert.userId);
     if (cert.revokedAt) throw new GoneException('تم إلغاء هذه الشهادة');
     const origin = (process.env.WEB_PUBLIC_URL || process.env.APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
     const {recipient,course} = attendanceFields(cert)[locale];
@@ -1144,7 +1151,7 @@ export class LmsAdvancedService {
     return bytes;
   }
 
-  async renderCertificateSvg(certificateCode: string, locale: 'ar' | 'en' = 'ar'): Promise<string> {
+  async renderCertificateSvg(certificateCode: string, locale: 'ar' | 'en', actor: AuthenticatedContextUser): Promise<string> {
     const cert = await this.prisma.certificate.findUnique({
       where: { certificateCode },
       include: {
@@ -1157,6 +1164,7 @@ export class LmsAdvancedService {
     if (!cert) {
       throw new NotFoundException('الشهادة غير موجودة');
     }
+    this.requireCertificateOwner(actor, cert.userId);
     if (cert.revokedAt) {
       throw new GoneException('تم إلغاء هذه الشهادة ولا يمكن تنزيل نسختها الرسمية');
     }

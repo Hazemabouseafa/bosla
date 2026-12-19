@@ -1,5 +1,6 @@
 'use client';
 
+import { planContentLabel } from '@/lib/content-count';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck, Sparkles } from 'lucide-react';
@@ -241,39 +242,7 @@ export function BoslaPricingSection({
               : `/login?next=${encodeURIComponent(targetPricingPath)}`;
 
             const builtFeatures: string[] = [];
-            if ((plan.coursesCount ?? 0) > 0 || (plan.pathsCount ?? 0) > 0) {
-              if (isEn) {
-                builtFeatures.push(
-                  `Unlocks ${formatNumber(plan.coursesCount ?? 0)} applied courses${
-                    (plan.pathsCount ?? 0) > 0
-                      ? `, ${formatNumber(plan.pathsCount ?? 0)} learning paths`
-                      : ''
-                  }${
-                    (plan.diplomasCount ?? 0) > 0
-                      ? `, and ${formatNumber(plan.diplomasCount ?? 0)} diplomas`
-                      : ''
-                  }`,
-                );
-              } else {
-                builtFeatures.push(
-                  `تفتح ${formatNumber(plan.coursesCount ?? 0)} كورس تطبيقي${
-                    (plan.pathsCount ?? 0) > 0
-                      ? ` و${formatNumber(plan.pathsCount ?? 0)} مسار تخصصي`
-                      : ''
-                  }${
-                    (plan.diplomasCount ?? 0) > 0
-                      ? ` و${formatNumber(plan.diplomasCount ?? 0)} دبلومة`
-                      : ''
-                  }`,
-                );
-              }
-            } else {
-              builtFeatures.push(
-                isEn
-                  ? 'Full access to all included courses and learning paths'
-                  : 'وصول كامل لجميع الكورسات والمسارات المشمولة بالباقة',
-              );
-            }
+            builtFeatures.push(planContentLabel(isEn, plan.coursesCount, plan.pathsCount, plan.diplomasCount, formatNumber));
             const rawFeatures = isEn
               ? (Array.isArray(plan.featuresEn) && plan.featuresEn.length > 0 ? plan.featuresEn : plan.features)
               : plan.features;
@@ -287,7 +256,7 @@ export function BoslaPricingSection({
               builtFeatures.push(
                 isEn
                   ? 'Downloadable field checklists & QR-verified completion certificates'
-                  : 'تحميل المرفقات والملفات التشغيلية والشهادات المعتمدة برمز تحقق QR',
+                  : 'تحميل المرفقات والملفات التشغيلية والشهادات برمز تحقق QR',
                 isEn
                   ? 'Full access to subscriber Q&A community with instructors'
                   : 'وصول لمجتمع المشتركين والأسئلة المباشرة مع المدربين',

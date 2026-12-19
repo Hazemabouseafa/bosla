@@ -404,6 +404,7 @@ export function AdminCmsExtrasPanel() {
               className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#8CA2FF]/15 bg-[#070D2B] p-3"
             >
               <div className="flex items-center gap-3">
+                <img src={t.avatarUrl || '/images/brand/bosla-logo.webp'} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
                 <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#1536B5]/25 font-bold text-[#8CA2FF] tabular-nums">
                   {idx + 1}
                 </span>

@@ -1,3 +1,4 @@
+import { coverage } from '../membership/public-offers';
 import {
   BadRequestException,
   ConflictException,
@@ -127,6 +128,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
       this.sellers.resolvePrefillFromReferralToken(referralCookieToken, userId),
     ]);
 
+    const offers = items.length ? await coverage(this.prisma) : null;
     const mapped = items.map((ci) => ({
       id: ci.id,
       courseId: ci.courseId,
@@ -138,7 +140,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
       priceEgp: usd ? null : ci.course.priceCents / 100,
       deliveryMode: ci.course.deliveryMode,
       allowIndividualPurchase: ci.course.allowIndividualPurchase,
-      includedInMembership: ci.course.includedInMembership,
+      includedInMembership: offers?.courses.has(ci.course.id) ?? false,
     }));
 
     const subtotalPiasters = mapped.reduce((sum, i) => sum + (i.priceCents ?? 0), 0);

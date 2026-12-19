@@ -488,14 +488,14 @@ export function SmartLearningCta({
   return (
     <div className="space-y-3 pt-2">
       <div className="flex flex-wrap items-center gap-3">
-        {startSlug && (
+        {startSlug && hasAccess && (
           <Link href={`/learn/${startSlug}`}>
             <Button variant="primary" size="lg">
               <PlayCircle className="h-5 w-5" />
               {kind === 'path'
                 ? isEn
-                  ? 'Start With First Course'
-                  : 'ابدأ بالكورس الأول في المسار'
+                  ? 'Start with the first available course'
+                  : 'ابدأ بأول كورس متاح'
                 : isEn
                   ? 'Start Studying Diploma'
                   : 'ابدأ دراسة الدبلومة الآن'}

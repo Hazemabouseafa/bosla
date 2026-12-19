@@ -64,6 +64,9 @@ export default function StudentDashboardPage() {
   const [catalogPaths, setCatalogPaths] = useState<any[]>([]);
   const [catalogDiplomas, setCatalogDiplomas] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<StudentWorkspaceTab>('overview');
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'credentials') setActiveTab('credentials');
+  }, []);
   const [libraryQuery, setLibraryQuery] = useState('');
   const [libraryCategory, setLibraryCategory] = useState('ALL');
   const [loading, setLoading] = useState(true);
@@ -401,8 +404,8 @@ export default function StudentDashboardPage() {
                 side: 'bottom' as const,
                 title: isEn ? 'Membership Plans & Upgrade' : 'خطط الاشتراك والعضوية',
                 detail: isEn
-                  ? 'Compare monthly and annual plans to see which curated courses, learning paths, and diplomas each membership unlocks.'
-                  : 'قارن باقات العضوية الشهرية والسنوية واعرف الكورسات والمسارات الشاملة التي تفتحها كل باقة.',
+                  ? 'Compare available plans to see which curated courses, learning paths, and diplomas each membership unlocks.'
+                  : 'قارن باقات العضوية المتاحة واعرف الكورسات والمسارات الشاملة التي تفتحها كل باقة.',
               }] : []),
             ]}
           />
@@ -1193,8 +1196,8 @@ export default function StudentDashboardPage() {
                 ) : (
                   <p className="text-xs sm:text-sm text-bosla-muted">
                     {isEn
-                      ? 'Subscribe to a monthly or annual plan to unlock all included courses, resources, and assessments.'
-                      : 'يمكنك الاشتراك في العضوية الشهرية أو السنوية لفتح جميع الكورسات، المرفقات، والاختبارات.'}
+                      ? 'Choose a plan to access its courses, resources, and assessments.'
+                      : 'اختر باقة للوصول إلى الكورسات والمرفقات والاختبارات المشمولة فيها.'}
                   </p>
                 )}
               </div>

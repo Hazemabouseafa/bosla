@@ -159,7 +159,7 @@ export function AdminGoogleAndMailSettingsPanel({
         fromName: fromName.trim() || 'BOSLA Academy',
         fromEmail: fromEmail.trim(),
       };
-      if (replacingSmtpPass || smtpPass !== smtpPassMasked) {
+      if (smtpPass.trim() && (replacingSmtpPass || smtpPass !== smtpPassMasked)) {
         payload.password = smtpPass;
       }
       await apiFetch('/admin/integrations/mail', {
@@ -379,9 +379,11 @@ export function AdminGoogleAndMailSettingsPanel({
                 ? isEn
                   ? 'Mail Server Ready'
                   : 'خادم البريد جاهز'
-                : isEn
-                  ? 'Not Enabled Yet'
-                  : 'غير مفعّل بعد'}
+                : smtpStatusInfo?.lastVerifyStatus === 'ERROR'
+                  ? (isEn ? 'Delivery failed' : 'فشل الإرسال')
+                  : smtpStatusInfo?.isEnabled
+                    ? (isEn ? 'Test required' : 'يلزم اختبار الإرسال')
+                    : (isEn ? 'Not enabled' : 'غير مفعّل')}
             </Badge>
           </div>
 
@@ -479,7 +481,8 @@ export function AdminGoogleAndMailSettingsPanel({
                 <div className="flex gap-2">
                   <TextInput
                     dir="ltr"
-                    type={replacingSmtpPass ? 'text' : 'password'}
+                    type="password"
+                    autoComplete="new-password"
                     value={smtpPass}
                     onChange={(e) => {
                       setReplacingSmtpPass(true);

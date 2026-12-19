@@ -22,6 +22,7 @@ export function HomepageShell({
   liveConfig,
   contactFallback,
   careersCount: _careersCount = 0,
+  showTrainers = false, showPartners = false,
   onEditorActiveChange,
   onSelectSectionInEditor,
   externalSelectedSection,
@@ -32,6 +33,8 @@ export function HomepageShell({
   liveConfig?: any;
   contactFallback?: { whatsapp?: string | null; email?: string | null };
   careersCount?: number;
+  showTrainers?: boolean;
+  showPartners?: boolean;
   onEditorActiveChange?: (active: boolean) => void;
   onSelectSectionInEditor?: (sectionKey: string) => void;
   externalSelectedSection?: string | null;
@@ -321,7 +324,10 @@ export function HomepageShell({
                   t('footer.programsHeading')}
               </p>
               <ul className="space-y-1.5 text-sm">
-                {FOOTER_ANCHORS.map((item) => (
+                {FOOTER_ANCHORS.filter(item =>
+                  (item.linkId !== 'footer.trainersAnchor' || showTrainers) &&
+                  (item.linkId !== 'footer.partnersAnchor' || showPartners)
+                ).map((item) => (
                   <li key={item.linkId}>
                     <BoslaEditorialLink
                       href={item.href}

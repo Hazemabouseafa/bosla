@@ -240,6 +240,10 @@ describe('ArabyBot WhatsApp OTP Integration, Flows & Security Audit', () => {
     expect(created.body.id).not.toBe(admin.user.id);
     const second = await loginPhone(app, phoneNumber, password);
     expect(second.user.id).toBe(created.body.id);
+    await second.agent.get('/api/v1/admin/integrations/mail').expect(403);
+    await second.agent.get('/api/v1/admin/payments/gateways').expect(403);
+    await second.agent.post('/api/v1/admin/users').set('X-CSRF-Token', second.csrf).send({}).expect(403);
+    await second.agent.post('/api/v1/admin/certificates/issue').set('X-CSRF-Token', second.csrf).send({}).expect(403);
     await second.agent.post('/api/v1/auth/logout').set('X-CSRF-Token', second.csrf);
     expect(await prisma.auditLog.findFirst({ where: { actorId: second.user.id, action: 'USER_LOGOUT' } })).toBeTruthy();
     await admin.agent.patch('/api/v1/admin/users/' + second.user.id + '/profile')

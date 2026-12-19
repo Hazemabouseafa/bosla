@@ -268,10 +268,11 @@ export class LmsAdvancedController {
   }
 
   @Get('certificates/:code/download.pdf')
+  @UseGuards(SessionAuthGuard)
   @Throttle({ default: { limit: 20, ttl: 60000 } })
-  async downloadAttendance(@Param('code') code: string, @Query('locale') language: string, @Res() res: Response) {
+  async downloadAttendance(@CurrentUser() actor: AuthenticatedContextUser, @Param('code') code: string, @Query('locale') language: string, @Res() res: Response) {
     const locale = language === 'en' ? 'en' : 'ar';
-    const bytes = await this.lms.attendancePdf(code, locale);
+    const bytes = await this.lms.attendancePdf(code, locale, actor);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="bosla-${encodeURIComponent(code)}-${locale}.pdf"`);
     res.setHeader('Cache-Control', 'private, no-store');
@@ -279,13 +280,16 @@ export class LmsAdvancedController {
   }
 
   @Get('certificates/:code/download.svg')
+  @UseGuards(SessionAuthGuard)
   @ApiOperation({ summary: 'Download printable Arabic RTL or English LTR SVG document for a valid non-revoked certificate' })
   async downloadCertSvg(
+    @CurrentUser() actor: AuthenticatedContextUser,
     @Param('code') code: string,
     @Query('locale') locale: string | undefined,
     @Res() res: Response,
   ) {
-    const svg = await this.lms.renderCertificateSvg(code, locale === 'en' ? 'en' : 'ar');
+    const svg = await this.lms.renderCertificateSvg(code, locale === 'en' ? 'en' : 'ar', actor);
+    res.setHeader('Cache-Control', 'private, no-store');
     const safeCode = encodeURIComponent(code);
     res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
     res.setHeader('Content-Disposition', `inline; filename="bosla-certificate-${safeCode}.svg"`);

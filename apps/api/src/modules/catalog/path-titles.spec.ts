@@ -9,7 +9,7 @@ describe('public learning path titles', () => {
   ] };
   const findMany = vi.fn(async () => [path]);
   const findFirst = vi.fn(async () => path);
-  const service = new CatalogService({ learningPath: { findMany, findFirst } } as unknown as ConstructorParameters<typeof CatalogService>[0]);
+  const service = new CatalogService({ learningPath: { findMany, findFirst }, membershipPlan: { findMany: async () => [] } } as unknown as ConstructorParameters<typeof CatalogService>[0]);
 
   it('returns only the planned title for upcoming courses on both public surfaces', async () => {
     const [list] = await service.listPublishedLearningPaths();

@@ -406,7 +406,16 @@ export class Sha7nawyClient {
         };
       }
 
-      // 404 for unknown probe token/order_id confirms Secret Key auth passed without payment initiation!
+      // The test reference is deliberately absent. Only the provider's link-not-found response is expected.
+      const missingLink = res.status === 404
+        && /link not found/i.test(String((await res.json().catch(() => null))?.message ?? ''));
+      if (!res.ok && !missingLink) {
+        return {
+          savedCredentialsPresent: true, connectionVerified: false, httpStatus: res.status,
+          status: 'SERVER_ERROR', missing: [],
+          messageAr: `تعذّر تأكيد الاتصال بشحناوي (HTTP ${res.status}). أعد الاختبار قبل إتاحة البوابة.`,
+        };
+      }
       return {
         savedCredentialsPresent: true,
         connectionVerified: true,
@@ -414,7 +423,7 @@ export class Sha7nawyClient {
         status: 'READY',
         missing: [],
         messageAr:
-          'تم التحقق من اتصال شحناوي بنجاح بدون إنشاء أي دفعة أو خصم، والبيانات مشفّرة وجاهزة.',
+          'نجح فحص الاتصال المبدئي بشحناوي. لم يتم اختبار تحصيل دفعة.',
       };
     } catch {
       return {

@@ -46,7 +46,7 @@ export function BoslaPreloader() {
         document.documentElement.setAttribute('data-bosla-intro-seen', '');
         try { sessionStorage.setItem('bosla-intro-seen', '1'); } catch { /* Storage disabled. */ }
       }}>
-      <BoslaBrandLogo onDark alt="" className="h-24 w-24 animate-[spin_2s_ease-in-out_1] object-contain" />
+      <BoslaBrandLogo onDark alt="" className="h-24 w-24 animate-[spin_700ms_ease-in-out_1] object-contain" />
     </div>
   );
 }

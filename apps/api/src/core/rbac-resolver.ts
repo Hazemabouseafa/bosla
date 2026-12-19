@@ -57,7 +57,7 @@ export async function resolveUserAccess(
   const roles = Array.from(roleSet);
   const permSet = new Set<PermissionCode>();
 
-  if (roleSet.has('SUPER_ADMIN') || roleSet.has('ADMIN')) {
+  if (roleSet.has('SUPER_ADMIN')) {
     for (const p of PERMISSION_CODES) {
       permSet.add(p);
     }
@@ -75,6 +75,10 @@ export async function resolveUserAccess(
     const dbByCode = new Map(dbRoleDefs.map((r) => [r.code as SystemRoleCode, r]));
 
     for (const roleCode of roles) {
+      if (roleCode === 'ADMIN') {
+        for (const p of DEFAULT_ROLE_PERMISSIONS.ADMIN) permSet.add(p);
+        continue;
+      }
       const dbRole = dbByCode.get(roleCode);
       if (dbRole && dbRole.permissions.length > 0) {
         for (const rp of dbRole.permissions) {
@@ -108,7 +112,7 @@ export function roleMatchesRequired(
 ): boolean {
   if (!requiredRoles.length) return true;
   const set = new Set<string>(userRoles);
-  if (set.has('SUPER_ADMIN') || set.has('ADMIN')) {
+  if (set.has('SUPER_ADMIN')) {
     set.add('ADMIN');
     set.add('SUPER_ADMIN');
   }

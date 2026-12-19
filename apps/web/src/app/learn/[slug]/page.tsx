@@ -310,7 +310,7 @@ export default function CoursePlayerPage() {
     (l) => progressMap.get(l.stableKey)?.isCompleted,
   ).length;
   const courseProgressPercent =
-    allLessons.length > 0 ? Math.round((completedCount / allLessons.length) * 100) : 0;
+    allLessons.length > 0 ? Math.floor((completedCount / allLessons.length) * 100) : 0;
   const currentLessonIndex = currentLesson
     ? allLessons.findIndex((l) => l.id === currentLesson.id)
     : -1;
@@ -1040,7 +1040,7 @@ export default function CoursePlayerPage() {
                           {quizResult.issuedCertificate && (
                             <div className="mt-2 flex flex-wrap items-center gap-3">
                               <span className="font-extrabold">
-                                {isEn ? 'Your official certificate code: ' : 'تم إصدار شهادتك الرسمية برمز: '}
+                                {isEn ? 'Your certificate code: ' : 'تم إصدار شهادتك برمز: '}
                                 <code dir="ltr">{quizResult.issuedCertificate.certificateCode}</code>
                               </span>
                               <Link
@@ -1214,6 +1214,11 @@ export default function CoursePlayerPage() {
                                   : 'تصدر تلقائياً فور إتمام جميع دروس الدورة بنسبة 100%.'}
                               </p>
                             </div>
+                            {attendanceCert && completedCount < allLessons.length && (
+                              <p className="text-sm text-bosla-muted">
+                                {isEn ? 'Previously issued certificate. Progress reflects the current curriculum.' : 'شهادة صدرت سابقًا. نسبة التقدم تخص المنهج الحالي.'}
+                              </p>
+                            )}
                             {attendanceCert ? (
                               <div className="flex flex-wrap items-center gap-3">
                                 <AttendanceDownloads owner code={attendanceCert.certificateCode} options={attendanceCert.attendanceOptions} isEn={isEn} />

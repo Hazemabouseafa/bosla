@@ -110,7 +110,7 @@ export function BoslaTrainersMarquee({
       <div className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] transition-all hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] shadow-[0_16px_30px_-20px_rgba(4,8,28,0.72)]">
         <div className="relative aspect-square w-full overflow-hidden bg-[var(--bosla-navy-deep)]">
           <img
-            src={trainer.avatarUrl || '/images/brand/instructor-1.webp'}
+            src={trainer.avatarUrl || '/images/brand/bosla-logo.webp'}
             alt={isClone ? '' : trainer.fullName}
             loading="lazy"
             decoding="async"
@@ -283,7 +283,7 @@ export function BoslaTrainersMarquee({
             <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
               <div className="w-24 aspect-square shrink-0 overflow-hidden rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)]">
                 <img
-                  src={detail.avatarUrl || '/images/brand/instructor-1.webp'}
+                  src={detail.avatarUrl || '/images/brand/bosla-logo.webp'}
                   alt={detail.fullName}
                   className="h-full w-full object-cover object-top"
                 />

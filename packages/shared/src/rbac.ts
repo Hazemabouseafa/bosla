@@ -4,7 +4,7 @@
 
 export const ALL_SYSTEM_ROLES = [
   'SUPER_ADMIN',
-  'ADMIN', // Backward-compatible alias for Super Admin / legacy seeded admins
+  'ADMIN',
   'ACADEMY_MANAGER',
   'TRAINING_COORDINATOR',
   'INSTRUCTOR',
@@ -81,7 +81,7 @@ export const ROLE_METADATA: Record<
   },
   ADMIN: {
     nameAr: 'إدارة المنصة (Admin)',
-    descriptionAr: 'صلاحيات إدارية شاملة متوافقة مع الحسابات الأساسية.',
+    descriptionAr: 'إدارة العمليات الأكاديمية وخدمة العملاء دون إعدادات النظام أو الصلاحيات المالية الحساسة.',
     isAdminPortalRole: true,
   },
   ACADEMY_MANAGER: {
@@ -123,7 +123,12 @@ export const ROLE_METADATA: Record<
 
 export const DEFAULT_ROLE_PERMISSIONS: Record<SystemRoleCode, PermissionCode[]> = {
   SUPER_ADMIN: [...PERMISSION_CODES],
-  ADMIN: [...PERMISSION_CODES],
+  ADMIN: [
+    'audit.read', 'courses.manage', 'courses.publish', 'courses.teach_assigned',
+    'training.coordinate', 'attendance.manage', 'lms.grade', 'events.manage',
+    'community.moderate', 'orders.read', 'crm.manage', 'b2b.manage',
+    'support.manage', 'careers.manage', 'learning.access',
+  ],
   ACADEMY_MANAGER: [
     'audit.read',
     'courses.manage',

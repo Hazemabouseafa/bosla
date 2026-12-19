@@ -1,3 +1,4 @@
+import { publicOffers } from './public-offers';
 import { membershipEnd } from './period-end';
 import {
   BadRequestException,
@@ -109,59 +110,23 @@ export class MembershipService {
   }
 
   async listPublicPlans() {
-    const plans = await this.prisma.membershipPlan.findMany({
-      where: { isActive: true, isVisible: true },
-      orderBy: { sortOrder: 'asc' },
-    });
-
-    const enriched = await Promise.all(
-      plans.map(async (plan) => {
-        const rev = plan.currentRevisionId
-          ? await this.prisma.membershipPlanRevision.findUnique({
-              where: { id: plan.currentRevisionId },
-              include: {
-                courses: {
-                  include: {
-                    course: {
-                      select: {
-                        id: true,
-                        slug: true,
-                        status: true,
-                        publishedVersion: { select: { titleAr: true, titleEn: true } },
-                      },
-                    },
-                  },
-                },
-                learningPaths: {
-                  include: {
-                    learningPath: { select: { id: true, slug: true, titleAr: true, titleEn: true, status: true } },
-                  },
-                },
-                diplomas: {
-                  include: {
-                    diploma: { select: { id: true, slug: true, titleAr: true, titleEn: true, status: true } },
-                  },
-                },
-              },
-            })
-          : null;
-        return {
-          ...plan,
-          autoRenewSupported: this.paymob.hasRecurringEnabled,
-          includedContent: rev
-            ? {
-                courses: rev.courses.map((c) => c.course).filter((c) => c.status === 'PUBLISHED'),
-                learningPaths: rev.learningPaths
-                  .map((p) => p.learningPath)
-                  .filter((p) => p.status === 'PUBLISHED'),
-                diplomas: rev.diplomas.map((d) => d.diploma).filter((d) => d.status === 'PUBLISHED'),
-              }
-            : { courses: [], learningPaths: [], diplomas: [] },
-        };
-      }),
-    );
-
-    return enriched;
+    const plans = await publicOffers(this.prisma);
+    const now = new Date();
+    const coupons = plans.length ? await this.prisma.coupon.findMany({
+      where: { isActive: true, validFrom: { lte: now },
+        AND: [
+          { OR: [{ validTo: null }, { validTo: { gt: now } }] },
+          { OR: [{ applicablePlanId: null }, { applicablePlanId: { in: plans.map(p => p.id) } }] },
+        ],
+        applicableTargetType: { in: ['ALL', 'MEMBERSHIP_PLAN'] },
+      },
+      select: { applicablePlanId: true, usageLimit: true, usageCount: true },
+    }) : [];
+    return plans.map(plan => ({
+      ...plan, autoRenewSupported: this.paymob.hasRecurringEnabled,
+      hasCoupons: coupons.some(c => (!c.applicablePlanId || c.applicablePlanId === plan.id) &&
+        (c.usageLimit === null || c.usageCount < c.usageLimit)),
+    }));
   }
 
   /**

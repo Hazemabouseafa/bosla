@@ -1883,7 +1883,7 @@ html[data-bosla-editor-open='1'] [data-testid='onsite-live-editor-sidebar'] {
   place-items: center;
   overflow: hidden;
   background-color: var(--bosla-navy-deep, #080f3a);
-  animation: bosla-preloader-exit 2s step-end forwards;
+  animation: bosla-preloader-exit 700ms step-end forwards;
 }
 
 html[data-bosla-intro-seen] .bosla-preloader {

@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
     descriptionAr:
       'منصة تدريب عملي وميداني متخصصة في المجالات البيطرية والزراعية، بكورسات مصورة ومسارات ودبلومات معتمدة.',
     descriptionEn:
-      'Practical veterinary and agribusiness training combining field-grade video courses, structured paths, and accredited diplomas.',
+      'Practical veterinary and agribusiness training combining field-grade video courses, structured paths, and diplomas.',
   });
 }
 

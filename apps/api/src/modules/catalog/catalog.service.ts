@@ -1,3 +1,4 @@
+import { coverage, publicOffers } from '../membership/public-offers';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   type BoslaLocale,
@@ -199,10 +200,7 @@ export class CatalogService {
       this.prisma.siteSetting.findUnique({ where: { key: 'platform' } }),
       this.prisma.siteSetting.findUnique({ where: { key: visibilityKey } }),
       this.prisma.siteSetting.findUnique({ where: { key: 'section_visibility' } }),
-      this.prisma.membershipPlan.findMany({
-        where: { isActive: true, isVisible: true },
-        orderBy: { sortOrder: 'asc' },
-      }),
+      publicOffers(this.prisma),
       this.prisma.specializationDomain.findMany({
         orderBy: { sortOrder: 'asc' },
         include: {
@@ -267,7 +265,8 @@ export class CatalogService {
         };
       }),
       instructors: instructors
-        .filter((inst) => inst.instructorProfile?.showOnHomepage !== false)
+        .filter((inst) => !inst.instructorProfile ||
+          (inst.instructorProfile.showOnHomepage && inst.instructorProfile.approvalStatus === 'APPROVED'))
         .sort(
           (a, b) =>
             (a.instructorProfile?.homepageSortOrder ?? 100) -
@@ -481,8 +480,9 @@ export class CatalogService {
 
     const uniqueInstructorIds = new Set(courses.map((c) => c.instructor.id));
 
+    const offer = await coverage(this.prisma);
     return {
-      courses,
+      courses: courses.map(c => ({ ...c, includedInMembership: offer.courses.has(c.id) })),
       categories,
       partners,
       stats: {
@@ -558,7 +558,8 @@ export class CatalogService {
         })
       : courses;
 
-    return filtered;
+    const offer = await coverage(this.prisma);
+    return filtered.map(c => ({ ...c, includedInMembership: offer.courses.has(c.id) }));
   }
 
   async getPublishedCourseBySlug(slug: string) {
@@ -652,6 +653,7 @@ export class CatalogService {
     }
     return {
       ...course,
+      includedInMembership: (await coverage(this.prisma)).courses.has(course.id),
       publishedVersion: course.publishedVersion
         ? {
             ...course.publishedVersion,
@@ -695,7 +697,8 @@ export class CatalogService {
       },
       orderBy: [{ featuredOrder: 'asc' }, { publishedAt: 'desc' }],
     });
-    return paths.map(path => publicPath(path));
+    const offer = await coverage(this.prisma);
+    return paths.map(path => ({ ...publicPath(path), includedInMembership: offer.paths.has(path.id) }));
   }
 
   async getPublishedLearningPathBySlug(slug: string) {
@@ -734,7 +737,7 @@ export class CatalogService {
       },
     });
     if (!path) throw new NotFoundException('المسار التعليمي غير موجود أو غير منشور');
-    return publicPath(path);
+    return { ...publicPath(path), includedInMembership: (await coverage(this.prisma)).paths.has(path.id) };
   }
 
   async listPublishedDiplomas() {
@@ -799,7 +802,7 @@ export class CatalogService {
       },
     });
     if (!diploma) throw new NotFoundException('الدبلومة غير موجودة أو غير منشورة');
-    return diploma;
+    return { ...diploma, includedInMembership: (await coverage(this.prisma)).diplomas.has(diploma.id) };
   }
 
   async getCmsPage(slug: string) {
@@ -1056,7 +1059,11 @@ export class CatalogService {
 
   async getInstructorPublicProfile(id: string) {
     const instructor = await this.prisma.user.findUnique({
-      where: { id },
+      where: {
+        id, status: 'ACTIVE',
+        OR: [{ role: 'INSTRUCTOR' }, { assignedUserRoles: { some: { role: { code: 'INSTRUCTOR' } } } }],
+        NOT: { instructorProfile: { is: { OR: [{ showOnHomepage: false }, { approvalStatus: { not: 'APPROVED' } }] } } },
+      },
       select: {
         id: true,
         fullName: true,

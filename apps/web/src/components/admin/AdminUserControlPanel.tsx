@@ -16,7 +16,7 @@ import {
   UserPlus,
   ArrowRight,
 } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, uploadCourseImage } from '@/lib/api';
 import {
   ALL_ASSIGNABLE_ROLES,
   getDefaultDashboardForUser,
@@ -50,6 +50,9 @@ export function AdminCreateUserModal({
   const { pushToast } = useAuth();
   const { isEn } = useI18n();
   const [fullName, setFullName] = useState('');
+  const [avatar, setAvatar] = useState<string | null | undefined>();
+  const [showOnHomepage, setShowOnHomepage] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -67,12 +70,15 @@ export function AdminCreateUserModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploading) return;
     setSubmitting(true);
     try {
       await apiFetch('/admin/users', {
         method: 'POST',
         body: JSON.stringify({
           fullName: fullName.trim(),
+          avatarUrl: avatar,
+          ...(role === 'INSTRUCTOR' || extraRoles.includes('INSTRUCTOR') ? { showOnHomepage } : {}),
           phoneNumber: phoneNumber.trim(),
           countryCode: '+20',
           email: email.trim() || undefined,
@@ -121,6 +127,8 @@ export function AdminCreateUserModal({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
+          <InstructorPhoto value={avatar} onChange={setAvatar} busy={uploading} setBusy={setUploading}
+            visible={showOnHomepage} setVisible={setShowOnHomepage} instructor={role === 'INSTRUCTOR' || extraRoles.includes('INSTRUCTOR')} />
           <Field id="cu-name" label={isEn ? 'Full Name' : 'الاسم الكامل'} required>
             <TextInput
               id="cu-name"
@@ -297,6 +305,9 @@ export function AdminUserDetailPanel({
 
   // Editable Profile State
   const [fullName, setFullName] = useState('');
+  const [avatar, setAvatar] = useState<string | null | undefined>();
+  const [showOnHomepage, setShowOnHomepage] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [role, setRole] = useState<string>('STUDENT');
@@ -308,7 +319,7 @@ export function AdminUserDetailPanel({
 
   // Quick Overrides State
   const [grantPlanId, setGrantPlanId] = useState('');
-  const [grantDays, setGrantDays] = useState('30');
+  const [grantDays, setGrantDays] = useState('');
   const [grantCourseId, setGrantCourseId] = useState('');
   const [certTargetType, setCertTargetType] = useState<'COURSE' | 'LEARNING_PATH' | 'DIPLOMA'>('COURSE');
   const [certKind, setCertKind] = useState<'ATTENDANCE_COMPLETION' | 'COMPETENCY' | 'ACCREDITED_PROGRAM'>('ATTENDANCE_COMPLETION');
@@ -319,6 +330,8 @@ export function AdminUserDetailPanel({
     try {
       const res = await apiFetch<any>(`/admin/users/${userId}/details`);
       setDetails(res);
+      setAvatar(res.avatarUrl || null);
+      setShowOnHomepage(res.instructorProfile?.showOnHomepage !== false);
       setFullName(res.fullName || '');
       setEmail(res.email || '');
       setPhoneNumber(res.phoneE164 || '');
@@ -359,12 +372,15 @@ export function AdminUserDetailPanel({
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploading) return;
     setSavingProfile(true);
     try {
       await apiFetch(`/admin/users/${userId}/profile`, {
         method: 'PATCH',
         body: JSON.stringify({
           fullName: fullName.trim(),
+          avatarUrl: avatar,
+          ...(role === 'INSTRUCTOR' || extraRoles.includes('INSTRUCTOR') ? { showOnHomepage } : {}),
           email: email.trim() || null,
           phoneNumber: phoneNumber.trim() || undefined,
           countryCode: '+20',
@@ -427,7 +443,7 @@ export function AdminUserDetailPanel({
         body: JSON.stringify({
           userId,
           planId: grantPlanId,
-          durationDays: Number(grantDays) || 30,
+          durationDays: grantDays ? Number(grantDays) : undefined,
         }),
       });
       pushToast(
@@ -543,7 +559,7 @@ export function AdminUserDetailPanel({
   }
 
   const uMeta = getUserStatusMeta(details.status, locale);
-  const activeSessionsCount = (details.sessions || []).filter((s: any) => !s.revokedAt).length;
+  const activeSessionsCount = (details.sessions || []).filter((s: any) => !s.revokedAt && Date.parse(s.expiresAt) > Date.now()).length;
 
   return (
     <section
@@ -613,6 +629,8 @@ export function AdminUserDetailPanel({
             {isEn ? 'Identity, Security & Password' : 'الهوية والأمان وكلمة المرور'}
           </h3>
           <form onSubmit={handleSaveProfile} className="space-y-3.5">
+            <InstructorPhoto value={avatar} onChange={setAvatar} busy={uploading} setBusy={setUploading}
+              visible={showOnHomepage} setVisible={setShowOnHomepage} instructor={role === 'INSTRUCTOR' || extraRoles.includes('INSTRUCTOR')} />
             <Field id="ud-name" label={isEn ? 'Full Name' : 'الاسم الكامل'} required>
               <TextInput
                 id="ud-name"
@@ -819,6 +837,7 @@ export function AdminUserDetailPanel({
                     min={1}
                     max={1825}
                     dir="ltr"
+                    placeholder={isEn ? 'Use plan duration' : 'مدة الباقة تلقائيًا'}
                     value={grantDays}
                     onChange={(e) => setGrantDays(e.target.value)}
                   />
@@ -1049,4 +1068,37 @@ export function AdminUserDetailPanel({
       </div>
     </section>
   );
+}
+
+function InstructorPhoto({ value, onChange, busy, setBusy, visible, setVisible, instructor }: {
+  value?: string | null; onChange: (url: string | null) => void; busy: boolean;
+  setBusy: (busy: boolean) => void; visible: boolean; setVisible: (v: boolean) => void; instructor: boolean;
+}) {
+  const { isEn } = useI18n();
+  const { pushToast } = useAuth();
+  return <div className="col-span-full flex flex-wrap items-center gap-3">
+    {value && <img src={value} alt="" className="size-14 rounded-full object-cover" />}
+    <label className="grid min-w-0 gap-1 text-sm">
+      {busy ? (isEn ? 'Uploading…' : 'جارٍ رفع الصورة…') : (isEn ? 'Profile photo · up to 10 MB' : 'صورة الحساب · حتى ١٠ ميجابايت')}
+      <input type="file" disabled={busy} accept="image/jpeg,image/png,image/webp,image/gif" className="min-w-0 max-w-full"
+        onChange={async e => {
+          const file = e.currentTarget.files?.[0];
+          e.currentTarget.value = '';
+          if (!file) return;
+          if (file.size > 10485760 || !/^image\/(jpeg|png|webp|gif)$/.test(file.type)) {
+            pushToast(isEn ? 'Choose a supported image up to 10 MB.' : 'اختر صورة JPG أو PNG أو WebP أو GIF حتى ١٠ ميجابايت.', 'error');
+            return;
+          }
+          setBusy(true);
+          try { onChange((await uploadCourseImage(file)).url); }
+          catch { pushToast(isEn ? 'Image upload failed' : 'تعذر رفع الصورة', 'error'); }
+          finally { setBusy(false); }
+        }} />
+    </label>
+    {value && <button type="button" disabled={busy} onClick={() => onChange(null)}>{isEn ? 'Remove photo' : 'إزالة الصورة'}</button>}
+    {instructor && <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" checked={visible} onChange={e => setVisible(e.target.checked)} />
+      {isEn ? 'Show in instructor directory and homepage' : 'إظهار المدرب في الرئيسية وصفحة المدربين'}
+    </label>}
+  </div>;
 }

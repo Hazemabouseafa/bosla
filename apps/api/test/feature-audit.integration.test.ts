@@ -342,7 +342,8 @@ describe('BOSLA Feature Audit Suite — Video, Captions, Quizzes, Certificates &
     expect(pbSession.body.captions.some((c: any) => c.language === 'en')).toBe(false);
 
     const manifestPath = pbSession.body.manifestUrl.replace(/^https?:\/\/[^/]+/, '');
-    const masterRes = await http
+    await http.get(manifestPath).expect(401);
+    const masterRes = await student.agent
       .get(manifestPath)
       .set('Origin', 'http://localhost:3000')
       .expect(200);
@@ -350,7 +351,7 @@ describe('BOSLA Feature Audit Suite — Video, Captions, Quizzes, Certificates &
     expect(masterRes.text).toContain('720p/index.m3u8?token=');
 
     // Foreign Origin hotlink attempt MUST fail with 403
-    await http
+    await student.agent
       .get(manifestPath)
       .set('Origin', 'https://pirate-embed.example')
       .expect(403);
@@ -360,7 +361,8 @@ describe('BOSLA Feature Audit Suite — Video, Captions, Quizzes, Certificates &
       /^https?:\/\/[^/]+/,
       '',
     );
-    const vttRes = await http.get(arTrackUrl).expect(200);
+    await http.get(arTrackUrl).expect(401);
+    const vttRes = await student.agent.get(arTrackUrl).expect(200);
     expect(vttRes.text).toContain('WEBVTT');
     await http.get(`/api/v1/videos/captions/${videoAsset.id}/ar.vtt`).expect(401);
 
@@ -372,19 +374,14 @@ describe('BOSLA Feature Audit Suite — Video, Captions, Quizzes, Certificates &
       .expect(201);
     expect(refreshed.body.token).toBeTruthy();
 
-    // 6. (3.H) Download control enforcement for VideoAsset and LessonAttachment
-    await student.agent.get(`/api/v1/videos/${videoAsset.id}/download`).expect(403);
-
+    // Source video downloads stay unavailable even when an instructor attempts to enable them.
+    await student.agent.get(`/api/v1/videos/${videoAsset.id}/download`).expect(404);
     await instructor.agent
       .patch(`/api/v1/instructor/videos/${videoAsset.id}/download-policy`)
       .set('X-CSRF-Token', instructor.csrf)
       .send({ isDownloadable: true })
-      .expect(200);
-
-    const dlVideoOk = await student.agent
-      .get(`/api/v1/videos/${videoAsset.id}/download`)
-      .expect(200);
-    expect(Number(dlVideoOk.headers['content-length'] || dlVideoOk.body.length)).toBeGreaterThan(100);
+      .expect(403);
+    await student.agent.get(`/api/v1/videos/${videoAsset.id}/download`).expect(404);
 
     // Attachment toggle: disable -> 403, re-enable -> 200
     await instructor.agent
@@ -497,7 +494,7 @@ describe('BOSLA Feature Audit Suite — Video, Captions, Quizzes, Certificates &
       .set('X-CSRF-Token', admin.csrf)
       .expect(201);
 
-    await http
+    await student.agent
       .get(manifestPath)
       .set('Origin', 'http://localhost:3000')
       .expect(401);
@@ -698,7 +695,7 @@ describe('BOSLA Feature Audit Suite — Video, Captions, Quizzes, Certificates &
     expect(activeCompletionCerts).toBe(1);
 
     // 5. Downloadable SVG document works while valid; public verify endpoints match
-    const svgRes = await http
+    const svgRes = await student.agent
       .get(`/api/v1/lms/certificates/${encodeURIComponent(completionCode)}/download.svg`)
       .expect(200);
     const svgBody = Buffer.isBuffer(svgRes.body) ? svgRes.body.toString('utf8') : svgRes.text;
@@ -808,7 +805,7 @@ describe('BOSLA Feature Audit Suite — Video, Captions, Quizzes, Certificates &
     expect(verifyLearnRevoked.body.isValid).toBe(false);
     expect(verifyLearnRevoked.body.status).toBe('REVOKED');
 
-    await http
+    await student.agent
       .get(`/api/v1/lms/certificates/${encodeURIComponent(completionCode)}/download.svg`)
       .expect(410);
   }, 90_000);

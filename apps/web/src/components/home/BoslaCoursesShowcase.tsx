@@ -316,7 +316,7 @@ export function BoslaCoursesShowcase({
         coverFocalY: d.coverFocalY ?? 50,
         coverFitMode: d.coverFitMode ?? 'COVER',
         primaryBadgeAr: isEn ? 'Professional Diploma' : 'دبلومة مهنية',
-        accessLabelAr: isEn ? 'Accredited Certificate' : 'شهادة معتمدة',
+        accessLabelAr: isEn ? 'Accredited Certificate' : 'شهادة من أكاديمية بوصلة',
         accessTone: 'paid',
         durationLabelAr: `${formatNumber(d.totalHours || 0)} ${t('common.hoursShort')}`,
         secondaryMetaAr: Array.isArray(d.courses)

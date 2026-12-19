@@ -33,7 +33,7 @@ async function main() {
       email: 'admin@boslaagri.com',
       phoneE164: '+201000000001',
       passwordHash: defaultAdminPassword,
-      role: 'ADMIN',
+      role: 'SUPER_ADMIN',
       status: 'ACTIVE',
       authProvider: 'PHONE_PASSWORD',
       headlineAr: 'الإدارة التنفيذية لأكاديمية بوصلة',

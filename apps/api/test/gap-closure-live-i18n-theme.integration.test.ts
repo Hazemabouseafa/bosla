@@ -451,7 +451,7 @@ describe('BOSLA Gap Closure — AR/EN Live Editor Independence, All-Page Text Ov
     expect(Array.isArray(homeEn.body.courses)).toBe(true);
 
     // 3. Certificate verification exposes ?locale=ar and ?locale=en SVG URLs & download honors ?locale=en
-    let cert = await prisma.certificate.findFirst({ select: { certificateCode: true } });
+    let cert = await prisma.certificate.findFirst({ where: { userId: student.user.id, revokedAt: null }, select: { certificateCode: true } });
     if (!cert) {
       const course = await prisma.course.findFirstOrThrow({
         where: { status: 'PUBLISHED' },
@@ -475,7 +475,9 @@ describe('BOSLA Gap Closure — AR/EN Live Editor Independence, All-Page Text Ov
     expect(verifyRes.body.downloadSvgUrl).toContain('locale=ar');
     expect(verifyRes.body.downloadSvgEnUrl).toContain('locale=en');
 
-    const svgEnRes = await request(app.getHttpServer())
+    await request(app.getHttpServer()).get(verifyRes.body.downloadSvgEnUrl).expect(401);
+    const owner = await loginPhone(app, '+201000000201', 'BoslaStudent#2026');
+    const svgEnRes = await owner.agent
       .get(`/api/v1/lms/certificates/${encodeURIComponent(cert.certificateCode)}/download.svg?locale=en`)
       .buffer(true)
       .expect(200);

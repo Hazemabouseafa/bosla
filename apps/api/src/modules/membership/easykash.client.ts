@@ -457,7 +457,7 @@ export class EasykashClient {
         };
       }
 
-      if (res.status >= 500) {
+      if (!res.ok && res.status !== 404) {
         return {
           savedCredentialsPresent: true,
           connectionVerified: false,

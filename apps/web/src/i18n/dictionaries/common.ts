@@ -266,7 +266,7 @@ export const commonDictEn: Record<CommonDictKey, string> = {
   'common.sessionExpired': 'Your session has expired. Please sign in again.',
   'common.toastLogoutSuccess': 'Signed out successfully',
 
-  'footer.intro': 'A practical field training platform specializing in veterinary medicine and agribusiness through applied courses, learning paths, and accredited diplomas.',
+  'footer.intro': 'A practical field training platform specializing in veterinary medicine and agribusiness through applied courses, learning paths, and diplomas.',
   'footer.programsHeading': 'Training Programs',
   'footer.aboutHeading': 'About BOSLA',
   'footer.supportHeading': 'Help & Support',

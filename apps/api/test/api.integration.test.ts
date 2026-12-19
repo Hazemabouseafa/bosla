@@ -771,16 +771,17 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
       .expect(201);
     expect(playback.body.manifestUrl).toContain('master.m3u8?token=');
 
-    const masterRes = await http.get(playback.body.manifestUrl).expect(200);
+    await http.get(playback.body.manifestUrl).expect(401);
+    const masterRes = await studentAgent.get(playback.body.manifestUrl).expect(200);
     expect(masterRes.text).toContain('720p/index.m3u8?token=');
 
     const tokenParam = new URL(`http://localhost${playback.body.manifestUrl}`).searchParams.get('token')!;
-    const variantRes = await http
+    const variantRes = await studentAgent
       .get(`/api/v1/videos/stream/${videoAssetId}/720p/index.m3u8?token=${encodeURIComponent(tokenParam)}`)
       .expect(200);
     expect(variantRes.text).toContain('seg_00000.ts?token=');
 
-    const segRes = await http
+    const segRes = await studentAgent
       .get(`/api/v1/videos/stream/${videoAssetId}/720p/seg_00000.ts?token=${encodeURIComponent(tokenParam)}`)
       .expect(200);
     expect(segRes.body.length).toBeGreaterThan(100);
@@ -789,7 +790,7 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
     await http
       .get(`/api/v1/videos/stream/${videoAssetId}/master.m3u8?token=bad.token`)
       .expect(401);
-    await http
+    await studentAgent
       .get(`/api/v1/videos/stream/${videoAssetId}/..%2F..%2Fsecret.ts?token=${encodeURIComponent(tokenParam)}`)
       .expect(403);
 
@@ -1274,6 +1275,7 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
     );
     expect(attendanceCert).toBeTruthy();
     const downloadPath = '/api/v1/lms/certificates/' + attendanceCert.certificateCode + '/download.pdf';
+    await http.get(downloadPath).expect(401);
     const pdf = await studentAgent.get(downloadPath + '?locale=ar')
       .expect(200)
       .expect('Content-Type', /application\/pdf/)

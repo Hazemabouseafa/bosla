@@ -12,12 +12,13 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
-import { CurrentUser, RequirePermissions, Roles, type AuthenticatedContextUser } from '../../core/decorators';
+import { ExactSuperAdmin, CurrentUser, RequirePermissions, Roles, type AuthenticatedContextUser } from '../../core/decorators';
 import { CsrfGuard, RolesGuard, SessionAuthGuard } from '../../core/guards';
 import { ArabyBotSettingsService } from './arabybot-settings.service';
 import { WhatsAppOtpService } from './whatsapp-otp.service';
 
 @ApiTags('Admin Integrations - ArabyBot WhatsApp OTP')
+@ExactSuperAdmin()
 @Controller('admin/integrations/whatsapp-otp')
 @UseGuards(SessionAuthGuard, RolesGuard, CsrfGuard)
 @Roles('ADMIN', 'ACADEMY_MANAGER')

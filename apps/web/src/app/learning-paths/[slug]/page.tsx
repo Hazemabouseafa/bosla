@@ -1,3 +1,4 @@
+import { contentCount } from '@/lib/content-count';
 import { publishedCourseTitle } from '@/lib/course-title';
 import React from 'react';
 import type { Metadata } from 'next';
@@ -95,21 +96,15 @@ export default async function LearningPathDetailPage({
               <Layers className="h-3.5 w-3.5" />
               {isEn
                 ? `Structured Learning Path (${t('paths.coursesCount', { count: formatLocaleNumber(path.courses.length, locale) })})`
-                : `مسار تعليمي منسّق (${formatLocaleNumber(path.courses.length, locale)} كورسات)`}
+                : `مسار تعليمي منسّق (${contentCount(path.courses.length, 'course', false, formatLocaleNumber(path.courses.length, locale))})`}
             </p>
-            {path.includedInMembership === false ? (
-              <Badge tone="warning">
-                {isEn
-                  ? 'Standalone Program (Outside Membership)'
-                  : 'برنامج مستقل (غير مشمول في العضوية)'}
-              </Badge>
-            ) : (
-              <Badge tone="success">
-                {isEn
-                  ? `Included in Membership / Single Purchase ${formatLocaleEgp(path.priceCents ?? 95000, locale)}`
-                  : `شامل ضمن العضوية / شراء منفرد ${formatLocaleEgp(path.priceCents ?? 95000, locale)}`}
-              </Badge>
-            )}
+            <Badge tone={path.includedInMembership ? 'success' : 'warning'}>
+              {path.includedInMembership
+                ? (isEn ? 'Included in selected plans' : 'مشمول في باقات محددة')
+                : (isEn ? 'Outside membership' : 'غير مشمول في العضوية')}
+              {path.allowIndividualPurchase && path.priceCents > 0 &&
+                ` · ${isEn ? 'Standalone' : 'شراء منفرد'} ${formatLocaleEgp(path.priceCents, locale)}`}
+            </Badge>
           </div>
           <h1 className="hero-seq-2 text-3xl font-extrabold text-[#EEF0FF] sm:text-4xl">{pathTitle}</h1>
           <p className="hero-seq-3 max-w-3xl text-base leading-[1.8] text-[#A9B1E0]">{pathDescription}</p>
@@ -146,7 +141,7 @@ export default async function LearningPathDetailPage({
               slug={path.slug}
               titleAr={path.titleAr}
               titleEn={path.titleEn}
-              priceCents={Number(path.priceCents ?? 95000)}
+              priceCents={Number(path.priceCents ?? 0)}
               compareAtPriceCents={path.compareAtPriceCents}
               includedInMembership={path.includedInMembership !== false}
               allowIndividualPurchase={path.allowIndividualPurchase !== false}

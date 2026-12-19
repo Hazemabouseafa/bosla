@@ -821,15 +821,18 @@ describe('2. Course Intro Video — Strict Authorization, Draft Isolation & Zero
     );
     expect([401, 403]).toContain(spoofRes.status);
 
-    const masterRes = await request(app!.getHttpServer())
+    await request(app!.getHttpServer())
+      .get(`/api/v1/videos/stream/${pubIntroAsset.id}/master.m3u8?token=${encodeURIComponent(introToken)}`)
+      .expect(401);
+    const masterRes = await enrolledStudent.agent
       .get(`/api/v1/videos/stream/${pubIntroAsset.id}/master.m3u8?token=${encodeURIComponent(introToken)}`)
       .expect(200);
     expect(masterRes.text).toContain('480p/index.m3u8?token=');
 
-    await request(app!.getHttpServer())
+    await enrolledStudent.agent
       .get(`/api/v1/videos/stream/${pubIntroAsset.id}/480p/index.m3u8?token=${encodeURIComponent(introToken)}`)
       .expect(200);
-    await request(app!.getHttpServer())
+    await enrolledStudent.agent
       .get(`/api/v1/videos/stream/${pubIntroAsset.id}/480p/seg_00000.ts?token=${encodeURIComponent(introToken)}`)
       .expect(200);
 
@@ -947,7 +950,7 @@ describe('2. Course Intro Video — Strict Authorization, Draft Isolation & Zero
       .get('/api/v1/learning/courses/intro-lifecycle-paid-course/player')
       .expect(200);
     expect(playerAfterRemoval.body.introVideo).toBeNull();
-    await request(app!.getHttpServer())
+    await enrolledStudent.agent
       .get(`/api/v1/videos/stream/${pubIntroAsset.id}/master.m3u8?token=${encodeURIComponent(introToken)}`)
       .expect(403);
   }, 60_000);

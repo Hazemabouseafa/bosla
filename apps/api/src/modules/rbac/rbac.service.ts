@@ -106,7 +106,8 @@ export class RbacService {
         descriptionAr: r.descriptionAr,
         isSystem: r.isSystem,
         assignedUsersCount: r._count.assignments,
-        permissions: r.permissions.map((rp) => rp.permission.code),
+        permissions: r.code === 'ADMIN' || r.code === 'SUPER_ADMIN'
+          ? DEFAULT_ROLE_PERMISSIONS[r.code] : r.permissions.map((rp) => rp.permission.code),
       })),
       permissions,
     };
@@ -132,11 +133,8 @@ export class RbacService {
       throw new NotFoundException('الدور المطلوب غير موجود');
     }
 
-    if (
-      (roleDef.code === 'SUPER_ADMIN' || roleDef.code === 'ADMIN') &&
-      !parsed.data.permissions.includes('rbac.manage')
-    ) {
-      throw new BadRequestException('لا يمكن إزالة صلاحية إدارة الأدوار من دور المدير الأعلى');
+    if (roleDef.code === 'SUPER_ADMIN' || roleDef.code === 'ADMIN') {
+      throw new BadRequestException('صلاحيات أدوار الإدارة الأساسية ثابتة. استخدم دورًا مخصصًا لباقي الفريق.');
     }
 
     // Security policy: SUPPORT must never receive direct settlement approval/payout authority
@@ -253,15 +251,14 @@ export class RbacService {
 
     // Prevent removing the last active Super Admin / Admin
     if (
-      (target.role === 'ADMIN' || target.role === 'SUPER_ADMIN') &&
-      !combinedRoles.includes('ADMIN') &&
+      target.role === 'SUPER_ADMIN' &&
       !combinedRoles.includes('SUPER_ADMIN')
     ) {
       const otherAdmins = await this.prisma.user.count({
         where: {
           id: { not: target.id },
           status: 'ACTIVE',
-          role: { in: ['ADMIN', 'SUPER_ADMIN'] },
+          role: 'SUPER_ADMIN',
         },
       });
       if (otherAdmins === 0) {

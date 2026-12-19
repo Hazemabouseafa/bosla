@@ -14,7 +14,7 @@ import type { Request } from 'express';
 import {
   AuthenticatedContextUser,
   CurrentUser,
-  RequirePermissions,
+  RequirePermissions, ExactSuperAdmin,
 } from '../../core/decorators';
 import { CsrfGuard, RolesGuard, SessionAuthGuard } from '../../core/guards';
 import { RbacService } from './rbac.service';
@@ -39,6 +39,7 @@ export class RbacController {
   }
 
   @Get('matrix')
+  @ExactSuperAdmin()
   @RequirePermissions('rbac.manage')
   @ApiOperation({ summary: 'Get full role & permission matrix' })
   getMatrix() {
@@ -46,6 +47,7 @@ export class RbacController {
   }
 
   @Put('roles/:roleCode/permissions')
+  @ExactSuperAdmin()
   @RequirePermissions('rbac.manage')
   @ApiOperation({ summary: 'Update permission grants for a system role' })
   updateRolePermissions(
@@ -58,6 +60,7 @@ export class RbacController {
   }
 
   @Get('users')
+  @ExactSuperAdmin()
   @RequirePermissions('rbac.manage')
   @ApiOperation({ summary: 'List users with multi-role assignments' })
   listUsers(@Query('q') q?: string) {
@@ -65,6 +68,7 @@ export class RbacController {
   }
 
   @Put('users/:userId/roles')
+  @ExactSuperAdmin()
   @RequirePermissions('rbac.manage')
   @ApiOperation({ summary: 'Assign primary and secondary roles to a user' })
   assignUserRoles(

@@ -16,6 +16,16 @@ export function AdminAvatarForm({ brand = false }: { brand?: boolean }) {
   const [status, setStatus] = useState<{ text: string; error: boolean }>();
   const id = brand ? 'brand-upload' : 'profile-photo-upload';
   const label = brand ? (isEn ? 'Academy logo' : 'لوجو الأكاديمية') : (isEn ? 'Profile photo' : 'صورة البروفايل');
+  async function removePhoto() {
+    setBusy(true);
+    try {
+      await apiFetch('/auth/profile', { method: 'PATCH', body: JSON.stringify({ avatarUrl: null }) });
+      await refreshSession();
+      setStatus({ error: false, text: isEn ? 'Photo removed.' : 'تم حذف الصورة.' });
+    } catch {
+      setStatus({ error: true, text: isEn ? 'Unable to remove photo.' : 'تعذر حذف الصورة.' });
+    } finally { setBusy(false); }
+  }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -50,6 +60,9 @@ export function AdminAvatarForm({ brand = false }: { brand?: boolean }) {
         <TextInput id={id} name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required  />
       </Field></div>
       <Button type="submit" disabled={busy || !user}>{isEn ? 'Save image' : 'حفظ الصورة'}</Button>
+      {!brand && user?.avatarUrl && <Button type="button" disabled={busy} onClick={removePhoto}>
+        {isEn ? 'Remove photo' : 'حذف الصورة'}
+      </Button>}
     </form>
   </Card>;
 }

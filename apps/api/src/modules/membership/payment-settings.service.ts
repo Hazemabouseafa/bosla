@@ -1121,7 +1121,11 @@ export class PaymentSettingsService {
       ) ||
         (paymobCreds.isSandboxMode && paymobSandboxFallback));
 
-    if (paymobReady) {
+    // A rejected credential must not be offered until the operator re-verifies it.
+    const available = (cfg: { lastVerifyStatus?: string | null; mode: string }) =>
+      !['AUTH_FAILED', 'INCOMPLETE', 'UNREACHABLE', 'SERVER_ERROR'].includes(cfg.lastVerifyStatus ?? '') &&
+      (!isProd || cfg.mode.toLowerCase() === 'live');
+    if (paymobReady && available(paymobCfg)) {
       const methods = [
         {
           code: 'PAYMOB_CARD',
@@ -1149,7 +1153,7 @@ export class PaymentSettingsService {
       });
     }
 
-    if (kashierCfg.isEnabled && kashierCfg.readiness.activeModeReady) {
+    if (kashierCfg.isEnabled && kashierCfg.readiness.activeModeReady && available(kashierCfg)) {
       const kashierMethodsList = String(kashierCfg.allowedMethods || 'card,wallet')
         .split(',')
         .map((m) => m.trim().toLowerCase())
@@ -1171,7 +1175,7 @@ export class PaymentSettingsService {
       });
     }
 
-    if (shaCfg.isEnabled && shaCfg.readiness.activeModeReady) {
+    if (shaCfg.isEnabled && shaCfg.readiness.activeModeReady && available(shaCfg)) {
       const methodLabelMap: Record<string, { ar: string; en: string }> = {
         vf_cash: { ar: 'فودافون كاش', en: 'Vodafone Cash' },
         or_cash: { ar: 'أورانج كاش', en: 'Orange Cash' },
@@ -1194,7 +1198,7 @@ export class PaymentSettingsService {
       });
     }
 
-    if (easyCfg.isEnabled && easyCfg.readiness.activeModeReady) {
+    if (easyCfg.isEnabled && easyCfg.readiness.activeModeReady && available(easyCfg)) {
       active.push({
         id: 'EASYKASH',
         nameAr: 'EasyKash (إيزي كاش) — بطاقة / محافظ / فوري / أمان',

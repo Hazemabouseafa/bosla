@@ -13,6 +13,7 @@ import {
   AuthenticatedContextUser,
   CurrentUser,
   RequirePermissions,
+  ExactSuperAdmin,
   Roles,
 } from '../../core/decorators';
 import { CsrfGuard, RolesGuard, SessionAuthGuard } from '../../core/guards';
@@ -62,6 +63,7 @@ export class AdminController {
     return this.admin.listUsers({ role, status, q });
   }
 
+  @ExactSuperAdmin()
   @Post('users')
   createUser(
     @CurrentUser() admin: AuthenticatedContextUser,
@@ -76,6 +78,7 @@ export class AdminController {
     return this.ops.getUserDetails(userId);
   }
 
+  @ExactSuperAdmin()
   @Patch('users/:userId/profile')
   updateUserProfile(
     @CurrentUser() admin: AuthenticatedContextUser,
@@ -86,6 +89,7 @@ export class AdminController {
     return this.ops.updateUserProfile(admin.id, userId, body, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Post('users/:userId/revoke-sessions')
   revokeUserSessions(
     @CurrentUser() admin: AuthenticatedContextUser,
@@ -95,6 +99,7 @@ export class AdminController {
     return this.ops.revokeUserSessions(admin.id, userId, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Patch('users/:userId')
   updateUser(
     @CurrentUser() admin: AuthenticatedContextUser,
@@ -245,6 +250,7 @@ export class AdminController {
     return this.admin.restoreRemoved(admin.id, admin.role, courseId);
   }
 
+  @ExactSuperAdmin()
   @Delete('courses/:courseId')
   deleteCourse(
     @CurrentUser() admin: AuthenticatedContextUser,
@@ -302,6 +308,7 @@ export class AdminController {
     );
   }
 
+  @ExactSuperAdmin()
   @Delete('learning-paths/:id')
   deleteLearningPath(
     @CurrentUser() admin: AuthenticatedContextUser,
@@ -353,6 +360,7 @@ export class AdminController {
     return this.admin.setDiplomaStatus(admin.id, id, body.status);
   }
 
+  @ExactSuperAdmin()
   @Delete('diplomas/:id')
   deleteDiploma(
     @CurrentUser() admin: AuthenticatedContextUser,
@@ -418,6 +426,7 @@ export class AdminController {
     return this.admin.listCertificatesAdmin();
   }
 
+  @ExactSuperAdmin()
   @Post('certificates/:id/revoke')
   @Roles('ADMIN', 'ACADEMY_MANAGER')
   @RequirePermissions('certificates.revoke')
@@ -435,6 +444,7 @@ export class AdminController {
     return this.admin.listSupportRecoveryRequests();
   }
 
+  @ExactSuperAdmin()
   @Post('support-recovery/:requestId/resolve')
   @Roles('ADMIN', 'ACADEMY_MANAGER', 'SUPPORT')
   @RequirePermissions('support.manage')
@@ -525,6 +535,7 @@ export class AdminController {
   }
 
   // SUBSCRIPTIONS, ENROLLMENTS, CERTIFICATES OVERRIDES
+  @ExactSuperAdmin()
   @Post('subscriptions/grant')
   grantSubscription(
     @CurrentUser() admin: AuthenticatedContextUser,
@@ -534,6 +545,7 @@ export class AdminController {
     return this.ops.grantSubscription(admin.id, body, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Post('subscriptions/:subscriptionId/status')
   updateSubscriptionStatus(
     @CurrentUser() admin: AuthenticatedContextUser,
@@ -544,6 +556,7 @@ export class AdminController {
     return this.ops.updateSubscriptionStatus(admin.id, subscriptionId, body, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Post('enrollments/grant')
   grantCourseEnrollment(
     @CurrentUser() admin: AuthenticatedContextUser,
@@ -553,6 +566,7 @@ export class AdminController {
     return this.ops.grantCourseEnrollment(admin.id, body, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Delete('enrollments/:userId/:courseId')
   revokeCourseEnrollment(
     @CurrentUser() admin: AuthenticatedContextUser,
@@ -563,6 +577,7 @@ export class AdminController {
     return this.ops.revokeCourseEnrollment(admin.id, userId, courseId, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Post('certificates/issue')
   @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
   @RequirePermissions('certificates.issue')
@@ -574,6 +589,7 @@ export class AdminController {
     return this.ops.issueCertificate(admin.id, body, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Post('certificates/:certificateId/restore')
   @Roles('ADMIN', 'ACADEMY_MANAGER')
   @RequirePermissions('certificates.revoke')
@@ -631,6 +647,7 @@ export class AdminController {
     return this.videoService.listVideosForAdmin();
   }
 
+  @ExactSuperAdmin()
   @Delete('media/videos/:videoAssetId')
   deleteMediaVideo(
     @CurrentUser() admin: AuthenticatedContextUser,
@@ -649,6 +666,7 @@ export class AdminController {
     return this.videoService.listCoverImagesForAdmin();
   }
 
+  @ExactSuperAdmin()
   @Delete('media/images/:filename')
   deleteMediaImage(
     @CurrentUser() admin: AuthenticatedContextUser,
@@ -706,6 +724,7 @@ export class AdminController {
     });
   }
 
+  @ExactSuperAdmin()
   @Delete('media/fonts/:filename')
   @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
   @RequirePermissions('settings.manage')
@@ -718,6 +737,7 @@ export class AdminController {
     return this.videoService.deleteCustomFontForAdmin(admin.id, filename, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Get('settings/assistant')
   @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
   @RequirePermissions('settings.manage')
@@ -726,6 +746,7 @@ export class AdminController {
     return this.livePaymob.getMuseAssistantSettingsForAdmin();
   }
 
+  @ExactSuperAdmin()
   @Put('settings/assistant')
   @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
   @RequirePermissions('settings.manage')
@@ -738,6 +759,7 @@ export class AdminController {
     return this.livePaymob.updateMuseAssistantSettings(admin, body, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Put('settings/:key')
   upsertSetting(
     @CurrentUser() admin: AuthenticatedContextUser,
@@ -788,6 +810,7 @@ export class AdminController {
     return this.admin.getFinanceOverview();
   }
 
+  @ExactSuperAdmin()
   @Put('programs/:targetType/:targetId/instructors')
   @Roles('ADMIN', 'ACADEMY_MANAGER')
   @RequirePermissions('instructor.finance.manage')
@@ -835,6 +858,7 @@ export class AdminController {
   // SECTION 6: IN-PRODUCT LIVE EDITOR (DRAFT, PUBLISH, VERSION ROLLBACK)
   // Requires explicit settings.manage (NEVER grants careers.applications.manage)
   // ==========================================================================
+  @ExactSuperAdmin()
   @Get('live-editor/state')
   @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
   @RequirePermissions('settings.manage')
@@ -846,6 +870,7 @@ export class AdminController {
     return this.livePaymob.getEditorState(pageKey || 'home', locale || 'ar');
   }
 
+  @ExactSuperAdmin()
   @Put('live-editor/draft')
   @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
   @RequirePermissions('settings.manage')
@@ -858,6 +883,7 @@ export class AdminController {
     return this.livePaymob.saveDraft(admin, body, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Post('live-editor/publish')
   @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
   @RequirePermissions('settings.manage')
@@ -870,6 +896,7 @@ export class AdminController {
     return this.livePaymob.publishDraft(admin, body, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Post('live-editor/copy-locale')
   @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
   @RequirePermissions('settings.manage')
@@ -882,6 +909,7 @@ export class AdminController {
     return this.livePaymob.copyFromOtherLocale(admin, body, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Post('live-editor/rollback/:revisionId')
   @Roles('ADMIN', 'ACADEMY_MANAGER', 'TRAINING_COORDINATOR')
   @RequirePermissions('settings.manage')
@@ -897,6 +925,7 @@ export class AdminController {
   // ==========================================================================
   // SECTION 8: ENCRYPTED MULTI-GATEWAY PAYMENT SETTINGS (PAYMOB / KASHIER / SHA7NAWY / EASYKASH)
   // ==========================================================================
+  @ExactSuperAdmin()
   @Get('payments/gateways')
   @ApiOperation({ summary: 'Get masked payment configuration, readiness, field guides, and webhook URLs for all gateways' })
   getAllPaymentGateways() {
@@ -906,6 +935,7 @@ export class AdminController {
     return this.paymentSettings.getAllGatewaysForAdmin();
   }
 
+  @ExactSuperAdmin()
   @Put('payments/gateways/paymob')
   @ApiOperation({ summary: 'Save Paymob configuration with AES-256-GCM encryption for secrets' })
   updatePaymobGatewayConfig(
@@ -916,6 +946,7 @@ export class AdminController {
     return this.livePaymob.updatePaymobConfigForAdmin(admin, body, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Put('payments/gateways/kashier')
   @ApiOperation({ summary: 'Save Kashier Test/Live configuration with AES-256-GCM encryption for secrets' })
   updateKashierGatewayConfig(
@@ -929,6 +960,7 @@ export class AdminController {
     return this.paymentSettings.updateKashierConfigForAdmin(admin, body, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Put('payments/gateways/sha7nawy')
   @ApiOperation({ summary: 'Save Sha7nawy Gate configuration with AES-256-GCM encryption for keys' })
   updateSha7nawyGatewayConfig(
@@ -942,6 +974,7 @@ export class AdminController {
     return this.paymentSettings.updateSha7nawyConfigForAdmin(admin, body, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Put('payments/gateways/easykash')
   @ApiOperation({ summary: 'Save EasyKash configuration with AES-256-GCM encryption for API Key & HMAC Secret' })
   updateEasykashGatewayConfig(
@@ -955,6 +988,7 @@ export class AdminController {
     return this.paymentSettings.updateEasykashConfigForAdmin(admin, body, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Post('payments/gateways/:provider/verify')
   @ApiOperation({ summary: 'Verify gateway credentials & live connectivity safely without charging' })
   verifyPaymentGateway(
@@ -972,12 +1006,14 @@ export class AdminController {
     return this.paymentSettings.verifyGatewayForAdmin(admin, key, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Get('payments/paymob/config')
   @ApiOperation({ summary: 'Get masked Paymob configuration, readiness checklist, and copyable webhook URLs' })
   getPaymobConfig() {
     return this.livePaymob.getPaymobConfigForAdmin();
   }
 
+  @ExactSuperAdmin()
   @Put('payments/paymob/config')
   @ApiOperation({ summary: 'Save Paymob Test/Live configuration with AES-256-GCM encryption for secrets' })
   updatePaymobConfig(
@@ -988,6 +1024,7 @@ export class AdminController {
     return this.livePaymob.updatePaymobConfigForAdmin(admin, body, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Post('payments/paymob/verify')
   @ApiOperation({ summary: 'Verify Paymob configuration completeness and HMAC SHA-512 readiness' })
   verifyPaymobConfig(
@@ -1000,6 +1037,7 @@ export class AdminController {
   // ==========================================================================
   // SECTION 9: GOOGLE OAUTH & OUTBOUND SMTP MAIL RUNTIME SETTINGS
   // ==========================================================================
+  @ExactSuperAdmin()
   @Get('integrations/google')
   @ApiOperation({ summary: 'Get masked Google OAuth runtime config and callback URL' })
   getGoogleIntegration(@Req() req: Request) {
@@ -1008,6 +1046,7 @@ export class AdminController {
     );
   }
 
+  @ExactSuperAdmin()
   @Put('integrations/google')
   @ApiOperation({ summary: 'Update Google OAuth Client ID and encrypted Client Secret' })
   updateGoogleIntegration(
@@ -1023,12 +1062,14 @@ export class AdminController {
     );
   }
 
+  @ExactSuperAdmin()
   @Get('integrations/mail')
   @ApiOperation({ summary: 'Get masked Outbound SMTP Mail config and delivery status' })
   getMailIntegration() {
     return this.integrationsMail.getSmtpConfigForAdmin();
   }
 
+  @ExactSuperAdmin()
   @Put('integrations/mail')
   @ApiOperation({ summary: 'Update Outbound SMTP Mail config with encrypted password' })
   updateMailIntegration(
@@ -1039,6 +1080,7 @@ export class AdminController {
     return this.integrationsMail.updateSmtpConfigForAdmin(admin, body, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Post('integrations/mail/test')
   @ApiOperation({ summary: 'Send a live test email through configured Outbound SMTP' })
   sendTestMail(
@@ -1049,6 +1091,7 @@ export class AdminController {
     return this.integrationsMail.sendTestSmtpEmail(admin, body, req.ip);
   }
 
+  @ExactSuperAdmin()
   @Get('integrations/mail/logs')
   @ApiOperation({ summary: 'List outbound email dispatch logs with statuses and errors' })
   listMailLogs(@Query('limit') limit?: string) {

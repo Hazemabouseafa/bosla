@@ -15,14 +15,15 @@ import {
 } from './index';
 
 describe('Platform Expansion RBAC & Schemas', () => {
-  it('keeps SUPPORT without membership.grant by default while allowing SUPER_ADMIN/ADMIN', () => {
+  it('keeps SUPPORT and standard ADMIN without membership.grant by default while allowing SUPER_ADMIN', () => {
     const supportPerms = resolvePermissionsFromRoles(['SUPPORT']);
     expect(supportPerms.has('support.manage')).toBe(true);
     expect(supportPerms.has('membership.grant')).toBe(false);
     expect(supportPerms.has('settlements.payout')).toBe(false);
 
     const adminPerms = resolvePermissionsFromRoles(['ADMIN']);
-    expect(adminPerms.has('membership.grant')).toBe(true);
+    expect(adminPerms.has('courses.manage')).toBe(true);
+    expect(adminPerms.has('membership.grant')).toBe(false);
     expect(DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN).toContain('membership.grant');
   });
 

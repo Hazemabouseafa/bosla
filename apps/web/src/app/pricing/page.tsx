@@ -16,9 +16,9 @@ export async function generateMetadata(): Promise<Metadata> {
     titleAr: 'العضويات والأسعار — أكاديمية بوصلة',
     titleEn: 'Pricing & Memberships — BOSLA Academy',
     descriptionAr:
-      'اختر خطة العضوية المناسبة للوصول إلى مكتبة الكورسات والمسارات والشهادات المعتمدة في أكاديمية بوصلة.',
+      'اختر خطة العضوية المناسبة للوصول إلى مكتبة الكورسات والمسارات والشهادات في أكاديمية بوصلة.',
     descriptionEn:
-      'Choose a monthly or annual membership plan to unlock accredited courses, learning paths, and verified credentials.',
+      'Choose a membership plan to unlock courses, learning paths, and verified credentials.',
   });
 }
 

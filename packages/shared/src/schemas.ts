@@ -454,6 +454,8 @@ export const adminUpdateCourseSchema = adminCreateCourseSchema.partial().extend(
 });
 
 export const adminCreateUserSchema = z.object({
+  avatarUrl: z.string().trim().max(500).optional().nullable(),
+  showOnHomepage: z.boolean().optional(),
   fullName: z.string().trim().min(2, 'الاسم الكامل مطلوب').max(120),
   phoneNumber: z.string().trim().min(8, 'رقم الموبايل مطلوب').max(25),
   countryCode: z.string().trim().default('+20'),
@@ -472,6 +474,7 @@ export const adminCreateUserSchema = z.object({
 });
 
 export const adminUpdateUserProfileSchema = z.object({
+  showOnHomepage: z.boolean().optional(),
   fullName: z.string().trim().min(2, 'الاسم الكامل مطلوب').max(120).optional(),
   email: z
     .union([z.string().trim().email('أدخل بريداً إلكترونياً صحيحاً'), z.literal('')])

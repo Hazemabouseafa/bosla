@@ -599,44 +599,24 @@ var KB = [
  rel:["equipment","sound-bad","background"]},
 
 /* ---------- المتدرب ---------- */
+{id:"plans",aud:"trainee",grp:"الاشتراك",q:"ما سعر العضوية الشهرية والسنوية؟",
+ kw:["العضوية","باقة","باقات","شهري","سنوي","ربع سنوي"],
+ a:'<a href="/pricing">عرض الباقات الحالية</a>',rel:["courses","subscribe"]},
+
 {id:"courses",aud:"trainee",grp:"الكورسات",q:"إيه الكورسات المتاحة وأسعارها؟",
- kw:["كورسات","الكورسات","اسعار","أسعار","سعر","دبلومه","دبلومة","اعلاف","أعلاف","امان حيوي","أمان حيوي","تسويق","خدمه العملاء","خدمة العملاء","33 قاعده"],
- a:`<p>دي الكورسات المعلنة على المنصة دلوقتي:</p>
- <div class="courses">
-   <div class="course"><div class="c-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13Z" stroke="currentColor" stroke-width="1.8"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" stroke="currentColor" stroke-width="1.8"/></svg></div>
-     <div><h3>دبلومة إدارة مزارع الدواجن</h3><p>24 ساعة تدريبية</p></div>
-     <div class="price"><b>450</b><span>جنيه</span></div></div>
-   <div class="course"><div class="c-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13Z" stroke="currentColor" stroke-width="1.8"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" stroke="currentColor" stroke-width="1.8"/></svg></div>
-     <div><h3>تركيب الأعلاف</h3><p>18 ساعة تدريبية</p></div>
-     <div class="price"><b>348</b><span>جنيه</span></div></div>
-   <div class="course"><div class="c-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
-     <div><h3>أساسيات الأمان الحيوي</h3><p>12 ساعة تدريبية</p></div>
-     <div class="price"><b class="free">مجاني</b><span>ابدأ بيه</span></div></div>
-   <div class="course"><div class="c-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 11v3l4 1 2 5h2l-1.8-5.2L21 18V5L7 9.5 3 11Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></div>
-     <div><h3>التسويق والمبيعات البيطرية</h3><p>15 ساعة تدريبية</p></div>
-     <div class="price"><b>400</b><span>جنيه</span></div></div>
-   <div class="course"><div class="c-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M21 12a9 9 0 1 1-4-7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8 12h.01M12 12h.01M16 12h.01" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></div>
-     <div><h3>33 قاعدة لخدمة العملاء</h3><p>على المنصة</p></div>
-     <div class="price"><b>250</b><span>جنيه</span></div></div>
- </div>
- <p>والإطلاق الجديد للأكاديمية بشكلها الجديد أول يناير 2027 بهدف <b>100 كورس</b>، فاللي جاي أكبر بكتير.</p>
- <p>للحجز والاشتراك في أي كورس، كلّم إدارة الأكاديمية واتساب على <span class="ltr"><b>01001226683</b></span>.</p>`
- + links([{label:"احجز أو اشترك واتساب",href:waLink("أهلًا إدارة أكاديمية بوصلة، عايز أحجز / أشترك في كورس"),wa:true}]),
- rel:["subscribe","free-course","who-for"]},
+ kw:["كورسات","الكورسات","اسعار","أسعار","سعر","دبلومة"],
+ a:'<p>تقدر تشوف السعر الحالي لكل كورس والمحتوى المتاح من <a href="/courses">دليل الكورسات</a> أو <a href="/learning-paths">المسارات</a>.</p>',
+ rel:["plans","subscribe","free-course"]},
 
 {id:"subscribe",aud:"trainee",grp:"الاشتراك",q:"إزاي أشترك أو أحجز كورس؟",
- kw:["اشترك","أشترك","احجز","أحجز","ادفع","أدفع","دفع اونلاين","الدفع","طريقه الدفع","طريقة الدفع","تسجيل في كورس"],
- a:`<p>للحجز والاشتراك، كلّم إدارة الأكاديمية واتساب على <span class="ltr"><b>01001226683</b></span> وهي هتأكدلك الحجز وطريقة الدفع المتاحة.</p>
- <div class="note">بصراحة: الدفع الأونلاين على المنصة كان واقف وقت آخر فحص، فمش هقدر أوعدك إن الدفع أو التسجيل الأونلاين شغال دلوقتي. الواتساب هو الطريق المضمون حاليًا.</div>`
- + links([{label:"احجز أو اشترك واتساب",href:waLink("أهلًا إدارة أكاديمية بوصلة، عايز أحجز / أشترك في كورس"),wa:true}]),
- rel:["courses","free-course"]},
+ kw:["اشترك","احجز","ادفع","دفع اونلاين","الدفع","طريقة الدفع","تسجيل في كورس"],
+ a:'<p>اختار الكورس أو الباقة وراجع السعر ووسائل الدفع المتاحة قبل تأكيد الطلب.</p>'
+ + links([{label:"استفسر من الإدارة واتساب",href:waLink("أهلًا إدارة أكاديمية بوصلة، عندي استفسار عن الاشتراك"),wa:true}]),
+ rel:["plans","courses"]},
 
 {id:"free-course",aud:"trainee",grp:"الكورسات",q:"فيه كورسات مجانية؟",
  kw:["مجاني","مجانا","فري","free","من غير فلوس"],
- a:`<p>أيوه: كورس <b>«أساسيات الأمان الحيوي»</b> — 12 ساعة تدريبية — <b>مجاني</b>. بداية ممتازة تتعرف بيها على الأكاديمية وأسلوبها قبل ما تشترك في كورس مدفوع.</p>
- <p>للحجز والاشتراك كلّم الإدارة واتساب على <span class="ltr"><b>01001226683</b></span>.</p>`
- + links([{label:"ابدأ الكورس المجاني — كلّم الإدارة",href:waLink("أهلًا إدارة أكاديمية بوصلة، عايز أبدأ كورس أساسيات الأمان الحيوي المجاني"),wa:true}]),
- rel:["courses","subscribe"]},
+ a:'<p>راجع <a href="/courses">الكورسات المتاحة</a> واختار فلتر المجاني.</p>',rel:["plans","courses"]},
 
 {id:"certificate-trainee",aud:"trainee",grp:"الاشتراك",q:"هاخد شهادة بعد الكورس؟",
  kw:["شهاده","شهادة","اعتماد","سيرتيفيكيت"],
@@ -735,6 +715,7 @@ function normalize(s){
 function findAnswer(text){
   var q = normalize(text);
   if(!q) return null;
+  if (/عضوي|باق[ها]|باقات|شهري|سنوي/.test(q)) return KB.find(item => item.id === 'plans');
   var best = null, bestScore = 0;
   KB.concat(GENERIC).forEach(function(item){
     var score = 0;
@@ -788,9 +769,23 @@ function addBot(html, relIds){
   }, 550);
 }
 
+async function answerItem(item) {
+  if (item.id !== 'plans') return addBot(item.a, item.rel);
+  try {
+    const res = await fetch('/api/v1/memberships/plans', {cache:'no-store'});
+    if (!res.ok) throw new Error();
+    const plans = await res.json();
+    const labels = {MONTHLY:'الشهرية',QUARTERLY:'ربع السنوية',ANNUAL:'السنوية'};
+    const rows = plans.filter(p => p.currency === 'EGP' && Number.isInteger(p.priceCents) &&
+      Object.prototype.hasOwnProperty.call(labels, p.interval)).map(p =>
+      '<p>العضوية ' + labels[p.interval] + ' ' + (p.priceCents / 100).toLocaleString('en-US') + ' جنيه</p>');
+    addBot(rows.join('') + item.a, item.rel);
+  } catch { addBot(item.a, item.rel); }
+}
+
 function ask(item){
   addUser(item.q);
-  addBot(item.a, item.rel);
+  answerItem(item);
 }
 
 function fallback(text){
@@ -852,7 +847,7 @@ document.getElementById("chatForm").addEventListener("submit", function(e){
   input.value = "";
   addUser(text);
   var item = findAnswer(text);
-  if(item) addBot(item.a, item.rel);
+  if(item) answerItem(item);
   else fallback(text);
 });
 

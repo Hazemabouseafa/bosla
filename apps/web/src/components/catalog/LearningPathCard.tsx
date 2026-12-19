@@ -1,3 +1,4 @@
+import { contentCount } from '@/lib/content-count';
 import { publishedCourseTitle } from '@/lib/course-title';
 import React from 'react';
 import Link from 'next/link';
@@ -100,8 +101,7 @@ export function LearningPathCard({
           <span className="inline-flex items-center gap-1.5 rounded-full border border-bosla-primary/35 bg-bosla-primary/15 px-3.5 py-1.5 text-xs font-bold text-bosla-tealText tabular-nums">
             <Layers className="h-3.5 w-3.5 shrink-0 text-[#C084FC]" />
             <span>
-              {formatLocaleNumber(path.courses.length, locale)}{' '}
-              {isEn ? 'sequential courses' : 'كورسات متدرجة'}
+              {contentCount(path.courses.length, 'course', isEn, formatLocaleNumber(path.courses.length, locale))}
             </span>
           </span>
           {totalMinutes > 0 && <span className="inline-flex items-center gap-1.5 rounded-full border border-[#22307A] bg-[#0B1440] px-3.5 py-1.5 text-xs font-bold text-[#EEF0FF] tabular-nums">

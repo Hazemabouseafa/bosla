@@ -70,6 +70,9 @@ export class AdminOperationsService {
     const created = await this.prisma.user.create({
       data: {
         fullName: parsed.fullName,
+        avatarUrl: parsed.avatarUrl ? sanitizeLiveEditorHref(parsed.avatarUrl) : null,
+        ...((parsed.role === 'INSTRUCTOR' || parsed.extraRoles?.includes('INSTRUCTOR')) && parsed.showOnHomepage !== undefined
+          ? { instructorProfile: { create: { showOnHomepage: parsed.showOnHomepage } } } : {}),
         phoneE164,
         email: cleanEmail,
         passwordHash,
@@ -84,6 +87,8 @@ export class AdminOperationsService {
       select: {
         id: true,
         fullName: true,
+        avatarUrl: true,
+        instructorProfile: { select: { showOnHomepage: true } },
         email: true,
         phoneE164: true,
         role: true,
@@ -120,6 +125,8 @@ export class AdminOperationsService {
       select: {
         id: true,
         fullName: true,
+        avatarUrl: true,
+        instructorProfile: { select: { showOnHomepage: true } },
         email: true,
         phoneE164: true,
         role: true,
@@ -257,6 +264,11 @@ export class AdminOperationsService {
       updateData.bioAr = parsed.bioAr?.trim() || null;
     }
 
+    if (parsed.showOnHomepage !== undefined &&
+        ((parsed.role ?? existing.role) === 'INSTRUCTOR' || parsed.extraRoles?.includes('INSTRUCTOR'))) {
+      const visibility = { showOnHomepage: parsed.showOnHomepage };
+      updateData.instructorProfile = { upsert: { create: visibility, update: visibility } };
+    }
     if (parsed.avatarUrl !== undefined) {
       const cleanAvatar = parsed.avatarUrl?.trim() || '';
       updateData.avatarUrl = cleanAvatar
