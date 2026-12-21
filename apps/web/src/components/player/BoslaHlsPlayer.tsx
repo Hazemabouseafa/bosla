@@ -22,7 +22,8 @@ import {
 } from 'lucide-react';
 import { apiFetch, API_BASE_URL } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
-import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
+import { learningDictAr, learningDictEn, type LearningDictKey } from '@/i18n/dictionaries/learning';
+import { useI18n } from '@/i18n/I18nProvider';
 import { Button } from '@/components/ui/primitives';
 
 interface PlaybackSessionResponse {
@@ -89,6 +90,8 @@ function savePlayerSetting(key: string, value: string) {
 export function BoslaHlsPlayer({
   lessonId,
   playbackMode = 'lesson',
+  catalogPreview = false,
+  onPlaybackFailure,
   draftPreview = false,
   startPlaying = false,
   courseId,
@@ -109,6 +112,8 @@ export function BoslaHlsPlayer({
 }: {
   lessonId: string;
   playbackMode?: 'lesson' | 'intro';
+  catalogPreview?: boolean;
+  onPlaybackFailure?: () => void;
   draftPreview?: boolean;
   startPlaying?: boolean;
   courseId?: string;
@@ -129,8 +134,11 @@ export function BoslaHlsPlayer({
 }) {
   const [initialWatchedSeconds] = useState(resumeAtMount);
   const { user } = useAuth();
-  const { isEn, t, pick, formatNumber, formatApiError } = useI18n();
-  useI18nScopes(['learning']);
+  const { isEn, t: translate, pick, formatNumber, formatApiError } = useI18n();
+  const t = (key: LearningDictKey) => {
+    const value = translate(key);
+    return value && value !== key ? value : (isEn ? learningDictEn : learningDictAr)[key];
+  };
   const i18nRef = useRef({ isEn, formatNumber, formatApiError });
   i18nRef.current = { isEn, formatNumber, formatApiError };
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -234,7 +242,7 @@ export function BoslaHlsPlayer({
 
   const syncProgress = useCallback(
     async (completed = false, overridePos?: number, resetPosition = false) => {
-      if (!user || playbackMode === 'intro') return;
+      if (catalogPreview || !user || playbackMode === 'intro') return;
       const vid = videoRef.current;
       const currentPos =
         overridePos !== undefined ? overridePos : Math.floor(vid?.currentTime ?? 0);
@@ -262,7 +270,7 @@ export function BoslaHlsPlayer({
         console.error('[Bosla player] Progress save failed', err);
       }
     },
-    [lessonId, onProgressSaved, playbackMode, totalDuration, user],
+    [catalogPreview, lessonId, onProgressSaved, playbackMode, totalDuration, user],
   );
 
   const syncAnalyticsHeartbeat = useCallback(
@@ -362,6 +370,7 @@ export function BoslaHlsPlayer({
   const initializePlayer = useCallback(
     async (resumePositionSeconds?: number) => {
       const generation = ++initializationRef.current;
+      attemptedStart.current = false;
       setLoading(true);
       setError(null);
       setRecoveringMessage(null);
@@ -454,6 +463,7 @@ export function BoslaHlsPlayer({
             : initialWatchedSeconds;
 
         const rawMasterUrl = playbackRes.manifestUrl || playbackRes.masterPlaylistUrl || '';
+        if (!rawMasterUrl) throw new Error('Missing manifest');
         const fullMasterUrl =
           rawMasterUrl.startsWith('/api/') || /^https?:\/\//i.test(rawMasterUrl)
             ? rawMasterUrl
@@ -513,7 +523,7 @@ export function BoslaHlsPlayer({
               videoEl.playbackRate = preferredRate;
             }
             setRecoveringMessage(null);
-            setLoading(false);
+            if (!startPlaying) setLoading(false);
           });
 
           hls.on(Hls.Events.LEVEL_SWITCHED, (_event, data) => {
@@ -583,8 +593,8 @@ export function BoslaHlsPlayer({
             setLoading(false);
             setError(
               i18nRef.current.isEn
-                ? `Playback failed (${data.details}). You can retry from the same timestamp.`
-                : `تعذر تشغيل الفيديو (${data.details}). يمكنك إعادة المحاولة من نفس الموضع.`,
+                ? `Video playback stopped. Retry from the same position.`
+                : `توقف تشغيل الفيديو. يمكنك إعادة المحاولة من نفس الموضع.`,
             );
           });
           hls.attachMedia(videoEl);
@@ -613,20 +623,18 @@ export function BoslaHlsPlayer({
           );
           setLoading(false);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (generation !== initializationRef.current) return;
-        setError(
-          i18nRef.current.formatApiError(
-            err,
-            i18nRef.current.isEn
-              ? 'Unable to start protected video playback session.'
-              : 'تعذر بدء جلسة تشغيل الفيديو المحمية.',
-          ),
-        );
+        const code = err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
+          ? err.code : undefined;
+        const message = i18nRef.current.isEn
+          ? 'Unable to start video playback. Please retry.'
+          : 'تعذر بدء تشغيل الفيديو. حاول مرة أخرى.';
+        setError(i18nRef.current.formatApiError(code, message) || message);
         setLoading(false);
       }
     },
-    [checkReadiness, courseId, introQuery, initialWatchedSeconds, lessonId, playbackMode, refreshPlaybackToken],
+    [startPlaying, checkReadiness, courseId, introQuery, initialWatchedSeconds, lessonId, playbackMode, refreshPlaybackToken],
   );
 
   useEffect(() => {
@@ -649,6 +657,26 @@ export function BoslaHlsPlayer({
       }
     };
   }, [lessonId, initialWatchedSeconds, initializePlayer]);
+
+  useEffect(() => {
+    if (error) onPlaybackFailure?.();
+  }, [error, onPlaybackFailure]);
+
+  // A stalled manifest, media segment or session request must never leave the overlay up indefinitely.
+  useEffect(() => {
+    if ((!loading && !recoveringMessage) || error) return;
+    const timeout = window.setTimeout(() => {
+      initializationRef.current++;
+      hlsRef.current?.destroy();
+      hlsRef.current = null;
+      setRecoveringMessage(null);
+      setLoading(false);
+      setError(i18nRef.current.isEn
+        ? 'The video took too long to load. Please retry.'
+        : 'استغرق تحميل الفيديو وقتًا طويلًا. حاول مرة أخرى.');
+    }, 20000);
+    return () => window.clearTimeout(timeout);
+  }, [loading, Boolean(recoveringMessage), error]);
 
   // Poll readiness automatically while video is UPLOADED_QUEUED or PROCESSING
   useEffect(() => {
@@ -1120,11 +1148,13 @@ export function BoslaHlsPlayer({
           disablePictureInPicture
           crossOrigin="use-credentials"
           onCanPlay={(event) => {
+            setLoading(false);
+            setRecoveringMessage(null);
             if (!startPlaying || attemptedStart.current) return;
             attemptedStart.current = true;
             void event.currentTarget.play().catch(() => setIsPlaying(false));
           }}
-          onPlaying={() => setRecoveringMessage(null)}
+          onPlaying={() => { setLoading(false); setRecoveringMessage(null); }}
           onError={() => {
             if (hlsRef.current || !videoRef.current?.error) return;
             setLoading(false);
@@ -1181,7 +1211,7 @@ export function BoslaHlsPlayer({
               setTotalDuration(durSec);
             }
             onTimeChange?.(nowSec, durSec);
-            if (user && playbackMode !== 'intro' && nowSec > 0 && nowSec % 5 === 0 && nowSec !== lastSavedPositionRef.current) {
+            if (!catalogPreview && user && playbackMode !== 'intro' && nowSec > 0 && nowSec % 5 === 0 && nowSec !== lastSavedPositionRef.current) {
               lastSavedPositionRef.current = nowSec;
               void syncProgress(false, nowSec);
             }
@@ -1576,7 +1606,7 @@ export function BoslaHlsPlayer({
           </button>
       </div>
 
-      {playbackMode==='lesson' && !loading && !error && !isProcessingStage && <div className="flex flex-wrap items-center gap-1 bg-[#0c1531] px-3 text-xs text-slate-100">
+      {!catalogPreview && playbackMode==='lesson' && !loading && !error && !isProcessingStage && <div className="flex flex-wrap items-center gap-1 bg-[#0c1531] px-3 text-xs text-slate-100">
         {!fullscreen && <button className="min-h-10 px-2 hover:underline" type="button" aria-pressed={expanded}
           onClick={()=>setExpanded(!expanded)}>{expanded?(isEn?'Exit focus':'إنهاء التركيز'):(isEn?'Focus mode':'وضع التركيز')}</button>}
         <button className="min-h-10 px-2 hover:underline" type="button"
@@ -1614,7 +1644,7 @@ export function BoslaHlsPlayer({
           )}
         </div>
       )}
-      {captions.length === 0 && !isProcessingStage && !error && (
+      {!catalogPreview && captions.length === 0 && !isProcessingStage && !error && (
         <div
           data-testid="player-captions-notice"
           className="flex items-center gap-2 border-t border-slate-800/80 bg-slate-950/90 px-4 py-1.5 text-[11px] text-slate-300"

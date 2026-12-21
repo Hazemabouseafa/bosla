@@ -1139,22 +1139,20 @@ export function AdminPaymentGatewaysPanel() {
               <p className="text-xs font-extrabold text-bosla-ink flex items-center gap-1.5">
                 <HelpCircle className="h-3.5 w-3.5 text-bosla-primary" />
                 {isEn
-                  ? 'EasyKash Callback URLs (Paste in easykash.net -> Integration Settings -> Callback URL)'
-                  : 'روابط Callback / Webhook لنسخها داخل لوحة EasyKash ← Integration Settings'}
+                  ? 'Paste this URL into Integration Settings → Callback URL for orders and memberships.'
+                  : 'انسخ الرابط ده في خانة Callback URL في إعدادات EasyKash للكورسات والعضويات.'}
               </p>
               <div className="grid gap-2 md:grid-cols-2">
                 <CopyableUrlRow
-                  label="EasyKash Callback Webhook URL (Unified)"
+                  label="EasyKash Callback URL (GET / POST)"
                   url={easyHooks.transactionWebhookUrl}
                   copiedKey={copiedKey}
                   onCopy={handleCopy}
                 />
-                <CopyableUrlRow
-                  label="EasyKash Commerce Order Webhook URL"
-                  url={easyHooks.commerceWebhookUrl}
-                  copiedKey={copiedKey}
-                  onCopy={handleCopy}
-                />
+                <p className="text-xs leading-6 text-bosla-muted">
+                  {isEn ? 'Opening this link checks connectivity only. Save payment options in EasyKash, then enter the HMAC secret above.'
+                    : 'فتح الرابط بيتأكد من الاتصال فقط. احفظ وسائل الدفع في EasyKash، وبعدها ضيف مفتاح HMAC في الحقل بالأعلى.'}
+                </p>
               </div>
             </div>
           )}

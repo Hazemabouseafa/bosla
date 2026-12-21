@@ -327,6 +327,17 @@ describe('BOSLA Feature Audit Suite — Video, Captions, Quizzes, Certificates &
     await student.agent.get(`/api/v1/videos/${videoAsset.id}/transcript`).expect(404);
     await student.agent.get('/api/v1/transcripts/search?q=الأمان').expect(404);
 
+    // The public course card uses only explicitly published free lessons.
+    const sessionPath = `/api/v1/lessons/${lesson.id}/playback-session`;
+    await http.post(sessionPath).expect(403);
+    await prisma.lesson.update({ where: { id: lesson.id }, data: { isFreePreview: true } });
+    const guestPreview = await http.post(sessionPath).expect(201);
+    const guestManifest = new URL(guestPreview.body.manifestUrl, 'http://localhost');
+    const guestPath = guestManifest.pathname + guestManifest.search;
+    await http.get(guestPath).set('Origin', 'http://localhost:3000').expect(200);
+    await prisma.lesson.update({ where: { id: lesson.id }, data: { isFreePreview: false } });
+    await http.get(guestPath).set('Origin', 'http://localhost:3000').expect(403);
+
     // 5. (3.D & 3.E) Create signed playback session, stream HLS + captions, block foreign Origin, refresh token
     const pbSession = await student.agent
       .post(`/api/v1/lessons/${lesson.id}/playback-session`)

@@ -115,6 +115,13 @@ export default async function CourseDetailPage({
   const durationMinutes = lessonDurations.length && lessonDurations.every((seconds) => seconds > 0)
     ? Math.ceil(lessonDurations.reduce((sum, seconds) => sum + seconds, 0) / 60)
     : version?.durationMinutes ?? 0;
+  const previewLessons = sections.flatMap((section) => section.lessons)
+    .filter(lesson => lesson.isFreePreview && lesson.videoAssetId)
+    .map(lesson => ({
+      id: lesson.id, videoAssetId: lesson.videoAssetId,
+      title: resolveLocalizedField(lesson.titleAr, lesson.titleEn, locale).value,
+      durationSeconds: lesson.durationSeconds ?? 0,
+    }));
   const introPoster = version?.introVideo?.status === 'READY' ? version.introVideo.posterUrl : undefined;
   const reviews: { rating: number }[] = course.reviews ?? [];
   const average = reviews.length ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length : 0;
@@ -222,7 +229,7 @@ export default async function CourseDetailPage({
 
         <aside aria-label={isEn ? 'Course preview and enrollment' : 'معاينة الكورس والاشتراك'}
           className="z-10 min-w-0 self-start lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:mt-8 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:rounded-xl lg:border lg:border-bosla-line lg:bg-bosla-void lg:shadow-xl">
-          <CourseIntroPreview courseId={course.id} slug={course.slug}
+          <CourseIntroPreview key={course.id} lessons={previewLessons} courseId={course.id} slug={course.slug}
             introId={version?.introVideo?.status === 'READY' ? version.introVideo.id : undefined}
             posterUrl={introPoster || version?.thumbnailUrl}>
               <div className="relative bosla-preserve-dark bosla-image-frame aspect-video overflow-hidden rounded-xl lg:rounded-b-none bg-[#0B1440]">

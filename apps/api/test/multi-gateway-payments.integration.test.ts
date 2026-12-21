@@ -905,6 +905,13 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
         .digest('hex'),
     };
 
+    const callback = '/api/v1/payments/easykash/webhook';
+    const http = request(app.getHttpServer());
+    await http.get(callback).expect('Cache-Control', /no-store/).expect(200, { ok: true });
+    await http.get(callback).query({ status: 'PAID', customerReference: custRef }).expect(401);
+    await http.get(callback).query({ ...validPayload, Amount: '1.00' }).expect(401);
+    await http.get(callback).query({ ...validPayload, Amount: ['1', '2'] }).expect(400);
+
     // Tampered HMAC rejected (401)
     await request(app.getHttpServer())
       .post('/api/v1/commerce/webhooks/easykash')
@@ -912,11 +919,8 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
       .expect(401);
 
     // Valid HMAC settles even while EasyKash is disabled for new checkouts
-    const settleRes = await request(app.getHttpServer())
-      .post('/api/v1/commerce/webhooks/easykash')
-      .send(validPayload)
-      .expect(200);
-    expect(settleRes.body.orderStatus).toBe('PAID');
+    await http.get(callback).query(validPayload).expect(200, { ok: true });
+    await http.get('/api/v1/commerce/webhooks/easykash').query(validPayload).expect(200, { ok: true });
 
     // Duplicate delivery is deduplicated cleanly
     const dupRes = await request(app.getHttpServer())

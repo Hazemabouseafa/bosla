@@ -1,5 +1,8 @@
 import {
+  BadRequestException,
   Body,
+  Header,
+  UnauthorizedException,
   Controller,
   Get,
   Headers,
@@ -158,6 +161,27 @@ export class MembershipController {
       eventHeader,
       deliveryHeader,
     });
+  }
+
+  // EasyKash also checks the callback URL with a bare GET during setup.
+  @Get(['payments/easykash/webhook', 'commerce/webhooks/easykash'])
+  @SkipCsrf()
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: 'EasyKash callback reachability and signed GET notifications' })
+  async receiveEasykashCallback(@Query() query: Record<string, unknown>) {
+    if (!Object.keys(query).length) return { ok: true };
+    if (!query.signatureHash) throw new UnauthorizedException('توقيع إشعار EasyKash مطلوب');
+    const payload: Record<string, string> = {};
+    for (const key of ['ProductCode', 'Amount', 'ProductType', 'PaymentMethod', 'status',
+      'easykashRef', 'customerReference', 'signatureHash']) {
+      const value = query[key];
+      if (typeof value !== 'string' || !value.trim()) {
+        throw new BadRequestException('بيانات إشعار EasyKash غير مكتملة');
+      }
+      payload[key] = value;
+    }
+    await this.membership.processEasykashWebhook(payload);
+    return { ok: true };
   }
 
   @Post('payments/easykash/webhook')
