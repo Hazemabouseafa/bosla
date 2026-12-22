@@ -1051,7 +1051,9 @@ export class PaymentSettingsService {
         action: 'ADMIN_EASYKASH_CONFIG_VERIFIED',
         entityType: 'PaymentGatewayConfig',
         entityId: 'EASYKASH',
-        metadata: { status: check.status, connectionVerified: check.connectionVerified },
+        metadata: { status: check.status, connectionVerified: check.connectionVerified,
+          httpStatus: 'httpStatus' in check ? check.httpStatus : null,
+          referenceSource: 'referenceSource' in check ? check.referenceSource : null },
         ipAddress: ip,
       });
       return {
@@ -1123,7 +1125,7 @@ export class PaymentSettingsService {
 
     // A rejected credential must not be offered until the operator re-verifies it.
     const available = (cfg: { lastVerifyStatus?: string | null; mode: string }) =>
-      !['AUTH_FAILED', 'INCOMPLETE', 'UNREACHABLE', 'SERVER_ERROR'].includes(cfg.lastVerifyStatus ?? '') &&
+      !['AUTH_FAILED', 'INCOMPLETE', 'UNREACHABLE', 'SERVER_ERROR', 'INQUIRY_FAILED', 'REFERENCE_MISMATCH'].includes(cfg.lastVerifyStatus ?? '') &&
       (!isProd || cfg.mode.toLowerCase() === 'live');
     if (paymobReady && available(paymobCfg)) {
       const methods = [

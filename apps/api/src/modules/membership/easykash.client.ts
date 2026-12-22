@@ -262,11 +262,16 @@ export class EasykashClient {
     if (!creds.apiKey || !customerReference) {
       return { httpStatus: 0, data: null };
     }
+    return this.requestInquiry(customerReference, creds.apiKey);
+  }
+
+  private async requestInquiry(customerReference: string, apiKey: string) {
     const baseUrl = this.getBaseUrl();
     const res = await fetch(`${baseUrl}/api/cash-api/inquire`, {
+      redirect: 'error',
       method: 'POST',
       headers: {
-        authorization: creds.apiKey,
+        authorization: apiKey,
         'content-type': 'application/json',
         accept: 'application/json',
       },
@@ -277,9 +282,9 @@ export class EasykashClient {
     const rawText = await res.text();
     try {
       const json = rawText ? (JSON.parse(rawText) as Record<string, any>) : null;
-      return { httpStatus: res.status, data: json };
+      return { httpStatus: res.status, data: json, errorText: typeof json === 'string' ? json : '' };
     } catch {
-      return { httpStatus: res.status, data: null };
+      return { httpStatus: res.status, data: null, errorText: res.ok ? '' : rawText.slice(0, 512) };
     }
   }
 
@@ -395,10 +400,22 @@ export class EasykashClient {
     return { outcome: 'PENDING', rawPayload: null };
   }
 
-  /**
-   * Read-only credential & HMAC self-check using non-charging `POST /api/cash-api/inquire`
-   * on an unknown probe reference. Never calls `/directpayv1/pay` or creates charges.
-   */
+  private async latestReference() {
+    if (!this.prisma) return undefined;
+    const query = {
+      where: { provider: 'EASYKASH', providerSessionId: { not: null } },
+      select: { providerSessionId: true, createdAt: true },
+      orderBy: { createdAt: 'desc' },
+    } as const;
+    const [payment, order] = await Promise.all([
+      this.prisma.paymentTransaction.findFirst(query),
+      this.prisma.orderPayment.findFirst(query),
+    ]);
+    return [payment, order].sort((a,b) => (b?.createdAt.getTime() ?? 0) - (a?.createdAt.getTime() ?? 0))
+      .find(row => /^\d{4,20}$/.test(row?.providerSessionId ?? ''))?.providerSessionId;
+  }
+
+  // Inquiry only. Never creates a payment, reconciles an order or writes credentials.
   async verifyCredentialsNonCharging() {
     const creds = await this.resolveRuntimeCredentials();
     const missing: string[] = [];
@@ -410,85 +427,60 @@ export class EasykashClient {
       return {
         savedCredentialsPresent: Boolean(creds.apiKey || creds.hmacSecret),
         connectionVerified: false,
-        hmacOk: false,
         status: 'INCOMPLETE',
         missing,
         messageAr: `بيانات EasyKash غير مكتملة. الحقول الناقصة: ${missing.join('، ')}`,
       };
     }
 
-    const samplePayload = {
-      ProductCode: 'BOSLA',
-      Amount: '100',
-      ProductType: 'Direct Pay',
-      PaymentMethod: 'Credit Card',
-      status: 'PAID',
-      easykashRef: '123456',
-      customerReference: '99999999999999',
+    const reference = await this.latestReference();
+    const known = Boolean(reference);
+    const common = {
+      savedCredentialsPresent: true, missing: [], connectionVerified: false,
+      referenceSource: known ? 'transaction' : 'probe',
     };
-    const sig = this.computeWebhookSignature(samplePayload, creds.hmacSecret);
-    const hmacOk = this.verifyWebhookSignature(
-      { ...samplePayload, signatureHash: sig },
-      creds.hmacSecret,
-    );
-
-    const baseUrl = this.getBaseUrl();
     try {
-      const res = await fetch(`${baseUrl}/api/cash-api/inquire`, {
-        method: 'POST',
-        headers: {
-          authorization: creds.apiKey,
-          'content-type': 'application/json',
-          accept: 'application/json',
-        },
-        body: JSON.stringify({ customerReference: 'BOSLA-HEALTHCHECK-PROBE-0000' }),
-        signal: AbortSignal.timeout(8_000),
-      });
-
-      if (res.status === 401 || res.status === 403) {
-        return {
-          savedCredentialsPresent: true,
-          connectionVerified: false,
-          hmacOk,
-          httpStatus: res.status,
-          status: 'AUTH_FAILED',
-          missing: [],
-          messageAr: `البيانات محفوظة ومشفّرة، لكن خادم EasyKash رفض API Key (HTTP ${res.status}).`,
-        };
+      const { httpStatus, data, errorText } = await this.requestInquiry(reference || this.generateCustomerReference(), creds.apiKey);
+      const result = { ...common, httpStatus };
+      // Only classify known messages. Never store or expose the provider body, customer data or secrets.
+      const detail = JSON.stringify([errorText, data?.message, data?.error, data?.errors, data?.code,
+        data?.errorCode, data?.data?.message, data?.description]).slice(0, 4096);
+      const suffix = ' (HTTP ' + httpStatus + ')';
+      if (httpStatus === 401 || httpStatus === 403 ||
+          /invalid[_ -]?(?:easykash )?(api[_ -]?key|token)|unauthori[sz]ed|invalid authorization|api key is invalid/i.test(detail)) {
+        return { ...result, status: 'AUTH_FAILED', messageAr: 'رفضت EasyKash المصادقة أو صلاحية الاستعلام' + suffix };
       }
-
-      if (!res.ok && res.status !== 404) {
-        return {
-          savedCredentialsPresent: true,
-          connectionVerified: false,
-          hmacOk,
-          httpStatus: res.status,
-          status: 'SERVER_ERROR',
-          missing: [],
-          messageAr: `البيانات محفوظة ومشفّرة، لكن استجابة خادم EasyKash كانت (HTTP ${res.status}).`,
-        };
+      if (httpStatus >= 500 || httpStatus === 429) {
+        return { ...result, status: 'SERVER_ERROR', messageAr: (httpStatus === 429
+          ? 'تجاوزت حد الاستعلامات. أعد المحاولة لاحقًا' : 'تعذر إتمام الاستعلام لدى EasyKash') + suffix };
       }
-
-      return {
-        savedCredentialsPresent: true,
-        connectionVerified: hmacOk,
-        hmacOk,
-        httpStatus: res.status,
-        status: 'READY',
-        missing: [],
-        messageAr:
-          'تم التحقق من اتصال EasyKash بنجاح بدون إنشاء أي دفعة أو خصم، وجاهزية توقيع HMAC-SHA512 مؤكدة.',
-      };
+      const transaction = data?.data ?? data;
+      // DirectPay inquiry can omit the merchant reference. Reject a contradictory echo.
+      const matchesReference = transaction?.customerReference == null
+        ? Boolean(transaction?.easykashRef) && this.parseAmountToCents(transaction?.Amount) !== undefined
+        : String(transaction.customerReference) === reference;
+      if (known && matchesReference && httpStatus >= 200 && httpStatus < 300 &&
+          data?.success !== false && !data?.error && !transaction?.error &&
+          /^(DELIVERED|EXPIRED|FAILED|NEW|PAID|REFUNDED|CANCELED|CANCELLED)$/i.test(String(transaction?.status))) {
+        return { ...result, connectionVerified: true, status: 'READY',
+          messageAr: 'نجح الاستعلام عن عملية سابقة. لم تُنشأ دفعة جديدة ولم يتم اختبار توقيع إشعار الدفع.' };
+      }
+      const notFound = /(?:reference|payment|transaction|order|product).*?(?:not[_ -]?found|does not exist)|no (?:such )?(?:transaction|payment|order|product)|لا توجد عملية|لم يتم العثور/i.test(detail);
+      if ([200, 400, 404, 422].includes(httpStatus) && notFound) {
+        return { ...result, status: known ? 'REFERENCE_MISMATCH' : 'NO_TRANSACTION',
+          messageAr: (known ? 'لم تجد EasyKash مرجع آخر عملية محفوظة. راجع حساب التاجر.'
+            : 'لا توجد عملية سابقة في بوصلة. لم تجد EasyKash المرجع التجريبي. لم يتم تأكيد التحصيل أو رفض المفتاح.') + suffix };
+      }
+      const reason = /customer[_ -]?reference.{0,100}(?:numeric|number|digits)/i.test(detail) ? 'تطلب EasyKash مرجع عملية رقميًا'
+        : /customer[_ -]?reference.{0,100}(?:required|missing)/i.test(detail) ? 'تطلب EasyKash إرسال مرجع العملية'
+        : /customer[_ -]?reference/i.test(detail) ? 'رفضت EasyKash حقل مرجع العملية customerReference'
+        : /not (?:enabled|active)|inactive|disabled/i.test(detail) ? 'أفادت EasyKash بأن الخدمة أو الحساب غير مفعّل'
+        : /invalid (?:request|payload)|bad request|validation/i.test(detail) ? 'رفضت EasyKash بيانات طلب الاستعلام'
+        : httpStatus >= 200 && httpStatus < 300 ? 'رد الاستعلام لا يؤكد مرجعًا مطابقًا لعملية سابقة'
+        : 'تعذر تحديد سبب رفض الاستعلام من الرد المتاح';
+      return { ...result, status: 'INQUIRY_FAILED', messageAr: reason + suffix };
     } catch {
-      return {
-        savedCredentialsPresent: true,
-        connectionVerified: false,
-        hmacOk,
-        status: 'UNREACHABLE',
-        missing: [],
-        messageAr:
-          'البيانات محفوظة ومشفّرة، لكن تعذر الوصول إلى خادم back.easykash.net عبر الشبكة من بيئة التشغيل الحالية.',
-      };
+      return { ...common, status: 'UNREACHABLE', messageAr: 'تعذر الاتصال بخدمة الاستعلام في EasyKash. أعد المحاولة لاحقًا.' };
     }
   }
 }

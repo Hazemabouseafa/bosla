@@ -7,6 +7,8 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { createHash, randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import * as fs from 'node:fs/promises';
 import * as fsSync from 'node:fs';
 import * as path from 'node:path';
@@ -18,6 +20,7 @@ import {
   clampActiveWatchDelta,
   DEFAULT_WATERMARK_POLICY,
   playbackHeartbeatSchema,
+  parseSrt,
   validateAndNormalizeWebVtt,
   videoDownloadPolicySchema,
   watermarkPolicySchema,
@@ -217,7 +220,53 @@ export class VideoCaptionsAndAnalyticsService {
     });
   }
 
-  async buildSignedCaptionTracksForPlayback(videoAssetId: string, token: string) {
+  // Stable lesson keys survive publication. A reused video must not share lesson-specific captions.
+  private captionLocation(asset: string, course: string, stableKey: string, lang: 'ar' | 'en') {
+    const key = createHash('sha256').update(JSON.stringify([course, stableKey])).digest('hex');
+    const relKey = `${asset}/lessons/${key}/${lang}.vtt`;
+    return { relKey, absFile: this.storage.resolveSafeSubpath(this.storage.captionsDir, relKey) };
+  }
+
+  async lessonCaptions(actor: AuthenticatedContextUser, lessonId: string, body?: unknown) {
+    const lesson = await this.prisma.lesson.findUnique({ where: { id: lessonId },
+      include: { section: { include: { courseVersion: { include: { course: true } } } } } });
+    if (!lesson?.videoAssetId || lesson.type !== 'VIDEO') throw new NotFoundException('احفظ فيديو الدرس أولًا');
+    const version = lesson.section.courseVersion;
+    const course = version.course;
+    if (!this.isAdminUser(actor) && actor.id !== course.instructorId &&
+      !await this.membership.isUserAssignedInstructorForCourse(actor.id, course.id)) {
+      throw new ForbiddenException('غير مصرح لك بتعديل ترجمة الدرس');
+    }
+    const asset = lesson.videoAssetId;
+    if (body !== undefined) {
+      const parsed = z.object({ videoAssetId: z.string(), language: z.enum(['ar','en']),
+        srt: z.string().min(1).max(1_000_000) }).safeParse(body);
+      if (!parsed.success || parsed.data.videoAssetId !== asset || version.id !== course.draftVersionId ||
+          version.status === 'SUBMITTED_FOR_REVIEW') throw new BadRequestException('راجع المسودة والفيديو وملف الترجمة');
+      let vtt: string;
+      try { vtt = parseSrt(parsed.data.srt).vtt; }
+      catch { throw new BadRequestException('ملف SRT غير صالح. راجع التوقيت وترميز UTF-8'); }
+      const { absFile } = this.captionLocation(asset, course.id, lesson.stableKey, parsed.data.language);
+      await fs.mkdir(path.dirname(absFile), { recursive: true });
+      const tmp = absFile + '.' + randomUUID() + '.tmp';
+      try {
+        await fs.writeFile(tmp, vtt, 'utf8');
+        await fs.rename(tmp, absFile);
+      } finally { await fs.rm(tmp, { force: true }); }
+    }
+    const tracks = [];
+    for (const language of ['ar', 'en'] as const) {
+      const { absFile } = this.captionLocation(asset, course.id, lesson.stableKey, language);
+      if (!fsSync.existsSync(absFile)) continue;
+      const content = await fs.readFile(absFile, 'utf8');
+      const cues = content.trim().split('\n\n').slice(1);
+      tracks.push({ language, count: cues.length, preview: cues.slice(0, 3).map(cue => cue.slice(0, 350)) });
+    }
+    return { tracks, videoAssetId: asset };
+  }
+
+  async buildSignedCaptionTracksForPlayback(videoAssetId: string, token: string,
+    lesson?: { courseId: string; stableKey: string }) {
     const tracks = await this.prisma.videoCaptionTrack.findMany({
       where: {
         videoAssetId,
@@ -228,7 +277,7 @@ export class VideoCaptionsAndAnalyticsService {
       orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
     });
 
-    return tracks.map((t) => ({
+    const result = tracks.map((t) => ({
       id: t.id,
       language: t.language,
       labelAr: t.labelAr,
@@ -236,6 +285,15 @@ export class VideoCaptionsAndAnalyticsService {
       cueCount: t.cueCount,
       url: `/api/v1/videos/captions/${encodeURIComponent(videoAssetId)}/${encodeURIComponent(t.language)}.vtt?token=${encodeURIComponent(token)}`,
     }));
+    if (lesson) for (const language of ['ar','en'] as const) {
+      const { absFile } = this.captionLocation(videoAssetId, lesson.courseId, lesson.stableKey, language);
+      if (!fsSync.existsSync(absFile)) continue;
+      const current = result.find(t => t.language === language);
+      if (!current) result.push({ id: 'lesson-' + language, language,
+        labelAr: language === 'ar' ? 'العربية' : 'English', isDefault: false, cueCount: 0,
+        url: `/api/v1/videos/captions/${encodeURIComponent(videoAssetId)}/${language}.vtt?token=${encodeURIComponent(token)}` });
+    }
+    return result;
   }
 
   async recordHeartbeat(
@@ -762,6 +820,13 @@ export class VideoCaptionsAndAnalyticsService {
     await this.assertPlaybackSessionAlive(payload, params.rawSession);
 
     const lang = params.langFilename.replace(/\.vtt$/i, '').trim().toLowerCase();
+    if (payload.lessonId && payload.kind !== 'intro' && (lang === 'ar' || lang === 'en')) {
+      const lesson = await this.prisma.lesson.findUnique({ where: { id: payload.lessonId },
+        select: { stableKey: true, videoAssetId: true, section: { select: { courseVersion: { select: { courseId: true } } } } } });
+      if (!lesson || lesson.videoAssetId !== params.videoAssetId) throw new NotFoundException('الدرس غير متاح');
+      const scoped = this.captionLocation(params.videoAssetId, lesson.section.courseVersion.courseId, lesson.stableKey, lang);
+      if (fsSync.existsSync(scoped.absFile)) return scoped;
+    }
     const track = await this.prisma.videoCaptionTrack.findUnique({
       where: {
         videoAssetId_language: {

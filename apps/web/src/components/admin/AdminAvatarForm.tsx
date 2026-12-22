@@ -46,7 +46,7 @@ export function AdminAvatarForm({ brand = false }: { brand?: boolean }) {
         await refreshSession();
       }
       form.reset();
-      setStatus({ error: false, text: isEn ? 'Image updated.' : 'تم تحديث الصورة.' });
+      setStatus({ error: false, text: isEn ? 'Uploaded' : 'تم الرفع' });
     } catch (err: any) {
       setStatus({ error: true, text: formatApiError(err?.code, err?.message) || (isEn ? 'Could not save image.' : 'تعذر حفظ الصورة.') });
     } finally { setBusy(false); }

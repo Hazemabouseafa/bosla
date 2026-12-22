@@ -16,7 +16,7 @@ export function AppToaster() {
         duration={4500}
         visibleToasts={3}
         icons={{
-          success: <CircleCheck aria-hidden="true" size={18} />,
+          success: <CircleCheck className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" size={18} />,
           error: <CircleAlert aria-hidden="true" size={18} />,
           info: <Info aria-hidden="true" size={18} />,
         }}

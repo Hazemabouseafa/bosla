@@ -377,6 +377,27 @@ describe('BOSLA Feature Audit Suite — Video, Captions, Quizzes, Certificates &
     expect(vttRes.text).toContain('WEBVTT');
     await http.get(`/api/v1/videos/captions/${videoAsset.id}/ar.vtt`).expect(401);
 
+    const route = `/api/v1/instructor/lessons/${lesson.id}/captions`;
+    const caption = { videoAssetId: videoAsset.id, language: 'ar',
+      srt: '1\r\n00:00:00,100 --> 00:00:01,900\r\nترجمة خاصة بالدرس' };
+    await student.agent.post(route).set('X-CSRF-Token', student.csrf).send(caption).expect(403);
+    await instructor.agent.post(route).set('X-CSRF-Token', instructor.csrf)
+      .send({ ...caption, srt: 'invalid' }).expect(400);
+    await instructor.agent.post(route).set('X-CSRF-Token', instructor.csrf).send(caption).expect(201);
+    await admin.agent.post(route).set('X-CSRF-Token', admin.csrf)
+      .send({ ...caption, language: 'en', srt: caption.srt.replace('ترجمة خاصة بالدرس', 'Lesson subtitle') }).expect(201);
+    expect((await instructor.agent.get(route).expect(200)).body.tracks).toHaveLength(2);
+    const lessonVtt = await student.agent.get(arTrackUrl).expect(200);
+    expect(lessonVtt.text).toContain('00:00:00.100 --> 00:00:01.900');
+    expect(lessonVtt.text).toContain('ترجمة خاصة بالدرس');
+    const other = await prisma.lesson.create({ data: {
+      sectionId: lesson.sectionId, stableKey: 'independent-caption', titleAr: 'درس آخر', type: 'VIDEO',
+      videoAssetId: videoAsset.id, sortOrder: 2, durationSeconds: 2,
+    } });
+    const otherCaptions = await instructor.agent.get(`/api/v1/instructor/lessons/${other.id}/captions`).expect(200);
+    expect(otherCaptions.body.tracks).toEqual([]);
+    await prisma.lesson.delete({ where: { id: other.id } });
+
     // Silent token refresh works while session is active
     const refreshed = await student.agent
       .post(`/api/v1/lessons/${lesson.id}/playback-session/refresh`)
@@ -384,6 +405,7 @@ describe('BOSLA Feature Audit Suite — Video, Captions, Quizzes, Certificates &
       .send({ playbackSessionId: pbSession.body.playbackSessionId })
       .expect(201);
     expect(refreshed.body.token).toBeTruthy();
+    expect(refreshed.body.captions.map((c: { language: string }) => c.language).sort()).toEqual(['ar', 'en']);
 
     // Source video downloads stay unavailable even when an instructor attempts to enable them.
     await student.agent.get(`/api/v1/videos/${videoAsset.id}/download`).expect(404);

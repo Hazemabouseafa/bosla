@@ -69,6 +69,7 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
     transactions: new Map<string, any>(),
     payRequests: [] as any[],
     inquireRequests: [] as any[],
+    inquiryFailure: false,
   };
 
   let admin: Awaited<ReturnType<typeof loginPhone>>;
@@ -270,15 +271,15 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
         if (req.method === 'POST' && url.pathname === '/api/cash-api/inquire') {
           easykashState.inquireRequests.push(body);
           const ref = String(body.customerReference || '');
-          if (ref === 'BOSLA-HEALTHCHECK-PROBE-0000') {
-            res.writeHead(404, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ message: 'Reference not found' }));
+          if (easykashState.inquiryFailure) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ message: 'customerReference must be numeric', debug: auth }));
             return;
           }
           const found = easykashState.transactions.get(ref);
           if (!found) {
-            res.writeHead(404, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ message: 'Not found' }));
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ message: 'Reference not found', debug: auth }));
             return;
           }
           res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -826,12 +827,21 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
     expect(blankPreserve.body.paymentOptions).toEqual([2, 3, 4]);
     expect(blankPreserve.body.cashExpiry).toBe(6);
 
+    easykashState.inquiryFailure = true;
+    const invalidProbe = await admin.agent.post('/api/v1/admin/payments/gateways/easykash/verify')
+      .set('X-CSRF-Token', admin.csrf).expect(201);
+    expect(invalidProbe.body).toMatchObject({ status: 'INQUIRY_FAILED', connectionVerified: false, httpStatus: 400 });
+    expect(invalidProbe.body.messageAr).toContain('رقميًا');
+    expect(JSON.stringify(invalidProbe.body)).not.toContain(easykashState.expectedApiKey);
+    easykashState.inquiryFailure = false;
     const goodVerify = await admin.agent
       .post('/api/v1/admin/payments/gateways/easykash/verify')
       .set('X-CSRF-Token', admin.csrf)
       .expect(201);
-    expect(goodVerify.body.status).toBe('READY');
-    expect(goodVerify.body.connectionVerified).toBe(true);
+    expect(goodVerify.body).toMatchObject({ status: 'NO_TRANSACTION', connectionVerified: false, httpStatus: 400 });
+    expect(JSON.stringify(goodVerify.body)).not.toContain(easykashState.expectedApiKey);
+    expect(easykashState.inquireRequests.at(-1).customerReference).toMatch(/^\d{14}$/);
+    expect(easykashState.payRequests).toHaveLength(0);
 
     // Public checkout exposes EASYKASH now
     const pubCfg = await request(app.getHttpServer()).get('/api/v1/payments/config').expect(200);
@@ -871,6 +881,24 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
     expect(lastPayReq.cashExpiry).toBe(6);
     const custRef = String(lastPayReq.customerReference);
     expect(custRef).toMatch(/^\d{14}$/);
+
+    const beforeCheck = await prisma.paymentGatewayConfig.findUniqueOrThrow({ where: { providerKey: 'EASYKASH' } });
+    const verified = await admin.agent.post('/api/v1/admin/payments/gateways/easykash/verify')
+      .set('X-CSRF-Token', admin.csrf).expect(201);
+    expect(verified.body).toMatchObject({ status: 'READY', connectionVerified: true, referenceSource: 'transaction' });
+    expect(easykashState.inquireRequests.at(-1).customerReference).toBe(custRef);
+    expect(easykashState.payRequests).toHaveLength(1);
+    const original = easykashState.transactions.get(custRef);
+    easykashState.transactions.set(custRef, { ...original, customerReference: '999' });
+    const verifyAgain = () => admin.agent.post('/api/v1/admin/payments/gateways/easykash/verify')
+      .set('X-CSRF-Token', admin.csrf).expect(201);
+    expect((await verifyAgain()).body.connectionVerified).toBe(false);
+    easykashState.transactions.set(custRef, { ...original, customerReference: undefined });
+    expect((await verifyAgain()).body.connectionVerified).toBe(true);
+    easykashState.transactions.set(custRef, original);
+    const afterCheck = await prisma.paymentGatewayConfig.findUniqueOrThrow({ where: { providerKey: 'EASYKASH' } });
+    expect(afterCheck.liveApiKeyEnc).toBe(beforeCheck.liveApiKeyEnc);
+    expect(afterCheck.liveHmacSecretEnc).toBe(beforeCheck.liveHmacSecretEnc);
 
     // Disable EasyKash -> blocks NEW checkouts, but pre-existing pending order still settles cleanly
     await admin.agent

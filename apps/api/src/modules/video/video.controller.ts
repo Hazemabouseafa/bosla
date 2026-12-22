@@ -491,6 +491,21 @@ export class VideoController {
     fsSync.createReadStream(resolved.absFile).pipe(res);
   }
 
+  @Get('instructor/lessons/:lessonId/captions')
+  @UseGuards(SessionAuthGuard, RolesGuard)
+  @Roles('INSTRUCTOR', 'ADMIN')
+  lessonCaptions(@CurrentUser() actor: AuthenticatedContextUser, @Param('lessonId') lessonId: string) {
+    return this.captionsAnalytics.lessonCaptions(actor, lessonId);
+  }
+
+  @Post('instructor/lessons/:lessonId/captions')
+  @UseGuards(SessionAuthGuard, RolesGuard, CsrfGuard)
+  @Roles('INSTRUCTOR', 'ADMIN')
+  saveLessonCaptions(@CurrentUser() actor: AuthenticatedContextUser,
+    @Param('lessonId') lessonId: string, @Body() body: unknown) {
+    return this.captionsAnalytics.lessonCaptions(actor, lessonId, body ?? {});
+  }
+
   @Get('instructor/videos/:videoAssetId/captions')
   @UseGuards(SessionAuthGuard, RolesGuard)
   @Roles('INSTRUCTOR', 'ADMIN')

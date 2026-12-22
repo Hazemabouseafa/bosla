@@ -39,6 +39,8 @@ import {
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n } from '@/i18n/I18nProvider';
+import { observeUploads } from '@/lib/video-uploads';
+import { FilePreview, UploadSuccess } from './UploadFeedback';
 import {
   VideoChunkUploader,
   type UploadedVideoReadyMeta,
@@ -205,6 +207,20 @@ export function CourseWizardEditor({
   const [linkingCount, setLinkingCount] = useState(0);
   const videosPending = uploadBusy || linkingCount > 0;
   const videoQueue = useRef(Promise.resolve());
+  const [lastCover, setLastCover] = useState('');
+  const [lastIntro, setLastIntro] = useState('');
+  const [lastAttachment, setLastAttachment] = useState<{ id: string; name: string }>();
+  useEffect(() => {
+    if (!courseId || !user) return;
+    const restored = new Set<string>();
+    const off = observeUploads(user.id, 'course:' + courseId, ({ job }) => {
+      if (restored.has(job.localId)) return;
+      restored.add(job.localId);
+      setComposer('lesson'); setUploadMode(true);
+    });
+    const offIntro = observeUploads(user.id, 'intro:' + courseId, () => setShowIntroUploader(true));
+    return () => { off(); offIntro(); };
+  }, [courseId, user?.id]);
   const openComposer = (kind: 'lesson' | 'section', sectionId?: string) => {
     if (sectionId) setActiveSectionIdForLesson(sectionId);
     setComposer(kind);
@@ -613,6 +629,7 @@ export function CourseWizardEditor({
       const uploaded = await uploadCourseImage(file);
       if (uploaded?.url) {
         setThumbnailUrl(uploaded.url);
+        setLastCover(uploaded.url);
         markDirty();
         pushToast(
           isEn ? 'Course cover image uploaded successfully' : 'تم رفع صورة غلاف الكورس بنجاح',
@@ -814,7 +831,7 @@ export function CourseWizardEditor({
     async (meta: UploadedVideoReadyMeta) => {
       const secId = meta.sectionId || 'default';
       const targetCourseId = courseId || hydratedCourseIdRef.current;
-      if (!secId || !targetCourseId) return;
+      if (!secId || !targetCourseId) throw new Error('Course unavailable');
 
       try {
         const updated = await apiFetch<any>(
@@ -822,6 +839,7 @@ export function CourseWizardEditor({
           {
             method: 'POST',
             body: JSON.stringify({
+              uploadJobId: meta.uploadJobId,
               titleAr: meta.titleAr || (isEn ? 'New Video Lesson' : 'درس فيديو جديد'),
               type: 'VIDEO',
               durationSeconds: meta.durationSeconds > 0 ? meta.durationSeconds : 120,
@@ -835,12 +853,8 @@ export function CourseWizardEditor({
         setVideos(Array.isArray(vRes) ? vRes : vRes?.items ?? []);
         pushToast(
           isEn
-            ? `Lesson "${meta.titleAr}" created automatically and linked to ready video (${formatNumber(
-                meta.durationSeconds,
-              )} sec)`
-            : `تم إنشاء درس "${meta.titleAr}" تلقائياً وربطه بالفيديو الجاهز (${formatNumber(
-                meta.durationSeconds,
-              )} ثانية)`,
+            ? `Lesson "${meta.titleAr}" created and linked to the video`
+            : `تم إنشاء درس "${meta.titleAr}" وربطه بالفيديو`,
           'success',
         );
       } catch (err: any) {
@@ -851,6 +865,7 @@ export function CourseWizardEditor({
               : 'تعذر إنشاء الدرس تلقائياً بعد رفع الفيديو'),
           'error',
         );
+        throw err;
       }
     },
     [courseId, isFree, pushToast, isEn, formatNumber],
@@ -1049,6 +1064,7 @@ export function CourseWizardEditor({
             (isEn ? 'Failed to upload attachment' : 'تعذر رفع المرفق'),
         );
       }
+      setLastAttachment({ id: attachmentDrawerLesson.id, name: attFile.name });
       setAttTitle('');
       setAttFile(null);
       setAttachmentDrawerLesson(null);
@@ -1707,6 +1723,7 @@ export function CourseWizardEditor({
                     />
                   </label>
 
+                  {lastCover && lastCover === thumbnailUrl && <UploadSuccess />}
                   {thumbnailUrl && (
                     <ConfirmRemoval label={isEn ? 'Remove image' : 'حذف الصورة'}
                       name={isEn ? 'Course cover' : 'صورة غلاف الكورس'}
@@ -1853,8 +1870,9 @@ export function CourseWizardEditor({
                   </div>
                 </div>
 
+                {lastIntro && lastIntro === introVideoAssetId && <UploadSuccess />}
                 {showIntroUploader && (
-                  <VideoChunkUploader
+                  <VideoChunkUploader scope={'intro:' + courseId}
                     allowMultiple={false}
                     compact
                     onCompleted={async (vidId) => {
@@ -1862,6 +1880,7 @@ export function CourseWizardEditor({
                       setVideos(Array.isArray(vRes) ? vRes : vRes?.items ?? []);
                       if (vidId) {
                         setIntroVideoAssetId(vidId);
+                        setLastIntro(vidId);
                         markDirty();
                       }
                       setShowIntroUploader(false);
@@ -2181,16 +2200,18 @@ export function CourseWizardEditor({
                     ))}
                   </div>
                   <div hidden={!uploadMode} className="space-y-2">
-                    <p className="text-sm text-bosla-muted">{isEn ? 'Each video becomes a lesson when ready. Keep the editor open until processing finishes.' : 'كل فيديو هيبقى درس تلقائيًا لما يجهز. سيب المحرر مفتوح لحد ما المعالجة تخلص.'}</p>
+                    <p className="text-sm text-bosla-muted">{isEn ? 'Each video becomes a lesson when ready. Uploads resume after refresh.' : 'كل فيديو هيبقى درس تلقائيًا لما يجهز. الرفع بيكمل بعد تحديث الصفحة.'}</p>
                     <p className="mb-3 text-sm leading-relaxed text-bosla-muted">
                       {isEn ? 'Choose several videos at once. Drag lessons within this section or use the arrows to reorder them.' : 'تقدر تختار أكتر من فيديو مرة واحدة. لترتيب الدروس داخل القسم، اسحب الدرس أو استخدم الأسهم.'}
                     </p>
-                    <VideoChunkUploader allowMultiple compact onQueueBusy={setUploadBusy}
+                    <VideoChunkUploader key={courseId} scope={'course:' + courseId} allowMultiple compact onQueueBusy={setUploadBusy}
                       destination={{ id: destination?.id ?? 'default', name: destination?.titleAr || (isEn ? 'First section' : 'القسم الأول') }}
                       onBatchItemReady={(meta) => {
                         setLinkingCount((count) => count + 1);
-                        videoQueue.current = videoQueue.current.then(() => handleBatchVideoReady(meta))
+                        const linked = videoQueue.current.then(() => handleBatchVideoReady(meta))
                           .finally(() => setLinkingCount((count) => count - 1));
+                        videoQueue.current = linked.catch(() => {});
+                        return linked;
                       }} />
                   </div>
                   {!uploadMode && (
@@ -2674,6 +2695,7 @@ export function CourseWizardEditor({
                                 onAttachments={updated => setAttachmentDrawerLesson(updated ?? lesson)}
                                 onSaved={setCourse} />
                             }
+                            {lastAttachment?.id === lesson.id && lastAttachment && <UploadSuccess name={lastAttachment.name} />}
                             {/* Free Preview vs Locked Toggle + Attachments + Delete */}
                             <div className="flex flex-wrap items-center gap-2">
                               <button
@@ -2818,6 +2840,7 @@ export function CourseWizardEditor({
                       className="block w-full text-xs text-slate-300"
                     />
                   </Field>
+                  {attFile && <FilePreview file={attFile} />}
                   <Button type="submit" variant="primary" size="sm" disabled={attBusy}>
                     {attBusy
                       ? isEn

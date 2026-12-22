@@ -875,58 +875,70 @@ export class InstructorService {
       userRole,
       userRoles,
     );
-    let sec = sectionId
-      ? await this.prisma.courseSection.findFirst({
-          where: { id: sectionId, courseVersionId: workingVersion.id },
-        })
-      : null;
-    if (!sec && sectionMeta) {
-      sec = await this.prisma.courseSection.findFirst({
-        where: {
-          courseVersionId: workingVersion.id,
-          sortOrder: sectionMeta.sortOrder,
-          titleAr: sectionMeta.titleAr,
-        },
+    // Replaying a completed upload after refresh must not insert a second lesson.
+    const job = body?.type === 'VIDEO' && body?.videoAssetId && typeof body.uploadJobId === 'string' &&
+      /^vq_[a-z0-9_]{8,80}$/i.test(body.uploadJobId) ? body.uploadJobId : undefined;
+    const stableKey = job
+      ? 'lesson_upload_' + crypto.createHash('sha256').update(JSON.stringify([courseId, job])).digest('hex').slice(0, 24)
+      : 'lesson_' + crypto.randomBytes(6).toString('hex');
+    await this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "CourseVersion" WHERE id = ${workingVersion.id} FOR UPDATE`;
+      if (job && await tx.lesson.findFirst({
+        where: { stableKey, section: { courseVersionId: workingVersion.id } }, select: { id: true },
+      })) return;
+      let sec = sectionId
+        ? await tx.courseSection.findFirst({
+            where: { id: sectionId, courseVersionId: workingVersion.id },
+          })
+        : null;
+      if (!sec && sectionMeta) {
+        sec = await tx.courseSection.findFirst({
+          where: {
+            courseVersionId: workingVersion.id,
+            sortOrder: sectionMeta.sortOrder,
+            titleAr: sectionMeta.titleAr,
+          },
+        });
+      }
+      if (!sec && sectionId && sectionId !== 'default' && sectionId !== 'auto') {
+        throw new NotFoundException('القسم المحدد غير موجود في مسودة هذا الكورس');
+      }
+      if (!sec) {
+        sec = await tx.courseSection.findFirst({
+          where: { courseVersionId: workingVersion.id },
+          orderBy: { sortOrder: 'asc' },
+        });
+      }
+      if (!sec) {
+        sec = await tx.courseSection.create({
+          data: {
+            courseVersionId: workingVersion.id,
+            titleAr: 'القسم الأول: المحتوى الأساسي',
+            sortOrder: 0,
+          },
+        });
+      }
+      const count = await tx.lesson.count({
+        where: { sectionId: sec.id },
       });
-    }
-    if (!sec && sectionId && sectionId !== 'default' && sectionId !== 'auto') {
-      throw new NotFoundException('القسم المحدد غير موجود في مسودة هذا الكورس');
-    }
-    if (!sec) {
-      sec = await this.prisma.courseSection.findFirst({
-        where: { courseVersionId: workingVersion.id },
-        orderBy: { sortOrder: 'asc' },
-      });
-    }
-    if (!sec) {
-      sec = await this.prisma.courseSection.create({
+      await tx.lesson.create({
         data: {
-          courseVersionId: workingVersion.id,
-          titleAr: 'القسم الأول: المحتوى الأساسي',
-          sortOrder: 0,
+          sectionId: sec.id,
+          stableKey,
+          titleAr: (body?.titleAr || 'درس جديد').trim(),
+          titleEn: body?.titleEn?.trim() || null,
+          descriptionAr: body?.descriptionAr?.trim() || null,
+          descriptionEn: body?.descriptionEn?.trim() || null,
+          type: body?.type || 'VIDEO',
+          durationSeconds: Math.max(0, Number(body?.durationSeconds ?? 0)),
+          isFreePreview: Boolean(body?.isFreePreview),
+          sortOrder: body?.sortOrder ?? count,
+          videoAssetId: body?.videoAssetId || null,
+          articleContentAr: body?.articleContentAr || null,
+          articleContentEn: body?.articleContentEn || null,
+          quizId: body?.quizId || null,
         },
       });
-    }
-    const count = await this.prisma.lesson.count({
-      where: { sectionId: sec.id },
-    });
-    await this.prisma.lesson.create({
-      data: {
-        sectionId: sec.id,
-        stableKey: `lesson_${crypto.randomBytes(6).toString('hex')}`,
-        titleAr: (body?.titleAr || 'درس جديد').trim(),
-        titleEn: body?.titleEn?.trim() || null,
-        descriptionAr: body?.descriptionAr?.trim() || null,
-        descriptionEn: body?.descriptionEn?.trim() || null,
-        type: body?.type || 'VIDEO',
-        durationSeconds: Math.max(0, Number(body?.durationSeconds ?? 0)),
-        isFreePreview: Boolean(body?.isFreePreview),
-        sortOrder: body?.sortOrder ?? count,
-        videoAssetId: body?.videoAssetId || null,
-        articleContentAr: body?.articleContentAr || null,
-        articleContentEn: body?.articleContentEn || null,
-        quizId: body?.quizId || null,
-      },
     });
     return this.getCourseDetail(instructorId, courseId, userRole, userRoles);
   }

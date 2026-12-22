@@ -12,6 +12,7 @@ import React, {
   useState,
 } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { watchAccount } from './video-uploads';
 import { apiFetch, setClientCsrfToken } from './api';
 import { hasLocaleCookieInDocument, useI18n } from '@/i18n/I18nProvider';
 
@@ -81,6 +82,19 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     },
     [],
   );
+
+  const uploaderId = user && !requiresPasskeyEnrollment &&
+    [user.role, ...(user.roles ?? [])].some(role => ['ADMIN', 'SUPER_ADMIN', 'INSTRUCTOR'].includes(role))
+    ? user.id : undefined;
+  useEffect(() => {
+    if (!uploaderId) return;
+    return watchAccount(uploaderId, (name, result) => {
+      const en = localeRef.current === 'en';
+      if (result === 'success') toast.success((en ? 'Uploaded • ' : 'تم الرفع • ') + name);
+      else if (result === 'temporary') toast.warning(en ? 'Not enough local storage. Keep this page open.' : 'تعذر حفظ نسخة مؤقتة. سيب الصفحة مفتوحة لحد اكتمال الرفع.');
+      else toast.error((en ? 'Upload interrupted • ' : 'توقف الرفع • ') + name);
+    });
+  }, [uploaderId]);
 
   const refreshSession = useCallback(async () => {
     try {

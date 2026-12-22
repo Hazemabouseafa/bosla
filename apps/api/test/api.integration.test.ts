@@ -482,7 +482,7 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
     ]);
     const mp4Buf = await fs.readFile(sampleMp4Path);
     expect(mp4Buf.byteLength).toBeGreaterThanOrEqual(131072);
-    const mid = Math.floor(mp4Buf.byteLength / 2);
+    const mid = Math.ceil(mp4Buf.byteLength / 2);
 
     const initUpload = await instAgent
       .post('/api/v1/instructor/videos/uploads/initiate')
@@ -504,6 +504,9 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
       .send(mp4Buf.subarray(0, mid))
       .expect(201);
 
+    const resumed = await instAgent.get(`/api/v1/instructor/videos/uploads/${uploadId}`).expect(200);
+    expect(resumed.body.receivedChunks).toEqual([0]);
+    expect(resumed.body.uploadedBytes).toBe(mid);
     await instAgent
       .post(`/api/v1/instructor/videos/uploads/${uploadId}/chunk?chunkIndex=1`)
       .set('X-CSRF-Token', instCsrf)
@@ -518,6 +521,11 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
       .expect(201);
 
     const videoAssetId = completedUpload.body.id;
+    const receipt = await instAgent.get(`/api/v1/instructor/videos/uploads/${uploadId}`).expect(200);
+    expect(receipt.body.videoAsset.id).toBe(videoAssetId);
+    const repeated = await instAgent.post(`/api/v1/instructor/videos/uploads/${uploadId}/complete`)
+      .set('X-CSRF-Token', instCsrf).send({ titleAr: 'شرح' }).expect(201);
+    expect(repeated.body.id).toBe(videoAssetId);
 
     // Run real Worker HLS FFmpeg transcoder
     const transcodeRes = await transcodeVideoToHls({
@@ -607,6 +615,17 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
         ],
       })
       .expect(200);
+
+    const sectionId = updatedDraft.body.draftVersion.sections[0].id;
+    const linkUploadedVideo = () => instAgent
+      .post(`/api/v1/instructor/courses/${courseId}/sections/${sectionId}/lessons`)
+      .set('X-CSRF-Token', instCsrf)
+      .send({ type: 'VIDEO', titleAr: 'درس بعد استئناف الرفع', videoAssetId, uploadJobId: 'vq_reload_123456789' })
+      .expect(201);
+    await Promise.all([linkUploadedVideo(), linkUploadedVideo()]);
+    const linked = await prisma.lesson.findMany({ where: { sectionId, titleAr: 'درس بعد استئناف الرفع' } });
+    expect(linked).toHaveLength(1);
+    await prisma.lesson.delete({ where: { id: linked[0].id } });
 
     const paidLessonId = updatedDraft.body.draftVersion.sections[0].lessons[1].id;
     const freePreviewLessonId = updatedDraft.body.draftVersion.sections[0].lessons[0].id;

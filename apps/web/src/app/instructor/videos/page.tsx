@@ -18,6 +18,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { buildInstructorAccordionNavItems } from '@/components/instructor/InstructorNavMap';
+import { parseSrt } from '@bosla/shared';
 import { VideoChunkUploader } from '@/components/instructor/VideoChunkUploader';
 import {
   AlertBanner,
@@ -115,7 +116,7 @@ export default function InstructorVideosPage() {
       pushToast(
         isEn
           ? 'WebVTT subtitle track saved and published'
-          : 'تم حفظ ونشر مسار الترجمة WebVTT بنجاح',
+          : 'تم الرفع • تم حفظ ونشر مسار الترجمة',
         'success',
       );
       await loadCaptionsForVideo(captionVideo.id);
@@ -187,8 +188,14 @@ export default function InstructorVideosPage() {
   };
 
   const handleVttFileSelect = async (file: File) => {
-    const text = await file.text();
-    setVttContent(text);
+    try {
+      if (file.size > 1_000_000) throw Error();
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+      setVttContent(/\.srt$/i.test(file.name) ? parseSrt(text).vtt : text);
+    } catch {
+      setVttContent('');
+      pushToast(isEn ? 'Select valid UTF-8 captions up to 1 MB.' : 'اختر ملف ترجمة صالح بترميز UTF-8 حتى ١ ميجابايت.', 'error');
+    }
   };
 
   const navItems = buildInstructorAccordionNavItems({
@@ -439,10 +446,10 @@ export default function InstructorVideosPage() {
 
                 <label className="inline-flex items-center gap-1.5 cursor-pointer rounded-lg border border-bosla-line bg-[var(--bosla-surface-raised)] px-3 py-1.5 font-bold text-[var(--bosla-accent)] hover:border-[var(--bosla-accent)]">
                   <Upload className="h-3.5 w-3.5" />
-                  {isEn ? 'Import .vtt file' : 'استيراد ملف .vtt من جهازك'}
+                  {isEn ? 'Import SRT or WebVTT' : 'استيراد ملف SRT أو WebVTT'}
                   <input
                     type="file"
-                    accept=".vtt,text/vtt"
+                    accept=".srt,.vtt,text/vtt"
                     className="sr-only"
                     onChange={(e) => {
                       const f = e.target.files?.[0];

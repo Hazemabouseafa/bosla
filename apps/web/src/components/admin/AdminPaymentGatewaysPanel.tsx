@@ -494,6 +494,12 @@ export function AdminPaymentGatewaysPanel() {
     if (cfg.lastVerifyStatus === 'AUTH_FAILED') {
       return <Badge tone="danger">{isEn ? 'Auth Rejected' : 'بيانات الربط مرفوضة'}</Badge>;
     }
+    if (cfg.lastVerifyStatus === 'NO_TRANSACTION') {
+      return <Badge tone="warning">{isEn ? 'No previous transaction' : 'لا توجد عملية سابقة للتحقق'}</Badge>;
+    }
+    if (['REFERENCE_MISMATCH', 'INQUIRY_FAILED', 'SERVER_ERROR', 'UNREACHABLE'].includes(cfg.lastVerifyStatus)) {
+      return <Badge tone="danger">{isEn ? 'Verification failed' : 'تعذر التحقق'}</Badge>;
+    }
     if (cfg.savedCredentialsPresent) {
       return <Badge tone="warning">{isEn ? 'Saved (Not Tested)' : 'البيانات محفوظة (غير مختبرة)'}</Badge>;
     }
@@ -1027,8 +1033,8 @@ export function AdminPaymentGatewaysPanel() {
           <span className="inline-flex items-center gap-1.5 text-xs">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
             {isEn
-              ? 'EasyKash operates via https://back.easykash.net/api/directpayv1/pay & /api/cash-api/inquire using your API Key + HMAC Secret Key. Testing connection queries an unknown probe reference safely with zero charge.'
-              : 'تعمل بوابة EasyKash عبر back.easykash.net باستخدام API Key وHMAC Secret Key فقط. اختبار الاتصال يتحقق من الاستعلام والمصادقة والتوقيع التشفيري بدون إنشاء دفعة أو خصم.'}
+              ? 'Checks the latest transaction reference without charging. A test reference alone cannot confirm payments.'
+              : 'نستعلم عن آخر عملية دون خصم. إذا لم توجد عملية سابقة، نستخدم مرجعًا تجريبيًا لا يثبت نجاح الدفع.'}
           </span>
         </AlertBanner>
 

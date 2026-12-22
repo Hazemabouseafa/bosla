@@ -2,6 +2,9 @@
 import { useEffect, useRef, useId, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
+import { LessonCaptions } from './LessonCaptions';
+import { AttachmentPreview, FilePreview, UploadSuccess } from './UploadFeedback';
+import { observeUploads } from '@/lib/video-uploads';
 import { Pencil } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -24,6 +27,7 @@ type Resource = {
   durationSeconds?: number | null;
 };
 type Editable = {
+  attachments?: { id: string; titleAr: string }[];
   descriptionEn?: string | null;
   articleContentEn?: string | null;
   durationSeconds?: number;
@@ -70,7 +74,7 @@ export function QuickEdit({
   onAttachments,
 }: Props) {
   const { isEn, formatApiError } = useI18n();
-  const { pushToast } = useAuth();
+  const { user, pushToast } = useAuth();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -80,7 +84,20 @@ export function QuickEdit({
   const [duration, setDuration] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [showUploader, setShowUploader] = useState(false);
-  const locked = busy || uploading;
+  const [captionBusy, setCaptionBusy] = useState(false);
+  const [localPreview, setLocalPreview] = useState<File>();
+  const [uploaded, setUploaded] = useState("");
+  const locked = busy || uploading || captionBusy;
+  const uploadScope = 'lesson:' + courseId + ':' + lessonId;
+  useEffect(() => {
+    if (!user || !lessonId || !item) return;
+    return observeUploads(user.id, uploadScope, () => {
+      if (open) return;
+      setKind(item.type); setVideo(item.videoAssetId ?? "");
+      setDuration(item.durationSeconds ?? 0); setQuiz(item.quizId ?? "");
+      setShowUploader(true); setOpen(true);
+    });
+  }, [user?.id, lessonId, uploadScope, open, item]);
   const dialog = useModalDialog(open && !lessonId);
   const panelId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -171,7 +188,8 @@ export function QuickEdit({
           (lessonId ? "/lessons/" + lessonId : "/draft"),
         { method: lessonId ? "PUT" : "PATCH", body: JSON.stringify(patch) },
       );
-      setOpen(false);
+      if (attachments || !lessonId || !patch.videoAssetId) setOpen(false);
+      setLocalPreview(undefined);
       onSaved(updated);
       if (attachments)
         onAttachments?.(
@@ -195,6 +213,7 @@ export function QuickEdit({
   }
   function close() {
     if (locked) return;
+    setLocalPreview(undefined);
     setOpen(false);
     if (lessonId) trigger.current?.focus();
   }
@@ -254,7 +273,7 @@ export function QuickEdit({
               defaultValue={item.descriptionEn ?? ""}
             />
           </label>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div>
             <label>
               {isEn ? "Lesson type" : "نوع الدرس"}
               <select
@@ -268,19 +287,6 @@ export function QuickEdit({
                 <option value="ARTICLE">{isEn ? "Article" : "درس نصي"}</option>
                 <option value="QUIZ">{isEn ? "Quiz" : "اختبار"}</option>
               </select>
-            </label>
-            <label>
-              {isEn ? "Duration in seconds" : "مدة الدرس بالثواني"}
-              <input
-                name="durationSeconds"
-                type="number"
-                min={0}
-                max={2147483647}
-                required
-                className={inputClassName + " mt-2"}
-                value={duration}
-                onChange={(e) => setDuration(Number(e.target.value))}
-              />
             </label>
           </div>
           {kind !== item.type && (
@@ -326,7 +332,7 @@ export function QuickEdit({
                     const seconds = videos.find(
                       (v) => v.id === e.target.value,
                     )?.durationSeconds;
-                    if (seconds) setDuration(seconds);
+                    setDuration(seconds ?? 0);
                   }}
                 >
                   <option value="">
@@ -345,14 +351,24 @@ export function QuickEdit({
                   ))}
                 </select>
               </label>
+              {uploaded && uploaded === video && <UploadSuccess />}
+              {localPreview && uploaded === video && item.videoAssetId !== video && <FilePreview file={localPreview} />}
+              {video && lessonId && video === item.videoAssetId && !showUploader && (
+                <LessonCaptions key={video} lessonId={lessonId} videoAssetId={video} onBusy={setCaptionBusy} />
+              )}
+              {video && video !== item.videoAssetId && !showUploader && <p className="text-sm text-bosla-muted">
+                {isEn ? "Save this video to add subtitles." : "احفظ فيديو الدرس عشان تضيف الترجمة."}
+              </p>}
               {showUploader ? (
-                <VideoChunkUploader
+                <VideoChunkUploader scope={uploadScope}
                   compact
                   allowMultiple={false}
                   onQueueBusy={setUploading}
-                  onCompleted={(id, meta) => {
+                  onCompleted={(id, meta, file) => {
+                    setLocalPreview(file);
                     if (!id) return;
                     if (meta) onUploaded?.({ ...meta, id });
+                    setUploaded(id);
                     setVideo(id);
                     if (meta?.durationSeconds)
                       setDuration(meta.durationSeconds);
@@ -398,6 +414,7 @@ export function QuickEdit({
               </select>
             </label>
           )}
+          {item.attachments?.map(file => <AttachmentPreview key={file.id} id={file.id} titleAr={file.titleAr} />)}
           <label className="flex items-center gap-2">
             <input
               type="checkbox"

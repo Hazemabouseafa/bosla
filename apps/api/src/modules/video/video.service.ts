@@ -243,9 +243,12 @@ export class VideoService {
     );
     const offset = params.chunkIndex * session.chunkSizeBytes;
 
+    const expected = Math.min(session.chunkSizeBytes, Number(session.totalBytes) - offset);
+    if (params.chunkBuffer.length !== expected) throw new BadRequestException('حجم الجزء غير مطابق لجلسة الرفع');
     const handle = await fs.open(tempAbsPath, 'r+');
     try {
-      await handle.write(params.chunkBuffer, 0, params.chunkBuffer.length, offset);
+      const { bytesWritten } = await handle.write(params.chunkBuffer, 0, params.chunkBuffer.length, offset);
+      if (bytesWritten !== expected) throw new BadRequestException('تعذر حفظ الجزء كاملًا، أعد المحاولة');
     } finally {
       await handle.close();
     }
@@ -281,7 +284,7 @@ export class VideoService {
   ) {
     const session = await this.prisma.videoUploadSession.findUnique({
       where: { id: sessionId },
-      include: { videoAsset: true },
+      include: { videoAsset: { select: { id: true, status: true } } },
     });
     if (!session || (!isAdminRole(userRole, userRoles) && session.instructorId !== instructorId)) {
       throw new NotFoundException('جلسة الرفع غير موجودة');
@@ -314,7 +317,7 @@ export class VideoService {
       const existing = await this.prisma.videoAsset.findUnique({
         where: { uploadSessionId: session.id },
       });
-      if (existing) return existing;
+      if (existing) return { ...existing, sourceSizeBytes: Number(existing.sourceSizeBytes), hlsTotalBytes: Number(existing.hlsTotalBytes) };
     }
 
     if (session.receivedChunks.length < session.totalChunks) {
@@ -598,7 +601,9 @@ export class VideoService {
 
     const [watermark, captions, learnerRow] = await Promise.all([
       this.captionsAnalytics.buildSessionWatermarkForUser(effectiveUserId),
-      this.captionsAnalytics.buildSignedCaptionTracksForPlayback(activeVideoAsset.id, token),
+      this.captionsAnalytics.buildSignedCaptionTracksForPlayback(activeVideoAsset.id, token, {
+        courseId: course.id, stableKey: lesson.stableKey,
+      }),
       params.userId
         ? this.prisma.user.findUnique({
             where: { id: params.userId },

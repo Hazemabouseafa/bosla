@@ -1090,7 +1090,10 @@ function InstructorPhoto({ value, onChange, busy, setBusy, visible, setVisible, 
             return;
           }
           setBusy(true);
-          try { onChange((await uploadCourseImage(file)).url); }
+          try {
+            onChange((await uploadCourseImage(file)).url);
+            pushToast(isEn ? 'Uploaded' : 'تم الرفع', 'success');
+          }
           catch { pushToast(isEn ? 'Image upload failed' : 'تعذر رفع الصورة', 'error'); }
           finally { setBusy(false); }
         }} />

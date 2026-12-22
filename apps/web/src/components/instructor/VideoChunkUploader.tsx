@@ -11,7 +11,9 @@ import {
   Wrench,
   XCircle,
 } from 'lucide-react';
-import { apiFetch, API_BASE_URL, ensureCsrfToken } from '@/lib/api';
+import { forgetUpload, observeUploads, startUploads } from '@/lib/video-uploads';
+import { FilePreview, UploadSuccess } from './UploadFeedback';
+import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n } from '@/i18n/I18nProvider';
 import {
@@ -23,9 +25,9 @@ import {
   inputClassName,
 } from '@/components/ui/primitives';
 
-const CHUNK_SIZE_BYTES = 1024 * 1024; // 1 MB chunks for reliable resumable progress
 
 export interface UploadedVideoReadyMeta {
+  uploadJobId?: string;
   sectionId?: string;
   videoAssetId: string;
   titleAr: string;
@@ -39,12 +41,15 @@ interface UploadQueueItem {
   sectionName?: string;
   localId: string;
   file: File;
+  fileSize?: number;
+  temporary?: boolean;
   titleAr: string;
   stage:
     | 'PENDING'
     | 'UPLOADING'
     | 'UPLOADED_PROCESSING'
     | 'READY'
+    | 'LINK_FAILED'
     | 'FAILED'
     | 'CANCELLED';
   uploadPercent: number;
@@ -76,47 +81,57 @@ export function VideoChunkUploader({
   onUploaded,
   onBatchItemReady,
   destination,
+  scope = 'library',
   onQueueBusy,
   allowMultiple = true,
   compact = false,
 }: {
-  onCompleted?: (videoAssetId?: string, meta?: UploadedVideoReadyMeta) => void;
+  onCompleted?: (videoAssetId?: string, meta?: UploadedVideoReadyMeta, localFile?: File) => void;
   onUploaded?: () => void;
   onQueueBusy?: (busy: boolean) => void;
+  scope?: string;
   destination?: { id: string; name: string };
   onBatchItemReady?: (meta: UploadedVideoReadyMeta) => void;
   allowMultiple?: boolean;
   compact?: boolean;
 }) {
-  const { pushToast } = useAuth();
+  const { user, pushToast } = useAuth();
   const { isEn, formatNumber } = useI18n();
   const [queue, setQueue] = useState<UploadQueueItem[]>([]);
-  const [isRunningQueue, setIsRunningQueue] = useState(false);
+  const [saving, setIsRunningQueue] = useState(false);
   const cancelledIdsRef = useRef<Set<string>>(new Set());
   const notifiedReadyIdsRef = useRef<Set<string>>(new Set());
 
   const hasActiveUploads = queue.some((item) => item.stage === 'UPLOADING');
 
-  const waitingForLessons = Boolean(destination) && queue.some((item) =>
-    item.stage === 'UPLOADED_PROCESSING' || item.stage === 'PENDING',
+  const isRunningQueue = saving || hasActiveUploads;
+  const waitingForLessons = queue.some((item) =>
+    item.stage === 'UPLOADED_PROCESSING' || (Boolean(destination) && item.stage === 'PENDING'),
   );
   useEffect(() => {
     onQueueBusy?.(hasActiveUploads || waitingForLessons);
   }, [hasActiveUploads, waitingForLessons, onQueueBusy]);
 
-  // Protect against accidental page navigation while chunks are actively uploading
+  const temporary = queue.some(q => q.stage === 'UPLOADING' && q.temporary);
   useEffect(() => {
-    if (!hasActiveUploads && !waitingForLessons) return;
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = isEn
-        ? 'A video upload is currently in progress. Leaving this page will stop the remaining chunks from uploading.'
-        : 'يوجد رفع فيديو جارٍ حالياً. مغادرة الصفحة ستؤدي إلى إيقاف استكمال رفع الأجزاء المتبقية.';
-      return e.returnValue;
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [hasActiveUploads, waitingForLessons, isEn]);
+    if (!user) return;
+    return observeUploads(user.id, scope, ({ job, percent, failed }) => {
+      if (cancelledIdsRef.current.has(job.localId)) return;
+      const item: UploadQueueItem = {
+        ...job, uploadPercent: percent,
+        stage: failed ? 'FAILED' : job.videoAssetId ? 'UPLOADED_PROCESSING' : 'UPLOADING',
+        errorMessage: failed ? (isEn ? 'Retry to resume the upload.' : 'اضغط إعادة المحاولة لاستكمال الرفع.') : undefined,
+      };
+      setQueue(prev => prev.some(q => q.localId === job.localId)
+        ? prev.map(q => q.localId === job.localId ? { ...item, file: q.file.size ? q.file : item.file } : q) : [...prev, item]);
+    });
+  }, [user?.id, scope, isEn]);
+  useEffect(() => {
+    if (!temporary && (!saving || hasActiveUploads)) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [temporary, saving, hasActiveUploads]);
 
   // Poll post-upload HLS processing status until READY or FAILED
   useEffect(() => {
@@ -125,6 +140,7 @@ export function VideoChunkUploader({
     );
     if (processingItems.length === 0) return;
 
+    let disposed = false;
     const timer = window.setInterval(async () => {
       for (const item of processingItems) {
         if (!item.videoAssetId) continue;
@@ -139,7 +155,7 @@ export function VideoChunkUploader({
             failureReason: string | null;
           }>(`/instructor/videos/${item.videoAssetId}/diagnostics`);
 
-          if (cancelledIdsRef.current.has(item.localId)) continue;
+          if (disposed || cancelledIdsRef.current.has(item.localId)) continue;
           const isReady =
             diag.status === 'READY' &&
             (diag.playbackReady !== false && diag.readyForPlayback !== false);
@@ -161,6 +177,7 @@ export function VideoChunkUploader({
             if (!notifiedReadyIdsRef.current.has(item.localId)) {
               notifiedReadyIdsRef.current.add(item.localId);
               const meta: UploadedVideoReadyMeta = {
+                uploadJobId: item.localId,
                 sectionId: item.sectionId,
                 videoAssetId: item.videoAssetId,
                 titleAr: item.titleAr,
@@ -168,9 +185,16 @@ export function VideoChunkUploader({
                 durationSeconds: diag.durationSeconds || 0,
                 status: 'READY',
               };
-              onBatchItemReady?.(meta);
-              onCompleted?.(item.videoAssetId, meta);
-              onUploaded?.();
+              try {
+                await onBatchItemReady?.(meta);
+                await onCompleted?.(item.videoAssetId, meta, item.file.size ? item.file : undefined);
+                onUploaded?.();
+                forgetUpload(item.localId);
+              } catch {
+                notifiedReadyIdsRef.current.delete(item.localId);
+                setQueue(prev => prev.map(q => q.localId === item.localId
+                  ? { ...q, stage: 'LINK_FAILED', errorMessage: isEn ? 'Could not link video. Retry without uploading again.' : 'تعذّر ربط الفيديو بالدرس. أعد المحاولة بدون رفعه مرة تانية.' } : q));
+              }
             }
           } else if (diag.status === 'FAILED') {
             setQueue((prev) =>
@@ -195,7 +219,7 @@ export function VideoChunkUploader({
       }
     }, 2000);
 
-    return () => window.clearInterval(timer);
+    return () => { disposed = true; window.clearInterval(timer); };
   }, [queue, onBatchItemReady, onCompleted, isEn]);
 
   const handleFilesSelected = (fileList: FileList | null) => {
@@ -224,180 +248,26 @@ export function VideoChunkUploader({
     setQueue((prev) => (allowMultiple ? [...prev, ...additions] : additions.slice(0, 1)));
   };
 
-  const uploadSingleItem = async (item: UploadQueueItem) => {
-    cancelledIdsRef.current.delete(item.localId);
-    setQueue((prev) =>
-      prev.map((q) =>
-        q.localId === item.localId
-          ? { ...q, stage: 'UPLOADING', uploadPercent: 1, errorMessage: undefined }
-          : q,
-      ),
-    );
-
-    try {
-      const totalChunks = Math.max(1, Math.ceil(item.file.size / CHUNK_SIZE_BYTES));
-      const cleanTitle =
-        item.titleAr.trim() ||
-        stripExtension(item.file.name) ||
-        (isEn ? 'Video Lesson' : 'درس فيديو');
-      const initRes = await apiFetch<{
-        sessionId: string;
-        totalChunks?: number;
-        videoAsset?: { id: string };
-      }>('/instructor/videos/uploads/initiate', {
-        method: 'POST',
-        body: JSON.stringify({
-          titleAr: cleanTitle,
-          filename: item.file.name,
-          mimeType: item.file.type || 'video/mp4',
-          totalBytes: item.file.size,
-          chunkSizeBytes: CHUNK_SIZE_BYTES,
-        }),
-      });
-
-      const sessionId = initRes.sessionId ?? (initRes as any).session?.id;
-
-      setQueue((prev) =>
-        prev.map((q) =>
-          q.localId === item.localId ? { ...q, sessionId } : q,
-        ),
-      );
-
-      const csrf = await ensureCsrfToken();
-
-      for (let idx = 0; idx < totalChunks; idx += 1) {
-        if (cancelledIdsRef.current.has(item.localId)) {
-          return;
-        }
-
-        const start = idx * CHUNK_SIZE_BYTES;
-        const end = Math.min(start + CHUNK_SIZE_BYTES, item.file.size);
-        const slice = item.file.slice(start, end);
-
-        const chunkRes = await fetch(
-          `${API_BASE_URL}/instructor/videos/uploads/${sessionId}/chunk?chunkIndex=${idx}`,
-          {
-            method: 'POST',
-            credentials: 'include',
-            headers: {
-              'Content-Type': 'application/octet-stream',
-              'X-Chunk-Index': String(idx),
-              ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
-            },
-            body: slice,
-          },
-        );
-
-        if (!chunkRes.ok) {
-          throw new Error(
-            isEn
-              ? `Failed to upload chunk ${idx + 1} (${chunkRes.status})`
-              : `تعذر رفع الجزء رقم ${idx + 1} من الملف (${chunkRes.status})`,
-          );
-        }
-
-        const pct = Math.min(98, Math.round(((idx + 1) / totalChunks) * 95));
-        setQueue((prev) =>
-          prev.map((q) => (q.localId === item.localId ? { ...q, uploadPercent: pct } : q)),
-        );
-      }
-
-      if (cancelledIdsRef.current.has(item.localId)) {
-        return;
-      }
-
-      const completeRes = await apiFetch<{
-        id?: string;
-        videoAssetId?: string;
-        status: string;
-        durationSeconds?: number;
-      }>(`/instructor/videos/uploads/${sessionId}/complete`, {
-        method: 'POST',
-        body: JSON.stringify({ titleAr: cleanTitle }),
-      });
-
-      if (cancelledIdsRef.current.has(item.localId)) return;
-      const resolvedAssetId = completeRes.id ?? completeRes.videoAssetId;
-      if (!resolvedAssetId) throw new Error(isEn ? 'Missing video ID after upload' : 'لم يصل معرّف الفيديو بعد الرفع');
-
-      // Strictly distinguish "اكتمل الرفع" (UPLOADED_PROCESSING) from "جاهز للتشغيل" (READY)
-      setQueue((prev) =>
-        prev.map((q) =>
-          q.localId === item.localId
-            ? {
-                ...q,
-                videoAssetId: resolvedAssetId,
-                uploadPercent: 100,
-                durationSeconds: completeRes.durationSeconds,
-                stage:
-                  completeRes.status === 'READY' ? 'READY' : 'UPLOADED_PROCESSING',
-              }
-            : q,
-        ),
-      );
-
-      if (
-        completeRes.status === 'READY' &&
-        resolvedAssetId &&
-        !notifiedReadyIdsRef.current.has(item.localId)
-      ) {
-        notifiedReadyIdsRef.current.add(item.localId);
-        const meta: UploadedVideoReadyMeta = {
-          sectionId: item.sectionId,
-          videoAssetId: resolvedAssetId,
-          titleAr: cleanTitle,
-          filename: item.file.name,
-          durationSeconds: completeRes.durationSeconds || 0,
-          status: 'READY',
-        };
-        onBatchItemReady?.(meta);
-        onCompleted?.(resolvedAssetId, meta);
-        onUploaded?.();
-      }
-
-      pushToast(
-        isEn
-          ? `Upload complete for "${item.titleAr}". Preparing qualities and extracting duration automatically.`
-          : `اكتمل رفع "${item.titleAr}" وجارٍ تجهيز الجودات واستخراج المدة تلقائياً`,
-        'info',
-      );
-    } catch (err: any) {
-      if (cancelledIdsRef.current.has(item.localId)) return;
-      setQueue((prev) =>
-        prev.map((q) =>
-          q.localId === item.localId
-            ? {
-                ...q,
-                stage: 'FAILED',
-                errorMessage:
-                  err?.message ||
-                  (isEn
-                    ? 'An error occurred while uploading the video file.'
-                    : 'حدث خطأ أثناء رفع ملف الفيديو.'),
-              }
-            : q,
-        ),
-      );
-      pushToast(err?.message || (isEn ? 'Video upload failed' : 'فشل رفع الفيديو'), 'error');
-    }
-  };
-
-  const handleStartUploadQueue = async () => {
-    const pending = queue.filter((q) => q.stage === 'PENDING' || q.stage === 'FAILED');
-    if (pending.length === 0 || isRunningQueue) return;
+  const run = async (items: UploadQueueItem[]) => {
+    if (!user || !items.length || isRunningQueue) return;
     setIsRunningQueue(true);
     try {
-      for (const item of pending) {
-        if (cancelledIdsRef.current.has(item.localId)) continue;
-        await uploadSingleItem(item);
-      }
-    } finally {
-      setIsRunningQueue(false);
-    }
+      await startUploads(items.map((item, index) => {
+        cancelledIdsRef.current.delete(item.localId);
+        return {
+          ...item, owner: user.id, scope, fileSize: item.file.size, started: Date.now() + index,
+          sessionId: item.stage === 'CANCELLED' ? undefined : item.sessionId,
+          titleAr: item.titleAr.trim() || stripExtension(item.file.name) || (isEn ? 'Video' : 'فيديو'),
+        };
+      }));
+    } finally { setIsRunningQueue(false); }
   };
+
+  const handleStartUploadQueue = () => run(queue.filter(q => !q.videoAssetId && (q.stage === 'PENDING' || q.stage === 'FAILED')));
 
   const handleCancelItem = async (item: UploadQueueItem) => {
     cancelledIdsRef.current.add(item.localId);
+    forgetUpload(item.localId);
     if (item.stage === 'PENDING' || item.stage === 'UPLOADED_PROCESSING') {
       setQueue((prev) => prev.filter((entry) => entry.localId !== item.localId));
       return;
@@ -461,7 +331,7 @@ export function VideoChunkUploader({
   };
 
   const pendingOrFailedCount = queue.filter(
-    (q) => q.stage === 'PENDING' || q.stage === 'FAILED',
+    (q) => !q.videoAssetId && (q.stage === 'PENDING' || q.stage === 'FAILED'),
   ).length;
 
   return (
@@ -475,8 +345,8 @@ export function VideoChunkUploader({
                 ? 'Upload videos'
                 : 'رفع الفيديوهات'
               : isEn
-              ? 'Upload New Video (Chunked Resumable Upload)'
-              : 'رفع فيديو جديد مجزأ (Chunked Resumable Upload)'}
+              ? 'Upload a video'
+              : 'رفع فيديو جديد'}
           </h3>
         </div>
         {queue.length > 0 && (
@@ -487,27 +357,19 @@ export function VideoChunkUploader({
         )}
       </div>
 
-      {hasActiveUploads && (
-        <div className="mb-3" data-testid="active-upload-warning">
-          <AlertBanner
-            tone="warning"
-            title={
-              isEn ? 'Notice: Uploading video files now' : 'تنبيه: جاري رفع ملفات الفيديو الآن'
-            }
-          >
-            {isEn
-              ? 'Please do not close this page or refresh your browser until the upload finishes and status transitions to "Upload Complete".'
-              : 'يرجى عدم إغلاق هذه الصفحة أو تحديث المتصفح حتى يكتمل شريط الرفع وتنتقل الحالة إلى «اكتمل الرفع».'}
-          </AlertBanner>
-        </div>
-      )}
+      {hasActiveUploads && <div data-testid="active-upload-warning" className="mb-3">
+        <AlertBanner tone={temporary ? 'warning' : 'info'}>
+          {temporary ? (isEn ? 'Keep this page open. Browser storage unavailable.' : 'تعذّر الحفظ المؤقت. سيب الصفحة مفتوحة لحد انتهاء الرفع.')
+            : (isEn ? 'Uploads resume after refresh in this browser.' : 'لو حدّثت الصفحة، الرفع هيكمل تلقائيًا في نفس المتصفح.')}
+        </AlertBanner>
+      </div>}
 
       <div className="space-y-4">
         <div className="rounded-xl border border-dashed border-bosla-controlBorder p-4"
           onDragOver={(event) => event.preventDefault()}
           onDrop={(event) => {
             event.preventDefault();
-            if (!isRunningQueue) handleFilesSelected(event.dataTransfer.files);
+            if (!isRunningQueue && (allowMultiple || !waitingForLessons)) handleFilesSelected(event.dataTransfer.files);
           }}>
         <Field
           label={
@@ -531,7 +393,7 @@ export function VideoChunkUploader({
             accept="video/mp4,video/webm,video/quicktime"
             multiple={allowMultiple}
             data-testid="video-chunk-file-input"
-            disabled={isRunningQueue}
+            disabled={isRunningQueue || (!allowMultiple && waitingForLessons)}
             onChange={(e) => { handleFilesSelected(e.target.files); e.target.value = ''; }}
             className="block w-full text-xs text-bosla-ink file:me-3 file:rounded-xl file:border-0 file:bg-[#5E22DC] file:px-3.5 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-[#4C16BF]"
           />
@@ -571,13 +433,8 @@ export function VideoChunkUploader({
                       <p className="mt-1 text-[11px] text-slate-400 truncate tabular-nums">
                         {isEn ? 'File:' : 'الملف:'} <span dir="ltr">{item.file.name}</span> •{' '}
                         {isEn ? 'Size:' : 'الحجم:'}{' '}
-                        {formatFileSize(item.file.size, isEn, formatNumber)}
-                        {item.durationSeconds && item.durationSeconds > 0 ? (
-                          <>
-                            {' '}• {isEn ? 'Extracted duration:' : 'المدة المستخرجة:'}{' '}
-                            {formatNumber(item.durationSeconds)} {isEn ? 'sec' : 'ثانية'}
-                          </>
-                        ) : null}
+                        {formatFileSize(item.fileSize ?? item.file.size, isEn, formatNumber)}
+
                       </p>
                     </div>
                   </div>
@@ -616,7 +473,7 @@ export function VideoChunkUploader({
                       <span data-testid="status-upload-failed">
                         <Badge tone="danger">
                           <AlertTriangle className="h-3 w-3 inline me-1" />
-                          {isEn ? 'Processing failed' : 'تعذر التجهيز'}
+                          {item.videoAssetId ? (isEn ? 'Processing failed' : 'تعذر التجهيز') : (isEn ? 'Upload paused' : 'توقف الرفع')}
                         </Badge>
                       </span>
                     )}
@@ -626,6 +483,11 @@ export function VideoChunkUploader({
                   </div>
                 </div>
 
+                {item.videoAssetId && <UploadSuccess />}
+                {item.file.size > 0 && (allowMultiple
+                  ? <details><summary className="cursor-pointer text-sm text-bosla-ink">{isEn ? 'Preview' : 'معاينة الفيديو'}</summary>
+                      <FilePreview file={item.file} /></details>
+                  : <FilePreview file={item.file} />)}
                 {/* Progress Bar */}
                 {(item.stage === 'UPLOADING' ||
                   item.stage === 'UPLOADED_PROCESSING' ||
@@ -690,20 +552,26 @@ export function VideoChunkUploader({
                     </Button>
                   )}
 
-                  {(item.stage === 'FAILED' || item.stage === 'CANCELLED') && (
+                  {(!item.videoAssetId && (item.stage === 'FAILED' || item.stage === 'CANCELLED')) && (
                     <Button
                       type="button"
                       variant="secondary"
                       size="sm"
                       data-testid={`retry-upload-btn-${idx}`}
                       disabled={isRunningQueue}
-                      onClick={() => void uploadSingleItem(item)}
+                      onClick={() => void run([item])}
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                       {isEn ? 'Retry upload' : 'إعادة محاولة الرفع'}
                     </Button>
                   )}
 
+                  {item.stage === 'LINK_FAILED' && (
+                    <Button type="button" size="sm" onClick={() => setQueue(prev => prev.map(q =>
+                      q.localId === item.localId ? { ...q, stage: 'UPLOADED_PROCESSING', errorMessage: undefined } : q))}>
+                      {isEn ? 'Retry linking' : 'إعادة ربط الفيديو'}
+                    </Button>
+                  )}
                   {item.videoAssetId &&
                     (item.stage === 'FAILED' || item.stage === 'READY') && (
                       <Button
@@ -752,12 +620,12 @@ export function VideoChunkUploader({
             )}
           </Button>
 
-          {queue.length > 0 && !isRunningQueue && (
+          {queue.length > 0 && !isRunningQueue && !queue.some(q => q.stage === "UPLOADED_PROCESSING") && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setQueue([])}
+              onClick={() => { queue.forEach(item => forgetUpload(item.localId)); setQueue([]); }}
             >
               {isEn ? 'Clear queue' : 'مسح القائمة'}
             </Button>
