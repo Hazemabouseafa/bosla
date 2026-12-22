@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EasykashClient } from './easykash.client';
 import { KashierClient } from './kashier.client';
 import { Sha7nawyClient } from './sha7nawy.client';
@@ -177,5 +177,51 @@ describe('KashierClient & Sha7nawyClient Cryptography and Protocol Compliance', 
     );
     expect(() => client.assertValidCheckoutUrl('http://easykash.net/DirectPayV1/QBE6685')).toThrow();
     expect(() => client.assertValidCheckoutUrl('https://evil.example/DirectPayV1/QBE6685')).toThrow();
+  });
+});
+
+describe('EasyKash inquiry compatibility', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function setup(status: number, body: unknown) {
+    const client = new EasykashClient();
+    vi.spyOn(client, 'resolveRuntimeCredentials').mockResolvedValue({
+      apiKey: 'test-only', hmacSecret: 'test-only', isEnabled: true, mode: 'TEST',
+      currency: 'EGP', paymentOptions: [2], cashExpiry: 24,
+    });
+    const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json(body, { status }));
+    vi.stubGlobal('fetch', request);
+    return { client, request };
+  }
+
+  it.each([
+    ['000123', 400, 'customerReference must be numeric'],
+    ['9007199254740993', 400, 'customerReference must be numeric'],
+    ['1234', 401, 'customerReference must be numeric'],
+    ['1234', 400, 'customerReference must be 10 digits'],
+    ['1234', 400, 'customerReference missing, mobile must be a number'],
+    ['1234', 400, 'customerReference must be numeric. debug=test-only'],
+  ] as const)('preserves the reference and rejects unrelated retries %s %s %s', async (ref, status, message) => {
+    const { client, request } = setup(status, { message });
+    expect((await client.inquirePayment(ref)).httpStatus).toBe(status);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('reconciles a numeric-only inquiry with the exact same reference', async () => {
+    const { client, request } = setup(200, { status: 'PAID', customerReference: 1234, Amount: 99 });
+    request.mockResolvedValueOnce(Response.json({
+      errors: [{ param: 'customerReference', msg: 'must be a number' }],
+    }, { status: 422 }));
+    expect((await client.reconcilePayment({ customerReference: '1234' })).outcome).toBe('PAID');
+    expect(request.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).customerReference))
+      .toEqual(['1234', 1234]);
+  });
+
+  it('does not settle a paid response for another reference', async () => {
+    const { client } = setup(200, { data: { status: 'PAID', customerReference: '9999' } });
+    expect((await client.reconcilePayment({ customerReference: '1234' })).outcome).toBe('PENDING');
   });
 });

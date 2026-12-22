@@ -70,6 +70,7 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
     payRequests: [] as any[],
     inquireRequests: [] as any[],
     inquiryFailure: false,
+    numericOnly: false,
   };
 
   let admin: Awaited<ReturnType<typeof loginPhone>>;
@@ -271,7 +272,7 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
         if (req.method === 'POST' && url.pathname === '/api/cash-api/inquire') {
           easykashState.inquireRequests.push(body);
           const ref = String(body.customerReference || '');
-          if (easykashState.inquiryFailure) {
+          if (easykashState.inquiryFailure || (easykashState.numericOnly && typeof body.customerReference === 'string')) {
             res.writeHead(400, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ message: 'customerReference must be numeric', debug: auth }));
             return;
@@ -893,6 +894,17 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
     const verifyAgain = () => admin.agent.post('/api/v1/admin/payments/gateways/easykash/verify')
       .set('X-CSRF-Token', admin.csrf).expect(201);
     expect((await verifyAgain()).body.connectionVerified).toBe(false);
+    easykashState.numericOnly = true;
+    easykashState.transactions.set(custRef, original);
+    const recovered = await verifyAgain();
+    expect(recovered.body).toMatchObject({ status: 'READY', connectionVerified: true });
+    expect(recovered.body.messageAr).toContain('customerReference must be numeric');
+    expect(JSON.stringify(recovered.body)).not.toContain(easykashState.expectedApiKey);
+    expect(easykashState.inquireRequests.slice(-2)).toEqual([
+      { customerReference: custRef }, { customerReference: Number(custRef) },
+    ]);
+    expect(easykashState.payRequests).toHaveLength(1);
+    easykashState.numericOnly = false;
     easykashState.transactions.set(custRef, { ...original, customerReference: undefined });
     expect((await verifyAgain()).body.connectionVerified).toBe(true);
     easykashState.transactions.set(custRef, original);

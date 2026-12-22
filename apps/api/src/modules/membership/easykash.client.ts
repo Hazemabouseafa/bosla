@@ -4,6 +4,26 @@ import { EASYKASH_DEFAULT_PAYMENT_OPTIONS } from '@bosla/shared';
 import { PrismaService } from '../../core/prisma.service';
 import { decryptPaymobSecretWithFallback } from '../../core/paymob-config.helper';
 
+// Only quote complete, recognized validation messages. Responses can echo secrets or buyer data.
+function referenceValidation(value: unknown, depth = 0, field = false): string | undefined {
+  if (depth > 4) return;
+  if (typeof value === 'string') {
+    const message = value.trim();
+    if (message.length > 160) return;
+    const rule = /^(?:["']?customer[_ -]?reference["']?\s*:?\s+)?(?:must|should|has to) be (?:a |an )?(?:positive )?(?:number|numeric|integer|digits only)(?: conforming to the specified constraints)?[.!]?$/i;
+    if ((field || /^["']?customer[_ -]?reference\b/i.test(message)) && rule.test(message)) return message;
+    return;
+  }
+  if (!value || typeof value !== 'object') return;
+  const row = value as Record<string, unknown>;
+  const scoped = field || [row.field, row.param, row.path, row.property].includes('customerReference');
+  for (const [key, item] of Object.entries(row).slice(0, 24)) {
+    if (!Array.isArray(value) && !/^(message|msg|description|errors?|data|customerReference|constraints|isNumber|isInt|isNumeric)$/i.test(key)) continue;
+    const result = referenceValidation(item, depth + 1, scoped || key === 'customerReference');
+    if (result) return result;
+  }
+}
+
 export interface EasykashRuntimeCredentials {
   isEnabled: boolean;
   mode: 'TEST' | 'LIVE';
@@ -262,10 +282,25 @@ export class EasykashClient {
     if (!creds.apiKey || !customerReference) {
       return { httpStatus: 0, data: null };
     }
-    return this.requestInquiry(customerReference, creds.apiKey);
+    const { httpStatus, data } = await this.requestInquiry(customerReference, creds.apiKey);
+    return { httpStatus, data };
   }
 
   private async requestInquiry(customerReference: string, apiKey: string) {
+    const first = await this.postInquiry(customerReference, apiKey);
+    const validation = [400, 422].includes(first.httpStatus)
+      ? referenceValidation(first.data ?? first.errorText) : undefined;
+    const numeric = Number(customerReference);
+    // Keep the documented string by default. Never retry /pay or change any reference digits.
+    if (validation && ![401, 403].includes(Number(first.data?.statusCode)) &&
+        Number.isSafeInteger(numeric) && numeric > 0 && String(numeric) === customerReference) {
+      const retry = await this.postInquiry(numeric, apiKey);
+      return { ...retry, diagnostic: ` رد الاستعلام النصي (HTTP ${first.httpStatus}) «${validation}». أُعيد الاستعلام بنفس المرجع كرقم.` };
+    }
+    return { ...first, diagnostic: validation ? ` «${validation}»` : '' };
+  }
+
+  private async postInquiry(customerReference: string | number, apiKey: string) {
     const baseUrl = this.getBaseUrl();
     const res = await fetch(`${baseUrl}/api/cash-api/inquire`, {
       redirect: 'error',
@@ -393,6 +428,11 @@ export class EasykashClient {
     for (const key of keys) {
       const info = await this.inquirePayment(key).catch(() => ({ httpStatus: 0, data: null }));
       if (info.httpStatus >= 200 && info.httpStatus < 300 && info.data) {
+        const row = info.data.data ?? info.data;
+        if (info.data.success === false || info.data.error || row.success === false || row.error ||
+            (row.customerReference != null && String(row.customerReference) !== key)) {
+          return { outcome: 'PENDING', rawPayload: null };
+        }
         const parsed = this.parseTransactionOutcome(info.data);
         return { ...parsed, rawPayload: info.data };
       }
@@ -440,12 +480,12 @@ export class EasykashClient {
       referenceSource: known ? 'transaction' : 'probe',
     };
     try {
-      const { httpStatus, data, errorText } = await this.requestInquiry(reference || this.generateCustomerReference(), creds.apiKey);
+      const { httpStatus, data, errorText, diagnostic } = await this.requestInquiry(reference || this.generateCustomerReference(), creds.apiKey);
       const result = { ...common, httpStatus };
       // Only classify known messages. Never store or expose the provider body, customer data or secrets.
       const detail = JSON.stringify([errorText, data?.message, data?.error, data?.errors, data?.code,
         data?.errorCode, data?.data?.message, data?.description]).slice(0, 4096);
-      const suffix = ' (HTTP ' + httpStatus + ')';
+      const suffix = ' (HTTP ' + httpStatus + ')' + diagnostic;
       if (httpStatus === 401 || httpStatus === 403 ||
           /invalid[_ -]?(?:easykash )?(api[_ -]?key|token)|unauthori[sz]ed|invalid authorization|api key is invalid/i.test(detail)) {
         return { ...result, status: 'AUTH_FAILED', messageAr: 'رفضت EasyKash المصادقة أو صلاحية الاستعلام' + suffix };
@@ -460,10 +500,10 @@ export class EasykashClient {
         ? Boolean(transaction?.easykashRef) && this.parseAmountToCents(transaction?.Amount) !== undefined
         : String(transaction.customerReference) === reference;
       if (known && matchesReference && httpStatus >= 200 && httpStatus < 300 &&
-          data?.success !== false && !data?.error && !transaction?.error &&
+          data?.success !== false && !data?.error && transaction?.success !== false && !transaction?.error &&
           /^(DELIVERED|EXPIRED|FAILED|NEW|PAID|REFUNDED|CANCELED|CANCELLED)$/i.test(String(transaction?.status))) {
         return { ...result, connectionVerified: true, status: 'READY',
-          messageAr: 'نجح الاستعلام عن عملية سابقة. لم تُنشأ دفعة جديدة ولم يتم اختبار توقيع إشعار الدفع.' };
+          messageAr: 'نجح الاستعلام عن عملية سابقة. لم تُنشأ دفعة جديدة ولم يتم اختبار توقيع إشعار الدفع.' + diagnostic };
       }
       const notFound = /(?:reference|payment|transaction|order|product).*?(?:not[_ -]?found|does not exist)|no (?:such )?(?:transaction|payment|order|product)|لا توجد عملية|لم يتم العثور/i.test(detail);
       if ([200, 400, 404, 422].includes(httpStatus) && notFound) {
@@ -471,7 +511,7 @@ export class EasykashClient {
           messageAr: (known ? 'لم تجد EasyKash مرجع آخر عملية محفوظة. راجع حساب التاجر.'
             : 'لا توجد عملية سابقة في بوصلة. لم تجد EasyKash المرجع التجريبي. لم يتم تأكيد التحصيل أو رفض المفتاح.') + suffix };
       }
-      const reason = /customer[_ -]?reference.{0,100}(?:numeric|number|digits)/i.test(detail) ? 'تطلب EasyKash مرجع عملية رقميًا'
+      const reason = referenceValidation(data ?? errorText) ? 'طلبت EasyKash مرجعًا رقميًا ولم ينجح الاستعلام'
         : /customer[_ -]?reference.{0,100}(?:required|missing)/i.test(detail) ? 'تطلب EasyKash إرسال مرجع العملية'
         : /customer[_ -]?reference/i.test(detail) ? 'رفضت EasyKash حقل مرجع العملية customerReference'
         : /not (?:enabled|active)|inactive|disabled/i.test(detail) ? 'أفادت EasyKash بأن الخدمة أو الحساب غير مفعّل'
