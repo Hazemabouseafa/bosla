@@ -1,9 +1,9 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const SHOT_DIR =
-  'C:/Users/w.i/.gemini/antigravity/brain/bdfd6423-e74c-403e-80c6-c124d2759916/screenshots-navbar-fonts';
+  __dirname + '/../test-results-evidence/screenshots-navbar-fonts';
 const REAL_WOFF2_PATH = path.resolve(
   __dirname,
   '../src/fonts/cairo-arabic-200-1000.woff2',
@@ -190,10 +190,16 @@ test.describe('Unified Navbar, Sitewide/Custom Fonts & Expanded Live Editor', ()
 
     // Restore clean defaults via Appearance Settings Reset before Nav/Editor scenarios
     await admin.getByTestId('appearance-locale-ar-btn').click();
-    await admin.getByTestId('appearance-reset-btn').click();
-    await expect(admin.getByText(/تمت استعادة/).last()).toBeVisible({ timeout: 15_000 });
+    await Promise.all([
+      admin.waitForResponse(res => res.url().endsWith('/admin/live-editor/publish') && res.ok()),
+      admin.getByTestId('appearance-reset-btn').click(),
+    ]);
+    await expect(admin.getByText(/تمت استعادة|Restored default/i).last()).toBeVisible({ timeout: 15_000 });
     await admin.getByTestId('appearance-locale-en-btn').click();
-    await admin.getByTestId('appearance-reset-btn').click();
+    await Promise.all([
+      admin.waitForResponse(res => res.url().endsWith('/admin/live-editor/publish') && res.ok()),
+      admin.getByTestId('appearance-reset-btn').click(),
+    ]);
     await expect(admin.getByText(/تمت استعادة|Restored default/i).last()).toBeVisible({
       timeout: 15_000,
     });
@@ -279,6 +285,8 @@ test.describe('Unified Navbar, Sitewide/Custom Fonts & Expanded Live Editor', ()
     await mob.getByTestId('nav-mobile-menu-toggle').click();
     const mobDrawer = mob.getByTestId('nav-mobile-drawer');
     await expect(mobDrawer).toBeVisible();
+    const learning = mobDrawer.getByTestId('mobile-group-trigger-group_learning');
+    if ((await learning.getAttribute('aria-expanded')) !== 'true') await learning.click();
     await expect(mobDrawer.getByTestId('mobile-nav-item-nav_courses')).toHaveText('كورسات بوصلة المحدثة');
     await expect(mobDrawer.getByTestId('mobile-nav-item-nav_careers')).toHaveCount(0);
 
@@ -298,8 +306,8 @@ test.describe('Unified Navbar, Sitewide/Custom Fonts & Expanded Live Editor', ()
     await publishEditor(admin);
 
     await guest.reload();
-    await expect(guest.getByTestId('nav-group-trigger-group_learning')).toBeVisible();
-    await guest.getByTestId('nav-group-trigger-group_learning').click();
+    await expect(guest.getByTestId('nav-group-trigger-group_learning').filter({visible:true})).toBeVisible();
+    await guest.getByTestId('nav-group-trigger-group_learning').filter({visible:true}).click();
     await expect(guest.getByTestId('nav-item-nav_courses')).toHaveText('الكورسات');
 
     // Now hide ALL nav items -> persists as empty across refresh and re-publish!
@@ -319,10 +327,10 @@ test.describe('Unified Navbar, Sitewide/Custom Fonts & Expanded Live Editor', ()
     await publishEditor(admin);
 
     await guest.goto('/');
-    await expect(guest.getByTestId('nav-group-trigger-group_learning')).toBeVisible();
-    await expect(guest.getByTestId('nav-group-trigger-group_about')).toBeVisible();
-    await guest.getByTestId('nav-group-trigger-bosla_more').click();
-    await expect(guest.getByTestId('nav-teach-desktop')).toBeVisible();
+    await expect(guest.getByTestId('nav-group-trigger-group_learning').filter({visible:true})).toBeVisible();
+    await expect(guest.getByTestId('nav-group-trigger-group_about').filter({visible:true})).toBeVisible();
+    await guest.getByTestId('nav-group-trigger-bosla_more').filter({visible:true}).click();
+    await expect(guest.getByTestId('nav-teach-desktop').filter({visible:true})).toBeVisible();
     await guest.keyboard.press('Escape');
     await guest.screenshot({ path: path.join(SHOT_DIR, 'navbar-unified-desktop.png') });
 
@@ -330,10 +338,10 @@ test.describe('Unified Navbar, Sitewide/Custom Fonts & Expanded Live Editor', ()
     for (const enRoute of ['/?lang=en', '/login?lang=en']) {
       await guest.goto(enRoute);
       await assertNavbarSingleLineAndNoOverflow(guest, `EN Desktop ${enRoute}`);
-      await expect(guest.getByTestId('nav-group-trigger-group_learning')).toBeVisible();
-      await expect(guest.getByTestId('nav-group-trigger-group_about')).toBeVisible();
-      await guest.getByTestId('nav-group-trigger-bosla_more').click();
-      await expect(guest.getByTestId('nav-teach-desktop')).toBeVisible();
+      await expect(guest.getByTestId('nav-group-trigger-group_learning').filter({visible:true})).toBeVisible();
+      await expect(guest.getByTestId('nav-group-trigger-group_about').filter({visible:true})).toBeVisible();
+      await guest.getByTestId('nav-group-trigger-bosla_more').filter({visible:true}).click();
+      await expect(guest.getByTestId('nav-teach-desktop').filter({visible:true})).toBeVisible();
       await guest.keyboard.press('Escape');
     }
 
@@ -388,7 +396,9 @@ test.describe('Unified Navbar, Sitewide/Custom Fonts & Expanded Live Editor', ()
     await admin.goto('/login?liveEdit=1');
     await expect(admin.getByTestId('onsite-live-editor-toolbar')).toBeVisible({ timeout: 20_000 });
     // Guest Preview automatically active on /login -> guest login button shown while Admin edits
-    await expect(admin.getByTestId('nav-guest-login')).toBeVisible();
+    await admin.getByTestId('onsite-mode-preview').click();
+    await expect(admin.getByTestId('nav-guest-login').filter({visible:true})).toBeVisible();
+    await admin.getByTestId('onsite-mode-edit').click();
 
     const guestCtx = await browser.newContext({ viewport: { width: 1280, height: 840 }, locale: 'ar-EG' });
     const guest = await guestCtx.newPage();
@@ -445,12 +455,12 @@ test.describe('Unified Navbar, Sitewide/Custom Fonts & Expanded Live Editor', ()
       await expect(admin).toHaveURL(new RegExp(`/courses/${firstSlug}`));
       await publishEditor(admin);
 
-      await guest.goto(`/courses/${firstSlug}`);
+      await guest.goto(`/courses/${firstSlug}?lang=ar`);
       await expect(guest.locator('[data-bosla-i18n-key="courses.addToCart"]').first()).toHaveText(
         'احجز مقعدك في السلة',
       );
       if (secondSlug && secondSlug !== firstSlug) {
-        await guest.goto(`/courses/${secondSlug}`);
+        await guest.goto(`/courses/${secondSlug}?lang=ar`);
         const secondAddBtn = guest.locator('[data-bosla-i18n-key="courses.addToCart"]').first();
         if (await secondAddBtn.isVisible().catch(() => false)) {
           await expect(secondAddBtn).toHaveText('احجز مقعدك في السلة');

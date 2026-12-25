@@ -494,7 +494,7 @@ export function BoslaOnSiteVisualEditor({
 
   // Prevent leaving page with unsaved local edits
   const hasUnsavedLocal =
-    saveStatus === 'DIRTY' || saveStatus === 'SAVING' || saveStatus === 'ERROR';
+    saveStatus === 'DIRTY' || saveStatus === 'SAVING' || saveStatus === 'ERROR' || saveStatus === 'CONFLICT';
 
   useUnsavedFormGuard('onsite-live-editor', hasUnsavedLocal);
 
@@ -525,13 +525,9 @@ export function BoslaOnSiteVisualEditor({
     [homeLenis],
   );
 
-  const persistDraftNow = useCallback(
+  const writeDraft = useCallback(
     async (configToSave: any, summary = 'تحديث تلقائي من المحرر المباشر') => {
       if (!configToSave) return null;
-      if (autoSaveTimerRef.current) {
-        window.clearTimeout(autoSaveTimerRef.current);
-        autoSaveTimerRef.current = null;
-      }
       setSaveStatus('SAVING');
       setSaveErrorMessage(null);
       try {
@@ -590,7 +586,7 @@ export function BoslaOnSiteVisualEditor({
           ...prev,
           hasUnpublishedChanges: true,
         }));
-        setSaveStatus('SAVED');
+        setSaveStatus(draftRef.current === configToSave ? 'SAVED' : 'DIRTY');
         return res;
       } catch (err: any) {
         if (err?.status === 409) {
@@ -608,6 +604,27 @@ export function BoslaOnSiteVisualEditor({
     },
     [contentLocale, normalizedPageKey, pushToast, uiIsEn],
   );
+
+  // Inline save, autosave and publish must advance the same revision in order.
+  const pendingWrite = useRef<{ config: unknown; result: ReturnType<typeof writeDraft> } | null>(null);
+  const persistDraftNow = useCallback((config: Parameters<typeof writeDraft>[0], summary?: string) => {
+    if (autoSaveTimerRef.current !== null) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    const previous = pendingWrite.current;
+    if (previous && previous.config === config) return previous.result;
+    const result = previous
+      ? previous.result.then(saved => saved ? writeDraft(config, summary) : null)
+      : writeDraft(config, summary);
+    const pending = { config, result };
+    pendingWrite.current = pending;
+    const clear = () => {
+      if (pendingWrite.current === pending) pendingWrite.current = null;
+    };
+    void result.then(clear, clear);
+    return result;
+  }, [writeDraft]);
 
   const scheduleAutoSave = useCallback(
     (nextCfg: any) => {
@@ -1291,20 +1308,25 @@ export function BoslaOnSiteVisualEditor({
     }
   };
 
-  const switchContentLocaleImmediate = useCallback((targetLocale: BoslaLocale) => {
+  const pauseAutoSave = useCallback(() => {
     if (autoSaveTimerRef.current) {
       window.clearTimeout(autoSaveTimerRef.current);
       autoSaveTimerRef.current = null;
     }
+  }, []);
+
+  const switchContentLocaleImmediate = useCallback((targetLocale: BoslaLocale) => {
+    pauseAutoSave();
     loadedKeyLocaleRef.current = null;
     setLoading(true);
     setInlineTarget(null);
     setContentLocale(targetLocale);
-  }, []);
+  }, [pauseAutoSave]);
 
   const handleRequestSwitchContentLocale = (targetLocale: BoslaLocale) => {
-    if (targetLocale === contentLocale || loading || publishing) return;
+    if (targetLocale === contentLocale || loading || publishing || saveStatus === 'SAVING') return;
     if (hasUnsavedLocal) {
+      pauseAutoSave();
       setLocaleSwitchConfirm(targetLocale);
       return;
     }
@@ -1312,7 +1334,9 @@ export function BoslaOnSiteVisualEditor({
   };
 
   const requestClose = () => {
+    if (saveStatus === 'SAVING') return;
     if (hasUnsavedLocal) {
+      pauseAutoSave();
       setExitConfirmOpen(true);
       return;
     }
@@ -1475,7 +1499,8 @@ export function BoslaOnSiteVisualEditor({
               const target = editableRoutes.find((r) => r.key === e.target.value);
               if (target) {
                 if (hasUnsavedLocal && draftRef.current) {
-                  await persistDraftNow(draftRef.current, 'حفظ تلقائي قبل الانتقال لصفحة أخرى');
+                  const saved = await persistDraftNow(draftRef.current, 'حفظ تلقائي قبل الانتقال لصفحة أخرى');
+                  if (!saved) return;
                 }
                 router.push(target.href);
               }
@@ -1575,7 +1600,7 @@ export function BoslaOnSiteVisualEditor({
             <button
               type="button"
               data-testid="onsite-content-locale-ar"
-              disabled={loading || publishing}
+              disabled={loading || publishing || saveStatus === 'SAVING'}
               onClick={() => handleRequestSwitchContentLocale('ar')}
               className={`rounded-md px-2 py-1 text-[11px] font-extrabold cursor-pointer disabled:opacity-50 ${
                 contentLocale === 'ar' ? 'bg-[#5E22DC] text-white' : 'text-[#C2C9EC] hover:text-white'
@@ -1586,7 +1611,7 @@ export function BoslaOnSiteVisualEditor({
             <button
               type="button"
               data-testid="onsite-content-locale-en"
-              disabled={loading || publishing}
+              disabled={loading || publishing || saveStatus === 'SAVING'}
               onClick={() => handleRequestSwitchContentLocale('en')}
               className={`rounded-md px-2 py-1 text-[11px] font-extrabold cursor-pointer disabled:opacity-50 ${
                 contentLocale === 'en' ? 'bg-[#5E22DC] text-white' : 'text-[#C2C9EC] hover:text-white'
@@ -1724,7 +1749,7 @@ export function BoslaOnSiteVisualEditor({
           <button
             type="button"
             data-testid="onsite-publish-btn"
-            disabled={loading || publishing}
+            disabled={loading || publishing || saveStatus === 'SAVING'}
             onClick={requestPublishAll}
             className="inline-flex items-center gap-1 rounded-lg bg-[#5E22DC] px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-[#3002A5] disabled:opacity-45 cursor-pointer shadow-sm"
           >
@@ -1757,6 +1782,7 @@ export function BoslaOnSiteVisualEditor({
           <button
             type="button"
             data-testid="onsite-exit-btn"
+            disabled={saveStatus === 'SAVING' || publishing}
             onClick={requestClose}
             aria-label={uiIsEn ? 'Exit Editor' : 'خروج من المحرر'}
             className="inline-flex items-center gap-1 rounded-lg border border-[#FF9CAA]/35 bg-[#FF9CAA]/12 px-2.5 py-1.5 text-xs font-bold text-[#FF9CAA] hover:bg-[#FF9CAA]/25 cursor-pointer"
@@ -1987,7 +2013,10 @@ export function BoslaOnSiteVisualEditor({
               <button
                 type="button"
                 data-testid="onsite-locale-switch-cancel"
-                onClick={() => setLocaleSwitchConfirm(null)}
+                onClick={() => {
+                  setLocaleSwitchConfirm(null);
+                  if (draftRef.current && saveStatus === 'DIRTY') scheduleAutoSave(draftRef.current);
+                }}
                 className="rounded-xl border border-white/20 px-3.5 py-2 text-xs font-bold text-[#C2C9EC] hover:text-white cursor-pointer"
               >
                 {uiIsEn ? 'Continue Editing' : 'إلغاء'}
@@ -2161,7 +2190,10 @@ export function BoslaOnSiteVisualEditor({
             <div className="flex flex-wrap justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setExitConfirmOpen(false)}
+                onClick={() => {
+                  setExitConfirmOpen(false);
+                  if (draftRef.current && saveStatus === 'DIRTY') scheduleAutoSave(draftRef.current);
+                }}
                 className="rounded-xl border border-white/20 px-3.5 py-2 text-xs font-bold text-[#C2C9EC] hover:text-white cursor-pointer"
               >
                 {uiIsEn ? 'Continue Editing' : 'متابعة التحرير'}
@@ -2180,7 +2212,8 @@ export function BoslaOnSiteVisualEditor({
               <button
                 type="button"
                 onClick={async () => {
-                  await persistDraftNow(draftRef.current);
+                  const saved = await persistDraftNow(draftRef.current);
+                  if (!saved) return;
                   setExitConfirmOpen(false);
                   resetPreviewAppearance();
                   onClose();

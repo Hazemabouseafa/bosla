@@ -44,7 +44,7 @@ import { PaymobClient } from '../membership/paymob.client';
 import { Sha7nawyClient } from '../membership/sha7nawy.client';
 import { EasykashClient } from '../membership/easykash.client';
 import {
-  coursePaymentReference, createHostedCourseCheckout, isHostedCourseGateway,
+  coursePaymentReference, createHostedCourseCheckout,
   listHostedCourseGateways, supportsUsdCourseCheckout, verifyHostedCourseCheckout, type HostedCourseGateway,
 } from './hosted-course-payments';
 import { SellersService } from '../sellers/sellers.service';

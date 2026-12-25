@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 const SHOT_DIR =
-  'C:/Users/w.i/.gemini/antigravity/brain/bdfd6423-e74c-403e-80c6-c124d2759916/navy-inline-verification';
+  __dirname + '/../test-results-evidence/navy-inline-verification';
 
 test.describe('BOSLA Navy Identity, Compact Trainers, Partner CTA, 5 Fonts & On-Site Visual Live Editor', () => {
   test('Full E2E verification across desktop, mobile, visitor security, font editing, and contextual WYSIWYG Live Editor', async ({
@@ -28,7 +28,7 @@ test.describe('BOSLA Navy Identity, Compact Trainers, Partner CTA, 5 Fonts & On-
     });
 
     await visitor.goto('/');
-    await visitor.waitForSelector('[data-testid="hero-door-video"]');
+    await visitor.waitForSelector('#hero-stage canvas');
     await visitor.waitForTimeout(450);
 
     // Must NOT see Live Editor button or load on-site visual editor chunk
@@ -44,7 +44,7 @@ test.describe('BOSLA Navy Identity, Compact Trainers, Partner CTA, 5 Fonts & On-
         ),
       );
       const scope = document.querySelector('.bosla-home-scope')!;
-      const heroVideo = document.querySelector('[data-testid="hero-door-video"]') as HTMLVideoElement;
+      const heroCanvas = document.querySelector('#hero-stage canvas') as HTMLCanvasElement;
       const bodyFont = getComputedStyle(scope).fontFamily;
       const trainerCards = Array.from(document.querySelectorAll('#trainers button')).filter(
         (b) => Boolean(b.querySelector('img')),
@@ -55,7 +55,7 @@ test.describe('BOSLA Navy Identity, Compact Trainers, Partner CTA, 5 Fonts & On-
       return {
         loadedFamilies,
         scopeBg: getComputedStyle(scope).backgroundColor,
-        heroFilter: getComputedStyle(heroVideo).filter,
+        heroFilter: getComputedStyle(heroCanvas).filter,
         bodyFont,
         firstTrainerWidth,
         trainerObjPos: firstTrainerImg ? getComputedStyle(firstTrainerImg).objectPosition : '',
@@ -84,7 +84,7 @@ test.describe('BOSLA Navy Identity, Compact Trainers, Partner CTA, 5 Fonts & On-
 
     await visitor.locator('#partners').scrollIntoViewIfNeeded();
     await visitor.waitForTimeout(350);
-    const partnerHref = await visitor.getByTestId('partners-cta-btn').getAttribute('href');
+    const partnerHref = await visitor.getByTestId('footer-partner-apply-link').getAttribute('href');
     expect(partnerHref).toBe('/partner-apply');
     await visitor.screenshot({ path: path.join(SHOT_DIR, '03-partners-cta-1280.png') });
 
@@ -122,9 +122,18 @@ test.describe('BOSLA Navy Identity, Compact Trainers, Partner CTA, 5 Fonts & On-
     const themeToggle = studentPage.getByTestId('dashboard-theme-toggle').first();
     await expect(themeToggle).toBeVisible();
     await expect(studentPage.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'light');
-    await themeToggle.click();
+    const toggleAndVerify = async () => {
+      const [response] = await Promise.all([
+        studentPage.waitForResponse(res => res.url().includes('/auth/preferences') && res.request().method() === 'PATCH'),
+        themeToggle.click(),
+      ]);
+      expect(response.ok(), String(response.status())).toBeTruthy();
+    };
+    await toggleAndVerify();
+    await expect(themeToggle).toBeEnabled();
     await expect(studentPage.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'dark');
-    await themeToggle.click();
+    await toggleAndVerify();
+    await expect(themeToggle).toBeEnabled();
     await expect(studentPage.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'light');
     await studentPage.goto('/');
     await expect(studentPage.getByTestId('onsite-live-editor-trigger')).toHaveCount(0);
@@ -148,12 +157,20 @@ test.describe('BOSLA Navy Identity, Compact Trainers, Partner CTA, 5 Fonts & On-
     await admin.getByTestId('appearance-heading-font-select').selectOption('CAIRO');
     await admin.getByTestId('appearance-body-font-select').selectOption('TAJAWAL');
     await admin.screenshot({ path: path.join(SHOT_DIR, '07-admin-appearance-settings.png') });
-    await admin.getByTestId('appearance-publish-btn').click();
+    await Promise.all([
+      admin.waitForResponse(res => res.url().endsWith('/admin/live-editor/publish') && res.ok()),
+      admin.getByTestId('appearance-publish-btn').click(),
+    ]);
     await expect(admin.getByText('متزامن ومنشور')).toBeVisible({ timeout: 15_000 });
 
     // Incognito visitor reload reflects Cairo + Tajawal!
     await visitor.setViewportSize({ width: 1280, height: 800 });
     await visitor.goto('/');
+    await expect(admin.getByTestId('appearance-heading-font-select')).toHaveValue('CAIRO');
+    await expect.poll(() => visitor.locator('#hero-stage h1:visible').evaluate(el => {
+      const style = getComputedStyle(el);
+      return [style.getPropertyValue('--bosla-pub-font-heading'), style.fontFamily];
+    })).toEqual([expect.stringMatching(/cairo/i), expect.stringMatching(/cairo/i)]);
     const switchedFont = await visitor.evaluate(() => ({
       h1Font: getComputedStyle(document.querySelector('#hero-stage h1')!).fontFamily,
       bodyFont: getComputedStyle(document.querySelector('.bosla-home-scope')!).fontFamily,
@@ -162,7 +179,11 @@ test.describe('BOSLA Navy Identity, Compact Trainers, Partner CTA, 5 Fonts & On-
     expect(switchedFont.bodyFont.toLowerCase()).toContain('tajawal');
 
     // Reset default IBM Plex Sans Arabic cleanly
-    await admin.getByTestId('appearance-reset-btn').click();
+    await Promise.all([
+      admin.waitForResponse(res => res.url().endsWith('/admin/live-editor/publish') && res.ok()),
+      admin.getByTestId('appearance-reset-btn').click(),
+    ]);
+    await expect(admin.getByTestId('appearance-reset-btn')).toBeEnabled();
     await expect(admin.getByText('متزامن ومنشور')).toBeVisible({ timeout: 15_000 });
 
     // Launch On-Site Contextual Visual Live Editor directly over homepage
@@ -173,8 +194,8 @@ test.describe('BOSLA Navy Identity, Compact Trainers, Partner CTA, 5 Fonts & On-
     await expect(admin.getByTestId('onsite-live-editor-sidebar')).toBeVisible();
 
     // Edit Mode must intercept navigation links!
-    await admin.locator('header nav a[href="#pricing"]').click();
-    await expect(admin).toHaveURL(/localhost:3000\/$/);
+    await admin.locator('header nav a[href="/business-training"]:visible').first().click();
+    await expect(admin).toHaveURL('/');
     await expect(admin.getByTestId('onsite-live-editor-sidebar')).toBeVisible();
 
     // Clicking inside <header> auto-selected the Header tab; switch back to Hero tab
@@ -192,18 +213,19 @@ test.describe('BOSLA Navy Identity, Compact Trainers, Partner CTA, 5 Fonts & On-
 
     // Visitor must STILL see original published title before publish
     await visitor.goto('/');
-    await expect(visitor.locator('#hero-stage h1')).toContainText(origHeroTitle);
+    await expect(visitor.locator('#hero-stage h1:visible')).toHaveCount(1);
+    await expect(visitor.locator('#hero-stage h1:visible')).toContainText(origHeroTitle);
 
     // Publish live -> Visitor now sees updated title!
     await admin.getByTestId('onsite-publish-btn').click();
-    await expect(admin.getByText(/تم نشر تعديلات الموقع/)).toBeVisible({ timeout: 15_000 });
+    await expect(admin.getByText(/تم نشر تعديلات الموقع/).last()).toBeVisible({ timeout: 15_000 });
     await visitor.goto('/');
-    await expect(visitor.locator('#hero-stage h1')).toContainText(draftTitle);
+    await expect(visitor.locator('#hero-stage h1:visible')).toContainText(draftTitle);
 
     // Switch back to Preview Mode inside editor & confirm clean clean restore
     await admin.getByTestId('onsite-hero-title-input').fill(origHeroTitle || 'معرفة تتحوّل إلى خبرة');
     await admin.getByTestId('onsite-publish-btn').click();
-    await expect(admin.getByText(/تم نشر تعديلات الموقع/)).toBeVisible({ timeout: 15_000 });
+    await expect(admin.getByText(/تم نشر تعديلات الموقع/).last()).toBeVisible({ timeout: 15_000 });
     await admin.getByTestId('onsite-mode-preview').click();
     await admin.waitForTimeout(300);
     await admin.getByTestId('onsite-exit-btn').click();

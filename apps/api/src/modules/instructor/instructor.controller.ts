@@ -180,6 +180,7 @@ export class InstructorController {
     @CurrentUser() user: AuthenticatedContextUser,
     @Param('courseId') courseId: string,
     @Param('sectionId') sectionId: string,
+    @Query('moveTo') moveTo?: string,
   ) {
     return this.instructorService.deleteDraftSection(
       user.id,
@@ -187,6 +188,7 @@ export class InstructorController {
       sectionId,
       user.role,
       user.roles,
+      moveTo,
     );
   }
 
@@ -240,6 +242,17 @@ export class InstructorController {
       user.role,
       user.roles,
     );
+  }
+
+  @Put('courses/:courseId/lessons/:lessonId/move')
+  moveDraftLesson(
+    @CurrentUser() user: AuthenticatedContextUser,
+    @Param('courseId') courseId: string,
+    @Param('lessonId') lessonId: string,
+    @Body() body: { sectionId: string; beforeId?: string },
+  ) {
+    return this.instructorService.moveDraftLesson(user.id, courseId, lessonId, body?.sectionId,
+      body?.beforeId, user.role, user.roles);
   }
 
   @Put('courses/:courseId/sections/:sectionId/lessons/reorder')

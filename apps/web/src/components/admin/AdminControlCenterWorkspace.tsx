@@ -16,7 +16,6 @@ import {
   BookPlus,
   CalendarClock,
   CheckCircle2,
-  Command,
   Copy,
   Edit3,
   ExternalLink,
@@ -851,7 +850,7 @@ export function AdminControlCenterWorkspace({
       onSearchTrigger={isFullAdmin ? () => setCommandOpen(true) : undefined}
       headerActions={
         isFullAdmin ? (
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 max-sm:w-full max-sm:[&>button]:grow max-sm:[&>button]:!min-h-11">
             <Button
               variant="outline"
               size="sm"
@@ -859,7 +858,8 @@ export function AdminControlCenterWorkspace({
               aria-label={t('dash.commandPalette')}
               className="!min-h-[38px] !px-2.5 xl:!px-3 text-xs whitespace-nowrap"
             >
-              <Command className="h-3.5 w-3.5 text-[var(--bosla-accent)]" />
+              <Search className="h-4 w-4 text-[var(--bosla-accent)]" />
+              <span className="md:hidden">{isEn ? 'Search' : 'بحث سريع'}</span>
               <span className="hidden md:inline">{t('dash.commandPalette')}</span>
             </Button>
             {(activeSection !== 'overview' || !overview) && (
@@ -885,6 +885,7 @@ export function AdminControlCenterWorkspace({
               className="!min-h-[38px] !px-2.5 xl:!px-3 text-xs whitespace-nowrap"
             >
               <RefreshCw className="h-3.5 w-3.5" />
+              <span className="sm:hidden">{isEn ? 'Refresh' : 'تحديث'}</span>
               <span className="hidden 2xl:inline">
                 {isEn ? 'Refresh Data' : 'تحديث البيانات'}
               </span>
@@ -1323,6 +1324,15 @@ export function AdminControlCenterWorkspace({
                                 {isEn
                                   ? `${formatNumber(c._count?.enrollments ?? 0)} learners`
                                   : `${formatNumber(c._count?.enrollments ?? 0)} طالب مسجل`}
+                              </p>
+                              <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-bosla-muted">
+                                <span>{c.isFree ? (isEn ? 'Free' : 'مجاني') : c.allowIndividualPurchase === false
+                                  ? (isEn ? 'Membership only' : 'عضوية فقط') : formatEgp(c.priceCents)}</span>
+                                {!c.isFree && c.allowIndividualPurchase !== false && c.internationalPriceCents > 0 &&
+                                  <bdi dir="ltr">USD {(c.internationalPriceCents / 100).toFixed(2)}</bdi>}
+                                {ver?.durationMinutes > 0 && <span>{formatNumber(ver.durationMinutes)} {isEn ? 'min' : 'دقيقة'}</span>}
+                                {c.includedInMembership && !c.isFree && c.allowIndividualPurchase !== false &&
+                                  <span>{isEn ? 'Eligible for membership' : 'قابل للإدراج في العضوية'}</span>}
                               </p>
                             </div>
                           </div>

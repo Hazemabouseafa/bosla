@@ -5,7 +5,7 @@ async function loginWithPhone(page: Page, phone: string, password: string) {
   await page.fill('#login-phone', phone);
   await page.fill('#login-pass', password);
   await page.getByRole('button', { name: 'دخول', exact: true }).click();
-  await page.waitForTimeout(800);
+  await page.waitForURL(url => !url.pathname.startsWith('/login'));
 }
 
 async function logoutViaApi(page: Page) {
@@ -104,7 +104,7 @@ test.describe('BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal,
 
     // Organization portal (seeded demoStudent is ORG_ADMIN of seeded company)
     await page.goto('/org');
-    await expect(page.getByText(/استهلاك المقاعد/)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/استهلاك المقاعد/).first()).toBeVisible({ timeout: 10_000 });
     await page.getByRole('button', { name: /المتدربون والتسجيل الجماعي/ }).click();
     await expect(page.getByText(/إضافة متدرب إلى مقاعد المؤسسة/)).toBeVisible();
 
@@ -134,7 +134,7 @@ test.describe('BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal,
     await expect(page.getByText('REC-01')).toBeVisible();
 
     // Switch to Executive Analytics split route
-    await clickAdminNavLink(page, /الرئيسية والتقارير/, /التحليلات والتقارير التنفيذية/);
+    await clickAdminNavLink(page, /الرئيسية والتقارير/, /التقارير والتحليلات/);
     await expect(page).toHaveURL(/\/admin\/analytics/);
     await expect(page.getByText(/أفضل البائعين أداءً/)).toBeVisible({ timeout: 10_000 });
 
@@ -199,7 +199,7 @@ test.describe('BOSLA Academy Enterprise v1.2 E2E (Referral, Cart, Seller Portal,
     await expect(page.getByText('بوابة الإدارة المالية والمراجعة (Maker-Checker)').first()).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole('link', { name: /المالية والطلبات والتسويات/ }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /البائعون وقواعد العمولات/ }).first()).toBeVisible();
-    await expect(page.getByRole('link', { name: /سجل التدقيق المالي والإداري/ }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /سجل التدقيق/ }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /المستخدمون والصلاحيات/ })).toHaveCount(0);
     await expect(page.getByRole('link', { name: /مكتب الدعم ومنح العضوية/ })).toHaveCount(0);
 

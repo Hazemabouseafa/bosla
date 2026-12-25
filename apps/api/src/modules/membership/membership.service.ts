@@ -1,3 +1,4 @@
+import { allocateShares } from '../finance/allocate-shares';
 import { publicOffers } from './public-offers';
 import { membershipEnd } from './period-end';
 import {
@@ -1912,6 +1913,10 @@ export class MembershipService {
 
     const customerRef = authoritativeData.customerReference || parsedFromBody.customerReference || '';
     const easykashRef = authoritativeData.easykashRef || parsedFromBody.easykashRef || '';
+    // Validate before recording the event so a complete notification can still be processed.
+    if (authoritativeData.outcome === 'PAID' && !authoritativeData.amountCents) {
+      throw new BadRequestException('مبلغ عملية EasyKash غير موجود أو غير صالح');
+    }
     const externalEventId = `easykash_${easykashRef || customerRef || randomUUID()}_${
       authoritativeData.outcome
     }`;
@@ -2045,14 +2050,7 @@ export class MembershipService {
       }
     }
 
-    const allocations = assignments
-      .filter((a) => a.revenueSharePercent > 0)
-      .map((a) => ({
-        instructorId: a.instructorId,
-        sharePercent: a.revenueSharePercent,
-        netAmountCents: Math.round(params.grossAmountCents * (a.revenueSharePercent / 100)),
-      }));
-
+    const allocations = allocateShares(params.grossAmountCents, assignments);
     const totalInstructorShareCents = allocations.reduce((sum, a) => sum + a.netAmountCents, 0);
     const platformShareCents = Math.max(0, params.grossAmountCents - totalInstructorShareCents);
 

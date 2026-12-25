@@ -523,6 +523,7 @@ export class PaymentSettingsService {
       kashier,
       sha7nawy,
       easykash,
+      checkoutGatewayIds: (await this.listAvailableCheckoutGateways()).map(gateway => gateway.id),
       webhooks: this.buildAllWebhookUrls(),
     };
   }

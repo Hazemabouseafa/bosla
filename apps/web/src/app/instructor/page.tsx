@@ -208,8 +208,8 @@ export default function InstructorDashboardPage() {
               ? 'Financial Statements & Competency'
               : 'كشف الحساب المالي وشهادات الكفاءة'
             : isEn
-              ? 'Courses & Educational Content Management'
-              : 'إدارة الكورسات والمحتوى التعليمي';
+              ? 'Manage courses'
+              : 'إدارة الكورسات';
 
   return (
     <DashboardShell
@@ -355,7 +355,7 @@ export default function InstructorDashboardPage() {
       ) : (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-x-5">
-            <nav aria-label={isEn ? 'Teaching tools' : 'أدوات التدريس'} className="flex flex-wrap gap-x-6 text-sm font-semibold text-bosla-ink">
+            <nav aria-label={isEn ? 'Teaching tools' : 'أدوات التدريس'} className="grid grid-cols-2 gap-2 text-sm font-semibold text-bosla-ink sm:flex sm:flex-wrap sm:gap-x-6 max-sm:[&>a]:justify-center max-sm:[&>a]:rounded-lg max-sm:[&>a]:border max-sm:[&>a]:border-bosla-line">
               <Link href="/instructor/live-training" data-bosla-tour="instructor-live" className="inline-flex min-h-11 items-center hover:underline">
                 {isEn ? 'Live training' : 'التدريب المباشر'}
               </Link>
@@ -391,7 +391,7 @@ export default function InstructorDashboardPage() {
             <div data-bosla-tour="instructor-metrics" data-bosla-dynamic-source="instructor.metrics"
               data-bosla-dynamic-label={isEn ? 'Courses by status' : 'الكورسات حسب الحالة'}
               role="group" aria-label={isEn ? 'Course status' : 'حالة الكورس'}
-              className="grid grid-cols-2 gap-x-3 border-b border-bosla-line sm:flex sm:flex-wrap sm:gap-x-6">
+              className="grid grid-cols-2 gap-2 border-b border-bosla-line max-sm:pb-3 max-sm:[&>button]:justify-between max-sm:[&>button]:rounded-lg max-sm:[&>button]:bg-bosla-surface max-sm:[&>button]:px-3 max-sm:[&>button[aria-pressed=true]]:bg-bosla-surfaceHover sm:flex sm:flex-wrap sm:gap-x-6">
               {([
                 ['', isEn ? 'All' : 'الكل', courses.length],
                 ['draft', isEn ? 'Drafts' : 'المسودات', draftCount],
@@ -408,7 +408,7 @@ export default function InstructorDashboardPage() {
                 {isEn ? 'Results' : 'النتائج'} {formatNumber(visibleCourses.length)}
               </span>}
             </div>
-            {courses.length > 0 && visibleCourses.length === 0 && (
+            {courses.length > 0 && (query || statusFilter) && (
               <Button variant="outline" onClick={() => { setCourseQuery(''); setStatusFilter(''); }}>
                 {isEn ? 'Clear filters' : 'مسح الفلاتر'}
               </Button>

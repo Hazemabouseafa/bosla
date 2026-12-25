@@ -172,7 +172,7 @@ export class EasykashClient {
   }
 
   parseAmountToCents(value: unknown): number | undefined {
-    if (value === undefined || value === null || value === '') return undefined;
+    if (typeof value !== 'string' && typeof value !== 'number') return undefined;
     const text = String(value).trim();
     if (!/^\d{1,9}(?:\.\d{1,2})?$/.test(text)) return undefined;
     const [whole, fraction = ''] = text.split('.');
@@ -434,6 +434,9 @@ export class EasykashClient {
           return { outcome: 'PENDING', rawPayload: null };
         }
         const parsed = this.parseTransactionOutcome(info.data);
+        if (parsed.outcome === 'PAID' && !parsed.amountCents) {
+          return { outcome: 'PENDING', rawPayload: null };
+        }
         return { ...parsed, rawPayload: info.data };
       }
     }

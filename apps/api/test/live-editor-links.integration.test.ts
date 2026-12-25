@@ -121,6 +121,36 @@ describe('BOSLA Live Editor Editorial Links — API Security, Origins, Multi-Pag
     await teardownIsolatedTestEnv({ app, prisma, pg, tmpDir });
   });
 
+  it('initializes only one published revision for concurrent page reads', async () => {
+    const where = { pageKey: 'careers', locale: 'en', status: 'PUBLISHED' } as const;
+    await prisma.siteLayoutRevision.deleteMany({ where: { pageKey: 'careers', locale: 'en' } });
+    await Promise.all(Array.from({ length: 5 }, () =>
+      admin.agent.get('/api/v1/admin/live-editor/state?pageKey=careers&locale=en').expect(200),
+    ));
+    expect(await prisma.siteLayoutRevision.count({ where })).toBe(1);
+  });
+
+  it('accepts only one of two simultaneous saves based on the same revision', async () => {
+    for (const phase of ['create', 'update']) {
+      const response = await admin.agent
+        .get('/api/v1/admin/live-editor/state?pageKey=careers&locale=en')
+        .expect(200);
+      const state = response.body.data ?? response.body;
+      const attempts = await Promise.all(['first', 'second'].map(label =>
+        admin.agent.put('/api/v1/admin/live-editor/draft')
+          .set('X-CSRF-Token', admin.csrf)
+          .send({
+            pageKey: 'careers', locale: 'en', baseVersion: state.currentDraftVersion,
+            config: state.draftConfig, summaryAr: phase + ' ' + label,
+          }),
+      ));
+      expect(attempts.map(result => result.status).sort()).toEqual([200, 409]);
+      expect(await prisma.siteLayoutRevision.count({
+        where: { pageKey: 'careers', locale: 'en', status: 'DRAFT' },
+      })).toBe(1);
+    }
+  });
+
   it('enforces RBAC & server-side URL validation across all supported editorial link protocols', async () => {
     const stateRes = await admin.agent
       .get('/api/v1/admin/live-editor/state?pageKey=home&locale=ar')
@@ -173,7 +203,7 @@ describe('BOSLA Live Editor Editorial Links — API Security, Origins, Multi-Pag
     const arStateRes = await admin.agent
       .get('/api/v1/admin/live-editor/state?pageKey=home&locale=ar')
       .expect(200);
-    let arData = arStateRes.body.data ?? arStateRes.body;
+    const arData = arStateRes.body.data ?? arStateRes.body;
     let ver = arData.currentDraftVersion;
 
     // Edit 1 on partners.cta + also edit hero.primaryCta (to verify targeted restore later)

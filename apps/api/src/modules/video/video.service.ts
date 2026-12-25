@@ -1192,6 +1192,7 @@ export class VideoService {
     return {
       disk,
       queue,
+      videoStatusCounts: Object.fromEntries(processingStats.map(row => [row.status, row._count._all])),
       processingStats: processingStats.map((row) => ({
         status: row.status,
         count: row._count._all,

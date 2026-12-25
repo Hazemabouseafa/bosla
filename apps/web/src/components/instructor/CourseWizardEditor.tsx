@@ -229,6 +229,7 @@ export function CourseWizardEditor({
       composerRef.current?.querySelector<HTMLElement>('input:not([type=file]), button[aria-pressed=true]')?.focus({ preventScroll: true });
     });
   };
+  const [movingLesson, setMovingLesson] = useState<string | null>(null);
   const [draggedLesson, setDraggedLesson] = useState<{
     sectionId: string;
     lessonId: string;
@@ -261,6 +262,9 @@ export function CourseWizardEditor({
 
   const hydratedCourseIdRef = useRef<string | null>(null);
   const dirtyRef = useRef<boolean>(false);
+  const editRevision = useRef(0);
+  const savedInstructor = useRef('');
+  const savingMetadata = useRef(false);
 
   const storageBackupKey = useMemo(
     () => `bosla_course_wizard_backup_${courseId || 'new'}`,
@@ -277,7 +281,8 @@ export function CourseWizardEditor({
       setSubtitleAr(ver?.subtitleAr ?? '');
       setDescriptionAr(ver?.descriptionAr ?? '');
       setCategoryId(c.categoryId ?? '');
-      setInstructorId(c.instructorId ?? '');
+      savedInstructor.current = c.instructorId ?? '';
+      setInstructorId(savedInstructor.current);
       setDifficulty(c.difficulty ?? 'BEGINNER');
       setSlug(c.slug ?? '');
       setThumbnailUrl(ver?.thumbnailUrl ?? '');
@@ -295,9 +300,9 @@ export function CourseWizardEditor({
       setCertificateMode(c.certificateMode ?? 'AUTOMATIC_ON_COMPLETION');
       setIsFree(Boolean(c.isFree));
       setPriceUsd(c.internationalPriceCents == null ? '' : String(c.internationalPriceCents / 100));
-      setPriceEgp(String(Math.round(Number(c.priceCents ?? 0) / 100)));
+      setPriceEgp(String(Number(c.priceCents ?? 0) / 100));
       setCompareAtPriceEgp(
-        c.compareAtPriceCents ? String(Math.round(Number(c.compareAtPriceCents) / 100)) : '',
+        c.compareAtPriceCents ? String(Number(c.compareAtPriceCents) / 100) : '',
       );
       setIncludedInMembership(c.includedInMembership !== false);
       setAllowIndividualPurchase(c.allowIndividualPurchase !== false);
@@ -438,6 +443,7 @@ export function CourseWizardEditor({
 
   const performServerSave = useCallback(
     async (opts?: { silent?: boolean }): Promise<string | null> => {
+      const revision = editRevision.current;
       const payload = buildMetadataPayload();
 
       // Backup to localStorage before network call
@@ -495,6 +501,7 @@ export function CourseWizardEditor({
           const newId = created.id;
           setCourseId(newId);
           hydratedCourseIdRef.current = newId;
+          savedInstructor.current = created.instructorId ?? '';
           setCourse(created);
           dirtyRef.current = false;
           setAutoSaveState('SAVED');
@@ -526,6 +533,7 @@ export function CourseWizardEditor({
         }
       }
 
+      if (savingMetadata.current) return null;
       // Existing course draft -> update metadata
       if (
         payload.titleAr.length < 3 ||
@@ -535,6 +543,7 @@ export function CourseWizardEditor({
         return courseId;
       }
 
+      savingMetadata.current = true;
       setAutoSaveState('SAVING');
       try {
         const updated = await apiFetch<any>(`/instructor/courses/${courseId}`, {
@@ -542,13 +551,24 @@ export function CourseWizardEditor({
           body: JSON.stringify(payload),
         });
         if (mode === 'admin') {
-          await apiFetch('/admin/courses/' + courseId + '/international-price', {
+          const saved = await apiFetch<{ instructorId: string; internationalPriceCents: number | null }>('/admin/courses/' + courseId + '/international-price', {
             method: 'PATCH',
-            body: JSON.stringify({ internationalPriceCents: payload.internationalPriceCents }),
+            body: JSON.stringify({
+              internationalPriceCents: payload.internationalPriceCents,
+              ...(instructorId && instructorId !== savedInstructor.current ? { instructorId } : {}),
+            }),
           });
-          updated.internationalPriceCents = payload.internationalPriceCents;
+          if (instructorId && saved.instructorId !== instructorId) {
+            throw new Error(isEn ? 'Instructor change was not saved' : 'لم يُحفظ تغيير المدرب. حدّث الصفحة وحاول مرة أخرى.');
+          }
+          savedInstructor.current = saved.instructorId;
+          Object.assign(updated, saved);
         }
         setCourse(updated);
+        if (editRevision.current !== revision) {
+          setAutoSaveState('IDLE');
+          return null;
+        }
         dirtyRef.current = false;
         setAutoSaveState('SAVED');
         setLastSavedAt(new Date().toISOString());
@@ -569,6 +589,8 @@ export function CourseWizardEditor({
           );
         }
         return null;
+      } finally {
+        savingMetadata.current = false;
       }
     },
     [
@@ -588,7 +610,7 @@ export function CourseWizardEditor({
 
   // Debounced auto-save when editing an existing course
   useEffect(() => {
-    if (!courseId || !dirtyRef.current) return;
+    if (!courseId || !dirtyRef.current || autoSaveState === 'SAVING' || autoSaveState === 'ERROR') return;
     const timer = window.setTimeout(() => {
       if (dirtyRef.current) void performServerSave({ silent: true });
     }, 1500);
@@ -616,10 +638,13 @@ export function CourseWizardEditor({
     objectivesText,
     requirementsText,
     performServerSave,
+    autoSaveState,
   ]);
 
   const markDirty = () => {
+    editRevision.current++;
     dirtyRef.current = true;
+    setAutoSaveState(previous => previous === 'SAVING' ? previous : 'IDLE');
   };
 
   const handleUploadCoverFile = async (file: File | null) => {
@@ -842,7 +867,7 @@ export function CourseWizardEditor({
               uploadJobId: meta.uploadJobId,
               titleAr: meta.titleAr || (isEn ? 'New Video Lesson' : 'درس فيديو جديد'),
               type: 'VIDEO',
-              durationSeconds: meta.durationSeconds > 0 ? meta.durationSeconds : 120,
+              durationSeconds: meta.durationSeconds || 0,
               isFreePreview: isFree ? true : false, // Default locked for paid courses
               videoAssetId: meta.videoAssetId,
             }),
@@ -973,8 +998,35 @@ export function CourseWizardEditor({
     }
   };
 
+  const moveLesson = async (lessonId: string, sectionId: string, beforeId?: string) => {
+    setDraggedLesson(null);
+    if (!courseId || !sectionId || movingLesson) return;
+    if (dirtyRef.current || autoSaveState === 'SAVING' || publishingBusy || adding) {
+      pushToast(isEn ? 'Finish saving changes before moving lessons.' : 'انتظر حفظ التعديلات قبل نقل الدرس.', 'info');
+      return;
+    }
+    setMovingLesson(lessonId);
+    try {
+      const updated = await apiFetch<typeof course>(
+        `/instructor/courses/${courseId}/lessons/${lessonId}/move`,
+        { method: 'PUT', body: JSON.stringify({ sectionId, beforeId }) },
+      );
+      setCourse(updated);
+      setAttachmentDrawerLesson(null);
+      const target = sections.find(s => s.id === sectionId);
+      pushToast((isEn ? 'Moved to ' : 'تم نقل الدرس إلى ') + target?.titleAr, 'success');
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : (isEn ? 'Move failed' : 'تعذر نقل الدرس'), 'error');
+    } finally {
+      setMovingLesson(null);
+    }
+  };
+
   const handleDropLesson = async (section: any, targetLessonId: string) => {
-    if (!courseId || !draggedLesson || draggedLesson.sectionId !== section.id) {
+    if (draggedLesson && draggedLesson.sectionId !== section.id) {
+      return moveLesson(draggedLesson.lessonId, section.id, targetLessonId);
+    }
+    if (!courseId || !draggedLesson) {
       setDraggedLesson(null);
       return;
     }
@@ -1018,11 +1070,11 @@ export function CourseWizardEditor({
     }
   };
 
-  const handleDeleteSection = async (sectionId: string) => {
+  const handleDeleteSection = async (sectionId: string, moveTo?: string) => {
     if (!courseId) return;
     try {
       const updated = await apiFetch<any>(
-        `/instructor/courses/${courseId}/sections/${sectionId}`,
+        `/instructor/courses/${courseId}/sections/${sectionId}${moveTo ? `?moveTo=${encodeURIComponent(moveTo)}` : ''}`,
         { method: 'DELETE' },
       );
       setCourse(updated);
@@ -1478,6 +1530,9 @@ export function CourseWizardEditor({
                       markDirty();
                     }}
                   >
+                    {instructorId && !instructors.some(inst => inst.id === instructorId) && (
+                      <option value={instructorId}>{course?.instructor?.fullName || (isEn ? 'Current owner' : 'المسؤول الحالي')}</option>
+                    )}
                     {instructors.map((inst) => (
                       <option key={inst.id} value={inst.id}>
                         {inst.fullName} (
@@ -1488,6 +1543,9 @@ export function CourseWizardEditor({
                       </option>
                     ))}
                   </SelectInput>
+                  <p className="mt-2 text-xs leading-5 text-bosla-muted">{isEn
+                    ? 'Changes who manages the course. Existing custom shares stay in Finance.'
+                    : 'يتغير مسؤول الكورس عند الحفظ. النسب المخصصة سابقًا تظل كما هي في المالية.'}</p>
                 </Field>
               </div>
             )}
@@ -2122,6 +2180,9 @@ export function CourseWizardEditor({
                 <h3 className="text-lg font-bold text-bosla-ink">{isEn ? 'Curriculum' : 'منهج الكورس'}</h3>
                 <p className="text-sm text-bosla-muted">
                   {isEn ? 'Sections' : 'الأقسام'} {formatNumber(sections.length)} · {isEn ? 'Lessons' : 'الدروس'} {formatNumber(allLessons.length)}
+                  {allLessons.some(lesson => lesson.durationSeconds > 0) && (
+                    <> · {formatNumber(Math.ceil(allLessons.reduce((total, lesson) => total + (lesson.durationSeconds || 0), 0) / 60))} {isEn ? 'min' : 'دقيقة'}</>
+                  )}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -2205,6 +2266,7 @@ export function CourseWizardEditor({
                       {isEn ? 'Choose several videos at once. Drag lessons within this section or use the arrows to reorder them.' : 'تقدر تختار أكتر من فيديو مرة واحدة. لترتيب الدروس داخل القسم، اسحب الدرس أو استخدم الأسهم.'}
                     </p>
                     <VideoChunkUploader key={courseId} scope={'course:' + courseId} allowMultiple compact onQueueBusy={setUploadBusy}
+                      destinations={sections.map(section => ({ id: section.id, name: pick(section, 'title').text || section.titleAr }))}
                       destination={{ id: destination?.id ?? 'default', name: destination?.titleAr || (isEn ? 'First section' : 'القسم الأول') }}
                       onBatchItemReady={(meta) => {
                         setLinkingCount((count) => count + 1);
@@ -2536,6 +2598,10 @@ export function CourseWizardEditor({
               </details>
             )}
 
+            {sections.length > 1 && <p className="text-sm leading-6 text-bosla-muted">
+              {isEn ? 'Drag between sections or use Move to section. Move lessons before deleting a section.'
+                : 'اسحب الدرس إلى قسم آخر أو اختر «نقل إلى قسم» لإضافته في نهاية القسم. انقل الدروس التي تريد الاحتفاظ بها قبل حذف القسم.'}
+            </p>}
             {/* Sections & Lessons Tree */}
             <div className="space-y-4">
               {sections.length === 0 ? (
@@ -2548,7 +2614,15 @@ export function CourseWizardEditor({
                 sections.map((sec: any, sIdx: number) => (
                   <div
                     key={sec.id}
-                    className="rounded-2xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-3 sm:p-4 space-y-3"
+                    data-testid={`curriculum-section-${sec.id}`}
+                    onDragOver={event => { if (draggedLesson) event.preventDefault(); }}
+                    onDrop={event => {
+                      if (!draggedLesson || draggedLesson.sectionId === sec.id) return;
+                      event.preventDefault();
+                      void moveLesson(draggedLesson.lessonId, sec.id);
+                    }}
+                    className="min-w-0 rounded-2xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-3 sm:p-4 space-y-3"
+                    style={draggedLesson && draggedLesson.sectionId !== sec.id ? { outline: '2px dashed currentColor' } : undefined}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-bosla-line pb-2.5">
                       <div className="flex items-center gap-2">
@@ -2572,6 +2646,10 @@ export function CourseWizardEditor({
                         consequence={isEn
                           ? `Removes this section and its lessons (${sec.lessons?.length ?? 0}) from the draft. Published content stays unchanged until you publish again.`
                           : `سيُحذف القسم وكل دروسه (${formatNumber(sec.lessons?.length ?? 0)}) من المسودة. لن تتغير النسخة المنشورة حتى إعادة النشر.`}
+                        destinations={sec.lessons?.length ? sections.filter(s => s.id !== sec.id).map(s => ({
+                          id: s.id, name: pick(s, 'title').text || s.titleAr,
+                        })) : undefined}
+                        onMoveAndRemove={target => handleDeleteSection(sec.id, target)}
                         onConfirm={() => handleDeleteSection(sec.id)} />
                       </div>
                     </div>
@@ -2598,7 +2676,7 @@ export function CourseWizardEditor({
                             }}
                             onDragOver={(e) => e.preventDefault()}
                             onDragEnd={() => setDraggedLesson(null)}
-                            onDrop={() => void handleDropLesson(sec, lesson.id)}
+                            onDrop={event => { event.preventDefault(); event.stopPropagation(); void handleDropLesson(sec, lesson.id); }}
                             data-testid={`wizard-lesson-row-${lesson.id}`}
                             className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line bg-bosla-surface px-3.5 py-2.5 text-xs transition-colors hover:border-bosla-controlBorder"
                           >
@@ -2687,6 +2765,21 @@ export function CourseWizardEditor({
                               </div>
                             </div>
 
+                            {sections.length > 1 && draft?.status !== 'SUBMITTED_FOR_REVIEW' && (
+                              <select
+                                className="min-h-10 max-w-full rounded-lg border border-bosla-line bg-bosla-surface px-2 text-xs font-bold text-bosla-ink sm:max-w-44"
+                                data-testid={`move-lesson-${lesson.id}`}
+                                aria-label={(isEn ? 'Move lesson ' : 'نقل درس ') + lesson.titleAr}
+                                value=""
+                                disabled={!!movingLesson || adding || publishingBusy || autoSaveState === 'SAVING'}
+                                onChange={e => void moveLesson(lesson.id, e.target.value)}
+                              >
+                                <option value="" disabled>{movingLesson === lesson.id ? (isEn ? 'Moving…' : 'جارٍ النقل…') : (isEn ? 'Move to section…' : 'نقل إلى قسم…')}</option>
+                                {sections.filter(s => s.id !== sec.id).map(s => (
+                                  <option key={s.id} value={s.id}>{pick(s, 'title').text || s.titleAr}</option>
+                                ))}
+                              </select>
+                            )}
                             {courseId && draft?.status !== 'SUBMITTED_FOR_REVIEW' &&
                               <QuickEdit courseId={courseId} lessonId={lesson.id} item={lesson}
                                 disabled={autoSaveState === 'SAVING' || dirtyRef.current || adding || publishingBusy}
@@ -2977,6 +3070,7 @@ export function CourseWizardEditor({
                           data-testid="wizard-input-price-egp"
                           type="number"
                           min={1}
+                          step="0.01"
                           value={priceEgp}
                           onChange={(e) => {
                             setPriceEgp(e.target.value);
@@ -3002,6 +3096,7 @@ export function CourseWizardEditor({
                         <TextInput
                           type="number"
                           min={0}
+                          step="0.01"
                           value={compareAtPriceEgp}
                           onChange={(e) => {
                             setCompareAtPriceEgp(e.target.value);

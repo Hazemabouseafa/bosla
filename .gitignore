@@ -13,6 +13,7 @@ storage/
 tmp-media/
 playwright-report/
 test-results/
+test-results-evidence/
 .embedded-postgres/
 
 # impeccable-ignore-start

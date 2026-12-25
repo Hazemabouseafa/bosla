@@ -141,7 +141,7 @@ test('instructor can rename a course and edit a lesson without publishing', asyn
   await page.screenshot({path: test.info().outputPath('inline-light.png')});
   await editor.locator('[name="titleAr"]').fill('تنظيم العمل في المزرعة');
   await editor.locator('[name="descriptionAr"]').fill('وصف الدرس بعد التعديل');
-  await editor.locator('[name="durationSeconds"]').fill('127');
+  await expect(editor.locator('[name="durationSeconds"]')).toHaveCount(0);
   await editor.locator('[name="titleEn"]').fill('Farm management');
   await editor.locator('[name="type"]').selectOption('VIDEO');
   await expect(editor.locator('[name="videoAssetId"]')).toBeVisible();
@@ -164,7 +164,7 @@ test('instructor can rename a course and edit a lesson without publishing', asyn
   await page.getByRole('button', { name: /تعديل الدرس — تنظيم العمل في المزرعة/ }).click();
   await expect(editor.locator('[name="descriptionAr"]')).toHaveValue('وصف الدرس بعد التعديل');
   await expect(editor.locator('[name="type"]')).toHaveValue('ARTICLE');
-  await expect(editor.locator('[name="durationSeconds"]')).toHaveValue('127');
+  await expect(editor.locator('[name="durationSeconds"]')).toHaveCount(0);
   await expect(editor.locator('[name="titleEn"]')).toHaveValue('Farm management');
   await expect(editor.locator('[name="articleContentAr"]')).toHaveValue('محتوى درس إدارة المزرعة');
   await expect(editor.locator('[name="articleContentEn"]')).toHaveValue('Farm management lesson');
@@ -172,6 +172,20 @@ test('instructor can rename a course and edit a lesson without publishing', asyn
   await page.screenshot({path: test.info().outputPath('inline-dark.png')});
   await page.keyboard.press('Escape');
   await expect(editor).toHaveCount(0);
+  const edited = page.locator('[data-testid^="wizard-lesson-row-"]').filter({ hasText: 'تنظيم العمل في المزرعة' });
+  await expect(edited).toHaveCount(1);
+  const lessonCount = await page.locator('[data-testid^="wizard-lesson-row-"]').count();
+  await page.getByRole('button', {name: 'قسم جديد', exact: true}).click();
+  await page.getByTestId('wizard-new-section-title').fill('قسم التطبيق الميداني');
+  await page.getByTestId('wizard-add-section-btn').click();
+  const destination = page.locator('[data-testid^="curriculum-section-"]').filter({has: page.getByRole('heading', { name: /قسم التطبيق الميداني/ }) });
+  await expect(destination).toBeVisible();
+  const targetId = (await destination.getAttribute('data-testid'))!.slice('curriculum-section-'.length);
+  await edited.locator('[data-testid^="move-lesson-"]').selectOption(targetId);
+  await expect(destination.locator('[data-testid^="wizard-lesson-row-"]')).toHaveCount(1);
+  await page.reload();
+  await expect(page.getByTestId('curriculum-section-' + targetId).getByRole('button', {name: /تعديل الدرس — تنظيم العمل في المزرعة/})).toBeVisible();
+  await expect(page.locator('[data-testid^="wizard-lesson-row-"]')).toHaveCount(lessonCount);
 });
 
 test('admin can rename directly from the course list', async ({ page }) => {
@@ -205,4 +219,25 @@ test('public consultation reaches the separate admin inbox', async ({ page }) =>
   await page.goto('/admin/company-consultations');
   await expect(page.getByText(/مزارع الاستشارة/).first()).toBeVisible();
   await expect(page.getByText(/تقييم احتياجات التدريب للمشرفين/).first()).toBeVisible();
+});
+
+test('admin changes the responsible instructor and the selection survives reload', async ({ page }) => {
+  await signIn(page, 'admin');
+  await page.goto('/admin/courses');
+  await page.getByRole('button', { name: 'كل الكورسات', exact: true }).first().click();
+  await page.locator('a[href^="/instructor/courses/"]').first().click();
+  await page.getByTestId('wizard-step-tab-1').click();
+  const select = page.getByTestId('wizard-select-instructor');
+  await expect(select).toBeVisible();
+  const original = await select.inputValue();
+  const alternative = await select.locator('option').evaluateAll((items, current) =>
+    items.map(el => (el as HTMLOptionElement).value).find(value => value && value !== current), original);
+  expect(alternative).toBeTruthy();
+  const saved = page.waitForResponse(r => r.url().endsWith('/international-price') &&
+    r.request().method() === 'PATCH' && r.request().postDataJSON().instructorId === alternative, { timeout: 25000 });
+  await select.selectOption(alternative!);
+  expect((await saved).ok()).toBeTruthy();
+  await page.reload();
+  await page.getByTestId('wizard-step-tab-1').click();
+  await expect(select).toHaveValue(alternative!);
 });

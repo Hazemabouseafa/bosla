@@ -1,3 +1,5 @@
+import { MockArabyBotGateway } from './mock-arabybot.helper';
+import { ARABYBOT_HTTP_TRANSPORT } from '../src/modules/whatsapp-otp/otp-provider.interface';
 import 'reflect-metadata';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import * as fs from 'node:fs/promises';
@@ -94,19 +96,22 @@ async function main() {
   await client.end();
 
   const seedPath = path.join(repoRoot, 'packages/db/prisma/seed.ts');
-  const tsxBin = path.join(
-    repoRoot,
-    'node_modules/.bin',
-    process.platform === 'win32' ? 'tsx.cmd' : 'tsx',
-  );
-  await execFileAsync(tsxBin, [seedPath], {
+  await execFileAsync(process.execPath, [require.resolve('tsx/cli'), seedPath], {
     env: { ...process.env, DATABASE_URL: dbUrl },
-    shell: process.platform === 'win32',
   });
 
+  // All browser tests use an isolated transport, including tests of missing credentials.
+  const gateway = new MockArabyBotGateway();
+  if (process.env.E2E_MOCK_REGISTRATION === '1') {
+    Object.assign(process.env, {
+      ARABYBOT_PUBLIC_KEY: gateway.publicKey, ARABYBOT_SECRET_KEY: gateway.secretKey,
+      ARABYBOT_ENABLED: 'true', ARABYBOT_REQUIRE_ON_REGISTER: 'true', ARABYBOT_OTP_LENGTH: '6',
+      ARABYBOT_FORCE_ENV: 'true', ARABYBOT_HMAC_ENABLED: 'true',
+    });
+  }
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
-  }).compile();
+  }).overrideProvider(ARABYBOT_HTTP_TRANSPORT).useValue(gateway.transport).compile();
 
   const app: INestApplication = moduleRef.createNestApplication();
   await configureApp(app);
@@ -172,7 +177,7 @@ async function main() {
   const nextBin = path.join(repoRoot, 'node_modules/next/dist/bin/next');
   const nextChild: ChildProcess = spawn(
     process.execPath,
-    [nextBin, 'start', '-p', String(webPort)],
+    [nextBin, 'start', '-H', '127.0.0.1', '-p', String(webPort)],
     {
       cwd: path.join(repoRoot, 'apps/web'),
       env: {
@@ -191,6 +196,9 @@ async function main() {
     if (shuttingDown) return;
     shuttingDown = true;
     clearInterval(workerTimer);
+    // Allow the local worker to finish its last database query before disconnecting.
+    const deadline = Date.now() + 5000;
+    while (transcodingBusy && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 50));
     try {
       if (!nextChild.killed) nextChild.kill('SIGTERM');
     } catch {

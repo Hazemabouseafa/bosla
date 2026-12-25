@@ -43,7 +43,7 @@ test('dashboard instructor filters by count and can clear the selection', async 
   const drafts = group.getByRole('button', { name: /المسودات/ });
   await drafts.click();
   await expect(drafts).toHaveAttribute('aria-pressed', 'true');
-  await group.getByRole('button', { name: /الكل/ }).click();
+  await page.getByRole('button', { name: 'مسح الفلاتر', exact: true }).click();
   await expect(drafts).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('[data-testid^="instructor-course-card-"]').first()).toBeVisible();
 });
@@ -58,4 +58,30 @@ test('dashboard student switches from overview to library without repeated spotl
   await page.getByRole('tab', { name: /نظرة عامة/ }).click();
   await expect(current).toBeVisible();
   await expect(page.locator('[data-bosla-tour="student-kpis"]')).toBeVisible();
+});
+
+test('mobile drawer clears search before closing and opens a single match', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, 'instructor');
+  const menu = page.locator('button[aria-controls="dashboard-sidebar-nav"]');
+  await menu.click();
+  const search = page.locator('#dashboard-sidebar-nav').getByRole('searchbox');
+  await search.fill('الفيديوهات');
+  await search.press('Escape');
+  await expect(search).toBeVisible();
+  await expect(search).toHaveValue('');
+  await search.press('Escape');
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await search.fill('الفيديوهات');
+  await expect(page.locator('[data-search-results] a')).toHaveCount(1);
+  await search.press('Enter');
+  await expect(page).toHaveURL(/\/instructor\/videos/);
+});
+
+test('mobile sign-in fits on a short screen', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/login');
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  await expect(page.getByRole('button', { name: 'دخول', exact: true })).toBeInViewport({ ratio: 0.99 });
 });

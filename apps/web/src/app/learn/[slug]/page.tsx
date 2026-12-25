@@ -324,13 +324,14 @@ export default function CoursePlayerPage() {
   const jumpToLessonAndSeek = (
     targetLessonId: string,
     seconds: number | null,
+    destination: 'content' | 'questions' = 'content',
   ) => {
     setActiveTab('lesson');
     setIntroViewActive(false);
     setOutlineOpen(false);
     setLessonSearch('');
     if (seconds === null) setSeekToSeconds(null);
-    setPanel('content');
+    setPanel(destination);
     setMarkers([]);
     livePlaybackSecondsRef.current = 0;
     livePlaybackDurationRef.current = 0;
@@ -617,7 +618,7 @@ export default function CoursePlayerPage() {
             }))}
             initialQuestionId={deepLinkQuestionId}
             onNavigateToLessonTimestamp={(lessonId, seconds) =>
-              jumpToLessonAndSeek(lessonId, seconds)
+              jumpToLessonAndSeek(lessonId, seconds, 'questions')
             }
             onEnrolled={() => void loadPlayer({ silent: true })}
           />

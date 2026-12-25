@@ -20,3 +20,8 @@
 .copy h1 { color: inherit; margin: 0; line-height: 1.2; font-size: clamp(1.7rem, 5vw, 4.5rem); font-weight: 800; }
 .copy p { color: inherit; margin: .55rem 0 0; max-width: 52ch; line-height: 1.55; font-size: clamp(.88rem, 1.7vw, 1.25rem); }
 
+
+:global(html[data-bosla-editor-open="1"]) .copy [data-bosla-live-field] {
+  pointer-events: auto;
+  cursor: text;
+}

@@ -167,7 +167,7 @@ test.describe('BOSLA Academy Course Community & Lesson Q&A E2E', () => {
     await loginWithPhone(page, '01000000001', 'BoslaAdmin#2026');
     await expect(page).toHaveURL(/\/admin/);
 
-    await page.getByRole('link', { name: /إدارة ومراجعة الكورسات/ }).first().click();
+    await page.goto('/admin/courses');
     await expect(page).toHaveURL(/\/admin\/courses/);
     const editorialCard = page
       .locator('div.rounded-2xl', { hasText: courseTitle })
@@ -241,7 +241,7 @@ test.describe('BOSLA Academy Course Community & Lesson Q&A E2E', () => {
       .toBeGreaterThanOrEqual(1);
 
     // 3. Switch to Course Community tab & verify Lesson Q&A appears in unified community
-    await page.getByRole('button', { name: 'مجتمع الكورس والمناقشات' }).click();
+    await page.getByRole('button', { name: 'مجتمع الكورس', exact: true }).click();
     await page.getByRole('button', { name: 'أسئلة الدروس' }).click();
     await expect(page.getByText(questionTitle)).toBeVisible();
 
@@ -279,7 +279,7 @@ test.describe('BOSLA Academy Course Community & Lesson Q&A E2E', () => {
     await logoutFromHeader(page);
     await loginWithPhone(page, '01000000201', 'BoslaStudent#2026');
     await expect(page).toHaveURL(/\/student/);
-    await expect(page.getByRole('heading', { name: /مرحباً/ }).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('[data-bosla-tour="student-spotlight"]')).toBeVisible({ timeout: 15_000 });
 
     const bellBtn = page.getByRole('button', { name: /الإشعارات/ }).first();
     await expect(bellBtn).toBeVisible();

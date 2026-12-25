@@ -588,8 +588,9 @@ describe('BOSLA Careers System & Job Applications — Real PostgreSQL & NestJS I
   });
 
   it('4. Strictly isolates Live Editor (settings.manage) from Careers/CV endpoints and secures CV downloads + silent status transitions', async () => {
-    // LIVE_EDITOR_ONLY has settings.manage -> Live Editor works (200)
-    await liveEditorOnlyUser.agent.get('/api/v1/admin/live-editor/state?pageKey=careers&locale=ar').expect(200);
+    // The live editor requires ExactSuperAdmin, even with settings.manage.
+    await admin.agent.get('/api/v1/admin/live-editor/state?pageKey=careers&locale=ar').expect(200);
+    await liveEditorOnlyUser.agent.get('/api/v1/admin/live-editor/state?pageKey=careers&locale=ar').expect(403);
 
     // LIVE_EDITOR_ONLY and STUDENT get 403 on all careers admin & CV endpoints
     for (const actor of [liveEditorOnlyUser, student]) {

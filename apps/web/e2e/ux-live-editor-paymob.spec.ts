@@ -11,7 +11,7 @@ const WINGET_FFMPEG =
   'C:\\Users\\w.i\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg.Essentials_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-9.0.1-essentials_build\\bin\\ffmpeg.exe';
 
 const SCREENSHOT_DIR =
-  'C:/Users/w.i/.gemini/antigravity/brain/bdfd6423-e74c-403e-80c6-c124d2759916/ux-overhaul-screenshots';
+  __dirname + '/../test-results-evidence/ux-overhaul-screenshots';
 
 async function resolveFfmpeg(): Promise<string> {
   try {
@@ -83,6 +83,55 @@ test.describe('BOSLA UX Overhaul E2E — 4-Step Course Wizard, Video Recovery, L
     if (tmpDir) {
       await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
     }
+  });
+
+  test('video upload retries a temporary failure and resumes after reload with one lesson', async ({page}) => {
+    test.setTimeout(150000);
+    await loginWithPhone(page, '01000000101', 'BoslaInstructor#2026');
+    await expect(page).toHaveURL(/\/instructor/);
+    await page.getByTestId('instructor-new-course-wizard-btn').click();
+    await page.getByTestId('wizard-input-title').fill('اختبار استكمال رفع الدرس');
+    await page.getByTestId('wizard-input-description').fill('تدريب ميداني متخصص في إدارة مشروعات المزرعة والإنتاج الزراعي');
+    await page.getByTestId('wizard-create-curriculum').click();
+    await expect(page).toHaveURL(/\/instructor\/courses\/.+/);
+    await page.getByTestId('wizard-step-tab-3').click();
+    await page.getByTestId('open-lesson-composer').click();
+    const input = page.getByTestId('video-chunk-file-input');
+    await input.setInputFiles(sampleMp4Path);
+    await input.setInputFiles(sampleMp4Path);
+    await expect(page.locator('[data-testid^="video-queue-item-"]')).toHaveCount(1);
+    const chunk = '**/uploads/*/chunk?*';
+    let attempts = 0;
+    await page.route(chunk, async route => {
+      attempts++;
+      await route.fulfill({ status: 503, body: 'Temporary failure' });
+    });
+    await page.getByTestId('start-video-upload-btn').click();
+    await expect.poll(() => attempts, {timeout: 15000}).toBeGreaterThanOrEqual(2);
+    await page.unroute(chunk);
+    await page.reload();
+    const rows = page.locator('[data-testid^="wizard-lesson-row-"]');
+    await expect(rows).toHaveCount(1, {timeout: 75000});
+    await page.reload();
+    await expect(rows).toHaveCount(1);
+    const rowId = await rows.getAttribute('data-testid');
+    await page.getByRole('button', { name: 'قسم جديد', exact: true }).click();
+    await page.getByTestId('wizard-new-section-title').fill('تطبيقات عملية');
+    await page.getByTestId('wizard-add-section-btn').click();
+    const target = page.locator('[data-testid^="curriculum-section-"]').filter({
+      has: page.getByRole('heading', { name: /تطبيقات عملية/ }),
+    });
+    await expect(target).toBeVisible();
+    const id = (await target.getAttribute('data-testid'))!.slice('curriculum-section-'.length);
+    const source = page.locator('[data-testid^="curriculum-section-"]').filter({ has: rows });
+    await source.getByRole('button', { name: /^حذف القسم/ }).click();
+    const modal = page.getByRole('dialog');
+    await modal.getByRole('combobox').selectOption(id);
+    await modal.getByRole('button', { name: 'نقل الدروس وحذف القسم' }).click();
+    await expect(target.getByTestId(rowId!)).toHaveCount(1);
+    await page.reload();
+    await expect(page.getByTestId('curriculum-section-' + id).getByTestId(rowId!)).toHaveCount(1);
+    await expect(page.locator('[data-testid^="curriculum-section-"]')).toHaveCount(1);
   });
 
   test('Full User Journeys: Instructor 4-Step Wizard + Batch Video HLS -> Admin Live Editor + Encrypted Paymob -> Visitor Free Preview & Homepage Pricing Preservation', async ({

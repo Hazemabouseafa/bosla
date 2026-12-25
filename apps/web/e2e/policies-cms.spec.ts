@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 const SHOT_DIR =
-  'C:/Users/w.i/.gemini/antigravity/brain/bdfd6423-e74c-403e-80c6-c124d2759916/policies-screenshots';
+  __dirname + '/../test-results-evidence/policies-screenshots';
 
 const VERBATIM_POLICIES = {
   privacy: {
@@ -16,7 +16,7 @@ const VERBATIM_POLICIES = {
     clausesAr: [
       'تجمع أكاديمية بوصلة البيانات اللازمة لتقديم خدماتها فقط: الاسم، ورقم الهاتف، والبريد الإلكتروني عند التسجيل في الدورات أو طلب الكتاب أو الخدمات.',
       'تُستخدم هذه البيانات لتسجيلك في الدورات، ومتابعة تقدمك، وتوصيل الطلبات، والتواصل معك بخصوص طلبك أو دورتك فقط.',
-      'لا نبيع بياناتك أو نشاركها مع أي طرف ثالث، إلا إذا كان ذلك ضروريًا لتقديم الخدمة (مثل شركات الشحن لتوصيل الكتاب) أو إذا طلب القانون ذلك.',
+      'لا نبيع بياناتك أو نشاركها مع أي طرف ثالث، إلا إذا كان ذلك ضروريًا لتقديم الخدمة (مثل مزودي الخدمات التقنية اللازمة لتشغيل المنصة) أو إذا طلب القانون ذلك.',
       'يمكنك طلب تعديل بياناتك أو حذفها بالتواصل معنا عبر واتساب 01001226683 أو عبر موقع bosla.academy.',
       'الموقع قد يستخدم ملفات تعريف الارتباط (Cookies) لتحسين تجربة الاستخدام وقياس الأداء.',
     ],
@@ -30,7 +30,7 @@ const VERBATIM_POLICIES = {
     titleEn: 'Terms & Conditions — BOSLA Academy',
     clausesAr: [
       'باستخدامك موقع bosla.academy أو التسجيل في دورات أكاديمية بوصلة، فأنت توافق على هذه الشروط.',
-      'الأسعار المعروضة على الموقع بعملة بلد المشترك، وتُعرض لكل دولة بعملتها.',
+      'تظهر الأسعار بالجنيه المصري داخل مصر، وقد يظهر سعر دولي بالدولار الأمريكي خارج مصر. يظهر المبلغ والعملة قبل تأكيد الشراء.',
       'المحتوى التعليمي (فيديوهات، ملفات، اختبارات) مخصص للاستخدام الشخصي للمشترك فقط، ولا يجوز نسخه أو إعادة نشره أو بيعه.',
       'تحتفظ الأكاديمية بحق تحديث محتوى الدورات أو مواعيدها، مع إبلاغ المشتركين بأي تغيير جوهري.',
       'شهادات إتمام الدورات تُمنح للمشتركين الذين يستوفون متطلبات الدورة كما هو معلن في وصفها.',
@@ -112,7 +112,7 @@ test.describe('BOSLA Three Legal & Refund Policies — Footer, Verbatim Copy, Mo
       const spec = VERBATIM_POLICIES[key];
       await arPage.goto('/');
       const link = arPage.locator('footer').first().getByTestId(spec.linkTestId);
-      await link.scrollIntoViewIfNeeded();
+      await expect(link).toBeVisible();
       await link.click();
       await expect(arPage).toHaveURL(new RegExp(`${spec.route}$`), { timeout: 15_000 });
 

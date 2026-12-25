@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 const SCREENSHOT_DIR = path.resolve(
-  'C:/Users/w.i/.gemini/antigravity/brain/bdfd6423-e74c-403e-80c6-c124d2759916/screenshots-careers',
+  __dirname + '/../test-results-evidence/screenshots-careers',
 );
 
 async function loginWithPhone(page: Page, phone: string, password: string) {

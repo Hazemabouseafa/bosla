@@ -53,8 +53,8 @@ function paint(canvas:HTMLCanvasElement, route:HTMLImageElement, atlas:HTMLImage
   }
 }
 
-type Props = { isEn: boolean; paused: boolean };
-export function GraduateHero({ isEn, paused }: Props) {
+type Props = { isEn: boolean; paused: boolean; title?: string; subtitle?: string };
+export function GraduateHero({ isEn, paused, title, subtitle }: Props) {
   const section=useRef<HTMLElement>(null);
   const stage=useRef<HTMLDivElement>(null);
   const canvas=useRef<HTMLCanvasElement>(null);
@@ -122,10 +122,10 @@ export function GraduateHero({ isEn, paused }: Props) {
       <div className={styles.screen}><img src={assets+'/poster.jpg'} alt="" fetchPriority="high"/>
         <canvas ref={canvas} style={{opacity:ready?1:0}} role="img" aria-label={isEn?'A Bosla graduate walks from the academy to the farm to guide the team.':'خريج بوصلة يمشي من الأكاديمية للمزرعة ويوجّه فريق العمل.'}/>
         <div className={styles.copy}>
-          <h1 data-bosla-live-field="hero.title">{isEn ? 'Turn knowledge into experience' : 'معرفة تتحوّل إلى خبرة'}</h1>
-          <p data-bosla-live-field="hero.subtitle">{isEn
+          <h1 data-bosla-live-field="hero.title">{title?.trim() || (isEn ? 'Turn knowledge into experience' : 'معرفة تتحوّل إلى خبرة')}</h1>
+          <p data-bosla-live-field="hero.subtitle">{subtitle?.trim() || (isEn
             ? 'An applied learning platform offering courses, structured learning paths, and professional diplomas in poultry, veterinary medicine, nutrition, and business management.'
-            : 'منصة تعليمية تطبيقية تجمع بين الكورسات، المسارات المتدرجة، والدبلومات المهنية في الدواجن والطب البيطري والتغذية وإدارة الأعمال.'}</p>
+            : 'منصة تعليمية تطبيقية تجمع بين الكورسات المعتمدة، المسارات المتدرجة، والدبلومات المهنية في الدواجن والطب البيطري والتغذية وإدارة الأعمال.')}</p>
         </div>
       </div>
     </div>

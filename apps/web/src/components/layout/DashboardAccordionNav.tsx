@@ -4,7 +4,7 @@ import { normalizeSearch } from '@/lib/learning-navigation';
 import { m, useReducedMotion } from 'motion/react';
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Moon, Sun, Search } from 'lucide-react';
+import { ChevronDown, Moon, Sun, Search, X } from 'lucide-react';
 import { useI18n } from '@/i18n/I18nProvider';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
@@ -57,7 +57,9 @@ export function DashboardThemeToggle() {
     };
   }, [user?.preferredTheme]);
 
+  const [savingTheme, setSavingTheme] = useState(false);
   const toggle = async () => {
+    if (!user || savingTheme) return;
     const next: 'dark' | 'light' = theme === 'light' ? 'dark' : 'light';
     setTheme(next);
     try {
@@ -68,6 +70,7 @@ export function DashboardThemeToggle() {
     document.documentElement.dataset.boslaDashTheme = next;
     window.dispatchEvent(new CustomEvent('bosla-dash-theme-changed', { detail: next }));
     if (user) {
+      setSavingTheme(true);
       try {
         await apiFetch('/auth/preferences', {
           method: 'PATCH',
@@ -75,7 +78,9 @@ export function DashboardThemeToggle() {
         });
         await refreshSession();
       } catch {
-        // Keep local toggle responsive even if session refresh stalls
+        // Keep the local choice when preferences cannot be saved.
+      } finally {
+        setSavingTheme(false);
       }
     }
   };
@@ -84,6 +89,8 @@ export function DashboardThemeToggle() {
     <button
       type="button"
       data-testid="dashboard-theme-toggle"
+      disabled={!user || savingTheme}
+      aria-busy={savingTheme}
       onClick={toggle}
       aria-pressed={theme === 'light'}
       aria-label={theme === 'light' ? t('dash.themeAriaDark') : t('dash.themeAriaLight')}
@@ -154,16 +161,12 @@ export function DashboardAccordionNav({
     return { groups, ungrouped };
   }, [navItems]);
 
-  const activeGroupIds = useMemo(
-    () =>
-      groupedStructure.groups
-        .filter((g) => g.items.some((child) => Boolean(child.active)))
-        .map((g) => g.id),
-    [groupedStructure],
-  );
-
+  const initialIds = JSON.stringify(groupedStructure.groups.slice(0, isAdminVariant ? 1 : 2).map(group => group.id));
+  const activeIds = JSON.stringify(groupedStructure.groups.flatMap(group =>
+    group.items.filter(item => item.active).map(item => [group.id, item.id]),
+  ));
   const [openGroups, setOpenGroups] = useState<string[]>([]);
-  const [hydrated, setHydrated] = useState(false);
+  const searchInput = React.useRef<HTMLInputElement>(null);
 
   // Restore saved open groups + auto-open active parent on mount / navigation change
   useEffect(() => {
@@ -178,32 +181,10 @@ export function DashboardAccordionNav({
       saved = undefined;
     }
 
-    const merged = new Set<string>(
-      saved ?? groupedStructure.groups.slice(0, isAdminVariant ? 1 : 2).map((g) => g.id),
-    );
-    for (const actId of activeGroupIds) {
-      merged.add(actId);
-    }
-
+    const merged = new Set<string>(saved ?? JSON.parse(initialIds));
+    for (const [parent] of JSON.parse(activeIds) as [string, string][]) merged.add(parent);
     setOpenGroups(Array.from(merged));
-    setHydrated(true);
-  }, [storageKey, groupedStructure.groups, activeGroupIds, isAdminVariant]);
-
-  // Keep active parent group expanded whenever route/history transitions
-  useEffect(() => {
-    if (!hydrated || activeGroupIds.length === 0) return;
-    setOpenGroups((prev) => {
-      const missing = activeGroupIds.filter((id) => !prev.includes(id));
-      if (missing.length === 0) return prev;
-      const next = [...prev, ...missing];
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  }, [hydrated, activeGroupIds, storageKey]);
+  }, [storageKey, initialIds, activeIds]);
 
   const toggleGroup = (groupId: string) => {
     setOpenGroups((prev) => {
@@ -303,12 +284,34 @@ export function DashboardAccordionNav({
       {!collapsed && (
         <div className="relative mb-3">
           <Search aria-hidden className="pointer-events-none absolute start-3 top-3.5 size-4 text-bosla-muted"/>
-          <input type="search" value={query} aria-label={searchLabel} placeholder={searchLabel}
+          <input ref={searchInput} type="search" value={query} aria-label={searchLabel} placeholder={searchLabel}
           onChange={event => setQuery(event.target.value)}
-          onKeyDown={event => { if (event.key === 'Escape') setQuery(''); }}
-          className="min-h-11 w-full rounded-lg border border-bosla-line bg-bosla-surface ps-9 pe-2 text-sm text-bosla-ink placeholder:text-bosla-muted" /></div>
+          onKeyDown={event => {
+            if (event.nativeEvent.isComposing) return;
+            if (event.key === 'Escape' && query) {
+              event.stopPropagation();
+              event.preventDefault();
+              setQuery('');
+            }
+            if (event.key === 'Enter' && results.length === 1) {
+              event.preventDefault();
+              event.currentTarget.closest('nav')?.querySelector<HTMLElement>('[data-search-results] > :is(a,button)')?.click();
+            }
+          }}
+          className="min-h-11 w-full rounded-lg border border-bosla-line bg-bosla-surface ps-9 pe-11 text-sm text-bosla-ink placeholder:text-bosla-muted [&::-webkit-search-cancel-button]:hidden" />
+          {query && <button type="button" aria-label={isEn ? 'Clear search' : 'مسح البحث'}
+            className="absolute end-0 top-0 grid size-11 place-items-center rounded-lg text-bosla-muted hover:text-bosla-ink"
+            onClick={() => { setQuery(''); searchInput.current?.focus(); }}><X aria-hidden className="size-4" /></button>}
+        </div>
       )}
-      {term && (results.length ? results.map(renderLeafItem) : (
+      {term && (results.length ? (
+        <div data-search-results className="flex flex-col gap-1">
+          <p role="status" className="px-3 pb-2 text-xs text-bosla-muted">
+            {results.length === 1 ? (isEn ? 'Press Enter to open' : 'اضغط Enter للفتح') : (isEn ? 'Results' : 'النتائج') + ' · ' + results.length}
+          </p>
+          {results.map(renderLeafItem)}
+        </div>
+      ) : (
         <p role="status" className="p-3 text-sm text-bosla-muted">{isEn ? 'No matching pages' : 'لا توجد صفحات مطابقة'}</p>
       ))}
       {!term && groupedStructure.ungrouped.length > 0 && (

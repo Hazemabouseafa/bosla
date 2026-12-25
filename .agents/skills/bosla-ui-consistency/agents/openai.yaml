@@ -1,0 +1,3 @@
+interface:
+  display_name: "Bosla UI Consistency"
+  short_description: "Check Bosla Arabic RTL and English LTR interfaces"

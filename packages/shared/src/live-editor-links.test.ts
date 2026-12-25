@@ -75,7 +75,6 @@ describe('Editorial Link Validation, Canonical Origins & Per-Link Restoration', 
   });
 
   it('records first saved destination for Admin-created custom sections and marks pre-existing undocumented custom links safely', () => {
-    const emptyExisting = new Set<string>(['hero']);
     let layout: any = {
       sections: [
         {

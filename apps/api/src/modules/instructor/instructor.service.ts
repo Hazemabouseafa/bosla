@@ -471,7 +471,7 @@ export class InstructorService {
       }
     }
 
-    if (parsed.introVideoId) {
+    if (parsed.introVideoId && parsed.introVideoId !== workingVersion.introVideoId) {
       const video = await this.prisma.videoAsset.findUnique({
         where: { id: parsed.introVideoId },
       });
@@ -694,11 +694,12 @@ export class InstructorService {
   ) {
     const video = await this.prisma.videoAsset.findUnique({
       where: { id: videoAssetId },
-      select: { id: true, instructorId: true },
+      select: { id: true, instructorId: true, durationSeconds: true },
     });
     if (!video || (!isAdmin && video.instructorId !== instructorId)) {
       throw new ForbiddenException('الفيديو المحدد غير مملوك لحسابك');
     }
+    return video;
   }
 
   private async assertOwnedQuiz(
@@ -774,6 +775,7 @@ export class InstructorService {
     sectionId: string,
     userRole: UserRole = 'INSTRUCTOR',
     userRoles?: readonly SystemRoleCode[],
+    moveTo?: string,
   ) {
     const isAdmin = isAdminRole(userRole, userRoles);
     const course = await this.prisma.course.findUnique({
@@ -825,6 +827,26 @@ export class InstructorService {
       if (draft.draftVersionId !== workingVersion.id || draft.publishedVersionId === workingVersion.id) {
         throw new BadRequestException('تغيّرت نسخة الكورس. حدّث الصفحة قبل الحذف.');
       }
+      if (moveTo !== undefined) {
+        if (!moveTo || typeof moveTo !== 'string' || moveTo === sectionId) throw new BadRequestException('اختر قسماً آخر');
+        const target = await tx.courseSection.findFirst({
+          where: { courseVersionId: sectionMeta.courseVersion.id, id: moveTo },
+        });
+        if (!target) throw new BadRequestException('القسم المستهدف غير موجود في هذا المنهج');
+        const matches = await tx.courseSection.findMany({
+          where: { courseVersionId: workingVersion.id, ...(workingVersion.id === sectionMeta.courseVersion.id
+            ? { id: moveTo } : { titleAr: target.titleAr, sortOrder: target.sortOrder }) }, take: 2,
+        });
+        if (matches.length !== 1 || matches[0].id === editableSection.id) throw new BadRequestException('حدّث المنهج وأعد المحاولة');
+        const targetId = matches[0].id;
+        const last = await tx.lesson.aggregate({ where: { sectionId: targetId }, _max: { sortOrder: true } });
+        const lessons = await tx.lesson.findMany({ where: { sectionId: editableSection.id },
+          select: { id: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] });
+        for (const [i, lesson] of lessons.entries()) {
+          await tx.lesson.update({ where: { id: lesson.id },
+            data: { sectionId: targetId, sortOrder: (last._max.sortOrder ?? -1) + i + 1 } });
+        }
+      }
       await tx.courseSection.delete({ where: { id: editableSection.id } });
       await tx.courseSection.updateMany({
         where: { courseVersionId: workingVersion.id, sortOrder: { gt: editableSection.sortOrder } },
@@ -852,9 +874,9 @@ export class InstructorService {
       throw new ForbiddenException('لا يمكنك تعديل كورسات مدربين آخرين');
     }
 
-    if (body?.videoAssetId) {
-      await this.assertOwnedVideoAsset(String(body.videoAssetId), instructorId, isAdmin);
-    }
+    const selectedVideo = body?.videoAssetId
+      ? await this.assertOwnedVideoAsset(String(body.videoAssetId), instructorId, isAdmin)
+      : null;
     if (body?.quizId) {
       await this.assertOwnedQuiz(String(body.quizId), instructorId, isAdmin);
     }
@@ -930,7 +952,7 @@ export class InstructorService {
           descriptionAr: body?.descriptionAr?.trim() || null,
           descriptionEn: body?.descriptionEn?.trim() || null,
           type: body?.type || 'VIDEO',
-          durationSeconds: Math.max(0, Number(body?.durationSeconds ?? 0)),
+          durationSeconds: selectedVideo?.durationSeconds || Math.max(0, Number(body?.durationSeconds ?? 0)),
           isFreePreview: Boolean(body?.isFreePreview),
           sortOrder: body?.sortOrder ?? count,
           videoAssetId: body?.videoAssetId || null,
@@ -972,9 +994,9 @@ export class InstructorService {
       throw new ForbiddenException('لا يمكنك تعديل درس تابع لكورس آخر');
     }
 
-    if (body?.videoAssetId) {
-      await this.assertOwnedVideoAsset(String(body.videoAssetId), instructorId, isAdmin);
-    }
+    const selectedVideo = body?.videoAssetId
+      ? await this.assertOwnedVideoAsset(String(body.videoAssetId), instructorId, isAdmin)
+      : null;
     if (body?.quizId) {
       await this.assertOwnedQuiz(String(body.quizId), instructorId, isAdmin);
     }
@@ -1018,8 +1040,8 @@ export class InstructorService {
           ? { descriptionEn: body.descriptionEn?.trim() || null }
           : {}),
         ...(body?.type !== undefined ? { type: body.type } : {}),
-        ...(body?.durationSeconds !== undefined
-          ? { durationSeconds: Math.max(0, Number(body.durationSeconds)) }
+        ...(selectedVideo?.durationSeconds || body?.durationSeconds !== undefined || body?.videoAssetId === null
+          ? { durationSeconds: selectedVideo?.durationSeconds || Math.max(0, Number(body.durationSeconds ?? 0)) }
           : {}),
         ...(body?.isFreePreview !== undefined
           ? { isFreePreview: Boolean(body.isFreePreview) }
@@ -1105,6 +1127,62 @@ export class InstructorService {
     return this.getCourseDetail(instructorId, courseId, userRole, userRoles);
   }
 
+  async moveDraftLesson(
+    actorId: string, courseId: string, lessonId: string, sectionId: string, beforeId?: string,
+    role: UserRole = 'INSTRUCTOR', roles?: readonly SystemRoleCode[],
+  ) {
+    if (typeof sectionId !== 'string' || !sectionId || (beforeId !== undefined && typeof beforeId !== 'string')) {
+      throw new BadRequestException('اختر القسم المستهدف');
+    }
+    const current = await this.prisma.course.findUnique({ where: { id: courseId },
+      select: { instructorId: true, draftVersionId: true, publishedVersionId: true } });
+    if (!current) throw new NotFoundException('الكورس غير موجود');
+    if (!isAdminRole(role, roles) && current.instructorId !== actorId) throw new ForbiddenException();
+    const versionId = current.draftVersionId ?? current.publishedVersionId;
+    const stale = () => new BadRequestException('تغيّر المنهج أو القسم. حدّث الصفحة قبل نقل الدرس.');
+    if (!versionId) throw stale();
+    const sections = await this.prisma.courseSection.findMany({
+      where: { courseVersionId: versionId },
+      select: { id: true, sortOrder: true, lessons: { select: { id: true, stableKey: true } } },
+    });
+    const source = sections.find(sec => sec.lessons.some(l => l.id === lessonId));
+    const destination = sections.find(sec => sec.id === sectionId);
+    const key = source?.lessons.find(l => l.id === lessonId)?.stableKey;
+    const before = destination?.lessons.find(l => l.id === beforeId);
+    if (!source || !destination || !key || source.id === destination.id || (beforeId && !before)) throw stale();
+    const { workingVersion } = await this.ensureEditableDraftVersion(actorId, courseId, role, roles);
+    if (workingVersion.status === 'SUBMITTED_FOR_REVIEW') throw stale();
+    await this.prisma.$transaction(async tx => {
+      const draft = await tx.course.findFirst({ where: { id: courseId, draftVersionId: workingVersion.id,
+        ...(isAdminRole(role, roles) ? {} : { instructorId: actorId }) } });
+      if (!draft || draft.publishedVersionId === workingVersion.id) throw stale();
+      const editable = await tx.courseSection.findMany({
+        where: { courseVersionId: workingVersion.id },
+        include: { lessons: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], select: { id: true, stableKey: true } } },
+      });
+      const resolve = (sec: (typeof sections)[number]) => {
+        const matches = editable.filter(s => workingVersion.id === versionId ? s.id === sec.id : s.sortOrder === sec.sortOrder);
+        if (matches.length !== 1) throw stale();
+        return matches[0];
+      };
+      const from = resolve(source);
+      const to = resolve(destination);
+      const lesson = from.lessons.find(l => l.stableKey === key);
+      const index = before ? to.lessons.findIndex(l => l.stableKey === before.stableKey) : to.lessons.length;
+      if (!lesson || index < 0) throw stale();
+      from.lessons = from.lessons.filter(l => l.id !== lesson.id);
+      to.lessons.splice(index, 0, lesson);
+      for (const sec of [from, to]) {
+        for (const [sortOrder, row] of sec.lessons.entries()) {
+          await tx.lesson.update({ where: { id: row.id }, data: { sectionId: sec.id, sortOrder } });
+        }
+      }
+    }, { isolationLevel: 'Serializable' });
+    await this.audit.log({ actorId, actorRole: role, action: 'LESSON_MOVED', entityType: 'Lesson',
+      entityId: lessonId, metadata: { courseId, sourceSectionId: source.id, sectionId, stableKey: key } });
+    return this.getCourseDetail(actorId, courseId, role, roles);
+  }
+
   async reorderDraftLessons(
     instructorId: string,
     courseId: string,
@@ -1156,6 +1234,9 @@ export class InstructorService {
     }
 
     const allowedLessonIds = new Set(editableSection.lessons.map((l) => l.id));
+    if (!Array.isArray(lessonIds) || lessonIds.length !== allowedLessonIds.size || new Set(lessonIds).size !== lessonIds.length) {
+      throw new BadRequestException('أعد تحميل القسم قبل إعادة ترتيب الدروس');
+    }
     for (const id of lessonIds) {
       if (!allowedLessonIds.has(id)) {
         throw new ForbiddenException('تتضمن قائمة الترتيب درساً غير تابع لهذا القسم');

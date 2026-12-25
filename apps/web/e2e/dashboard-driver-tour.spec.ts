@@ -2,8 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-const SHOT_DIR =
-  'C:/Users/w.i/.gemini/antigravity/brain/bdfd6423-e74c-403e-80c6-c124d2759916/tour-screenshots';
+const screenshotDir = () => test.info().outputPath("tour-screenshots");
 
 async function loginWithPhone(page: Page, phone: string, password: string) {
   await page.goto('/login');
@@ -44,7 +43,7 @@ test.describe('Student & Instructor Driver.js Guided Tour', () => {
     browser,
   }) => {
     test.setTimeout(180_000);
-    await fs.mkdir(SHOT_DIR, { recursive: true });
+    await fs.mkdir(screenshotDir(), { recursive: true });
 
     const ctx = await browser.newContext({
       viewport: { width: 1440, height: 900 },
@@ -71,7 +70,7 @@ test.describe('Student & Instructor Driver.js Guided Tour', () => {
 
     // Step 1 -> Welcome centered popover
     await page.waitForTimeout(260);
-    await page.screenshot({ path: path.join(SHOT_DIR, '01-student-tour-welcome.png') });
+    await page.screenshot({ path: path.join(screenshotDir(), '01-student-tour-welcome.png') });
 
     // Step 2 -> Sidebar nav -> Step 3 -> Spotlight
     await popover.locator('.driver-popover-next-btn').click();
@@ -82,7 +81,7 @@ test.describe('Student & Instructor Driver.js Guided Tour', () => {
     await expect(popover.locator('.driver-popover-progress-text')).toHaveText(/3 من \d+/);
     await expect(page.locator('[data-bosla-tour="student-spotlight"].driver-active-element')).toBeVisible();
     await page.waitForTimeout(260);
-    await page.screenshot({ path: path.join(SHOT_DIR, '02-student-tour-spotlight.png') });
+    await page.screenshot({ path: path.join(screenshotDir(), '02-student-tour-spotlight.png') });
 
     // Walk remaining steps cleanly through Finish
     await advanceTourToEnd(page, popover);
@@ -114,7 +113,7 @@ test.describe('Student & Instructor Driver.js Guided Tour', () => {
     expect(box).toBeTruthy();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(392);
-    await page.screenshot({ path: path.join(SHOT_DIR, '03-student-tour-mobile.png') });
+    await page.screenshot({ path: path.join(screenshotDir(), '03-student-tour-mobile.png') });
     await popover.locator('.driver-popover-close-btn').click();
 
     expect(errors).toEqual([]);
@@ -125,7 +124,7 @@ test.describe('Student & Instructor Driver.js Guided Tour', () => {
     browser,
   }) => {
     test.setTimeout(180_000);
-    await fs.mkdir(SHOT_DIR, { recursive: true });
+    await fs.mkdir(screenshotDir(), { recursive: true });
 
     const ctx = await browser.newContext({
       viewport: { width: 1440, height: 900 },
@@ -153,13 +152,15 @@ test.describe('Student & Instructor Driver.js Guided Tour', () => {
     await expect(popover.locator('.driver-popover-progress-text')).toHaveText(/3 من \d+/);
     await expect(page.locator('[data-bosla-tour="instructor-create"].driver-active-element')).toBeVisible();
     await page.waitForTimeout(260);
-    await page.screenshot({ path: path.join(SHOT_DIR, '04-instructor-tour-light.png') });
+    await page.screenshot({ path: path.join(screenshotDir(), '04-instructor-tour-light.png') });
 
     // Finish tour cleanly
     await advanceTourToEnd(page, popover);
 
     // Switch dashboard theme to Dark and launch tour -> popover reflects dark styling cleanly
-    await page.getByTestId('dashboard-theme-toggle').click();
+    if (await page.locator('html').getAttribute('data-bosla-dash-theme') !== 'dark') {
+      await page.getByTestId('dashboard-theme-toggle').first().click();
+    }
     await expect(page.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'dark');
     await trigger.click();
     await expect(popover).toBeVisible({ timeout: 8_000 });
@@ -168,7 +169,7 @@ test.describe('Student & Instructor Driver.js Guided Tour', () => {
     await popover.locator('.driver-popover-next-btn').click();
     await expect(popover.locator('.driver-popover-progress-text')).toHaveText(/3 من \d+/);
     await page.waitForTimeout(260);
-    await page.screenshot({ path: path.join(SHOT_DIR, '05-instructor-tour-dark.png') });
+    await page.screenshot({ path: path.join(screenshotDir(), '05-instructor-tour-dark.png') });
     await popover.locator('.driver-popover-close-btn').click();
 
     expect(errors).toEqual([]);

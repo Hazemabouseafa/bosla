@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 const SCREENSHOT_DIR = path.resolve(
-  'C:/Users/w.i/.gemini/antigravity/brain/bdfd6423-e74c-403e-80c6-c124d2759916/expansion-screenshots',
+  __dirname + '/../test-results-evidence/expansion-screenshots',
 );
 
 async function loginWithPhone(page: Page, phone: string, password: string) {
@@ -44,7 +44,7 @@ test.describe('BOSLA Platform Expansion — Storefront, Split Admin, Themes, Rec
     // Redesigned storefront: removed storytelling band, immediate courses showcase + Partners CTA
     await expect(page.locator('#storytelling')).toHaveCount(0);
     await expect(page.locator('#courses-showcase')).toBeVisible();
-    await expect(page.getByTestId('partners-cta-btn')).toBeVisible();
+    await expect(page.getByTestId('footer-partner-apply-link')).toBeVisible();
 
     // Testimonials section renders seeded published CMS testimonials cleanly (and hides automatically if none published)
     const testimonialsSection = page.locator('#testimonials');
@@ -143,9 +143,10 @@ test.describe('BOSLA Platform Expansion — Storefront, Split Admin, Themes, Rec
     expect(targetCourse?.slug).toBeTruthy();
 
     await page.goto(`/courses/${targetCourse.slug}`);
-    const wishlistBtn = page.getByRole('button', { name: /حفظ للمفضلة|محفوظ في الرغبات/ }).first();
+    await page.locator('summary').filter({ hasText: 'خيارات الكورس' }).first().click();
+    const wishlistBtn = page.getByRole('button', { name: /حفظ للمفضلة|محفوظ في المفضلة/ }).first();
     await wishlistBtn.click();
-    const addToCartBtn = page.getByRole('button', { name: /أضف للسلة/ }).first();
+    const addToCartBtn = page.getByRole('button', { name: /أضف إلى السلة/ }).first();
     if (await addToCartBtn.isVisible().catch(() => false)) {
       await addToCartBtn.click();
     }
@@ -189,6 +190,7 @@ test.describe('BOSLA Platform Expansion — Storefront, Split Admin, Themes, Rec
     });
 
     await themeToggle.click();
+    await expect(themeToggle).toBeEnabled();
     await expect(page.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'dark');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'dark');

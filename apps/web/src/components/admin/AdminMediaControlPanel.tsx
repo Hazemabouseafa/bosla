@@ -31,6 +31,7 @@ function formatBytes(bytes: number): string {
 export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: any }) {
   const { pushToast } = useAuth();
   const { locale, isEn, formatNumber, formatDate, pick } = useI18n();
+  const [videoError, setVideoError] = useState(false);
   const [videos, setVideos] = useState<any[]>([]);
   const [images, setImages] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -41,12 +42,15 @@ export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: an
   const loadMedia = useCallback(async () => {
     setLoading(true);
     try {
-      const [vids, imgs] = await Promise.all([
+      const [vids, imgs] = await Promise.allSettled([
         apiFetch<any[]>('/admin/media/videos'),
         apiFetch<any[]>('/admin/media/images'),
       ]);
-      setVideos(Array.isArray(vids) ? vids : []);
-      setImages(Array.isArray(imgs) ? imgs : []);
+      const ok = vids.status === 'fulfilled' && Array.isArray(vids.value);
+      setVideoError(!ok);
+      if (vids.status === 'fulfilled' && ok) setVideos(vids.value);
+      if (imgs.status === 'fulfilled' && Array.isArray(imgs.value)) setImages(imgs.value);
+      if (!ok || imgs.status === 'rejected') throw new Error(isEn ? 'Some media could not load' : 'تعذّر تحميل بعض الوسائط');
     } catch (err: any) {
       pushToast(
         err?.message || (isEn ? 'Failed to load media library' : 'تعذر تحميل مكتبة الوسائط'),
@@ -136,7 +140,7 @@ export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: an
             <Film className="h-4 w-4 text-[#8CA2FF]" />
             {isEn ? 'Total Uploaded Videos' : 'إجمالي الفيديوهات المرفوعة'}
           </p>
-          <p className="mt-2 text-2xl font-extrabold text-[#EEF0FF]">{formatNumber(videos.length)}</p>
+          <p className="mt-2 text-2xl font-extrabold text-[#EEF0FF]">{videoError ? "—" : formatNumber(videos.length)}</p>
           <p className="text-xs text-[#A9B1E0] mt-1">
             {isEn ? 'Ready:' : 'جاهز للبث:'}{' '}
             {formatNumber(videos.filter((v) => v.status === 'READY').length)} •{' '}
@@ -293,7 +297,11 @@ export function AdminMediaControlPanel({ infrastructure }: { infrastructure?: an
           </select>
         </div>
 
-        {filteredVideos.length === 0 ? (
+        {videoError ? (
+          <button type="button" className="min-h-11 font-bold underline" onClick={() => void loadMedia()}>
+            {isEn ? 'Could not load videos. Retry' : 'تعذّر تحميل الفيديوهات. اضغط لإعادة المحاولة'}
+          </button>
+        ) : filteredVideos.length === 0 ? (
           <p className="text-sm text-[#A9B1E0]">
             {isEn ? 'No videos match the selected filter.' : 'لا توجد فيديوهات مطابقة للتصفية الحالية.'}
           </p>

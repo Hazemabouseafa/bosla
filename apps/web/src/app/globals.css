@@ -144,12 +144,12 @@ body {
   }
 }
 
-/* Enforce zero tracking and crisp tabular numerals across Arabic RTL UI */
-:lang(ar):not(.bosla-admin-scope):not(.bosla-admin-scope *):not(.font-mono) {
+/* Set the language default once. Descendants inherit it unless they use a heading or custom font. */
+:where(html:lang(ar)) {
   font-family: var(--bosla-pub-font-body, var(--font-ibm-arabic), 'IBM Plex Sans Arabic', system-ui, sans-serif);
 }
 
-:lang(en):not(.bosla-admin-scope):not(.bosla-admin-scope *):not(.font-mono) {
+:where(html:lang(en)) {
   font-family: var(--bosla-pub-font-body, var(--font-plus-jakarta), var(--font-ibm-arabic), system-ui, sans-serif);
 }
 

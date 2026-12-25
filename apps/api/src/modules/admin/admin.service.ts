@@ -1,3 +1,4 @@
+import { courseMinutes } from '../instructor/course-duration';
 import { deleteUnusedCourse, removedCourse, type CourseRemovalConfirmation } from '../instructor/course-deletion';
 import {
   BadRequestException,
@@ -429,6 +430,7 @@ export class AdminService {
           select: {
             id: true,
             versionNumber: true,
+            durationMinutes: true,
             status: true,
             titleAr: true,
             titleEn: true,
@@ -443,6 +445,7 @@ export class AdminService {
           select: {
             id: true,
             versionNumber: true,
+            durationMinutes: true,
             status: true,
             titleAr: true,
             titleEn: true,
@@ -569,15 +572,21 @@ export class AdminService {
   }
 
   async updateCourseInternationalPrice(actorId: string, courseId: string, input: unknown) {
-    const body = adminUpdateCourseSchema.pick({ internationalPriceCents: true }).required().parse(input);
+    const body = adminUpdateCourseSchema.pick({ internationalPriceCents: true, instructorId: true }).required({ internationalPriceCents: true }).parse(input);
     const course = await this.prisma.course.findUnique({ where: { id: courseId }, select: { id: true } });
     if (!course) throw new NotFoundException('الكورس غير موجود');
-    await this.prisma.course.update({ where: { id: courseId }, data: body });
+    const { instructorId, internationalPriceCents } = body;
+    if (instructorId) await this.assertValidCourseOwner(instructorId);
+    const saved = await this.prisma.course.update({
+      where: { id: courseId },
+      data: { internationalPriceCents, ...(instructorId ? { instructorId } : {}) },
+      select: { instructorId: true, internationalPriceCents: true },
+    });
     await this.audit.log({
-      actorId, action: 'COURSE_INTERNATIONAL_PRICE_UPDATED', entityType: 'Course',
+      actorId, action: instructorId ? 'ADMIN_COURSE_UPDATED' : 'COURSE_INTERNATIONAL_PRICE_UPDATED', entityType: 'Course',
       entityId: courseId, metadata: body,
     });
-    return body;
+    return saved;
   }
 
   async updateCourse(adminId: string, courseId: string, rawInput: unknown, ip?: string) {
@@ -694,6 +703,7 @@ export class AdminService {
       await tx.courseVersion.update({
         where: { id: targetVersion.id },
         data: {
+          durationMinutes: await courseMinutes(tx, targetVersion.id),
           status: 'PUBLISHED',
           reviewedById: adminId,
           reviewedAt: now,
@@ -2041,11 +2051,20 @@ export class AdminService {
     ip?: string,
   ) {
     const parsed = programInstructorAssignmentsSchema.parse(rawInput);
-    const totalPercent = parsed.assignments.reduce((sum, a) => sum + a.revenueSharePercent, 0);
+    const ids = new Set(parsed.assignments.map(row => row.instructorId));
+    if (ids.size !== parsed.assignments.length) throw new BadRequestException('لا تكرر المدرب في نفس البرنامج');
+    if (parsed.assignments.filter(row => row.isPrimary).length > 1) throw new BadRequestException('اختر مدرباً رئيسياً واحداً');
+    if (parsed.assignments.length && !parsed.assignments.some(row => row.isPrimary)) parsed.assignments[0].isPrimary = true;
+    const totalPercent = parsed.assignments.reduce((sum, row) => {
+      const units = Math.round(row.revenueSharePercent * 100);
+      if (units / 100 !== row.revenueSharePercent) throw new BadRequestException('استخدم منزلتين عشريتين بحد أقصى للنسبة');
+      return sum + units;
+    }, 0) / 100;
     if (totalPercent > 100) {
       throw new BadRequestException('مجموع نسب المدربين في البرنامج الواحد لا يمكن أن يتجاوز 100%');
     }
 
+    await Promise.all([...ids].map(id => this.assertValidCourseOwner(id)));
     const whereTarget =
       targetType === 'COURSE'
         ? { courseId: targetId }

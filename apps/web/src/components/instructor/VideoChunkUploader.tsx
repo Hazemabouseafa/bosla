@@ -81,6 +81,7 @@ export function VideoChunkUploader({
   onUploaded,
   onBatchItemReady,
   destination,
+  destinations = [],
   scope = 'library',
   onQueueBusy,
   allowMultiple = true,
@@ -91,6 +92,7 @@ export function VideoChunkUploader({
   onQueueBusy?: (busy: boolean) => void;
   scope?: string;
   destination?: { id: string; name: string };
+  destinations?: Array<{ id: string; name: string }>;
   onBatchItemReady?: (meta: UploadedVideoReadyMeta) => void;
   allowMultiple?: boolean;
   compact?: boolean;
@@ -106,7 +108,7 @@ export function VideoChunkUploader({
 
   const isRunningQueue = saving || hasActiveUploads;
   const waitingForLessons = queue.some((item) =>
-    item.stage === 'UPLOADED_PROCESSING' || (Boolean(destination) && item.stage === 'PENDING'),
+    item.stage === 'UPLOADED_PROCESSING' || (Boolean(destination) && (item.stage === 'PENDING' || item.stage === 'LINK_FAILED')),
   );
   useEffect(() => {
     onQueueBusy?.(hasActiveUploads || waitingForLessons);
@@ -133,6 +135,7 @@ export function VideoChunkUploader({
     return () => window.removeEventListener('beforeunload', warn);
   }, [temporary, saving, hasActiveUploads]);
 
+  const statusFailures = useRef(new Map<string, number>());
   // Poll post-upload HLS processing status until READY or FAILED
   useEffect(() => {
     const processingItems = queue.filter(
@@ -141,8 +144,12 @@ export function VideoChunkUploader({
     if (processingItems.length === 0) return;
 
     let disposed = false;
+    let polling = false;
     const timer = window.setInterval(async () => {
+      if (polling) return;
+      polling = true;
       for (const item of processingItems) {
+        if (disposed) return;
         if (!item.videoAssetId) continue;
         try {
           const diag = await apiFetch<{
@@ -156,6 +163,7 @@ export function VideoChunkUploader({
           }>(`/instructor/videos/${item.videoAssetId}/diagnostics`);
 
           if (disposed || cancelledIdsRef.current.has(item.localId)) continue;
+          statusFailures.current.delete(item.localId);
           const isReady =
             diag.status === 'READY' &&
             (diag.playbackReady !== false && diag.readyForPlayback !== false);
@@ -214,9 +222,16 @@ export function VideoChunkUploader({
             );
           }
         } catch {
-          // Keep polling quietly
+          if (disposed || cancelledIdsRef.current.has(item.localId)) continue;
+          const attempts = (statusFailures.current.get(item.localId) ?? 0) + 1;
+          statusFailures.current.set(item.localId, attempts);
+          if (attempts >= 4) setQueue(prev => prev.map(q => q.localId === item.localId
+            ? { ...q, stage: 'LINK_FAILED', errorMessage: isEn
+              ? 'Upload received. Retry checking its status without uploading again.'
+              : 'تم رفع الملف. تعذّر جلب حالة التجهيز، أعد التحقق بدون رفعه مرة أخرى.' } : q));
         }
       }
+      polling = false;
     }, 2000);
 
     return () => { disposed = true; window.clearInterval(timer); };
@@ -224,10 +239,21 @@ export function VideoChunkUploader({
 
   const handleFilesSelected = (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
-    const files = Array.from(fileList).filter((file) =>
+    const supported = Array.from(fileList).filter((file) =>
       /^(video\/(mp4|webm|quicktime))$/i.test(file.type) || /\.(mp4|webm|mov)$/i.test(file.name),
     );
-    if (files.length !== fileList.length) {
+    const seen = new Set(queue.filter(q => !['READY','CANCELLED'].includes(q.stage))
+      .map(q => JSON.stringify([q.file.name, q.fileSize ?? q.file.size, q.sectionId])));
+    const files = supported.filter(file => {
+      const key = JSON.stringify([file.name, file.size, destination?.id]);
+      if (!file.size || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (files.length !== supported.length) {
+      pushToast(isEn ? 'Skipped empty or repeated files in this section.' : 'تجاهلنا الملفات الفارغة أو المكررة في نفس القسم.', 'info');
+    }
+    if (supported.length !== fileList.length) {
       pushToast(isEn ? 'Choose MP4, MOV or WebM files.' : 'اختر ملفات فيديو MP4 أو MOV أو WebM.', 'error');
     }
     if (!files.length) return;
@@ -402,13 +428,35 @@ export function VideoChunkUploader({
 
         {queue.length > 0 && (
           <div className="space-y-3" data-testid="video-upload-queue">
+            <div role="status" className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-bosla-ink">
+              <span>{isEn ? 'Ready' : 'جاهز'} {formatNumber(queue.filter(q => q.stage === 'READY').length)} / {formatNumber(queue.length)}</span>
+              <span className="text-xs text-bosla-muted" dir="ltr">{formatFileSize(queue.reduce((bytes, q) => bytes + (q.fileSize ?? q.file.size), 0), isEn, formatNumber)}</span>
+              <progress aria-label={isEn ? 'Upload progress' : 'تقدم الرفع'} max={100}
+                value={queue.reduce((sum, q) => sum + q.uploadPercent * (q.fileSize ?? q.file.size), 0) /
+                  Math.max(1, queue.reduce((sum, q) => sum + (q.fileSize ?? q.file.size), 0))}
+                className="h-2 w-full accent-[#19835C]" />
+            </div>
             {queue.map((item, idx) => (
               <div
                 key={item.localId}
                 data-testid={`video-queue-item-${idx}`}
                 className="rounded-xl border border-bosla-line bg-[var(--bosla-surface-raised)] p-3.5 space-y-2.5"
               >
-                {item.sectionName && <p className="text-xs text-bosla-muted">{item.sectionName}</p>}
+                {destinations.length > 0 && (item.stage === 'PENDING' || item.stage === 'LINK_FAILED') ? (
+                  <label className="flex flex-wrap items-center gap-2 text-xs font-bold text-bosla-muted">
+                    {isEn ? 'Add lesson to' : 'إضافة الدرس إلى'}
+                    <select className="min-h-10 min-w-0 max-w-full rounded-lg border border-bosla-line bg-bosla-surface px-2 text-bosla-ink"
+                      value={item.sectionId ?? 'default'} onChange={event => {
+                        const next = destinations.find(d => d.id === event.target.value);
+                        if (next) setQueue(prev => prev.map(q => q.localId === item.localId
+                          ? { ...q, sectionId: next.id, sectionName: next.name } : q));
+                      }}>
+                      {!destinations.some(d => d.id === item.sectionId) &&
+                        <option value={item.sectionId ?? 'default'} disabled>{item.sectionName}</option>}
+                      {destinations.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                    </select>
+                  </label>
+                ) : item.sectionName && <p className="text-xs text-bosla-muted">{item.sectionName}</p>}
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0 flex-1">
                     <FileVideo className="h-4 w-4 text-indigo-400 shrink-0" />
@@ -625,7 +673,12 @@ export function VideoChunkUploader({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => { queue.forEach(item => forgetUpload(item.localId)); setQueue([]); }}
+              onClick={() => {
+                if (queue.some(q => q.stage !== 'READY') && !window.confirm(isEn
+                  ? 'Clear unfinished uploads and their saved progress?' : 'مسح الرفعات غير المكتملة وتقدمها المحفوظ؟')) return;
+                queue.forEach(item => forgetUpload(item.localId));
+                setQueue([]);
+              }}
             >
               {isEn ? 'Clear queue' : 'مسح القائمة'}
             </Button>

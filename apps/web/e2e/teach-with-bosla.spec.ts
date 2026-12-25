@@ -1,9 +1,9 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const SHOT_DIR =
-  'C:/Users/w.i/.gemini/antigravity/brain/bdfd6423-e74c-403e-80c6-c124d2759916/screenshots-teach-bosla';
+  __dirname + '/../test-results-evidence/screenshots-teach-bosla';
 
 async function assertNoHorizontalOverflow(page: Page, label: string) {
   const ok = await page.evaluate(
@@ -12,27 +12,12 @@ async function assertNoHorizontalOverflow(page: Page, label: string) {
   expect(ok, `Horizontal overflow detected on ${label}`).toBe(true);
 }
 
-async function attachVirtualPasskey(context: BrowserContext, page: Page) {
-  const cdp = await context.newCDPSession(page);
-  await cdp.send('WebAuthn.enable');
-  await cdp.send('WebAuthn.addVirtualAuthenticator', {
-    options: {
-      protocol: 'ctap2',
-      transport: 'internal',
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-    },
-  });
-}
-
-async function completePasskeySetup(page: Page, expectedButtonRegex: RegExp) {
-  await page.waitForURL(/\/security\/passkey-setup/, { timeout: 20_000 });
-  await page.fill('#pk-name', 'E2E Teach BOSLA Device');
-  await page.getByRole('button', { name: 'تفعيل الحساب وتأكيد الأمان الآن' }).click();
-  await expect(page.getByText(/تم تفعيل حسابك بنجاح/)).toBeVisible({ timeout: 15_000 });
-  await page.locator('input[type="checkbox"]').last().check();
-  await page.getByRole('button', { name: expectedButtonRegex }).click();
+// Run the test server with E2E_MOCK_REGISTRATION=1 for its isolated OTP transport.
+async function completeRegistration(page: Page) {
+  const code = page.locator('input[autocomplete="one-time-code"]');
+  await expect(code).toBeAttached();
+  await code.fill('739284');
+  await page.waitForURL(url => !url.pathname.startsWith('/register'));
 }
 
 async function loginWithPhone(
@@ -43,11 +28,11 @@ async function loginWithPhone(
 ) {
   await page.goto(portal === 'instructor' ? '/login?portal=instructor' : '/login');
   if (portal === 'instructor') {
-    await page.getByTestId('login-instructor-entry').click();
+    await expect(page.getByRole('button',{name:'دخول المدربين',exact:true})).toHaveAttribute('aria-pressed','true');
   }
-  await page.fill('#login-phone', phone);
-  await page.fill('#login-pass', password);
-  await page.getByTestId('login-form-panel').locator('button[type="submit"]').click();
+  await page.fill('#login-phone:visible', phone);
+  await page.fill('#login-pass:visible', password);
+  await page.getByTestId('login-form-panel').filter({visible:true}).locator('button[type="submit"]').click();
 }
 
 async function logoutSession(page: Page) {
@@ -214,7 +199,7 @@ test.describe('BOSLA Teach With BOSLA (/teaching) Public Landing, State Routing 
 
     // Check /instructors page links back to /teaching
     await page.goto('/instructors');
-    await expect(page.locator('a[href="/teaching"]').first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('a[href="/teaching"]:visible').first()).toBeVisible({ timeout: 15_000 });
     await arCtx.close();
 
     // 1B. Mobile 390x844 AR (RTL) Guest Visitor + Accordion + Stacking Order
@@ -226,9 +211,9 @@ test.describe('BOSLA Teach With BOSLA (/teaching) Public Landing, State Routing 
     mobile.on('pageerror', (e) => pageErrors.push(e.message));
 
     await mobile.goto('/');
-    await mobile.locator('button[aria-expanded]').first().click();
+    await mobile.getByTestId('nav-mobile-menu-toggle').click();
     await mobile.getByTestId('mobile-group-trigger-bosla_more').click();
-    const mobileNavLink = mobile.getByTestId('nav-teach-mobile');
+    const mobileNavLink = mobile.getByTestId('nav-mobile-drawer').locator('a[href="/teaching"]');
     await expect(mobileNavLink).toBeVisible({ timeout: 10_000 });
     await mobileNavLink.click();
 
@@ -303,7 +288,6 @@ test.describe('BOSLA Teach With BOSLA (/teaching) Public Landing, State Routing 
       locale: 'ar-EG',
     });
     const guest = await guestCtx.newPage();
-    await attachVirtualPasskey(guestCtx, guest);
 
     // Register a clean normal user (student track) first so they have an account with NO instructor application
     await guest.goto('/register');
@@ -315,7 +299,7 @@ test.describe('BOSLA Teach With BOSLA (/teaching) Public Landing, State Routing 
     await regBoxes.nth(0).check();
     await regBoxes.nth(1).check();
     await guest.getByRole('button', { name: 'إنشاء حساب', exact: true }).click();
-    await completePasskeySetup(guest, /^الدخول إلى لوحة التعلم$/);
+    await completeRegistration(guest);
     await expect(guest).toHaveURL(/\/student/, { timeout: 15_000 });
 
     // Signed-in non-applicant visits /teaching -> CTAs route straight to /apply-instructor
@@ -352,7 +336,6 @@ test.describe('BOSLA Teach With BOSLA (/teaching) Public Landing, State Routing 
       locale: 'ar-EG',
     });
     const appPage = await appCtx.newPage();
-    await attachVirtualPasskey(appCtx, appPage);
 
     await appPage.goto('/teaching');
     await appPage.getByTestId('teach-hero-primary-cta').click();
@@ -371,7 +354,7 @@ test.describe('BOSLA Teach With BOSLA (/teaching) Public Landing, State Routing 
     await appBoxes.nth(0).check();
     await appBoxes.nth(1).check();
     await appPage.getByRole('button', { name: 'إنشاء حساب', exact: true }).click();
-    await completePasskeySetup(appPage, /^استكمال طلب الانضمام كمدرب$/);
+    await completeRegistration(appPage);
     await expect(appPage).toHaveURL(/\/apply-instructor/, { timeout: 15_000 });
 
     // Submit application -> PENDING

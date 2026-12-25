@@ -14,15 +14,19 @@ interface RemovalProps {
   disabled?: boolean;
   testId?: string;
   finalWarning?: string;
+  destinations?: Array<{id: string; name: string}>;
+  onMoveAndRemove?: (destination: string) => Promise<void>;
 }
 
-export function ConfirmRemoval({ label, name, consequence, onConfirm, disabled, testId, finalWarning }: RemovalProps) {
+export function ConfirmRemoval({ label, name, consequence, onConfirm, disabled, testId, finalWarning, destinations, onMoveAndRemove }: RemovalProps) {
   const { isEn } = useI18n();
   const [open, setOpen] = useState(false);
   const [finalStage, setFinalStage] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const [destination, setDestination] = useState('');
+  const choosing = !!destinations?.length && !!onMoveAndRemove;
 
   async function confirm() {
     if (pending.current || disabled) return;
@@ -34,7 +38,10 @@ export function ConfirmRemoval({ label, name, consequence, onConfirm, disabled, 
     pending.current = true;
     setBusy(true);
     try {
-      await onConfirm();
+      if (choosing && destination !== 'delete') {
+        if (!destination) return;
+        await onMoveAndRemove(destination);
+      } else await onConfirm();
     } finally {
       pending.current = false;
       setBusy(false);
@@ -46,7 +53,7 @@ export function ConfirmRemoval({ label, name, consequence, onConfirm, disabled, 
     <>
       <Button type="button" size="sm" variant="ghost" disabled={disabled} data-testid={testId}
         className="text-rose-700 dark:text-rose-300 hover:bg-rose-500/10"
-        aria-label={label + ' ' + name} aria-haspopup="dialog" onClick={() => { setTyped(''); setFinalStage(false); setOpen(true); }}>
+        aria-label={label + ' ' + name} aria-haspopup="dialog" onClick={() => { setTyped(''); setDestination(''); setFinalStage(false); setOpen(true); }}>
         <Trash2 className="h-4 w-4" aria-hidden="true" />{label}
       </Button>
       {open && createPortal(
@@ -55,7 +62,16 @@ export function ConfirmRemoval({ label, name, consequence, onConfirm, disabled, 
             <p className="break-words text-lg font-bold">
               {isEn ? 'Confirm removal of ' : 'هل تريد حذف '}«<bdi>{name}</bdi>»{isEn ? '?' : '؟'}
             </p>
-            <p className="text-sm leading-7 text-bosla-muted">{finalStage ? finalWarning : consequence}</p>
+            {choosing && <label className="block space-y-2 text-sm font-bold">
+              <span>{isEn ? 'What happens to the lessons?' : 'ماذا تريد أن تفعل بالدروس؟'}</span>
+              <select className="block min-h-11 w-full rounded-xl border border-bosla-line bg-bosla-surface px-3 text-bosla-ink"
+                value={destination} onChange={e => setDestination(e.target.value)} disabled={busy}>
+                <option disabled value="">{isEn ? 'Choose an action' : 'اختر قبل الحذف'}</option>
+                {destinations?.map(d => <option key={d.id} value={d.id}>{isEn ? 'Move to ' : 'انقل إلى '}{d.name}</option>)}
+                <option value="delete">{isEn ? 'Delete lessons too' : 'احذف الدروس مع القسم'}</option>
+              </select>
+            </label>}
+            {(!choosing || destination === 'delete') && <p className="text-sm leading-7 text-bosla-muted">{finalStage ? finalWarning : consequence}</p>}
             {finalStage && (
               <label className="block space-y-2 text-sm font-bold">
                 <span>{isEn ? 'Type the exact course name to confirm' : 'اكتب اسم الكورس كما هو لتأكيد الحذف'}</span>
@@ -67,8 +83,8 @@ export function ConfirmRemoval({ label, name, consequence, onConfirm, disabled, 
               <Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>
                 {isEn ? 'Cancel' : 'إلغاء'}
               </Button>
-              <Button type="button" variant="danger" loading={busy} disabled={disabled || (finalStage && typed.trim() !== name.trim())} onClick={confirm}>
-                {finalWarning && !finalStage ? (isEn ? 'Review deletion' : 'متابعة لمراجعة الحذف')
+              <Button type="button" variant="danger" loading={busy} disabled={disabled || (choosing && !destination) || (finalStage && typed.trim() !== name.trim())} onClick={confirm}>
+                {choosing && destination && destination !== 'delete' ? (isEn ? 'Move lessons and delete section' : 'نقل الدروس وحذف القسم') : finalWarning && !finalStage ? (isEn ? 'Review deletion' : 'متابعة لمراجعة الحذف')
                   : (isEn ? 'Confirm deletion' : 'تأكيد الحذف')}
               </Button>
             </div>

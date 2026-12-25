@@ -348,6 +348,7 @@ export function HomepageShell({
                       resolveEditorialHref(liveConfig, 'contact.partnerCard', activeLocale, '/partner-apply'),
                     )}
                     linkId="footer.partnerApply"
+                    liveField="partners.ctaLabel"
                     data-testid="footer-partner-apply-link"
                     className="inline-block py-1 font-bold text-[var(--bosla-color-ink)] hover:text-[var(--bosla-color-purple-ink)]"
                   >

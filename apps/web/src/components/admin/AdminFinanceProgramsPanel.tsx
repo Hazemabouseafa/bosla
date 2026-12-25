@@ -151,13 +151,19 @@ export function AdminFinanceProgramsPanel({
   }, [targetType, targetId, courses, paths, diplomas]);
 
   const totalSharePercent = assignmentRows.reduce(
-    (s, r) => s + (Number(r.revenueSharePercent) || 0),
+    (s, r) => s + Math.round((Number(r.revenueSharePercent) || 0) * 100),
     0,
-  );
+  ) / 100;
 
   const handleSaveProgramInstructors = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!targetId) return;
+    if (new Set(assignmentRows.map(r => r.instructorId)).size !== assignmentRows.length) {
+      pushToast(isEn ? 'Choose each instructor only once' : 'لا تكرر المدرب في توزيع النسب', 'error');
+      return;
+    }
+    if (!assignmentRows.length && targetType === 'COURSE' && !window.confirm(isEn
+      ? 'Reset to the default 35% for the course owner?' : 'سيعود نصيب مسؤول الكورس إلى النسبة الافتراضية ٣٥٪. هل تريد المتابعة؟')) return;
     if (totalSharePercent > 100) {
       pushToast(
         isEn
@@ -478,7 +484,7 @@ export function AdminFinanceProgramsPanel({
                     {isEn ? 'Total instructor shares: ' : 'إجمالي نسب المدربين: '}
                     <span dir="ltr" className="inline-block tabular-nums">{totalSharePercent}%</span>{' '}
                     ({isEn ? 'Academy: ' : 'الأكاديمية: '}
-                    <span dir="ltr" className="inline-block tabular-nums">{Math.max(0, 100 - totalSharePercent)}%</span>)
+                    <span dir="ltr" className="inline-block tabular-nums">{Math.max(0, Math.round(10000 - totalSharePercent * 100) / 100)}%</span>)
                   </span>
                 </div>
 
@@ -523,7 +529,7 @@ export function AdminFinanceProgramsPanel({
                           type="number"
                           min={0}
                           max={100}
-                          step="0.5"
+                          step="0.01"
                           dir="ltr"
                           aria-label={isEn ? 'Share percentage' : 'النسبة المئوية'}
                           className={`${inputClassName} !w-24 text-center`}
@@ -543,13 +549,14 @@ export function AdminFinanceProgramsPanel({
                           title={isEn ? 'Primary' : 'رئيسي'}
                         >
                           <input
-                            type="checkbox"
+                            type="radio"
+                            name="primary-instructor"
                             checked={row.isPrimary}
                             onChange={(e) =>
                               setAssignmentRows((prev) =>
                                 prev.map((r, i) => ({
                                   ...r,
-                                  isPrimary: i === idx ? e.target.checked : r.isPrimary,
+                                  isPrimary: i === idx && e.target.checked,
                                 })),
                               )
                             }
@@ -559,7 +566,11 @@ export function AdminFinanceProgramsPanel({
                         <button
                           type="button"
                           onClick={() =>
-                            setAssignmentRows((prev) => prev.filter((_, i) => i !== idx))
+                            setAssignmentRows(prev => {
+                              const next = prev.filter((_, i) => i !== idx);
+                              if (next.length && row.isPrimary) next[0] = { ...next[0], isPrimary: true };
+                              return next;
+                            })
                           }
                           aria-label={isEn ? 'Remove instructor' : 'حذف المدرب'}
                           className="p-2 text-[#FF9CAA] hover:bg-[#18266E] rounded-lg cursor-pointer"
@@ -575,11 +586,12 @@ export function AdminFinanceProgramsPanel({
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={instructors.every(inst => assignmentRows.some(row => row.instructorId === inst.id))}
                   onClick={() => {
                     if (instructors[0]) {
                       const nextInstructor =
-                        instructors.find((inst) => !assignmentRows.some((r) => r.instructorId === inst.id)) ||
-                        instructors[0];
+                        instructors.find((inst) => !assignmentRows.some((r) => r.instructorId === inst.id));
+                      if (!nextInstructor) return;
                       setAssignmentRows((prev) => [
                         ...prev,
                         {

@@ -439,7 +439,7 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
       .expect(201);
     const instCsrf = instLogin.body.csrfToken;
 
-    const otherInstLogin = await otherInstAgent
+    await otherInstAgent
       .post('/api/v1/auth/login/phone')
       .send({ countryCode: '+20', phoneNumber: '01000000102', password: 'BoslaInstructor#2026' })
       .expect(201);
@@ -935,6 +935,22 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
       })
       .expect(200);
 
+    const lesson = await prisma.lesson.findFirstOrThrow({
+      where: { stableKey: 'admin-intro-lesson', section: { courseVersion: { courseId: adminCourseId } } },
+      include: { section: true },
+    });
+    const destination = await prisma.courseSection.create({
+      data: { titleAr: 'القسم الثاني', sortOrder: 1, courseVersionId: lesson.section.courseVersionId },
+    });
+    const move = (sectionId: string) => adminAgent
+      .put(`/api/v1/instructor/courses/${adminCourseId}/lessons/${lesson.id}/move`)
+      .set('X-CSRF-Token', adminCsrf).send({ sectionId });
+    await move('missing').expect(400);
+    await move(destination.id).expect(200);
+    expect(await prisma.lesson.findUnique({ where: { id: lesson.id } })).toMatchObject({
+      stableKey: lesson.stableKey, sectionId: destination.id, sortOrder: 0, durationSeconds: 300,
+    });
+    await move(lesson.sectionId).expect(200);
     // Admin publishes immediately -> unpublishes -> deletes unlinked course
     const published = await adminAgent
       .post(`/api/v1/admin/courses/${adminCourseId}/publish`)
@@ -942,6 +958,23 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
       .expect(201);
     expect(published.body.status).toBe('PUBLISHED');
 
+    const replacement = await prisma.user.findFirstOrThrow({ where: { role: 'INSTRUCTOR', id: { not: instUser.id } } });
+    await adminAgent.patch(`/api/v1/admin/courses/${adminCourseId}/international-price`)
+      .set('X-CSRF-Token', adminCsrf).send({ instructorId: replacement.id, internationalPriceCents: null }).expect(200);
+    const afterTransfer = await prisma.course.findUniqueOrThrow({ where: { id: adminCourseId }, include: { publishedVersion: true } });
+    expect(afterTransfer).toMatchObject({ instructorId: replacement.id, isFree: true, status: 'PUBLISHED',
+      publishedVersion: { durationMinutes: 5 } });
+    await move(destination.id).expect(200);
+    expect((await prisma.lesson.findUniqueOrThrow({ where: { id: lesson.id } })).sectionId).toBe(lesson.sectionId);
+    const currentDraft = await prisma.course.findUniqueOrThrow({ where: { id: adminCourseId },
+      include: { draftVersion: { include: { sections: { orderBy: { sortOrder: 'asc' } } } } } });
+    const [empty, filled] = currentDraft.draftVersion!.sections;
+    await adminAgent.delete(`/api/v1/instructor/courses/${adminCourseId}/sections/${filled.id}?moveTo=invalid`)
+      .set('X-CSRF-Token', adminCsrf).expect(400);
+    await adminAgent.delete(`/api/v1/instructor/courses/${adminCourseId}/sections/${filled.id}?moveTo=${empty.id}`)
+      .set('X-CSRF-Token', adminCsrf).expect(200);
+    expect(await prisma.lesson.count({ where: { sectionId: empty.id, stableKey: lesson.stableKey } })).toBe(1);
+    expect(await prisma.courseSection.count({ where: { id: filled.id } })).toBe(0);
     const unpublished = await adminAgent
       .post(`/api/v1/admin/courses/${adminCourseId}/unpublish`)
       .set('X-CSRF-Token', adminCsrf)
@@ -1142,6 +1175,14 @@ describe('BOSLA Academy End-to-End Backend Integration (Real PostgreSQL + WebAut
     expect(createdCourse.body.priceCents).toBe(60000);
 
     // 2. Assign two instructors to the course with custom revenue share percentages (30% + 20% = 50%)
+    for (const rows of [
+      [{ instructorId: inst1.id, revenueSharePercent: 25 }, { instructorId: inst1.id, revenueSharePercent: 25 }],
+      [{ instructorId: inst1.id, revenueSharePercent: 60 }, { instructorId: inst2.id, revenueSharePercent: 41 }],
+      [{ instructorId: inst1.id, revenueSharePercent: 30, isPrimary: true }, { instructorId: inst2.id, revenueSharePercent: 20, isPrimary: true }],
+    ]) {
+      await adminAgent.put(`/api/v1/admin/programs/COURSE/${courseId}/instructors`)
+        .set('X-CSRF-Token', adminCsrf).send({ assignments: rows }).expect(400);
+    }
     const splitRes = await adminAgent
       .put(`/api/v1/admin/programs/COURSE/${courseId}/instructors`)
       .set('X-CSRF-Token', adminCsrf)

@@ -940,6 +940,8 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
     }
   }
 
+  private readonly initializingPages = new Map<string, Promise<import('@bosla/db').SiteLayoutRevision>>();
+
   private async ensureBaselinePublishedRevision(
     rawPageKey = 'home',
     rawLocale: BoslaLocale = 'ar',
@@ -954,6 +956,21 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
       return existingPublished;
     }
 
+    // SSR and browser requests can reach a new page together. Share initialization
+    // only while it is running so later reads still observe publish operations.
+    const key = JSON.stringify([pageKey, locale]);
+    const running = this.initializingPages.get(key);
+    if (running) return running;
+    const creating = this.initializePage(pageKey, locale);
+    this.initializingPages.set(key, creating);
+    try {
+      return await creating;
+    } finally {
+      this.initializingPages.delete(key);
+    }
+  }
+
+  private async initializePage(pageKey: ReturnType<typeof normalizeLiveEditorPageKey>, locale: BoslaLocale) {
     let seedConfig: LiveSiteLayoutConfig;
     if (locale === 'en') {
       const arBaseline = await this.prisma.siteLayoutRevision.findFirst({
@@ -1021,6 +1038,7 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
       where: { pageKey, locale },
       orderBy: { versionNumber: 'desc' },
     });
+    if (maxRev?.status === 'PUBLISHED') return maxRev;
     const nextVersion = (maxRev?.versionNumber ?? 0) + 1;
 
     try {
@@ -1613,7 +1631,7 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
       let savedDraft;
       if (txDraft) {
         const updated = await tx.siteLayoutRevision.updateMany({
-          where: { id: txDraft.id, status: 'DRAFT' },
+          where: { id: txDraft.id, status: 'DRAFT', versionNumber: expectedVersion },
           data: {
             versionNumber: nextVersionNumber,
             config: sanitizedConfig as any,
@@ -1766,6 +1784,19 @@ export class LiveEditorAndPaymobService implements OnModuleInit {
       }
 
       return savedDraft;
+    }).catch((error: unknown) => {
+      // A concurrent first save can win the unique page/locale/revision constraint.
+      if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') {
+        throw new ConflictException({
+          code: 'LIVE_EDITOR_VERSION_CONFLICT',
+          message: 'تم تعديل المسودة بالتزامن. حدّث بيانات المحرر أولاً.',
+          expectedVersion,
+          receivedBaseVersion: parsed.baseVersion,
+          locale,
+          pageKey,
+        });
+      }
+      throw error;
     });
 
     await this.audit.log({

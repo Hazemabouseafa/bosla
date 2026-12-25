@@ -1,7 +1,8 @@
 'use client';
 
 import { SelectInput, TextInput } from '@/components/ui/FormControls';
-import React, { useCallback, useEffect, useState } from 'react';
+import { applyEditorialLinkDestination, resolveEditorialHref } from '@bosla/shared';
+import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   ExternalLink,
@@ -68,43 +69,50 @@ export function AdminAppearanceSettingsCard() {
   const [partnerCtaLabel, setPartnerCtaLabel] = useState('انضم كشريك نجاح');
   const [partnerCtaHref, setPartnerCtaHref] = useState('/partner-apply');
 
-  const loadState = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await apiFetch<any>(
-        `/admin/live-editor/state?pageKey=home&locale=${targetLocale}`,
-      );
-      const cfg = res?.draftConfig ?? res?.publishedConfig ?? {};
-      setRawDraftConfig(cfg);
-      setBaseVersion(res?.currentDraftVersion ?? res?.publishedVersion ?? 1);
-      setHasDraftChanges(Boolean(res?.hasUnpublishedChanges));
-
-      const typo = resolveBoslaTypographyConfig(cfg?.typography);
-      const theme = resolveBoslaThemeConfig(cfg?.theme);
-      setHeadingFont(typo.headingFont);
-      setBodyFont(typo.bodyFont);
-      setCustomHeadingFont(typo.customHeadingFont ?? null);
-      setCustomBodyFont(typo.customBodyFont ?? null);
-      setHeadingScale(typo.headingScale);
-      setPresetId(theme.presetId);
-
-      const partnersObj = !Array.isArray(cfg?.partners) ? cfg?.partners : null;
-      setPartnerCtaLabel(
-        targetLocale === 'en'
-          ? partnersObj?.ctaLabelEn || partnersObj?.ctaLabelAr || 'Join as Partner'
-          : partnersObj?.ctaLabelAr || 'انضم كشريك نجاح',
-      );
-      setPartnerCtaHref(partnersObj?.ctaHref ?? '/partner-apply');
-    } catch {
-      // Keep safe defaults
-    } finally {
-      setLoading(false);
-    }
-  }, [targetLocale]);
-
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
+    let current = true;
+    const loadState = async () => {
+      setLoadFailed(false);
+      setLoading(true);
+      try {
+        const res = await apiFetch<any>(
+          `/admin/live-editor/state?pageKey=home&locale=${targetLocale}`,
+        );
+        if (!current) return;
+        const cfg = res?.draftConfig ?? res?.publishedConfig ?? {};
+        setRawDraftConfig(cfg);
+        setBaseVersion(res?.currentDraftVersion ?? res?.publishedVersion ?? 1);
+        setHasDraftChanges(Boolean(res?.hasUnpublishedChanges));
+
+        const typo = resolveBoslaTypographyConfig(cfg?.typography);
+        const theme = resolveBoslaThemeConfig(cfg?.theme);
+        setHeadingFont(typo.headingFont);
+        setBodyFont(typo.bodyFont);
+        setCustomHeadingFont(typo.customHeadingFont ?? null);
+        setCustomBodyFont(typo.customBodyFont ?? null);
+        setHeadingScale(typo.headingScale);
+        setPresetId(theme.presetId);
+
+        const partnersObj = !Array.isArray(cfg?.partners) ? cfg?.partners : null;
+        setPartnerCtaLabel(
+          targetLocale === 'en'
+            ? partnersObj?.ctaLabelEn || partnersObj?.ctaLabelAr || 'Join as Partner'
+            : partnersObj?.ctaLabelAr || 'انضم كشريك نجاح',
+        );
+        setPartnerCtaHref(resolveEditorialHref(cfg, 'footer.partnerApply', targetLocale, partnersObj?.ctaHref || '/partner-apply'));
+      } catch {
+        if (current) setLoadFailed(true);
+      } finally {
+        if (current) setLoading(false);
+      }
+    };
     void loadState();
-  }, [loadState]);
+    return () => { current = false; };
+  }, [targetLocale, retry]);
+
+  const unavailable = loading || loadFailed || busy !== null;
 
   const activeHeadingSpec = BOSLA_FONT_CATALOG[headingFont];
   const activeBodySpec = BOSLA_FONT_CATALOG[bodyFont];
@@ -130,8 +138,12 @@ export function AdminAppearanceSettingsCard() {
     const partnersObj = !Array.isArray(rawDraftConfig?.partners)
       ? rawDraftConfig?.partners || {}
       : {};
+    const href = (overrides?.href ?? partnerCtaHref).trim() || '/partner-apply';
+    const previousHref = resolveEditorialHref(rawDraftConfig, 'footer.partnerApply', targetLocale, '/partner-apply');
+    const config = href === previousHref ? rawDraftConfig
+      : applyEditorialLinkDestination(rawDraftConfig, 'footer.partnerApply', href, targetLocale);
     return {
-      ...rawDraftConfig,
+      ...config,
       typography: {
         headingFont: h,
         bodyFont: b,
@@ -162,7 +174,7 @@ export function AdminAppearanceSettingsCard() {
                 'مؤسسات وشركات رائدة تثق في مخرجات بوصلة التطبيقية.',
               ctaLabelAr: (overrides?.label ?? partnerCtaLabel).trim() || 'انضم كشريك نجاح',
             }),
-        ctaHref: (overrides?.href ?? partnerCtaHref).trim(),
+        ctaHref: href,
       },
     };
   };
@@ -359,6 +371,12 @@ export function AdminAppearanceSettingsCard() {
         </a>
       </div>
 
+      {loadFailed && <div role="alert" className="flex items-center gap-3 text-sm">
+        {isEn ? 'Could not load appearance settings.' : 'تعذر تحميل إعدادات المظهر.'}
+        <Button type="button" variant="outline" onClick={() => setRetry(n => n + 1)}>
+          {isEn ? 'Retry' : 'إعادة المحاولة'}
+        </Button>
+      </div>}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Controls Column */}
         <div className="lg:col-span-7 space-y-4">
@@ -370,7 +388,13 @@ export function AdminAppearanceSettingsCard() {
               <button
                 type="button"
                 data-testid="appearance-locale-ar-btn"
-                onClick={() => setTargetLocale('ar')}
+                disabled={busy !== null}
+                onClick={() => {
+                  if (targetLocale !== 'ar') {
+                    setLoading(true);
+                    setTargetLocale('ar');
+                  }
+                }}
                 className={`rounded-md px-3 py-1 transition ${
                   targetLocale === 'ar'
                     ? 'bg-[#5E22DC] text-white'
@@ -382,7 +406,13 @@ export function AdminAppearanceSettingsCard() {
               <button
                 type="button"
                 data-testid="appearance-locale-en-btn"
-                onClick={() => setTargetLocale('en')}
+                disabled={busy !== null}
+                onClick={() => {
+                  if (targetLocale !== 'en') {
+                    setLoading(true);
+                    setTargetLocale('en');
+                  }
+                }}
                 className={`rounded-md px-3 py-1 transition ${
                   targetLocale === 'en'
                     ? 'bg-[#5E22DC] text-white'
@@ -403,8 +433,8 @@ export function AdminAppearanceSettingsCard() {
                 id="app-heading-font"
                 data-testid="appearance-heading-font-select"
                 value={headingFont}
-                disabled={loading}
-                onChange={(e) => setHeadingFont(e.target.value as BoslaFontKey)}
+                disabled={unavailable}
+                onChange={(e) => { setHeadingFont(e.target.value as BoslaFontKey); setCustomHeadingFont(null); }}
               >
                 {BOSLA_FONT_OPTIONS.map((f) => (
                   <option key={f.key} value={f.key}>
@@ -419,8 +449,8 @@ export function AdminAppearanceSettingsCard() {
                 id="app-body-font"
                 data-testid="appearance-body-font-select"
                 value={bodyFont}
-                disabled={loading}
-                onChange={(e) => setBodyFont(e.target.value as BoslaFontKey)}
+                disabled={unavailable}
+                onChange={(e) => { setBodyFont(e.target.value as BoslaFontKey); setCustomBodyFont(null); }}
               >
                 {BOSLA_FONT_OPTIONS.map((f) => (
                   <option key={f.key} value={f.key}>
@@ -436,7 +466,7 @@ export function AdminAppearanceSettingsCard() {
               <SelectInput
                 id="app-heading-scale"
                 value={headingScale}
-                disabled={loading}
+                disabled={unavailable}
                 onChange={(e) => setHeadingScale(e.target.value as BoslaHeadingScale)}
               >
                 <option value="compact">
@@ -458,7 +488,7 @@ export function AdminAppearanceSettingsCard() {
               <SelectInput
                 id="app-theme-preset"
                 value={presetId}
-                disabled={loading}
+                disabled={unavailable}
                 onChange={(e) => setPresetId(e.target.value as BoslaThemePresetId)}
               >
                 {BOSLA_THEME_PRESET_IDS.map((pid) => (
@@ -622,7 +652,7 @@ export function AdminAppearanceSettingsCard() {
               variant="outline"
               size="sm"
               data-testid="appearance-save-draft-btn"
-              disabled={busy !== null}
+              disabled={unavailable}
               onClick={() => void handleSaveDraft()}
               className="border-white/25 text-white hover:bg-white/10"
             >
@@ -641,7 +671,7 @@ export function AdminAppearanceSettingsCard() {
               variant="primary"
               size="sm"
               data-testid="appearance-publish-btn"
-              disabled={busy !== null}
+              disabled={unavailable}
               onClick={() => void handlePublish()}
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -659,7 +689,7 @@ export function AdminAppearanceSettingsCard() {
               variant="ghost"
               size="sm"
               data-testid="appearance-reset-btn"
-              disabled={busy !== null}
+              disabled={unavailable}
               onClick={() => void handleResetDefaults()}
               className="text-[#D8CEFF] hover:bg-white/10"
             >

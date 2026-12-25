@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const EVIDENCE_OUT = path.resolve(
   __dirname,
-  '../../../docs/launch-remediation/evidence/web-ux-perf-remediation.json',
+  '../test-results-evidence/web-ux-perf-remediation.json',
 );
 
 async function loginWithPhone(page: Page, phone: string, password: string) {
@@ -294,7 +294,7 @@ test.describe('BOSLA Launch Remediation Security, RBAC, SSR Middleware, CMS & Co
     page,
   }) => {
     const shotDir =
-      'C:/Users/w.i/.gemini/antigravity/brain/bdfd6423-e74c-403e-80c6-c124d2759916/login-redesign';
+      __dirname + '/../test-results-evidence/login-redesign';
     await fs.mkdir(shotDir, { recursive: true });
 
     // Desktop 1280x800 RTL split check

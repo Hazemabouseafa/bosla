@@ -2,7 +2,7 @@ import * as fs from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 
 const SCREENSHOT_DIR =
-  'C:/Users/w.i/.gemini/antigravity/brain/bdfd6423-e74c-403e-80c6-c124d2759916/whatsapp-otp-screenshots';
+  __dirname + '/../test-results-evidence/whatsapp-otp-screenshots';
 
 async function loginWithPhone(page: Page, phone: string, password: string) {
   await page.goto('/login');

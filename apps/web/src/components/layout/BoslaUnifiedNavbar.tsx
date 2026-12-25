@@ -19,6 +19,7 @@ import {
   Pause,
   Play,
   Search,
+  MessageCircle,
   ShieldCheck,
   UserCheck,
   X,
@@ -519,6 +520,7 @@ export function BoslaUnifiedNavbar({
           }`;
 
   return (
+    <>
     <header
       ref={headerRef}
       data-bosla-section="header"
@@ -1162,5 +1164,15 @@ export function BoslaUnifiedNavbar({
         </nav>
       </div>
     </header>
+    {!isRolePortal && !mobileOpen && ['/', '/courses', '/instructors', '/pricing', '/paths', '/diplomas'].includes(pathname) && (
+      <Link href="/assistant" aria-label={assistantLabel} title={assistantLabel}
+        data-testid="public-assistant"
+        className="fixed end-4 z-30 inline-flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-full border border-white/30 bg-[#101D54] px-3 text-sm font-bold !text-white shadow-lg hover:bg-[#233870] focus-visible:outline-offset-4 sm:px-4"
+        style={{bottom: 'calc(1rem + env(safe-area-inset-bottom))'}}>
+        <MessageCircle className="h-5 w-5" aria-hidden="true" />
+        <span className="hidden sm:inline">{assistantLabel}</span>
+      </Link>
+    )}
+    </>
   );
 }

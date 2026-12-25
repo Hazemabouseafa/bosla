@@ -1,0 +1,7 @@
+/* Prioritize sign-in on short screens without shrinking the touch targets. */
+@media (max-width: 639px) and (max-height: 799px) {
+  section > .compactLogin {
+    order: 0;
+    padding-block: 0.75rem;
+  }
+}

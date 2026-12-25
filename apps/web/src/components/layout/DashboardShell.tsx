@@ -153,7 +153,7 @@ export function DashboardShell({
     }
   };
 
-  const displayInitial = user?.fullName?.trim()?.slice(0, 1) || 'ب';
+  const displayInitial = user?.fullName?.match(/\p{L}/u)?.[0] || 'ب';
 
   return (
     <div
@@ -170,6 +170,11 @@ export function DashboardShell({
       )}
 
       <div className="bosla-workspace-container mx-auto flex min-h-dvh">
+        {!mobileOpen && (
+          <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-50 focus:rounded-lg focus:bg-bosla-surface focus:p-3 focus:text-bosla-ink">
+            {t('a11y.skipToContent')}
+          </a>
+        )}
         {/* Dedicated Full-Height Academy Sidebar (Start edge / Right in RTL) */}
         <aside
           id="dashboard-sidebar-nav"
@@ -225,6 +230,7 @@ export function DashboardShell({
               </div>
             </div>
 
+            {mobileOpen && <div className="mb-3 sm:hidden"><LanguageSwitcher variant="compact" /></div>}
             {/* Primary Collapsible 2-Level Accordion Sidebar Nav */}
             <DashboardAccordionNav
               portalBadge={portalBadge}
@@ -305,9 +311,9 @@ export function DashboardShell({
           <header
             className="bosla-dash-header relative lg:sticky top-0 z-30 border-b border-bosla-line bg-bosla-void bosla-layout-gutter py-3"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-3">
               {/* Page Context Title + Mobile Menu Trigger */}
-              <div className="flex min-w-0 basis-56 grow items-center gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:basis-56 sm:gap-3">
                 <IconButton
                   ref={toggleBtnRef}
                   type="button"
@@ -335,7 +341,7 @@ export function DashboardShell({
               </div>
 
               {/* Search Input + Portal Actions + Locale + Theme + Bell + User Avatar + Logout */}
-              <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
+              <div className="contents sm:flex sm:max-w-full sm:min-w-0 sm:flex-wrap sm:items-center sm:gap-2">
                 {!onSearchTrigger && (
                   <form
                     onSubmit={handleSearchSubmit}
@@ -358,9 +364,9 @@ export function DashboardShell({
                   </form>
                 )}
 
-                {headerActions && <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5">{headerActions}</div>}
+                {headerActions && <div className="order-last flex min-w-0 max-w-full basis-full flex-wrap items-center gap-2 pt-1 sm:order-none sm:basis-auto sm:pt-0">{headerActions}</div>}
 
-                <LanguageSwitcher variant="compact" />
+                <div className="hidden sm:block"><LanguageSwitcher variant="compact" /></div>
 
                 <DashboardThemeToggle />
 
@@ -381,7 +387,7 @@ export function DashboardShell({
           </header>
 
           {/* Main Dashboard Content Area */}
-          <main id="main-content" className="min-w-0 w-full flex-1 overflow-x-clip bosla-layout-gutter py-6 md:py-8">
+          <main id="main-content" tabIndex={-1} className="min-w-0 w-full flex-1 overflow-x-clip bosla-layout-gutter py-4 sm:py-6 md:py-8">
             {children}
           </main>
         </div>

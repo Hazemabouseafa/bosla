@@ -123,12 +123,19 @@ async function transfer(job: VideoJob) {
     for (let i = 0; i < total && !session?.videoAsset; i++) {
       if (stopped()) return;
       if (received.has(i)) continue;
-      const res = await fetch(API_BASE_URL + url + '/chunk?chunkIndex=' + i, {
+      const sendChunk = () => fetch(API_BASE_URL + url + '/chunk?chunkIndex=' + i, {
         method: 'POST', credentials: 'include', body: job.file.slice(i * size, (i + 1) * size),
         headers: { 'Content-Type': 'application/octet-stream', 'X-Chunk-Index': String(i),
           ...(csrf ? { 'X-CSRF-Token': csrf } : {}) },
       });
-      if (!res.ok) throw Error('Chunk ' + res.status);
+      for (let attempt = 0; ; attempt++) {
+        if (stopped()) return;
+        const response = await sendChunk().catch(() => null);
+        if (response?.ok) break;
+        const transient = !response || response.status === 408 || response.status >= 500;
+        if (!transient || attempt >= 3 || navigator.onLine === false) throw Error('Chunk unavailable');
+        await new Promise(resolve => window.setTimeout(resolve, 1000 * 2 ** attempt));
+      }
       if (stopped()) return;
       received.add(i);
       report(Math.max(1, Math.round(received.size / total * 98)));

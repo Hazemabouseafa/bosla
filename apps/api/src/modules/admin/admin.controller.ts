@@ -110,6 +110,15 @@ export class AdminController {
     return this.admin.updateUserRoleAndStatus(admin.id, userId, body, req.ip);
   }
 
+  @Get('instructors')
+  @Roles('ADMIN', 'ACADEMY_MANAGER')
+  @RequirePermissions('courses.manage')
+  async listInstructorOptions() {
+    const instructors = await this.admin.listHomepageTrainersForAdmin();
+    return instructors.map(({ userId, fullName, headlineAr, headlineEn }) =>
+      ({ id: userId, fullName, headlineAr, headlineEn }));
+  }
+
   @Post('instructors')
   createInstructor(
     @CurrentUser() admin: AuthenticatedContextUser,

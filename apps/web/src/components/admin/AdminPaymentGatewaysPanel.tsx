@@ -305,6 +305,7 @@ export function AdminPaymentGatewaysPanel() {
         }),
       });
       setGatewaysData((prev: any) => ({ ...(prev || {}), kashier: updated }));
+      await loadGateways();
       setKashierTestApiKey('');
       setKashierTestSecretKey('');
       setKashierLiveApiKey('');
@@ -367,6 +368,7 @@ export function AdminPaymentGatewaysPanel() {
         }),
       });
       setGatewaysData((prev: any) => ({ ...(prev || {}), sha7nawy: updated }));
+      await loadGateways();
       setShaPublicKey('');
       setShaSecretKey('');
       setShaStatusMsg(
@@ -439,6 +441,7 @@ export function AdminPaymentGatewaysPanel() {
         }),
       });
       setGatewaysData((prev: any) => ({ ...(prev || {}), easykash: updated }));
+      await loadGateways();
       setEasyApiKey('');
       setEasyHmacSecret('');
       setEasyStatusMsg(
@@ -576,8 +579,10 @@ export function AdminPaymentGatewaysPanel() {
                   {item.icon}
                   {item.title}
                 </span>
-                <Badge tone={item.cfg?.isEnabled ? 'success' : 'neutral'}>
-                  {item.cfg?.isEnabled ? (isEn ? 'Enabled' : 'مفعّلة') : isEn ? 'Disabled' : 'معطلة'}
+                <Badge tone={gatewaysData?.checkoutGatewayIds?.includes(item.key) ? 'success' : 'neutral'}>
+                  {gatewaysData?.checkoutGatewayIds?.includes(item.key)
+                    ? (isEn ? 'Available at checkout' : 'متاحة للدفع')
+                    : item.cfg?.isEnabled ? (isEn ? 'Enabled, unavailable' : 'مفعّلة وغير متاحة للدفع') : isEn ? 'Disabled' : 'معطلة'}
                 </Badge>
               </div>
               <p className="text-[11px] text-bosla-muted">{item.subtitle}</p>

@@ -13,7 +13,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, formatDurationSeconds } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { DashboardShell } from '@/components/layout/DashboardShell';
@@ -33,7 +33,7 @@ import {
 export default function InstructorVideosPage() {
   const router = useRouter();
   const { user, isLoading: authLoading, pushToast } = useAuth();
-  const { locale, isEn, isRtl, t, pick, formatNumber, formatDuration, formatApiError } =
+  const { locale, isEn, isRtl, t, pick, formatNumber, formatApiError } =
     useI18n();
   useI18nScopes(['dashboard']);
 
@@ -211,8 +211,8 @@ export default function InstructorVideosPage() {
       portalTitle={isEn ? 'Video Library, HLS Upload & Subtitles' : 'مكتبة الفيديوهات والرفع والترجمات'}
       portalSubtitle={
         isEn
-          ? 'Upload videos, prepare adaptive HLS bitrates, manage WebVTT subtitles, and configure download access'
-          : 'رفع الفيديوهات وتجهيزها للبث التكيفي متعدد الجودات وإدارة الترجمات المصاحبة وصلاحيات التنزيل'
+          ? 'Upload videos, prepare adaptive HLS bitrates, and manage SRT or WebVTT subtitles for streaming-only playback'
+          : 'رفع الفيديوهات وتجهيزها للبث التكيفي متعدد الجودات وإدارة ترجمات SRT وWebVTT للمشاهدة عبر البث فقط'
       }
       navItems={navItems}
       headerActions={
@@ -260,7 +260,7 @@ export default function InstructorVideosPage() {
                     <p className="text-xs text-bosla-muted mt-0.5 tabular-nums">
                       {isEn ? 'File: ' : 'الملف: '}
                       <bdi>{v.originalFilename}</bdi> • {isEn ? 'Duration: ' : 'المدة: '}
-                      {formatDuration(v.durationSeconds || 0)} • {isEn ? 'Qualities: ' : 'الجودات: '}
+                      {formatDurationSeconds(v.durationSeconds || 0, locale)} • {isEn ? 'Qualities: ' : 'الجودات: '}
                       {Array.isArray(v.qualities) && v.qualities.length > 0
                         ? v.qualities.map((q: any) => q.name || q.label).join(' / ')
                         : isEn

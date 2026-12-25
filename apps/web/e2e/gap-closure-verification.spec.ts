@@ -3,9 +3,9 @@ import * as path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 const SHOT_DIR =
-  'C:/Users/w.i/.gemini/antigravity/brain/bdfd6423-e74c-403e-80c6-c124d2759916/screenshots-gap-closure';
+  __dirname + '/../test-results-evidence/screenshots-gap-closure';
 const EVIDENCE_FILE =
-  'C:/Users/w.i/.gemini/antigravity/scratch/bosla-academy/docs/upgrade-gap-closure/e2e-runtime-evidence.json';
+  SHOT_DIR + '/e2e-runtime-evidence.json';
 
 const recordedEvidence: Record<string, any> = {
   executedAt: new Date().toISOString(),
@@ -252,8 +252,15 @@ test.describe('BOSLA Gap Closure E2E — Full Lifecycle, 6 AR/EN Independence Ch
     await admin.getByTestId('onsite-hero-title-input').fill('تعديل غير محفوظ مؤقتاً');
     await admin.getByTestId('onsite-content-locale-en').click();
     await expect(admin.getByTestId('onsite-locale-switch-modal')).toBeVisible();
+    // Keep the confirmation open beyond the 1100 ms autosave debounce.
+    await admin.waitForTimeout(1400);
     await admin.screenshot({ path: path.join(SHOT_DIR, '03-locale-switch-unsaved-guard.png') });
     await admin.getByTestId('onsite-locale-switch-discard').click();
+
+    await expect(admin.getByTestId('onsite-active-locale-banner')).toContainText('(EN)');
+    await admin.getByTestId('onsite-content-locale-ar').click();
+    await expect(admin.getByTestId('onsite-hero-title-input')).toHaveValue(origArHero);
+    await admin.getByTestId('onsite-content-locale-en').click();
 
     // Editor chrome stays Arabic while active locale banner clearly displays English EN!
     await expect(admin.locator('html')).toHaveAttribute('lang', 'ar');
@@ -333,17 +340,17 @@ test.describe('BOSLA Gap Closure E2E — Full Lifecycle, 6 AR/EN Independence Ch
     await admin.getByTestId('onsite-live-editor-trigger').click();
     await expect(admin.getByTestId('onsite-live-editor-toolbar')).toBeVisible({ timeout: 15_000 });
 
-    const heroBadge = admin.locator('[data-bosla-live-field="hero.badge"]').first();
-    await heroBadge.scrollIntoViewIfNeeded();
-    await heroBadge.click({ force: true });
+    const heroTitleField = admin.locator('[data-bosla-live-field="hero.title"]').first();
+    await heroTitleField.scrollIntoViewIfNeeded();
+    await heroTitleField.click({ force: true });
     await expect(admin.getByTestId('onsite-inline-popover')).toBeVisible();
-    const origBadge = await admin.getByTestId('onsite-inline-textarea').inputValue();
-    await admin.getByTestId('onsite-inline-textarea').fill('شارة محدثة فورياً');
+    const originalHeroTitle = await admin.getByTestId('onsite-inline-textarea').inputValue();
+    await admin.getByTestId('onsite-inline-textarea').fill('عنوان محدث فورياً');
     await admin.getByTestId('onsite-inline-apply-btn').click();
-    await expect(heroBadge).toContainText('شارة محدثة فورياً');
+    await expect(heroTitleField).toContainText('عنوان محدث فورياً');
     await admin.screenshot({ path: path.join(SHOT_DIR, '05-inline-click-popover.png') });
     await admin.getByTestId('onsite-inline-restore-btn').click();
-    await expect(admin.getByTestId('onsite-inline-textarea')).toHaveValue(origBadge);
+    await expect(admin.getByTestId('onsite-inline-textarea')).toHaveValue(originalHeroTitle);
     await admin.getByTestId('onsite-inline-popover').locator('button').first().click();
 
     // Cross-page navigation via onsite-route-select -> stays open & supports direct click-to-edit across subpages!

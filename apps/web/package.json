@@ -8,7 +8,8 @@
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:release": "node scripts/test-release.mjs"
   },
   "dependencies": {
     "@bosla/shared": "*",

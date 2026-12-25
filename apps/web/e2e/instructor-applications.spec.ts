@@ -1,9 +1,9 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const SCREENSHOT_DIR = path.resolve(
-  'C:/Users/w.i/.gemini/antigravity/brain/bdfd6423-e74c-403e-80c6-c124d2759916/screenshots-instructor-apply',
+  __dirname + '/../test-results-evidence/screenshots-instructor-apply',
 );
 
 async function assertNoHorizontalOverflow(page: Page, label: string) {
@@ -13,27 +13,12 @@ async function assertNoHorizontalOverflow(page: Page, label: string) {
   expect(ok, `Horizontal overflow detected on ${label}`).toBe(true);
 }
 
-async function attachVirtualPasskey(context: BrowserContext, page: Page) {
-  const cdp = await context.newCDPSession(page);
-  await cdp.send('WebAuthn.enable');
-  await cdp.send('WebAuthn.addVirtualAuthenticator', {
-    options: {
-      protocol: 'ctap2',
-      transport: 'internal',
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-    },
-  });
-}
-
-async function completePasskeySetup(page: Page, expectedButtonRegex: RegExp) {
-  await page.waitForURL(/\/security\/passkey-setup/, { timeout: 20_000 });
-  await page.fill('#pk-name', 'E2E Instructor Test Device');
-  await page.getByRole('button', { name: 'تفعيل الحساب وتأكيد الأمان الآن' }).click();
-  await expect(page.getByText(/تم تفعيل حسابك بنجاح/)).toBeVisible({ timeout: 15_000 });
-  await page.locator('input[type="checkbox"]').last().check();
-  await page.getByRole('button', { name: expectedButtonRegex }).click();
+// Run the test server with E2E_MOCK_REGISTRATION=1 for its isolated OTP transport.
+async function completeRegistration(page: Page) {
+  const code = page.locator('input[autocomplete="one-time-code"]');
+  await expect(code).toBeAttached();
+  await code.fill('739284');
+  await page.waitForURL(url => !url.pathname.startsWith('/register'));
 }
 
 async function loginWithPhone(
@@ -44,11 +29,11 @@ async function loginWithPhone(
 ) {
   await page.goto(portal === 'instructor' ? '/login?portal=instructor' : '/login');
   if (portal === 'instructor') {
-    await page.getByTestId('login-instructor-entry').click();
+    await expect(page.getByRole('button',{name:'دخول المدربين',exact:true})).toHaveAttribute('aria-pressed','true');
   }
-  await page.fill('#login-phone', phone);
-  await page.fill('#login-pass', password);
-  await page.getByTestId('login-form-panel').locator('button[type="submit"]').click();
+  await page.fill('#login-phone:visible', phone);
+  await page.fill('#login-pass:visible', password);
+  await page.getByTestId('login-form-panel').filter({visible:true}).locator('button[type="submit"]').click();
 }
 
 async function logoutFromHeader(page: Page) {
@@ -101,7 +86,7 @@ test.describe('BOSLA Apply as Instructor E2E Lifecycle', () => {
     await fs.mkdir(SCREENSHOT_DIR, { recursive: true });
   });
 
-  test('Full E2E: Auth tracks, Passkey preserve redirect, Form validation, Pending block, Admin 403 vs Super Admin Review/Reject/Resubmit/Approve, Existing Student Preservation & Cross-Portal Switching', async ({
+  test('Full E2E: Auth tracks, OTP preserve redirect, Form validation, Pending block, Admin 403 vs Super Admin Review/Reject/Resubmit/Approve, Existing Student Preservation & Cross-Portal Switching', async ({
     browser,
   }) => {
     test.setTimeout(300_000);
@@ -139,8 +124,6 @@ test.describe('BOSLA Apply as Instructor E2E Lifecycle', () => {
       p.on('pageerror', (e) => pageErrors.push(e.message));
     }
 
-    await attachVirtualPasskey(applicantCtx, applicant);
-    await attachVirtualPasskey(plainAdminCtx, plainAdmin);
 
     // =========================================================================
     // 1. LOGIN PAGE TRAINER ENTRY & FOOTER LINK & GUEST /apply-instructor PROMPT
@@ -174,7 +157,6 @@ test.describe('BOSLA Apply as Instructor E2E Lifecycle', () => {
       locale: 'ar-EG',
     });
     const normalUser = await normalCtx.newPage();
-    await attachVirtualPasskey(normalCtx, normalUser);
     await normalUser.goto('/register');
     await expect(normalUser.locator('#track-student')).toBeChecked();
     await normalUser.fill('#reg-name', 'متدرب عادي E2E');
@@ -185,12 +167,12 @@ test.describe('BOSLA Apply as Instructor E2E Lifecycle', () => {
     await normalBoxes.nth(0).check();
     await normalBoxes.nth(1).check();
     await normalUser.getByRole('button', { name: 'إنشاء حساب', exact: true }).click();
-    await completePasskeySetup(normalUser, /^الدخول إلى لوحة التعلم$/);
+    await completeRegistration(normalUser);
     await expect(normalUser).toHaveURL(/\/student/, { timeout: 15_000 });
     await normalCtx.close();
 
     // =========================================================================
-    // 3. BRAND-NEW APPLICANT REGISTERS VIA "التقديم كمدرب" -> PASSKEY -> /apply-instructor
+    // 3. BRAND-NEW APPLICANT REGISTERS VIA "التقديم كمدرب" -> OTP -> /apply-instructor
     // =========================================================================
     await applicant.fill('#reg-name', 'د. طارق المنصوري E2E');
     await applicant.fill('#reg-phone', newApplicantPhone);
@@ -201,7 +183,7 @@ test.describe('BOSLA Apply as Instructor E2E Lifecycle', () => {
     await appBoxes.nth(1).check();
     await applicant.getByRole('button', { name: 'إنشاء حساب', exact: true }).click();
 
-    await completePasskeySetup(applicant, /^استكمال طلب الانضمام كمدرب$/);
+    await completeRegistration(applicant);
     await expect(applicant).toHaveURL(/\/apply-instructor/, { timeout: 15_000 });
     await expect(applicant.getByTestId('apply-inst-account-card')).toBeVisible();
     await assertNoHorizontalOverflow(applicant, 'apply-instructor form desktop AR');
@@ -268,7 +250,7 @@ test.describe('BOSLA Apply as Instructor E2E Lifecycle', () => {
     await paBoxes.nth(0).check();
     await paBoxes.nth(1).check();
     await plainAdmin.getByRole('button', { name: 'إنشاء حساب', exact: true }).click();
-    await completePasskeySetup(plainAdmin, /^الدخول إلى لوحة التعلم$/);
+    await completeRegistration(plainAdmin);
     const plainAdminMe = await apiJson(plainAdmin, '/auth/me');
     const plainAdminUserId = plainAdminMe.json?.data?.user?.id || plainAdminMe.json?.user?.id;
     expect(plainAdminUserId).toBeTruthy();

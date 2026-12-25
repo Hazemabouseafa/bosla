@@ -1,3 +1,4 @@
+import { courseMinutes } from '../instructor/course-duration';
 import {
   BadRequestException,
   Inject,
@@ -133,6 +134,7 @@ export class EditorialService {
       await db.courseVersion.update({
         where: { id: version.id },
         data: {
+          durationMinutes: await courseMinutes(db, version.id),
           status: 'PUBLISHED',
           publishedById: params.adminId,
           publishedAt: now,

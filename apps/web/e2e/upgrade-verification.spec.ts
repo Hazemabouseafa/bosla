@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 const SHOT_DIR =
-  'C:/Users/w.i/.gemini/antigravity/brain/bdfd6423-e74c-403e-80c6-c124d2759916/screenshots';
+  __dirname + '/../test-results-evidence/screenshots';
 
 async function loginWithPhone(page: Page, phone: string, password: string) {
   await page.goto('/login');
@@ -82,13 +82,11 @@ test.describe('BOSLA Upgrade Verification — AuthSplitLayout, Light Mode Portal
     expect(await regChecks.nth(0).isChecked()).toBe(false);
     expect(await regChecks.nth(1).isChecked()).toBe(false);
 
+    await page.fill('#reg-name','طالب تجربة التسجيل');
+    await page.fill('#reg-phone','01000000201');
     // Password reveal toggle must toggle input type
     await expect(page.locator('#reg-pass')).toHaveAttribute('type', 'password');
-    const passToggleBtn = page
-      .locator('#reg-pass')
-      .locator('..')
-      .locator('button[type="button"]');
-    await passToggleBtn.click();
+    await page.getByRole('button', { name: /إظهار كلمة المرور/ }).first().click();
     await expect(page.locator('#reg-pass')).toHaveAttribute('type', 'text');
 
     await assertNoHorizontalOverflow(page);
@@ -171,10 +169,12 @@ test.describe('BOSLA Upgrade Verification — AuthSplitLayout, Light Mode Portal
     await expect(page.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'light');
     const toggle = page.getByTestId('dashboard-theme-toggle').first();
     await toggle.click();
+    await expect(toggle).toBeEnabled();
     await expect(page.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'dark');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'dark');
     await page.getByTestId('dashboard-theme-toggle').first().click();
+    await expect(page.getByTestId('dashboard-theme-toggle').first()).toBeEnabled();
     await expect(page.locator('html')).toHaveAttribute('data-bosla-dash-theme', 'light');
 
     // Instructor Light Mode + overflow check
@@ -274,7 +274,7 @@ test.describe('BOSLA Upgrade Verification — AuthSplitLayout, Light Mode Portal
     }
 
     await admin.getByTestId('onsite-publish-btn').click();
-    await expect(admin.getByText(/تم نشر تعديلات الموقع/)).toBeVisible({ timeout: 15_000 });
+    await expect(admin.getByText(/تم نشر تعديلات الموقع/).last()).toBeVisible({ timeout: 15_000 });
 
     // Switch independently to EN content locale -> copy layout explicitly or author EN section cleanly -> Publish EN!
     await admin.getByTestId('onsite-content-locale-en').click();
@@ -287,7 +287,7 @@ test.describe('BOSLA Upgrade Verification — AuthSplitLayout, Light Mode Portal
     await expect(admin.getByTestId('custom-sec-title-input')).toBeVisible();
     await admin.getByTestId('custom-sec-title-input').fill(enCustomTitle);
     await admin.getByTestId('onsite-publish-btn').click();
-    await expect(admin.getByText(/تم نشر تعديلات الموقع/)).toBeVisible({ timeout: 15_000 });
+    await expect(admin.getByText(/تم نشر تعديلات الموقع/).last()).toBeVisible({ timeout: 15_000 });
 
     // Anonymous visitor sees custom section in AR and EN without layout breakage, GSAP hero stays intact
     const visitorCtx = await browser.newContext({ viewport: { width: 1280, height: 840 }, locale: 'ar-EG' });
@@ -310,12 +310,12 @@ test.describe('BOSLA Upgrade Verification — AuthSplitLayout, Light Mode Portal
     await admin.getByTestId('onsite-tab-sections').click();
     await admin.getByTestId(`onsite-delete-sec-${customSecId}`).click();
     await admin.getByTestId('onsite-publish-btn').click();
-    await expect(admin.getByText(/تم نشر تعديلات الموقع/)).toBeVisible({ timeout: 15_000 });
+    await expect(admin.getByText(/تم نشر تعديلات الموقع/).last()).toBeVisible({ timeout: 15_000 });
     await admin.getByTestId('onsite-content-locale-ar').click();
     await admin.getByTestId('onsite-tab-sections').click();
     await admin.getByTestId(`onsite-delete-sec-${customSecId}`).click();
     await admin.getByTestId('onsite-publish-btn').click();
-    await expect(admin.getByText(/تم نشر تعديلات الموقع/)).toBeVisible({ timeout: 15_000 });
+    await expect(admin.getByText(/تم نشر تعديلات الموقع/).last()).toBeVisible({ timeout: 15_000 });
     await adminCtx.close();
   });
 

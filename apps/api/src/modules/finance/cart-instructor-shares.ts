@@ -1,3 +1,4 @@
+import { allocateShares } from './allocate-shares';
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@bosla/db';
 import { toPiasters } from '@bosla/shared';
@@ -21,15 +22,7 @@ export async function creditCartInstructorShares(
   });
   const assignments = course.instructorAssignments.length ? course.instructorAssignments
     : [{ instructorId: course.instructorId, revenueSharePercent: 35 }];
-  const shares = new Map<string, number>();
-  for (const assignment of assignments) {
-    shares.set(assignment.instructorId, (shares.get(assignment.instructorId) ?? 0) + assignment.revenueSharePercent);
-  }
-  let remaining = gross;
-  for (const [instructorId, percent] of [...shares].sort(([a], [b]) => a.localeCompare(b))) {
-    const net = Math.min(remaining, Math.max(0, Math.round(gross * percent / 100)));
-    remaining -= net;
-    if (!net) continue;
+  for (const { instructorId, sharePercent: percent, netAmountCents: net } of allocateShares(gross, assignments)) {
     const earningKey = 'cart:' + item.id + ':' + instructorId;
     if (await tx.instructorStatementEntry.findUnique({ where: { earningKey }, select: { id: true } })) continue;
     const account = await tx.instructorFinancialAccount.upsert({

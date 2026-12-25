@@ -3,6 +3,7 @@
 import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
 
 import React from 'react';
+import styles from './AuthSplitLayout.module.css';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
 import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
 import { SkeletonBlock } from '@/components/ui/primitives';
@@ -40,7 +41,7 @@ export function AuthSplitLayout({
         {/* Form workspace column (45% desktop on start edge: right in RTL, left in LTR) */}
         <div
           data-testid={formTestId}
-          className="order-2 flex flex-col justify-center bg-[#0C1444] px-5 py-6 sm:px-8 sm:py-9 lg:order-1 lg:px-10 lg:py-12"
+          className={`order-2 flex flex-col justify-center bg-[#0C1444] px-5 py-6 sm:px-8 sm:py-9 lg:order-1 lg:px-10 lg:py-12 ${formTestId === 'login-form-panel' ? styles.compactLogin : ''}`}
         >
           <div className="mx-auto w-full max-w-[392px] space-y-5 sm:space-y-6">
             <div className="flex flex-col items-start gap-3">

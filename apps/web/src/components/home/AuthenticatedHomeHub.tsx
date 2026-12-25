@@ -190,7 +190,7 @@ export function AuthenticatedHomeHub({
                         {course.isFree
                           ? 'معاينة مجانية'
                           : (course as any).includedInMembership === false
-                            ? `مستقل (${formatEgp((course as any).priceCents ?? 45000)})`
+                            ? 'شراء منفرد'
                             : 'ضمن العضوية'}
                       </Badge>
                     </span>

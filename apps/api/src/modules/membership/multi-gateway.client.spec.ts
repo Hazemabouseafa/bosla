@@ -161,6 +161,7 @@ describe('KashierClient & Sha7nawyClient Cryptography and Protocol Compliance', 
     expect(client.parseAmountToCents('10.25')).toBe(1025);
     expect(client.parseAmountToCents(200)).toBe(20000);
     expect(client.parseAmountToCents('bad')).toBeUndefined();
+    expect(client.parseAmountToCents(['99'])).toBeUndefined();
 
     expect(client.parseTransactionOutcome({ ...payload, status: 'PAID' })).toMatchObject({
       outcome: 'PAID',
@@ -219,6 +220,14 @@ describe('EasyKash inquiry compatibility', () => {
     expect(request.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).customerReference))
       .toEqual(['1234', 1234]);
   });
+
+  it.each([undefined, null, '', 'invalid', '0', '99.999', { value: 99 }, true])(
+    'keeps a paid inquiry pending for an unusable amount %j',
+    async (amount) => {
+      const { client } = setup(200, { status: 'PAID', customerReference: '1234', Amount: amount });
+      expect((await client.reconcilePayment({ customerReference: '1234' })).outcome).toBe('PENDING');
+    },
+  );
 
   it('does not settle a paid response for another reference', async () => {
     const { client } = setup(200, { data: { status: 'PAID', customerReference: '9999' } });

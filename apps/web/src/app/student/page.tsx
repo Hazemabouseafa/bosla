@@ -538,16 +538,16 @@ export default function StudentDashboardPage() {
       <div className="space-y-6">
         {activeTab === 'overview' && (
           <section data-bosla-tour="student-spotlight"
-            className="flex flex-col gap-5 border-b border-bosla-line pb-6 sm:flex-row sm:items-center sm:gap-7">
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-bosla-line pb-5 sm:flex sm:gap-7">
             {resumeCourse?.thumbnailUrl && (
-              <img src={resumeCourse.thumbnailUrl} alt="" className="aspect-video w-full rounded-lg object-cover sm:w-[32%] sm:max-w-xs" />
+              <img src={resumeCourse.thumbnailUrl} alt="" className="col-start-2 row-start-1 row-end-3 aspect-video w-24 rounded-lg object-cover sm:w-[32%] sm:max-w-xs" />
             )}
-            <div className="min-w-0 flex-1 space-y-3">
+            <div className="contents sm:block sm:min-w-0 sm:flex-1 sm:space-y-3 max-sm:[&>*]:min-w-0 max-sm:[&>div]:col-span-full max-sm:[&>a]:col-span-full max-sm:[&>button]:col-span-full">
               <p className="text-sm font-medium text-bosla-tealText">
                 {resumeCourse ? (isEn ? 'Your current course' : 'كورسك الحالي') : (isEn ? 'My courses' : 'كورساتي')}
                 {activeSub && activePlanName && <span className="text-bosla-muted"> · {activePlanName}</span>}
               </p>
-              <h2 className="break-words text-xl font-bold leading-relaxed text-bosla-ink md:text-2xl">
+              <h2 className="[overflow-wrap:anywhere] text-lg font-bold leading-relaxed text-bosla-ink sm:text-xl md:text-2xl">
                 {resumeCourse ? pick(resumeCourse,'title').text || resumeCourse.titleAr :
                   isEn ? 'Choose your first course' : 'اختار أول كورس ليك'}
               </h2>
@@ -561,7 +561,7 @@ export default function StudentDashboardPage() {
                     <div className="h-full rounded-full bg-bosla-primary" style={{width: Math.min(100, Math.max(0, resumeCourse.progressPercent || 0)) + '%'}} />
                   </div>
                 </div>
-                <Link href={`/learn/${resumeCourse.slug}`} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-bosla-primary px-5 font-semibold text-bosla-ctaInk hover:bg-bosla-primaryHover">
+                <Link href={`/learn/${resumeCourse.slug}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-bosla-primary px-5 font-semibold text-bosla-ctaInk hover:bg-bosla-primaryHover">
                   <PlayCircle className="size-4" />
                   {resumeCourse.progressPercent === 100 ? (isEn ? 'Review course' : 'راجع الكورس')
                   : resumeCourse.lastWatchedAt ? t('learn.continueWatching') : (isEn ? 'Start course' : 'ابدأ الكورس')}

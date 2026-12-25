@@ -138,7 +138,7 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
 
     // Verify Partner CTA on homepage links to /partner-apply (NO inline form on /)
     await expect(page.locator('#partner-full-name')).toHaveCount(0);
-    await page.getByTestId('partners-cta-btn').click();
+    await page.getByTestId('footer-partner-apply-link').click();
     await expect(page).toHaveURL(/\/partner-apply/);
     await page.fill('#partner-full-name', 'د. أحمد سامي E2E');
     await page.fill('#partner-org-name', 'شركة النيل للأعلاف');
@@ -164,93 +164,22 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     expect(programsRes.status()).toBe(404);
   });
 
-  test('2. Phone + Password registration -> Mandatory WebAuthn Passkey enrollment (NO OTP) -> Recovery codes -> Passkey login & non-OTP recovery', async ({
-    page,
-  }) => {
-    // Enable Chromium CDP virtual FIDO2 authenticator
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('WebAuthn.enable');
-    const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
-      options: {
-        protocol: 'ctap2',
-        transport: 'internal',
-        hasResidentKey: true,
-        hasUserVerification: true,
-        isUserVerified: true,
-      },
-    });
-
-    const uniquePhone = `01055${String(Date.now()).slice(-6)}`;
-    const initialPass = 'StudentPass#2026';
-    const newPass = 'ResetStudentPass#2026';
-
-    try {
-      await page.goto('/register');
-      await expect(page.getByRole('heading', { name: 'إنشاء حساب', exact: true })).toBeVisible();
-      await page.fill('#reg-name', 'د. سارة حسام E2E');
-      await page.fill('#reg-phone', uniquePhone);
-      await page.fill('#reg-pass', initialPass);
-      await page.fill('#reg-pass-confirm', initialPass);
-
-      const checkboxes = page.locator('form input[type="checkbox"]');
-      await checkboxes.nth(0).check();
-      await checkboxes.nth(1).check();
-      await page.getByRole('button', { name: 'إنشاء حساب', exact: true }).click();
-
-      // Must land on Mandatory Passkey Enrollment (NO OTP)
-      await expect(page).toHaveURL(/\/security\/passkey-setup/);
-      await expect(
-        page.getByRole('heading', { name: /حماية حسابك\s*وتفعيله/ }),
-      ).toBeVisible();
-
-      await page.fill('#pk-name', 'جهاز الاختبار الافتراضي');
-      await page.getByRole('button', { name: 'تفعيل الحساب وتأكيد الأمان الآن' }).click();
-
-      // Capture 10 single-use recovery codes displayed once
-      await expect(page.getByText(/تم تفعيل حسابك بنجاح/)).toBeVisible();
-      const codeElements = page.locator('code');
-      const codeCount = await codeElements.count();
-      expect(codeCount).toBeGreaterThanOrEqual(10);
-      const firstRecoveryCode = (await codeElements.nth(0).innerText()).trim();
-      expect(firstRecoveryCode.length).toBeGreaterThanOrEqual(8);
-
-      // Acknowledge recovery codes and proceed to Student dashboard
-      await page.locator('input[type="checkbox"]').last().check();
-      await page.getByRole('button', { name: 'الدخول إلى لوحة التعلم' }).click();
-      await expect(page).toHaveURL(/\/student/);
-
-      // Logout and test Passkey login
-      await logoutFromHeader(page);
-      await page.goto('/login');
-      await page.fill('#login-phone', uniquePhone);
-      await page.getByRole('button', { name: 'الدخول السريع ببصمة أو قفل الجهاز' }).click();
-      await expect(page).toHaveURL(/\/student/);
-
-      // Logout and test non-OTP Password Recovery via Recovery Code
-      await logoutFromHeader(page);
-      await page.goto('/recovery');
-      await expect(page.getByText('استرداد آمن للحساب')).toBeVisible();
-      await page.fill('#rec-phone', uniquePhone);
-      await page.getByRole('button', { name: 'متابعة خيارات الاسترداد' }).click();
-
-      // Confirm Device biometric + Recovery Code + Support options appear (zero OTP!)
-      await expect(page.getByRole('button', { name: 'بصمة الجهاز', exact: true })).toBeVisible();
-      await page.getByRole('button', { name: 'كود استرداد', exact: true }).click();
-      await page.fill('#rec-code', firstRecoveryCode);
-      await page.getByRole('button', { name: 'التحقق واستهلاك الكود' }).click();
-
-      await expect(page.locator('#rst-pass')).toBeVisible();
-      await page.fill('#rst-pass', newPass);
-      await page.fill('#rst-confirm', newPass);
-      await page.getByRole('button', { name: 'حفظ كلمة المرور الجديدة' }).click();
-      await expect(page.getByText('تم تحديث كلمة المرور بنجاح')).toBeVisible();
-
-      // Verify login works with the newly reset password
-      await loginWithPhone(page, uniquePhone, newPass);
-      await expect(page).toHaveURL(/\/student/);
-    } finally {
-      await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId }).catch(() => {});
-    }
+  test('2. Phone registration fails closed when the isolated tenant has no WhatsApp provider', async ({ page }) => {
+    // The positive OTP, expiry, recovery and replay cases run in whatsapp-otp.integration.test.ts.
+    await page.goto('/register');
+    await page.fill('#reg-name', 'د. سارة حسام E2E');
+    await page.fill('#reg-phone', '01055' + String(Date.now()).slice(-6));
+    await page.fill('#reg-pass', 'StudentPass#2026');
+    await page.fill('#reg-pass-confirm', 'StudentPass#2026');
+    const consent = page.locator('form input[type="checkbox"]');
+    await consent.nth(0).check();
+    await consent.nth(1).check();
+    const response = page.waitForResponse(r => r.url().endsWith('/auth/register/phone') && r.request().method() === 'POST');
+    await page.getByRole('button', { name: 'إنشاء حساب', exact: true }).click();
+    expect((await response).status()).toBe(503);
+    await expect(page.getByTestId('register-form-panel').getByRole('alert')).toContainText('التحقق عبر واتساب غير متاح');
+    await expect(page).toHaveURL(/\/register/);
+    expect((await page.request.get('/api/v1/auth/me')).status()).toBe(401);
   });
 
   test('3. Full End-to-End Flow: Instructor chunked upload + FFmpeg HLS -> Admin editorial publish -> Student Paymob HMAC sandbox -> hls.js playback -> Quiz -> Public Certificate', async ({
@@ -348,7 +277,7 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     await loginWithPhone(page, '01000000001', 'BoslaAdmin#2026');
     await expect(page).toHaveURL(/\/admin/);
 
-    await page.getByRole('link', { name: /إدارة ومراجعة الكورسات/ }).first().click();
+    await page.goto('/admin/courses');
     await expect(page).toHaveURL(/\/admin\/courses/);
     const editorialCard = page
       .locator('div.rounded-2xl', { hasText: courseTitle })
@@ -365,6 +294,7 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     const wizardModal = page.getByRole('dialog', { name: 'إنشاء كورس جديد' });
     await expect(wizardModal).toBeVisible();
     const quickCourseTitle = `كورس إدارة سريع ${Date.now()}`;
+    await wizardModal.getByTestId('wizard-select-instructor').selectOption({index:1});
     await wizardModal.getByTestId('wizard-input-title').fill(quickCourseTitle);
     await wizardModal
       .getByTestId('wizard-input-description')
@@ -413,9 +343,10 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     await editModal.getByRole('button', { name: 'إغلاق' }).click();
 
     // Verify Admin Full Control: duplicate course, Media Asset Library, Learning Path, and User 360
+    await quickCard.locator('summary').filter({hasText:'إجراءات أخرى'}).click();
     await quickCard.getByRole('button', { name: 'نسخ', exact: true }).click();
     await expect(page.getByText('تم نسخ الكورس كمسودة جديدة بنجاح')).toBeVisible();
-    await page.getByRole('link', { name: /مكتبة الوسائط والأصول/ }).first().click();
+    await page.getByRole('link', { name: /مكتبة الوسائط/ }).first().click();
     await expect(page).toHaveURL(/\/admin\/media/);
     await expect(page.getByText(/مكتبة الصور المرفوعة من الجهاز/)).toBeVisible();
     await expect(page.locator('img[src*="/api/v1/media/images/cover-"]').first()).toBeVisible();
@@ -491,12 +422,7 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
       await checkboxes.nth(0).check();
       await checkboxes.nth(1).check();
       await page.getByRole('button', { name: 'إنشاء حساب', exact: true }).click();
-      await expect(page).toHaveURL(/\/security\/passkey-setup/);
-
-      await page.getByRole('button', { name: 'تفعيل الحساب وتأكيد الأمان الآن' }).click();
-      await expect(page.getByText(/تم تفعيل حسابك بنجاح/).first()).toBeVisible();
-      await page.locator('input[type="checkbox"]').last().check();
-      await page.getByRole('button', { name: 'الدخول إلى لوحة التعلم' }).click();
+      await page.locator('input[autocomplete="one-time-code"]').fill('739284');
       await expect(page).toHaveURL(/\/student/);
 
       // Confirm gated access BEFORE membership on /learn/[slug]
@@ -535,7 +461,7 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
       await page.getByRole('button', { name: 'إرسال إجابات الاختبار' }).click();
 
       await expect(page.getByText(/نجحت بنسبة 100%/)).toBeVisible();
-      await expect(page.getByText(/تم إصدار شهادتك الرسمية برمز:/)).toBeVisible();
+      await expect(page.locator('#course-certificates-box').getByRole('link', {name:/التحقق BOSLA-/})).toBeVisible();
 
       // Open public verifiable certificate page
       await page.getByText('عرض الشهادة').click();
@@ -606,6 +532,10 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     await loginWithPhone(page, '01000000201', 'BoslaStudent#2026');
     await expect(page).toHaveURL(/\/student/);
 
+    if (await page.locator('html').getAttribute('lang') === 'en') {
+      await page.getByTestId('language-switcher').filter({visible:true}).first().click();
+      await expect(page.locator('html')).toHaveAttribute('lang','ar');
+    }
     await page.goto('/events');
     await expect(page.locator('body')).not.toContainText(/paymob|باي موب|بايموب/i);
     await expect(page.getByText(evTitle)).toBeVisible();
@@ -678,7 +608,7 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     await loginWithPhone(page, '01000000001', 'BoslaAdmin#2026');
     await expect(page).toHaveURL(/\/admin/);
 
-    await page.getByRole('link', { name: /إدارة ومراجعة الكورسات/ }).first().click();
+    await page.goto('/admin/courses');
     await expect(page).toHaveURL(/\/admin\/courses/);
     await page.getByRole('button', { name: /إضافة كورس جديد/ }).first().click();
     const wizardModal = page.getByRole('dialog', { name: 'إنشاء كورس جديد' });
@@ -743,7 +673,7 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
 
     await page.goto(`/courses/${courseSlug}`);
     await expect(page.locator('body')).not.toContainText(/paymob|باي موب|بايموب/i);
-    await expect(page.getByText('غير مشمول في الاشتراك الشهري والسنوي')).toBeVisible();
+    await expect(page.getByText('غير مشمول في الاشتراك الشهري والسنوي').filter({visible:true})).toBeVisible();
     await page.locator('#direct-buy-course-btn').click();
     await expect(page).toHaveURL(/\/membership\/sandbox-checkout/);
     await expect(page.locator('body')).not.toContainText(/paymob|باي موب|بايموب/i);
@@ -778,7 +708,10 @@ test.describe('BOSLA Academy Full-Stack E2E (Chromium + PostgreSQL + WebAuthn + 
     await page.goto(`/learn/${courseSlug}`);
     await page.getByRole('button', { name: 'تحديد هذا الدرس كمكتمل' }).click();
     await expect(page.locator('#course-certificates-box').getByText('التقدم: 100%')).toBeVisible();
-    await expect(page.getByRole('button', { name: /عرض شهادة الحضور/ })).toBeVisible();
+    const attendance = page.locator('#course-certificates-box').getByRole('button', {name:'تحميل عربي PDF'}).first();
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), attendance.click()]);
+    expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
+    expect((await fs.readFile(await download.path())).subarray(0, 5).toString()).toBe('%PDF-');
 
     await page.fill('#comp-notes', 'تم تطبيق جميع بنود البروتوكول بنجاح E2E');
     await page.locator('#submit-competency-request-btn').click();

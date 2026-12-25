@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 const SHOT_DIR =
-  'C:/Users/w.i/.gemini/antigravity/brain/bdfd6423-e74c-403e-80c6-c124d2759916/live-editor-links-screenshots';
+  __dirname + '/../test-results-evidence/live-editor-links-screenshots';
 
 async function loginAsAdmin(page: Page) {
   await page.goto('/login');
@@ -54,11 +54,11 @@ test.describe('BOSLA Live Editor Link Destinations, Restoration & Shared Scope G
     await enVisitor.getByTestId('language-switcher').first().click();
     await expect(enVisitor.locator('html')).toHaveAttribute('lang', 'en');
     await enVisitor.locator('#partners').scrollIntoViewIfNeeded();
-    const initialEnPartnerHref = await enVisitor.getByTestId('partners-cta-btn').getAttribute('href');
+    const initialEnPartnerHref = await enVisitor.getByTestId('footer-partner-apply-link').getAttribute('href');
     expect(initialEnPartnerHref).toBe('/partner-apply');
 
     // Scroll to "انضم كشريك نجاح" and click it in Edit Mode
-    const partnersCta = admin.getByTestId('partners-cta-btn');
+    const partnersCta = admin.getByTestId('footer-partner-apply-link');
     await partnersCta.scrollIntoViewIfNeeded();
     await partnersCta.click();
     const popover = admin.getByTestId('onsite-inline-popover');
@@ -100,19 +100,20 @@ test.describe('BOSLA Live Editor Link Destinations, Restoration & Shared Scope G
     await popover.locator('button').first().click();
 
     await admin.getByTestId('onsite-publish-btn').click();
+    await admin.getByTestId('onsite-shared-publish-confirm-btn').click();
     await expect(admin.getByText(/تم نشر تعديلات الموقع/).last()).toBeVisible({ timeout: 15_000 });
 
     // Anonymous AR visitor sees preserved label & styling pointing to /pricing!
     await arVisitor.goto('/');
     await arVisitor.locator('#partners').scrollIntoViewIfNeeded();
-    const visitorBtn = arVisitor.getByTestId('partners-cta-btn');
+    const visitorBtn = arVisitor.getByTestId('footer-partner-apply-link');
     await expect(visitorBtn).toContainText('انضم كشريك نجاح');
     await expect(visitorBtn).toHaveAttribute('href', '/pricing');
 
     // Anonymous EN visitor MUST still point to /partner-apply!
     await enVisitor.reload();
     await enVisitor.locator('#partners').scrollIntoViewIfNeeded();
-    await expect(enVisitor.getByTestId('partners-cta-btn')).toHaveAttribute('href', '/partner-apply');
+    await expect(enVisitor.getByTestId('footer-partner-apply-link')).toHaveAttribute('href', '/partner-apply');
 
     // Edit 2 on same button -> /events -> publish, THEN test Restore Default!
     await partnersCta.scrollIntoViewIfNeeded();
@@ -122,6 +123,7 @@ test.describe('BOSLA Live Editor Link Destinations, Restoration & Shared Scope G
     await popover.getByTestId('onsite-inline-apply-btn').click();
     await popover.locator('button').first().click();
     await admin.getByTestId('onsite-publish-btn').click();
+    await admin.getByTestId('onsite-shared-publish-confirm-btn').click();
     await expect(admin.getByText(/تم نشر تعديلات الموقع/).last()).toBeVisible({ timeout: 15_000 });
 
     // Re-open Partners CTA -> Default must STILL be /partner-apply -> click "استعادة الرابط الافتراضي"
@@ -136,13 +138,14 @@ test.describe('BOSLA Live Editor Link Destinations, Restoration & Shared Scope G
     await popover.locator('button').first().click();
 
     await admin.getByTestId('onsite-publish-btn').click();
+    await admin.getByTestId('onsite-shared-publish-confirm-btn').click();
     await expect(admin.getByText(/تم نشر تعديلات الموقع/).last()).toBeVisible({ timeout: 15_000 });
 
     // Verify AR visitor returns cleanly to /partner-apply with exact original visible label
     await arVisitor.goto('/');
     await arVisitor.locator('#partners').scrollIntoViewIfNeeded();
-    await expect(arVisitor.getByTestId('partners-cta-btn')).toContainText('انضم كشريك نجاح');
-    await expect(arVisitor.getByTestId('partners-cta-btn')).toHaveAttribute('href', '/partner-apply');
+    await expect(arVisitor.getByTestId('footer-partner-apply-link')).toContainText('انضم كشريك نجاح');
+    await expect(arVisitor.getByTestId('footer-partner-apply-link')).toHaveAttribute('href', '/partner-apply');
 
     expect(pageErrors).toEqual([]);
     await adminCtx.close();
@@ -224,14 +227,14 @@ test.describe('BOSLA Live Editor Link Destinations, Restoration & Shared Scope G
 
     // Verify AR visitor sees updated Facebook link on BOTH / AND /courses!
     await arVisitor.goto('/');
-    await arVisitor.locator('footer').scrollIntoViewIfNeeded();
+    await arVisitor.getByTestId('footer-social-facebook').scrollIntoViewIfNeeded();
     await expect(arVisitor.getByTestId('footer-social-facebook')).toHaveAttribute(
       'href',
       updatedArFacebook,
     );
 
     await arVisitor.goto('/courses');
-    await arVisitor.locator('footer').scrollIntoViewIfNeeded();
+    await arVisitor.getByTestId('footer-social-facebook').scrollIntoViewIfNeeded();
     await expect(arVisitor.getByTestId('footer-social-facebook')).toHaveAttribute(
       'href',
       updatedArFacebook,
@@ -242,14 +245,14 @@ test.describe('BOSLA Live Editor Link Destinations, Restoration & Shared Scope G
     await enVisitor.goto('/');
     await enVisitor.getByTestId('language-switcher').first().click();
     await expect(enVisitor.locator('html')).toHaveAttribute('lang', 'en');
-    await enVisitor.locator('footer').scrollIntoViewIfNeeded();
+    await enVisitor.getByTestId('footer-social-facebook').scrollIntoViewIfNeeded();
     await expect(enVisitor.getByTestId('footer-social-facebook')).toHaveAttribute(
       'href',
       'https://www.facebook.com/BoslaAgri',
     );
 
     await enVisitor.goto('/courses');
-    await enVisitor.locator('footer').scrollIntoViewIfNeeded();
+    await enVisitor.getByTestId('footer-social-facebook').scrollIntoViewIfNeeded();
     await expect(enVisitor.getByTestId('footer-social-facebook')).toHaveAttribute(
       'href',
       'https://www.facebook.com/BoslaAgri',
@@ -270,13 +273,13 @@ test.describe('BOSLA Live Editor Link Destinations, Restoration & Shared Scope G
     await expect(admin.getByText(/تم نشر تعديلات الموقع/).last()).toBeVisible({ timeout: 15_000 });
 
     await arVisitor.goto('/');
-    await arVisitor.locator('footer').scrollIntoViewIfNeeded();
+    await arVisitor.getByTestId('footer-social-facebook').scrollIntoViewIfNeeded();
     await expect(arVisitor.getByTestId('footer-social-facebook')).toHaveAttribute(
       'href',
       'https://www.facebook.com/BoslaAgri',
     );
     await arVisitor.goto('/courses');
-    await arVisitor.locator('footer').scrollIntoViewIfNeeded();
+    await arVisitor.getByTestId('footer-social-facebook').scrollIntoViewIfNeeded();
     await expect(arVisitor.getByTestId('footer-social-facebook')).toHaveAttribute(
       'href',
       'https://www.facebook.com/BoslaAgri',
@@ -339,12 +342,13 @@ test.describe('BOSLA Live Editor Link Destinations, Restoration & Shared Scope G
     await admin.getByTestId('onsite-tab-sections').click();
     await admin.getByTestId(`onsite-delete-sec-${secId}`).click();
     await admin.getByTestId('onsite-publish-btn').click();
+    await admin.getByTestId('onsite-shared-publish-confirm-btn').click();
     await expect(admin.getByText(/تم نشر تعديلات الموقع/).last()).toBeVisible({ timeout: 15_000 });
 
     // Verify mobile 390px popover bounds remain inside viewport with zero horizontal overflow
     await admin.setViewportSize({ width: 390, height: 844 });
     await admin.getByTestId('onsite-sidebar-toggle').click();
-    const mBtn = admin.getByTestId('partners-cta-btn');
+    const mBtn = admin.getByTestId('footer-partner-apply-link');
     await mBtn.scrollIntoViewIfNeeded();
     await mBtn.click();
     await expect(admin.getByTestId('onsite-inline-popover')).toBeVisible();

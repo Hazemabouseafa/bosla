@@ -97,7 +97,7 @@ test.describe('BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificate
     }
   });
 
-  test('Full Browser Audit Journey: Preserved RTL Homepage -> Admin Watermark, Coupons & Accredited Templates -> Instructor HLS + WebVTT Subtitles + Download Toggle -> Learner Adaptive Playback, Watermark, Speed, Resume, Coupon Preview & 3 Certificate Types', async ({
+  test('Full Browser Audit Journey: Preserved RTL Homepage -> Admin Watermark, Coupons & Accredited Templates -> Instructor HLS + WebVTT Subtitles + Streaming Only -> Learner Adaptive Playback, Watermark, Speed, Resume, Coupon Preview & 3 Certificate Types', async ({
     page,
   }) => {
     const tag = Date.now().toString().slice(-6);
@@ -156,7 +156,7 @@ test.describe('BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificate
     ).toBeVisible();
     await page.getByRole('button', { name: 'حفظ سياسة العلامة المائية' }).click();
 
-    // 3. Instructor uploads 720p MP4, waits for FFmpeg adaptive HLS (480p + 720p), adds WebVTT subtitle track, and enables download
+    // 3. Instructor uploads 720p MP4, waits for FFmpeg adaptive HLS (480p + 720p), adds WebVTT subtitle track, and verifies streaming-only access
     await logoutFromHeader(page);
     await loginWithPhone(page, '01000000101', 'BoslaInstructor#2026');
     await expect(page).toHaveURL(/\/instructor/);
@@ -179,9 +179,8 @@ test.describe('BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificate
     await expect(videoRow).toContainText('480p');
     await expect(videoRow).toContainText('720p');
 
-    // Enable video download policy for this asset
-    await videoRow.getByRole('button', { name: 'محمي من التحميل' }).click();
-    await expect(videoRow.getByText('التحميل مسموح')).toBeVisible();
+    await expect(videoRow.getByText('المشاهدة عبر البث فقط')).toBeVisible();
+    await expect(videoRow.getByRole('button', { name: /التحميل مسموح/ })).toHaveCount(0);
 
     // Open WebVTT Subtitles modal and upload an Arabic WebVTT track
     await videoRow.getByRole('button', { name: 'الترجمات (WebVTT)' }).click();
@@ -242,7 +241,7 @@ test.describe('BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificate
     await logoutFromHeader(page);
     await loginWithPhone(page, '01000000001', 'BoslaAdmin#2026');
     await expect(page).toHaveURL(/\/admin/);
-    await page.getByRole('link', { name: /إدارة ومراجعة الكورسات/ }).first().click();
+    await page.goto('/admin/courses');
     await expect(page).toHaveURL(/\/admin\/courses/);
     const editorialCard = page
       .locator('div.rounded-2xl', { hasText: `كورس تدقيق المشغل والشهادات ${tag}` })
@@ -290,8 +289,7 @@ test.describe('BOSLA Feature Audit Browser E2E — Video, Subtitles, Certificate
     await expect(subtitleSelect).toBeVisible();
     await expect(subtitleSelect).toContainText('العربية');
 
-    // Download button is visible because instructor enabled download for this asset
-    await expect(page.getByTestId('player-download-video-btn')).toBeVisible();
+    await expect(page.getByTestId('player-download-video-btn')).toHaveCount(0);
 
     // Change playback speed to 1.5x and verify server persistence across reload
     const speedSelect = page.getByTestId('player-speed-select');

@@ -111,7 +111,7 @@ export function AdminOverviewLedger({
   return (
     <OverviewOrder owner={owner}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-bosla-line pt-5">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center [&>button]:min-h-11 [&>button]:whitespace-normal [&>button:first-child]:col-span-2">
           <Button variant="primary" size="sm" onClick={onOpenCreateCourse}>
             <BookPlus className="h-4 w-4" />
             {isEn ? 'Create Course' : 'إضافة كورس جديد'}
@@ -126,7 +126,7 @@ export function AdminOverviewLedger({
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 empty:hidden sm:w-auto max-sm:[&>button]:w-full max-sm:[&>button]:justify-center [&>button]:min-h-11">
           {([
             ['media', overview.infrastructure?.videoStatusCounts?.FAILED, isEn ? 'Failed videos' : 'فيديوهات فشل تجهيزها'],
             ['support', overview.queues?.pendingSupportRecoveries, isEn ? 'Recovery requests' : 'طلبات استعادة الحساب'],
@@ -167,13 +167,13 @@ export function AdminOverviewLedger({
       </div>
 
       {/* Unified Hairline Architectural Operational Pulse Strip */}
-      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-4 overflow-hidden rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)]">
-        <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b xl:border-b-0 sm:border-e border-bosla-line">
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 xl:grid-cols-4 overflow-hidden rounded-xl border border-bosla-line bg-[var(--bosla-surface-card)]">
+        <div className="flex min-w-0 items-start justify-between gap-2 p-3 sm:p-5 border-b xl:border-b-0 min-[360px]:border-e border-bosla-line">
           <div className="min-w-0 space-y-1">
             <p className="text-xs font-medium text-bosla-muted">
               {isEn ? 'Total Confirmed Revenue' : 'إجمالي الإيرادات المؤكدة'}
             </p>
-            <p className="text-xl sm:text-2xl font-bold text-bosla-ink tabular-nums break-words">
+            <p className="text-lg sm:text-2xl font-bold text-bosla-ink tabular-nums break-words">
               {formatEgp(overview.revenue?.totalPaidCents ?? 0)}
             </p>
             <p className="text-xs font-medium text-[var(--bosla-status-success)] tabular-nums">
@@ -185,12 +185,12 @@ export function AdminOverviewLedger({
 
         </div>
 
-        <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b xl:border-b-0 xl:border-e border-bosla-line">
+        <div className="flex min-w-0 items-start justify-between gap-2 p-3 sm:p-5 border-b xl:border-b-0 xl:border-e border-bosla-line">
           <div className="min-w-0 space-y-1">
             <p className="text-xs font-medium text-bosla-muted">
               {isEn ? 'Courses Readiness & Publishing' : 'جاهزية ونشر الكورسات'}
             </p>
-            <p className="text-xl sm:text-2xl font-bold text-bosla-ink tabular-nums">
+            <p className="text-lg sm:text-2xl font-bold text-bosla-ink tabular-nums">
               <bdi dir="ltr">{formatNumber(publishedPercent)}%</bdi>
             </p>
             <p className="text-xs font-medium text-[var(--bosla-status-warning)] tabular-nums">
@@ -202,12 +202,12 @@ export function AdminOverviewLedger({
 
         </div>
 
-        <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b min-[420px]:border-b-0 sm:border-e border-bosla-line">
+        <div className="flex min-w-0 items-start justify-between gap-2 p-3 sm:p-5 border-b min-[360px]:border-b-0 min-[360px]:border-e border-bosla-line">
           <div className="min-w-0 space-y-1">
             <p className="text-xs font-medium text-bosla-muted">
               {isEn ? 'Users & Certificates' : 'المستخدمون والشهادات'}
             </p>
-            <p className="text-xl sm:text-2xl font-bold text-bosla-ink tabular-nums">
+            <p className="text-lg sm:text-2xl font-bold text-bosla-ink tabular-nums">
               {formatNumber(studentCount + instructorCount + adminCount)}
             </p>
             <p className="text-xs font-medium text-[var(--bosla-accent)] tabular-nums">
@@ -219,7 +219,7 @@ export function AdminOverviewLedger({
 
         </div>
 
-        <div className="flex items-start justify-between gap-3 p-4 sm:p-5">
+        <div className="flex min-w-0 items-start justify-between gap-2 p-3 sm:p-5">
           <div className="min-w-0 space-y-1">
             <p className="text-xs font-medium text-bosla-muted">
               {isEn ? 'Media & Server Status' : 'حالة الوسائط والخادم'}

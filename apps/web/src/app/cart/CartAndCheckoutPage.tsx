@@ -681,7 +681,7 @@ export function CartAndCheckoutPage({ market }: { market: 'eg' | 'international'
                                   {cTitle}
                                 </p>
                                 <p className="text-xs font-semibold tabular-nums text-bosla-tealText">
-                                  {usd ? (c.internationalPriceCents ? formatMoney(c.internationalPriceCents) : '—') : formatEgp(c.priceCents ?? 45000)}
+                                  {usd ? (c.internationalPriceCents ? formatMoney(c.internationalPriceCents) : '—') : c.priceCents == null ? '—' : formatEgp(c.priceCents)}
                                 </p>
                               </div>
                               <Button

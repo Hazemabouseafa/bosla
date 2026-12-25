@@ -94,12 +94,9 @@ export default async function InstructorsPage() {
                   {(isEn ? inst.headlineEn || inst.headlineAr : inst.headlineAr) ||
                     (isEn ? 'Certified Expert at BOSLA Academy' : 'مدرب خبير في أكاديمية بوصلة')}
                 </p>
-                <p className="mt-3 text-sm leading-[1.7] text-[#A9B1E0]">
-                  {(isEn ? inst.bioEn || inst.bioAr : inst.bioAr) ||
-                    (isEn
-                      ? 'Specialized field experience in production & operations.'
-                      : 'خبرة ميدانية متخصصة في الإنتاج والتشغيل.')}
-                </p>
+                {(inst.bioAr || (isEn && inst.bioEn)) && (
+                  <p className="mt-3 text-sm leading-[1.7] text-bosla-muted">{isEn ? inst.bioEn || inst.bioAr : inst.bioAr}</p>
+                )}
               </div>
               <IntroClip id={inst.publicIntroId}/>
               <div className="mt-5 pt-4 border-t border-[#22307A] flex items-center justify-between">

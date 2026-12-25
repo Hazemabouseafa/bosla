@@ -752,7 +752,7 @@ export async function seedProductionDatabase(options: {
         'Terms & Conditions — BOSLA Academy: platform usage rules, pricing, course content licensing, certificates, and payments.',
       clausesAr: [
         'باستخدامك موقع bosla.academy أو التسجيل في دورات أكاديمية بوصلة، فأنت توافق على هذه الشروط.',
-        'الأسعار المعروضة على الموقع بالجنيه المصري، وتظهر الأسعار قبل تأكيد أي عملية شراء.',
+        'تظهر الأسعار بالجنيه المصري داخل مصر، وقد يظهر سعر دولي بالدولار الأمريكي خارج مصر. يظهر المبلغ والعملة قبل تأكيد الشراء.',
         'المحتوى التعليمي (فيديوهات، ملفات، اختبارات) مخصص للاستخدام الشخصي للمشترك فقط، ولا يجوز نسخه أو إعادة نشره أو بيعه.',
         'تحتفظ الأكاديمية بحق تحديث محتوى الدورات أو مواعيدها، مع إبلاغ المشتركين بأي تغيير جوهري.',
         'شهادات إتمام الدورات تُمنح للمشتركين الذين يستوفون متطلبات الدورة كما هو معلن في وصفها.',
@@ -761,7 +761,7 @@ export async function seedProductionDatabase(options: {
       ],
       clausesEn: [
         'By using bosla.academy or enrolling in BOSLA Academy courses, you agree to these terms.',
-        'Prices on the website are displayed in Egyptian pounds before checkout.',
+        'Prices are displayed in Egyptian pounds in Egypt. An international price in US dollars may be shown outside Egypt. The amount and currency are displayed before purchase confirmation.',
         'Educational content (videos, files, quizzes) is intended for the subscriber’s personal use only, and may not be copied, republished, or sold.',
         'The Academy reserves the right to update course content or schedules, while notifying subscribers of any material change.',
         'Course completion certificates are granted to subscribers who satisfy the course requirements as announced in its description.',

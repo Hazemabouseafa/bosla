@@ -4,7 +4,7 @@ import * as path from 'node:path';
 
 const evidenceOutPath = path.resolve(
   __dirname,
-  '../../../docs/launch-audit/evidence/web-ux-perf-audit.json',
+  '../test-results-evidence/web-ux-perf-audit.json',
 );
 
 test.describe('BOSLA Launch Readiness Audit — Web Production Performance, UX, Accessibility, Headers & Live Editor Checks', () => {
@@ -51,7 +51,7 @@ test.describe('BOSLA Launch Readiness Audit — Web Production Performance, UX, 
             }
           }
         }).observe({ type: 'layout-shift', buffered: true });
-      } catch {}
+      } catch { (window as any).__boslaPerf.cls = null; }
       try {
         new PerformanceObserver((list) => {
           const entries = list.getEntries() as any[];
@@ -61,7 +61,7 @@ test.describe('BOSLA Launch Readiness Audit — Web Production Performance, UX, 
             (window as any).__boslaPerf.lcpTag = last.element?.tagName || '';
           }
         }).observe({ type: 'largest-contentful-paint', buffered: true });
-      } catch {}
+      } catch { (window as any).__boslaPerf.lcpMs = null; }
     });
 
     const homeRes = await page.goto('/', { waitUntil: 'load' });
@@ -125,7 +125,7 @@ test.describe('BOSLA Launch Readiness Audit — Web Production Performance, UX, 
     );
 
     // Check Partner CTA link destination
-    const partnerCtaHref = await page.getByTestId('partners-cta-btn').getAttribute('href');
+    const partnerCtaHref = await page.getByTestId('footer-partner-apply-link').getAttribute('href');
 
     // Mobile 390x844 check on homepage
     await page.setViewportSize({ width: 390, height: 844 });
@@ -160,13 +160,13 @@ test.describe('BOSLA Launch Readiness Audit — Web Production Performance, UX, 
     await page.goto('/login');
     await page.getByPlaceholder(/010|رقم الهاتف|البريد الإلكتروني/i).fill('01000000201');
     await page.locator('input[type="password"]').fill('BoslaStudent#2026');
-    await page.getByRole('button', { name: /دخول|تسجيل الدخول/ }).first().click();
+    await page.getByRole('button', {name:'دخول', exact:true}).click();
     await page.waitForURL(/\/(student|security)/, { timeout: 15_000 });
     const studentRevalidateRes = await visitorCtx.request.post('/api/revalidate');
 
     // Navigate to /instructor as STUDENT to check whether client redirects or leaves shell open
     await page.goto('/instructor', { waitUntil: 'load' });
-    await page.waitForTimeout(800);
+    await expect(page).toHaveURL(/\/student(?:[/?#]|$)/);
     const studentOnInstructorUrl = page.url();
 
     // Test CMS /privacy page ignoring bodyAr

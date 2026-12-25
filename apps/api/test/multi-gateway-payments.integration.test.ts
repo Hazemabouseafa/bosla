@@ -875,7 +875,7 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
       })
       .expect(201);
 
-    const orderNumber = ordRes.body.order.orderNumber;
+    expect(ordRes.body.order.orderNumber).toBeTruthy();
     expect(ordRes.body.checkoutUrl).toContain('https://easykash.net/DirectPayV1/');
     const lastPayReq = easykashState.payRequests[easykashState.payRequests.length - 1];
     expect(lastPayReq.paymentOptions).toEqual([2, 3, 4]);
@@ -957,6 +957,15 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
       .post('/api/v1/commerce/webhooks/easykash')
       .send({ ...validPayload, Amount: '1.00' })
       .expect(401);
+
+    // A missing or zero amount must not consume the valid event that follows.
+    const zeroAmount = {
+      ...validPayload, Amount: '0',
+      signatureHash: createHmac('sha512', easykashState.expectedHmacSecret)
+        .update(`BOSLA-DIRECT0Direct PayCredit CardPAID${ekRef}${custRef}`)
+        .digest('hex'),
+    };
+    await http.get(callback).query(zeroAmount).expect(400);
 
     // Valid HMAC settles even while EasyKash is disabled for new checkouts
     await http.get(callback).query(validPayload).expect(200, { ok: true });

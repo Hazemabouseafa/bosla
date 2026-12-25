@@ -250,12 +250,17 @@ export class CatalogService {
       : [];
     const bookedMap = new Map(bookedRows.map((r) => [r.eventId, Number(r._sum.seatsCount ?? 0)]));
 
+    const covered = (key: 'courses' | 'learningPaths' | 'diplomas') =>
+      new Set(plans.flatMap(plan => plan.includedContent[key].map(item => item.id)));
+    const courses = covered('courses');
+    const paths = covered('learningPaths');
+    const diplomas = covered('diplomas');
     return {
       homePage,
       categories,
-      courses: featuredCourses,
-      learningPaths: featuredPaths.map(path => publicPath(path)),
-      diplomas: featuredDiplomas,
+      courses: featuredCourses.map(c => ({ ...c, includedInMembership: courses.has(c.id) })),
+      learningPaths: featuredPaths.map(path => ({ ...publicPath(path), includedInMembership: paths.has(path.id) })),
+      diplomas: featuredDiplomas.map(d => ({ ...d, includedInMembership: diplomas.has(d.id) })),
       offlineEvents: offlineEvents.map((ev) => {
         const seatsBooked = bookedMap.get(ev.id) ?? 0;
         return {
