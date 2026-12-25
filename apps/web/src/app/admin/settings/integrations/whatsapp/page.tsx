@@ -1,5 +1,4 @@
-import { AdminControlCenterWorkspace } from '@/components/admin/AdminControlCenterWorkspace';
-
-export default function AdminWhatsAppOtpIntegrationPage() {
-  return <AdminControlCenterWorkspace initialSection="settings_whatsapp" />;
+// The shared admin layout renders this section without remounting the workspace.
+export default function Page() {
+  return null;
 }

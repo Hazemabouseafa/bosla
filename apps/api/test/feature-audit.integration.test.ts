@@ -386,7 +386,14 @@ describe('BOSLA Feature Audit Suite — Video, Captions, Quizzes, Certificates &
     await instructor.agent.post(route).set('X-CSRF-Token', instructor.csrf).send(caption).expect(201);
     await admin.agent.post(route).set('X-CSRF-Token', admin.csrf)
       .send({ ...caption, language: 'en', srt: caption.srt.replace('ترجمة خاصة بالدرس', 'Lesson subtitle') }).expect(201);
-    expect((await instructor.agent.get(route).expect(200)).body.tracks).toHaveLength(2);
+    const languages = ['ja', 'fr', 'pt-BR', 'zh-Hant', 'fil', 'sr-Latn-RS'];
+    for (const language of languages) {
+      await instructor.agent.post(route).set('X-CSRF-Token', instructor.csrf)
+        .send({ ...caption, language }).expect(201);
+    }
+    await instructor.agent.post(route).set('X-CSRF-Token', instructor.csrf)
+      .send({ ...caption, language: '../en' }).expect(400);
+    expect((await instructor.agent.get(route).expect(200)).body.tracks).toHaveLength(8);
     const lessonVtt = await student.agent.get(arTrackUrl).expect(200);
     expect(lessonVtt.text).toContain('00:00:00.100 --> 00:00:01.900');
     expect(lessonVtt.text).toContain('ترجمة خاصة بالدرس');
@@ -405,7 +412,11 @@ describe('BOSLA Feature Audit Suite — Video, Captions, Quizzes, Certificates &
       .send({ playbackSessionId: pbSession.body.playbackSessionId })
       .expect(201);
     expect(refreshed.body.token).toBeTruthy();
-    expect(refreshed.body.captions.map((c: { language: string }) => c.language).sort()).toEqual(['ar', 'en']);
+    expect(refreshed.body.captions.map((c: { language: string }) => c.language).sort())
+      .toEqual(['ar', 'en', ...languages.map(l => l.toLowerCase())].sort());
+    const japanese = refreshed.body.captions.find((c: { language: string }) => c.language === 'ja');
+    expect(japanese.labelAr).toContain('اليابانية');
+    await student.agent.get(japanese.url).expect(200);
 
     // Source video downloads stay unavailable even when an instructor attempts to enable them.
     await student.agent.get(`/api/v1/videos/${videoAsset.id}/download`).expect(404);

@@ -4,7 +4,8 @@ import dynamic from 'next/dynamic';
 import { parseSrt } from '@bosla/shared';
 import { apiFetch } from '@/lib/api';
 import { useI18n } from '@/i18n/I18nProvider';
-import { Button, inputClassName } from '@/components/ui/primitives';
+import { CaptionLanguagePicker } from './CaptionLanguagePicker';
+import { Button } from '@/components/ui/primitives';
 import { UploadSuccess } from './UploadFeedback';
 
 const Player = dynamic(() => import('../player/BoslaHlsPlayer').then(m => m.BoslaHlsPlayer));
@@ -70,10 +71,8 @@ export function LessonCaptions({ lessonId, videoAssetId, onBusy }: {
     {show && <Player key={success} lessonId={lessonId} videoAssetId={videoAssetId} catalogPreview startPlaying />}
     <div className="flex flex-wrap items-center gap-3">
       <strong>{isEn ? 'Subtitles' : 'ترجمة الدرس'} (SRT)</strong>
-      <select className={inputClassName + ' max-w-40'} disabled={busy} aria-label={isEn ? 'Language' : 'لغة الترجمة'} value={language}
-        onChange={e => { setLanguage(e.target.value); setSuccess(''); }}>
-        <option value="ar">العربية</option><option value="en">English</option>
-      </select>
+      <CaptionLanguagePicker value={language} disabled={busy} saved={tracks.map(t => t.language)}
+        onChange={code => { setLanguage(code); setSuccess(''); }} />
     </div>
     <input type="file" ref={input} aria-label={isEn ? 'Subtitle file' : 'ملف الترجمة'} accept=".srt" disabled={busy}
       className="block w-full min-w-0 text-sm" onChange={e => void read(e.target.files?.[0])} />

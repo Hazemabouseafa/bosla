@@ -1,5 +1,4 @@
-import { AdminControlCenterWorkspace } from '@/components/admin/AdminControlCenterWorkspace';
-
+// The shared admin layout renders this section without remounting the workspace.
 export default function Page() {
-  return <AdminControlCenterWorkspace initialSection="careers" />;
+  return null;
 }

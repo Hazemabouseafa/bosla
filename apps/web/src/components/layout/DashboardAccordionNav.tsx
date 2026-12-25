@@ -246,7 +246,7 @@ export function DashboardAccordionNav({
           href={item.href}
           aria-current={item.active ? 'page' : undefined}
           title={collapsed ? item.label : undefined}
-          onClick={() => onSelectItem?.()}
+          onClick={() => { setQuery(''); onSelectItem?.(); }}
           className={classes}
         >
           {content}

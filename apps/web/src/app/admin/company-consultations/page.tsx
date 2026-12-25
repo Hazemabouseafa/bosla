@@ -2,14 +2,12 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
-import { DashboardShell } from '@/components/layout/DashboardShell';
 import { useI18n } from '@/i18n/I18nProvider';
 import { AlertBanner, Button, EmptyNotice } from '@/components/ui/primitives';
 
 type Row = { id: string; companyName: string; fullName: string; email: string; phoneE164: string; notes: string; createdAt: string };
 export default function CompanyConsultations() {
   const { isEn, formatDate, formatApiError } = useI18n();
-  const title = isEn ? 'Company consultations' : 'طلبات استشارة الشركات';
   const [rows, setRows] = useState<Row[]>();
   const [failure, setFailure] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -24,8 +22,7 @@ export default function CompanyConsultations() {
       .catch(error => { if (active) setFailure(formatApiError(error?.code, error?.message) || (isEn ? 'Could not load requests.' : 'تعذر تحميل الطلبات.')); });
     return () => { active = false; };
   }, [attempt, formatApiError, isEn]);
-  return <DashboardShell variant="admin" portalBadge="BOSLA" portalTitle={title} navItems={[]}>
-    <div className="mx-auto max-w-5xl space-y-5 p-5">
+  return <div className="mx-auto max-w-5xl space-y-5 p-5">
       <nav aria-label={isEn ? 'Related administration pages' : 'صفحات الإدارة المرتبطة'} className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
         <Link href="/admin" className="underline underline-offset-4">
           {isEn ? 'Admin dashboard' : 'لوحة الإدارة'}
@@ -53,6 +50,5 @@ export default function CompanyConsultations() {
             <p className="whitespace-pre-wrap break-words text-sm">{row.notes}</p>
           </li>)}
         </ul>}
-    </div>
-  </DashboardShell>;
+    </div>;
 }

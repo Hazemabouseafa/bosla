@@ -436,13 +436,10 @@ export function BoslaHlsPlayer({
           typeof window !== 'undefined'
             ? readPlayerSetting('bosla_player_caption_lang')
             : null;
-        if (savedCaptionLang && savedCaptionLang !== 'off') {
-          const match = readyCaptions.find((c) => c.languageCode === savedCaptionLang);
-          if (match) setActiveCaptionId(match.id);
-        } else if (savedCaptionLang !== 'off') {
-          const defTrack = readyCaptions.find((c) => c.isDefault) ?? readyCaptions[0];
-          if (defTrack) setActiveCaptionId(defTrack.id);
-        }
+        const preferredCaption = savedCaptionLang
+          ? readyCaptions.find(c => c.languageCode === savedCaptionLang)
+          : readyCaptions.find(c => c.isDefault) ?? readyCaptions[0];
+        setActiveCaptionId(savedCaptionLang === 'off' ? 'off' : preferredCaption?.id ?? 'off');
 
         const serverPrefRate = playbackRes.preferredPlaybackRate;
         if (typeof serverPrefRate === 'number' && SPEED_OPTIONS.includes(serverPrefRate as any)) {
@@ -1540,7 +1537,7 @@ export function BoslaHlsPlayer({
                   const chosen = captions.find((c) => c.id === val);
                   handleCaptionChange(val, chosen?.languageCode || chosen?.language || 'off');
                 }}
-                className="bg-transparent text-xs font-bold text-slate-100 focus:outline-none cursor-pointer"
+                className="min-w-0 max-w-36 truncate bg-transparent text-xs font-bold text-slate-100 focus:outline-none cursor-pointer"
               >
                 <option value="off" className="bg-slate-900 text-slate-200">
                   {t('player.captionsOff')}

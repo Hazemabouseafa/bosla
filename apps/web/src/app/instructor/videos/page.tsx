@@ -1,5 +1,6 @@
 'use client';
 
+import { CaptionLanguagePicker } from '@/components/instructor/CaptionLanguagePicker';
 import { TextInput } from '@/components/ui/FormControls';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -408,19 +409,8 @@ export default function InstructorVideosPage() {
 
             <form onSubmit={handleSaveManualVtt} className="space-y-3 border-t border-bosla-line pt-4">
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label={isEn ? 'Language Code (e.g. ar or en)' : 'رمز اللغة (مثل ar أو en)'} required>
-                  <TextInput
-                    dir="ltr"
-                    value={langCode}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setLangCode(val);
-                      if (val === 'en') setLabelAr('English');
-                      if (val === 'ar') setLabelAr('العربية');
-                    }}
-                    required
-                  />
-                </Field>
+                <CaptionLanguagePicker value={langCode}
+                  onChange={(code, label) => { setLangCode(code); setLabelAr(label); }} />
                 <Field label={isEn ? 'Display Label for Learners' : 'اسم اللغة الظاهر للمتدرب'} required>
                   <TextInput
                     value={labelAr}

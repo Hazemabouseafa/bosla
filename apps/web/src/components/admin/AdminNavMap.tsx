@@ -44,6 +44,7 @@ export type AdminSectionKey =
   | 'sellers'
   | 'coupons'
   | 'crm'
+  | 'consultations'
   | 'b2b'
   | 'certificates'
   | 'live_editor'
@@ -296,6 +297,18 @@ export const ADMIN_NAV_DESCRIPTORS: AdminNavDescriptor[] = [
     breadcrumbGroupEn: 'Enterprise & CRM',
     requiredPerms: ['crm.manage'],
     icon: () => <TrendingUp className="h-4 w-4" />,
+  },
+  {
+    section: 'consultations',
+    href: '/admin/company-consultations',
+    label: 'طلبات استشارة الشركات',
+    labelEn: 'Company consultations',
+    group: 'المؤسسات وعلاقات العملاء',
+    groupEn: 'Enterprise & CRM',
+    breadcrumbGroup: 'المؤسسات وعلاقات العملاء',
+    breadcrumbGroupEn: 'Enterprise & CRM',
+    requiredPerms: ['crm.manage'],
+    icon: () => <Building2 className="h-4 w-4" />,
   },
   {
     section: 'b2b',

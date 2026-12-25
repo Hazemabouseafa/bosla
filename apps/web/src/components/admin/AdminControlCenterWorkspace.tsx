@@ -111,15 +111,20 @@ import {
 
 export function AdminControlCenterWorkspace({
   initialSection = 'overview',
+  children,
 }: {
   initialSection?: AdminSectionKey;
+  children?: React.ReactNode;
 }) {
   const router = useRouter();
   const { user, isLoading: authLoading, pushToast } = useAuth();
   const { locale, isEn, t, pick, formatNumber, formatDate, formatDateTime, formatEgp } =
     useI18n();
   useI18nScopes(['dashboard']);
-  const [activeSection] = useState<AdminSectionKey>(initialSection);
+  const activeSection = initialSection;
+  const refreshedAt = useRef(0);
+  const requestVersion = useRef(0);
+  const pending = useRef(false);
   const [loading, setLoading] = useState(true);
   const bootstrappedUserIdRef = useRef<string | null>(null);
 
@@ -157,7 +162,8 @@ export function AdminControlCenterWorkspace({
   }, [user?.id]);
   const [courseStatusFilter, setCourseStatusFilter] = useState<string>('ALL');
   const [overviewCoursePage, setOverviewCoursePage] = useState(1);
-  const view = useSearchParams().get('view');
+  const searchParams = useSearchParams();
+  const view = searchParams.get('view');
   const [courseWorkspace, setCourseWorkspace] = useState<'catalog' | 'review' | null>(null);
   const [userSearch, setUserSearch] = useState('');
   const [record, setRecord] = useState<Preview>();
@@ -212,15 +218,43 @@ export function AdminControlCenterWorkspace({
   const [settingsFocus, setSettingsFocus] = useState<'all' | 'paymob' | 'assistant'>('all');
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const sp = new URLSearchParams(window.location.search);
-    if (sp.get('area') === 'sections') setLiveArea('sections');
+    setEditingCourse(null);
+    setSelectedUserId(null);
+    setRecord(undefined);
+    setCommandOpen(false);
+    setCourseWorkspace(null);
+    setCreateCourseOpen(false);
+    setSelectedCourseIds([]);
+    setCreateUserOpen(false);
+    setInstModalOpen(false);
+    setInstPassword('');
+    setInstName('');
+    setInstEmail('');
+    setInstPhone('');
+    setInstHeadline('');
+    setPathModalOpen(false);
+    setEditingPath(null);
+    setDipModalOpen(false);
+    setEditingDiploma(null);
+    setGradingSubmission(null);
+    setPlanModalOpen(false);
+    setEditingPlan(null);
+    setEditingPage(null);
+    setConfirmDeletePathId(null);
+    setConfirmDeleteDiplomaId(null);
+    setShowWebhooks(false);
+    hideColumns([]);
+  }, [activeSection]);
+
+  useEffect(() => {
+    const sp = searchParams;
+    setLiveArea(sp.get('area') === 'sections' ? 'sections' : 'editor');
     setOrderFilter(sp.get('order') ?? '');
     const secParam = sp.get('section');
     if (secParam === 'paymob' || secParam === 'payments') setSettingsFocus('paymob');
     else if (secParam === 'assistant') setSettingsFocus('assistant');
     else setSettingsFocus('all');
-  }, []);
+  }, [activeSection, searchParams]);
 
   const userPerms = useMemo(() => new Set(user?.permissions || []), [user?.permissions]);
   const isFullAdmin = useMemo(() => hasFullAdminAuthority(user), [user]);
@@ -258,6 +292,8 @@ export function AdminControlCenterWorkspace({
 
   const loadEverything = useCallback(async () => {
     if (!user) return;
+    const version = ++requestVersion.current;
+    pending.current = true;
     if (!bootstrappedUserIdRef.current) {
       setLoading(true);
     }
@@ -299,6 +335,8 @@ export function AdminControlCenterWorkspace({
         safe(apiFetch<any[]>('/admin/events'), []),
       ]);
 
+      if (version !== requestVersion.current) return;
+      refreshedAt.current = Date.now();
       setOverview(ov);
       setInstructorAppsPendingCount(
         typeof ov?.queues?.pendingInstructorApplications === 'number'
@@ -328,7 +366,10 @@ export function AdminControlCenterWorkspace({
     } catch (err: any) {
       pushToast(err?.message || 'تعذر تحميل لوحة التحكم الإدارية', 'error');
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) {
+        pending.current = false;
+        setLoading(false);
+      }
     }
   }, [pushToast, user]);
 
@@ -363,7 +404,8 @@ export function AdminControlCenterWorkspace({
       setLoading(false);
       return;
     }
-    void loadEverything();
+    // Mutations still call loadEverything directly. Navigation reuses recent results.
+    if (!pending.current && Date.now() - refreshedAt.current >= 30_000) void loadEverything();
   }, [authLoading, user, router, loadEverything, activeSection, canViewSection]);
 
   useEffect(() => {
@@ -2441,11 +2483,12 @@ export function AdminControlCenterWorkspace({
           />
         )}
 
+        {activeSection === 'consultations' && children}
         {activeSection === 'crm' && (
           <div className="space-y-4">
-            <a href="/admin/company-consultations" className="inline-flex min-h-11 items-center rounded-xl border border-bosla-line px-4 text-sm font-bold text-bosla-ink">
+            <Link href="/admin/company-consultations" className="inline-flex min-h-11 items-center rounded-xl border border-bosla-line px-4 text-sm font-bold text-bosla-ink">
               {isEn ? 'Company consultation requests' : 'طلبات استشارة الشركات'}
-            </a>
+            </Link>
             <AdminCrmProfessionalPanel courses={allCourses} />
           </div>
         )}
