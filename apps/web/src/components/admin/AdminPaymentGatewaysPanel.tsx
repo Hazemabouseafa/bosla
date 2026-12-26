@@ -1038,8 +1038,8 @@ export function AdminPaymentGatewaysPanel() {
           <span className="inline-flex items-center gap-1.5 text-xs">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
             {isEn
-              ? 'Checks the latest transaction reference without charging. A test reference alone cannot confirm payments.'
-              : 'نستعلم عن آخر عملية دون خصم. إذا لم توجد عملية سابقة، نستخدم مرجعًا تجريبيًا لا يثبت نجاح الدفع.'}
+              ? 'Checks the latest EasyKash payment request without charging. Until the first request, only saved settings can be checked.'
+              : 'نستعلم عن آخر طلب دفع عبر EasyKash دون خصم. قبل أول طلب، نراجع اكتمال الإعدادات فقط ولا نؤكد صلاحية المفتاح.'}
           </span>
         </AlertBanner>
 
@@ -1195,7 +1195,7 @@ export function AdminPaymentGatewaysPanel() {
               onClick={() => void handleVerifyEasykash()}
             >
               {easyVerifying ? <LoadingIcon className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
-              <span>{isEn ? 'Test Connection (No Charge)' : 'اختبار الاتصال (بدون خصم)'}</span>
+              <span>{isEn ? 'Verify last payment request (no charge)' : 'التحقق من آخر طلب دفع (بدون خصم)'}</span>
             </Button>
           </div>
         </form>

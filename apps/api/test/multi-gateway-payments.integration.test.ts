@@ -772,7 +772,7 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
       .send({ isEnabled: true })
       .expect(403);
 
-    // Bad API Key -> SAVED_UNVERIFIED then verify -> AUTH_FAILED
+    // Without a real transaction the API cannot verify even a bad key.
     const badSave = await admin.agent
       .put('/api/v1/admin/payments/gateways/easykash')
       .set('X-CSRF-Token', admin.csrf)
@@ -793,7 +793,7 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
       .post('/api/v1/admin/payments/gateways/easykash/verify')
       .set('X-CSRF-Token', admin.csrf)
       .expect(201);
-    expect(badVerify.body.status).toBe('AUTH_FAILED');
+    expect(badVerify.body.status).toBe('NO_TRANSACTION');
     expect(badVerify.body.connectionVerified).toBe(false);
 
     // Save valid EasyKash credentials & enable
@@ -828,20 +828,14 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
     expect(blankPreserve.body.paymentOptions).toEqual([2, 3, 4]);
     expect(blankPreserve.body.cashExpiry).toBe(6);
 
-    easykashState.inquiryFailure = true;
-    const invalidProbe = await admin.agent.post('/api/v1/admin/payments/gateways/easykash/verify')
-      .set('X-CSRF-Token', admin.csrf).expect(201);
-    expect(invalidProbe.body).toMatchObject({ status: 'INQUIRY_FAILED', connectionVerified: false, httpStatus: 400 });
-    expect(invalidProbe.body.messageAr).toContain('رقميًا');
-    expect(JSON.stringify(invalidProbe.body)).not.toContain(easykashState.expectedApiKey);
-    easykashState.inquiryFailure = false;
     const goodVerify = await admin.agent
       .post('/api/v1/admin/payments/gateways/easykash/verify')
       .set('X-CSRF-Token', admin.csrf)
       .expect(201);
-    expect(goodVerify.body).toMatchObject({ status: 'NO_TRANSACTION', connectionVerified: false, httpStatus: 400 });
+    expect(goodVerify.body).toMatchObject({ status: 'NO_TRANSACTION', connectionVerified: false, referenceSource: 'none' });
     expect(JSON.stringify(goodVerify.body)).not.toContain(easykashState.expectedApiKey);
-    expect(easykashState.inquireRequests.at(-1).customerReference).toMatch(/^\d{14}$/);
+    expect(easykashState.inquireRequests).toHaveLength(0);
+    expect(goodVerify.body.httpStatus).toBeUndefined();
     expect(easykashState.payRequests).toHaveLength(0);
 
     // Public checkout exposes EASYKASH now
@@ -893,7 +887,20 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
     easykashState.transactions.set(custRef, { ...original, customerReference: '999' });
     const verifyAgain = () => admin.agent.post('/api/v1/admin/payments/gateways/easykash/verify')
       .set('X-CSRF-Token', admin.csrf).expect(201);
-    expect((await verifyAgain()).body.connectionVerified).toBe(false);
+    expect((await verifyAgain()).body).toMatchObject({ status: 'REFERENCE_MISMATCH', connectionVerified: false });
+    const mockKey = easykashState.expectedApiKey;
+    try {
+      easykashState.expectedApiKey = 'test-rejected-key';
+      expect((await verifyAgain()).body).toMatchObject({ status: 'AUTH_FAILED', connectionVerified: false, httpStatus: 401 });
+    } finally {
+      easykashState.expectedApiKey = mockKey;
+    }
+    easykashState.inquiryFailure = true;
+    const invalidReference = await verifyAgain();
+    expect(invalidReference.body).toMatchObject({ status: 'INQUIRY_FAILED', connectionVerified: false, httpStatus: 400 });
+    expect(invalidReference.body.messageAr).toContain('رقميًا');
+    expect(JSON.stringify(invalidReference.body)).not.toContain(easykashState.expectedApiKey);
+    easykashState.inquiryFailure = false;
     easykashState.numericOnly = true;
     easykashState.transactions.set(custRef, original);
     const recovered = await verifyAgain();

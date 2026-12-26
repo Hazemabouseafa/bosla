@@ -477,13 +477,20 @@ export class EasykashClient {
     }
 
     const reference = await this.latestReference();
-    const known = Boolean(reference);
+    // /inquire looks up an existing Direct Pay transaction. It is not a key validation endpoint.
+    if (!reference) {
+      return {
+        savedCredentialsPresent: true, missing: [], connectionVerified: false,
+        referenceSource: 'none', status: 'NO_TRANSACTION',
+        messageAr: 'الإعدادات محفوظة. لا توجد عملية EasyKash سابقة بمرجع صالح للاستعلام. بعد أول طلب دفع عبر بوصلة، أعد التحقق. لم يتم اختبار المفتاح أو التحصيل.',
+      };
+    }
     const common = {
       savedCredentialsPresent: true, missing: [], connectionVerified: false,
-      referenceSource: known ? 'transaction' : 'probe',
+      referenceSource: 'transaction',
     };
     try {
-      const { httpStatus, data, errorText, diagnostic } = await this.requestInquiry(reference || this.generateCustomerReference(), creds.apiKey);
+      const { httpStatus, data, errorText, diagnostic } = await this.requestInquiry(reference, creds.apiKey);
       const result = { ...common, httpStatus };
       // Only classify known messages. Never store or expose the provider body, customer data or secrets.
       const detail = JSON.stringify([errorText, data?.message, data?.error, data?.errors, data?.code,
@@ -502,7 +509,7 @@ export class EasykashClient {
       const matchesReference = transaction?.customerReference == null
         ? Boolean(transaction?.easykashRef) && this.parseAmountToCents(transaction?.Amount) !== undefined
         : String(transaction.customerReference) === reference;
-      if (known && matchesReference && httpStatus >= 200 && httpStatus < 300 &&
+      if (matchesReference && httpStatus >= 200 && httpStatus < 300 &&
           data?.success !== false && !data?.error && transaction?.success !== false && !transaction?.error &&
           /^(DELIVERED|EXPIRED|FAILED|NEW|PAID|REFUNDED|CANCELED|CANCELLED)$/i.test(String(transaction?.status))) {
         return { ...result, connectionVerified: true, status: 'READY',
@@ -510,13 +517,17 @@ export class EasykashClient {
       }
       const notFound = /(?:reference|payment|transaction|order|product).*?(?:not[_ -]?found|does not exist)|no (?:such )?(?:transaction|payment|order|product)|لا توجد عملية|لم يتم العثور/i.test(detail);
       if ([200, 400, 404, 422].includes(httpStatus) && notFound) {
-        return { ...result, status: known ? 'REFERENCE_MISMATCH' : 'NO_TRANSACTION',
-          messageAr: (known ? 'لم تجد EasyKash مرجع آخر عملية محفوظة. راجع حساب التاجر.'
-            : 'لا توجد عملية سابقة في بوصلة. لم تجد EasyKash المرجع التجريبي. لم يتم تأكيد التحصيل أو رفض المفتاح.') + suffix };
+        return { ...result, status: 'REFERENCE_MISMATCH',
+          messageAr: 'لم تجد EasyKash مرجع آخر عملية محفوظة. راجع حساب التاجر.' + suffix };
+      }
+      if (httpStatus >= 200 && httpStatus < 300 && transaction?.customerReference != null && !matchesReference) {
+        return { ...result, status: 'REFERENCE_MISMATCH',
+          messageAr: 'مرجع العملية في رد EasyKash لا يطابق المرجع المحفوظ. لم يتم تأكيد الاتصال.' + suffix };
       }
       const reason = referenceValidation(data ?? errorText) ? 'طلبت EasyKash مرجعًا رقميًا ولم ينجح الاستعلام'
         : /customer[_ -]?reference.{0,100}(?:required|missing)/i.test(detail) ? 'تطلب EasyKash إرسال مرجع العملية'
-        : /customer[_ -]?reference/i.test(detail) ? 'رفضت EasyKash حقل مرجع العملية customerReference'
+        : /customer[_ -]?reference.{0,60}(?:invalid|not valid)|invalid[_ -]?customer[_ -]?reference/i.test(detail) ? 'أفادت EasyKash بأن مرجع العملية المحفوظ غير صالح. راجع العملية في حساب التاجر'
+        : /customer[_ -]?reference/i.test(detail) ? 'تعذر الاستعلام عن آخر عملية. ورد customerReference في الرد دون تحديد سبب واضح. لم يتم تأكيد صلاحية المفتاح'
         : /not (?:enabled|active)|inactive|disabled/i.test(detail) ? 'أفادت EasyKash بأن الخدمة أو الحساب غير مفعّل'
         : /invalid (?:request|payload)|bad request|validation/i.test(detail) ? 'رفضت EasyKash بيانات طلب الاستعلام'
         : httpStatus >= 200 && httpStatus < 300 ? 'رد الاستعلام لا يؤكد مرجعًا مطابقًا لعملية سابقة'

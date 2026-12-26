@@ -187,8 +187,11 @@ describe('EasyKash inquiry compatibility', () => {
     vi.restoreAllMocks();
   });
 
-  function setup(status: number, body: unknown) {
-    const client = new EasykashClient();
+  function setup(status: number, body: unknown, reference?: string) {
+    const client = new EasykashClient(reference ? {
+      paymentTransaction: { findFirst: async () => ({ providerSessionId: reference, createdAt: new Date() }) },
+      orderPayment: { findFirst: async () => null },
+    } as unknown as ConstructorParameters<typeof EasykashClient>[0] : undefined);
     vi.spyOn(client, 'resolveRuntimeCredentials').mockResolvedValue({
       apiKey: 'test-only', hmacSecret: 'test-only', isEnabled: true, mode: 'TEST',
       currency: 'EGP', paymentOptions: [2], cashExpiry: 24,
@@ -197,6 +200,23 @@ describe('EasyKash inquiry compatibility', () => {
     vi.stubGlobal('fetch', request);
     return { client, request };
   }
+
+  it('does not send a made-up transaction when there is no prior EasyKash reference', async () => {
+    const { client, request } = setup(400, { message: 'customerReference' });
+    expect(await client.verifyCredentialsNonCharging()).toMatchObject({
+      status: 'NO_TRANSACTION', referenceSource: 'none', connectionVerified: false,
+    });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('does not treat a field name in an ambiguous response as a validation rule', async () => {
+    const { client, request } = setup(400, { errors: { customerReference: 'test-only' } }, '1234');
+    const result = await client.verifyCredentialsNonCharging();
+    expect(result).toMatchObject({ status: 'INQUIRY_FAILED', connectionVerified: false, httpStatus: 400 });
+    expect(result.messageAr).toContain('دون تحديد سبب واضح');
+    expect(result.messageAr).not.toContain('test-only');
+    expect(request).toHaveBeenCalledTimes(1);
+  });
 
   it.each([
     ['000123', 400, 'customerReference must be numeric'],
