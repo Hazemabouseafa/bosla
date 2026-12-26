@@ -221,7 +221,7 @@ export function DashboardAccordionNav({
           >
             {item.icon}
           </span>
-          {!collapsed && <span className="truncate">{item.label}</span>}
+          {!collapsed && <span className="min-w-0 text-start leading-5 [overflow-wrap:anywhere]">{item.label}</span>}
         </span>
         {!collapsed && item.badge !== undefined && (
           <span
@@ -229,7 +229,7 @@ export function DashboardAccordionNav({
               item.active
                 ? isAdminVariant
                   ? 'bg-bosla-primary/25 text-bosla-ink'
-                  : 'bg-black/15 text-bosla-ctaInk'
+                  : 'bg-bosla-deep text-bosla-ink'
                 : 'border border-bosla-line bg-bosla-deep text-bosla-muted'
             }`}
           >
@@ -271,13 +271,16 @@ export function DashboardAccordionNav({
     );
   };
 
-  const results = term ? [
+  const matches = term ? [
     ...groupedStructure.ungrouped,
     ...groupedStructure.groups.flatMap(group => group.items),
   ].filter(item => {
     const text = normalizeSearch([item.group, item.label].join(' '));
     return term.split(' ').every(word => text.includes(word));
   }) : [];
+
+  const results = matches.sort((a, b) =>
+    Number(normalizeSearch(b.label).includes(term)) - Number(normalizeSearch(a.label).includes(term)));
 
   return (
     <nav aria-label={portalBadge} className="flex flex-col gap-0.5">
@@ -293,6 +296,10 @@ export function DashboardAccordionNav({
               event.preventDefault();
               setQuery('');
             }
+            if (event.key === 'ArrowDown' && results.length) {
+              event.preventDefault();
+              event.currentTarget.closest('nav')?.querySelector<HTMLElement>('[data-search-results] > :is(a,button)')?.focus();
+            }
             if (event.key === 'Enter' && results.length === 1) {
               event.preventDefault();
               event.currentTarget.closest('nav')?.querySelector<HTMLElement>('[data-search-results] > :is(a,button)')?.click();
@@ -305,7 +312,20 @@ export function DashboardAccordionNav({
         </div>
       )}
       {term && (results.length ? (
-        <div data-search-results className="flex flex-col gap-1">
+        <div data-search-results className="flex flex-col gap-1" onKeyDown={event => {
+          if (event.key === 'Escape') {
+            event.stopPropagation();
+            setQuery('');
+            searchInput.current?.focus();
+            return;
+          }
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+          event.preventDefault();
+          const links = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(':scope > :is(a,button)'));
+          const next = links.indexOf(event.target as HTMLElement) + (event.key === 'ArrowDown' ? 1 : -1);
+          if (next < 0) searchInput.current?.focus();
+          else links[next]?.focus();
+        }}>
           <p role="status" className="px-3 pb-2 text-xs text-bosla-muted">
             {results.length === 1 ? (isEn ? 'Press Enter to open' : 'اضغط Enter للفتح') : (isEn ? 'Results' : 'النتائج') + ' · ' + results.length}
           </p>

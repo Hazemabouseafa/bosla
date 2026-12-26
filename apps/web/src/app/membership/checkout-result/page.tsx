@@ -82,7 +82,7 @@ function CheckoutResultContent() {
       </section>
       <section className="relative z-10 mx-auto -mt-12 max-w-xl px-4 pb-16 sm:px-6">
         {loading ? (
-          <Card className="p-8 text-center text-sm font-bold text-[#A9B1E0]">
+          <Card className="p-8 text-center text-sm font-bold text-bosla-muted">
             {isEn
               ? 'Verifying transaction status with the database...'
               : 'جاري التحقق من حالة المعاملة من قاعدة البيانات...'}
@@ -94,30 +94,30 @@ function CheckoutResultContent() {
             {tx?.status === 'PAID' ? (
               tx?.targetType === 'OFFLINE_EVENT' ? (
                 <>
-                  <CheckCircle2 className="mx-auto h-14 w-14 text-[#77E2B5]" />
-                  <h1 className="text-2xl font-extrabold text-[#EEF0FF]">
+                  <CheckCircle2 className="mx-auto h-14 w-14 text-bosla-success" />
+                  <h1 className="text-2xl font-extrabold text-bosla-ink">
                     {isEn
                       ? 'Your Event Seat Booking is Confirmed!'
                       : 'تم تأكيد حجز مقعدك في الفعالية بنجاح!'}
                   </h1>
-                  <p className="text-sm text-[#A9B1E0]">
+                  <p className="text-sm text-bosla-muted">
                     {isEn ? 'Event: ' : 'الفعالية: '}
-                    <strong className="text-[#EEF0FF]">
+                    <strong className="text-bosla-ink">
                       {pick(tx.event, 'title').text || tx.event?.titleAr}
                     </strong>{' '}
                     • {isEn ? 'Confirmed Amount: ' : 'المبلغ المؤكد: '}
-                    <strong className="text-[#8CA2FF]">{formatEgp(tx.amountCents)}</strong>
+                    <strong className="text-bosla-tealText">{formatEgp(tx.amountCents)}</strong>
                   </p>
                   {tx.eventRegistration?.ticketCode && (
-                    <div className="mx-auto max-w-sm rounded-xl border border-[#77E2B5]/35 bg-[#0B1440] p-3 text-xs space-y-1">
-                      <p className="text-[#A9B1E0]">
+                    <div className="mx-auto max-w-sm rounded-xl border border-[#77E2B5]/35 bg-bosla-deep p-3 text-xs space-y-1">
+                      <p className="text-bosla-muted">
                         {isEn ? 'Official Check-In Ticket Code' : 'كود التذكرة المعتمد للحضور'}
                       </p>
-                      <p dir="ltr" className="font-mono text-base font-extrabold text-[#77E2B5]">
+                      <p dir="ltr" className="font-mono text-base font-extrabold text-bosla-success">
                         {tx.eventRegistration.ticketCode}
                       </p>
                       {tx.event?.cityAr && (
-                        <p className="text-[#A9B1E0]">
+                        <p className="text-bosla-muted">
                           {pick(tx.event, 'city').text || tx.event.cityAr} —{' '}
                           {pick(tx.event, 'venueName').text || tx.event.venueNameAr}
                         </p>
@@ -143,17 +143,17 @@ function CheckoutResultContent() {
                 tx?.targetType === 'LEARNING_PATH' ||
                 tx?.targetType === 'DIPLOMA' ? (
                 <>
-                  <CheckCircle2 className="mx-auto h-14 w-14 text-[#77E2B5]" />
-                  <h1 className="text-2xl font-extrabold text-[#EEF0FF]">
+                  <CheckCircle2 className="mx-auto h-14 w-14 text-bosla-success" />
+                  <h1 className="text-2xl font-extrabold text-bosla-ink">
                     {isEn
                       ? 'Your Program Access Is Now Active!'
                       : 'تم تفعيل اشتراكك في البرنامج بنجاح!'}
                   </h1>
-                  <p className="text-sm text-[#A9B1E0]">
+                  <p className="text-sm text-bosla-muted">
                     {isEn ? 'Program: ' : 'البرنامج: '}
-                    <strong className="text-[#EEF0FF]">{directProgramName}</strong> •{' '}
+                    <strong className="text-bosla-ink">{directProgramName}</strong> •{' '}
                     {isEn ? 'Confirmed Amount: ' : 'المبلغ المؤكد: '}
-                    <strong className="text-[#8CA2FF]">{formatEgp(tx.amountCents)}</strong>
+                    <strong className="text-bosla-tealText">{formatEgp(tx.amountCents)}</strong>
                   </p>
                   <div className="flex flex-wrap justify-center gap-3 pt-2">
                     {tx.course?.slug ? (
@@ -184,13 +184,13 @@ function CheckoutResultContent() {
                 </>
               ) : (
                 <>
-                  <CheckCircle2 className="mx-auto h-14 w-14 text-[#77E2B5]" />
-                  <h1 className="text-2xl font-extrabold text-[#EEF0FF]">
+                  <CheckCircle2 className="mx-auto h-14 w-14 text-bosla-success" />
+                  <h1 className="text-2xl font-extrabold text-bosla-ink">
                     {isEn
                       ? 'Your BOSLA Membership Is Active!'
                       : 'تم تفعيل عضويتك في بوصلة بنجاح!'}
                   </h1>
-                  <p className="text-sm text-[#A9B1E0]">
+                  <p className="text-sm text-bosla-muted">
                     {isEn ? 'Plan: ' : 'الباقة: '}
                     <strong>{pick(tx.plan, 'name').text || tx.plan?.nameAr}</strong> •{' '}
                     {isEn ? 'Confirmed Amount: ' : 'المبلغ المؤكد: '}
@@ -212,13 +212,13 @@ function CheckoutResultContent() {
               )
             ) : tx?.status === 'PENDING' || tx?.status === 'INITIATED' ? (
               <>
-                <Clock className="mx-auto h-14 w-14 text-[#F5B94A]" />
-                <h1 className="text-2xl font-extrabold text-[#EEF0FF]">
+                <Clock className="mx-auto h-14 w-14 text-bosla-warning" />
+                <h1 className="text-2xl font-extrabold text-bosla-ink">
                   {isEn
                     ? 'Transaction Awaiting Payment Confirmation'
                     : 'المعاملة قيد انتظار تأكيد الدفع'}
                 </h1>
-                <p className="text-sm text-[#A9B1E0]">
+                <p className="text-sm text-bosla-muted">
                   {isEn
                     ? 'Waiting for confirmation from the payment gateway. Click verify or refresh in a moment.'
                     : 'جاري انتظار تأكيد عملية الدفع من بوابة السداد والتحقق التلقائي من النتيجة...'}
@@ -242,11 +242,11 @@ function CheckoutResultContent() {
               </>
             ) : (
               <>
-                <XCircle className="mx-auto h-14 w-14 text-[#FF9CAA]" />
-                <h1 className="text-2xl font-extrabold text-[#EEF0FF]">
+                <XCircle className="mx-auto h-14 w-14 text-bosla-danger" />
+                <h1 className="text-2xl font-extrabold text-bosla-ink">
                   {isEn ? 'Payment Was Not Completed' : 'لم تكتمل عملية الدفع'}
                 </h1>
-                <p className="text-sm text-[#A9B1E0]">
+                <p className="text-sm text-bosla-muted">
                   {isEn
                     ? 'No amount was charged. You can try again from the checkout page.'
                     : 'لم يتم خصم المبلغ. يمكنك إعادة المحاولة من صفحة الطلب.'}
@@ -275,7 +275,7 @@ function CheckoutResultFallback() {
   const { isEn } = useI18n();
   return (
     <PublicPageLayout>
-      <div className="py-20 text-center text-sm font-bold text-[#A9B1E0]">
+      <div className="py-20 text-center text-sm font-bold text-bosla-muted">
         {isEn ? 'Verifying transaction...' : 'جاري التحقق...'}
       </div>
     </PublicPageLayout>

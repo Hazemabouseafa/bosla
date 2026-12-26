@@ -327,11 +327,11 @@ export function DashboardShell({
                 </IconButton>
                 <div className="min-w-0 flex-1">
                   {breadcrumbLabel && (
-                    <p className="text-xs font-medium text-bosla-muted truncate">
+                    <p className="hidden text-xs font-medium text-bosla-muted sm:block [overflow-wrap:anywhere]">
                       {typeof portalTitle === 'string' && breadcrumbLabel.endsWith(" / " + portalTitle) ? breadcrumbLabel.slice(0, -portalTitle.length - 3) : breadcrumbLabel}
                     </p>
                   )}
-                  <h1 className="bosla-title-workspace text-bosla-ink leading-snug">
+                  <h1 className="bosla-title-workspace text-bosla-ink leading-snug [overflow-wrap:anywhere]">
                     {portalTitle}
                   </h1>
                   {portalSubtitle && (
@@ -364,7 +364,7 @@ export function DashboardShell({
                   </form>
                 )}
 
-                {headerActions && <div className="order-last flex min-w-0 max-w-full basis-full flex-wrap items-center gap-2 pt-1 sm:order-none sm:basis-auto sm:pt-0">{headerActions}</div>}
+                {headerActions && <div className="order-last flex min-w-0 max-w-full basis-full flex-wrap items-center gap-2 pt-1 max-sm:[&>*]:grow max-sm:[&>*]:justify-center sm:order-none sm:basis-auto sm:pt-0">{headerActions}</div>}
 
                 <div className="hidden sm:block"><LanguageSwitcher variant="compact" /></div>
 

@@ -1007,14 +1007,12 @@ html.lenis {
     inset 0 1px 0 0 rgba(237, 237, 253, 0.14);
 }
 
-/* Native <dialog> (Trainer Detail Modal) Tokenized Navy Surface */
-.bosla-home-scope dialog,
-.bosla-home-scope dialog.bosla-liquid-glass {
-  background: var(--bosla-navy-primary) !important;
-  background-image: none !important;
-  color: var(--bosla-soft-white) !important;
-  border: 1.5px solid var(--bosla-home-border-strong) !important;
-  box-shadow: 0 28px 64px -18px rgba(4, 8, 30, 0.85) !important;
+/* Public dialogs inherit the storefront mode independently of the staff theme. */
+:is(.bosla-home-scope, .bosla-public-scope) dialog.bosla-liquid-glass {
+  background: rgb(var(--bosla-rgb-surface));
+  color: rgb(var(--bosla-rgb-ink));
+  border-color: rgb(var(--bosla-rgb-line));
+  box-shadow: var(--bosla-e3);
 }
 
 .bosla-home-scope dialog::backdrop {
@@ -1182,7 +1180,7 @@ html[data-home-motion='reduce'] .bosla-compass-rotator {
 
 html[data-bosla-dash-theme='light'] .bosla-dash-root,
 html[data-bosla-dash-theme='light']:has(.bosla-dash-root) .student-dock,
-html[data-bosla-dash-theme='light'] dialog.bosla-dash-dialog,
+html[data-bosla-dash-theme='light']:has(.bosla-dash-root) dialog.bosla-dash-dialog:not(.bosla-public-scope *, .bosla-home-scope *),
 html[data-bosla-dash-theme='light']:has(.bosla-dash-root) .bosla-toast-viewport {
   --bosla-rgb-control-border: 117 133 160;
   --bosla-rgb-on-success: 255 255 255;
@@ -1203,7 +1201,7 @@ html[data-bosla-dash-theme='light']:has(.bosla-dash-root) .bosla-toast-viewport 
   --bosla-rgb-sky: 12 20 68;                /* #0C1444 */
   --bosla-rgb-purple: 94 34 220;            /* #5E22DC */
   --bosla-rgb-success: 4 120 87;            /* #047857 */
-  --bosla-rgb-warning: 180 83 9;            /* #B45309 */
+  --bosla-rgb-warning: 151 65 9;            /* #974109 */
   --bosla-rgb-danger: 190 18 60;            /* #BE123C */
 
   --bosla-canvas: rgb(var(--bosla-rgb-canvas));
@@ -1272,6 +1270,8 @@ html[data-bosla-dash-theme='light'] .bosla-dash-root .bosla-preserve-dark {
   --bosla-text-secondary: rgb(var(--bosla-rgb-muted));
   --bosla-accent-teal: rgb(var(--bosla-rgb-primary));
   --bosla-accent-teal-text: rgb(var(--bosla-rgb-teal-text));
+  --bosla-text-on-teal: rgb(var(--bosla-rgb-cta-ink));
+  --bosla-accent-hover: rgb(var(--bosla-rgb-primary-hover));
   --bosla-primary: #7c95ff;
   --bosla-accent: #7c95ff;
   --bosla-surface: #0f1a4a;
@@ -1474,7 +1474,7 @@ html[data-bosla-dash-theme='light'] .bosla-dash-root .text-\[\#77E2B5\] {
 }
 
 html[data-bosla-dash-theme='light'] .bosla-dash-root .text-\[\#F5B94A\] {
-  color: #b45309 !important;
+  color: #974109 !important;
 }
 
 html[data-bosla-dash-theme='light'] .bosla-dash-root .text-\[\#FF9CAA\] {
@@ -1682,7 +1682,7 @@ html[data-bosla-dash-theme='light'] .bosla-dash-root :is(.text-sky-200, .text-sk
   color: #0369a1 !important;
 }
 html[data-bosla-dash-theme='light'] .bosla-dash-root :is(.text-amber-200, .text-amber-300, .text-amber-400):not(.bosla-preserve-dark *) {
-  color: #b45309 !important;
+  color: #974109 !important;
 }
 html[data-bosla-dash-theme='light'] .bosla-dash-root :is(.text-emerald-200, .text-emerald-300, .text-emerald-400):not(.bosla-preserve-dark *) {
   color: #047857 !important;
@@ -1735,8 +1735,12 @@ html[data-bosla-editing='edit'] [data-bosla-dynamic-source]:hover {
     transform: translate3d(0, 0, 0);
   }
   100% {
-    transform: translate3d(50%, 0, 0);
+    transform: translate3d(calc(50% + 0.5rem), 0, 0);
   }
+}
+
+@keyframes bosla-marquee-ltr {
+  to { transform: translate3d(calc(-50% - 0.5rem), 0, 0); }
 }
 
 .bosla-marquee-track {
@@ -1745,13 +1749,22 @@ html[data-bosla-editing='edit'] [data-bosla-dynamic-source]:hover {
   animation: bosla-marquee-rtl var(--marquee-duration, 32s) linear infinite;
 }
 
+html[dir='ltr'] .bosla-marquee-track { animation-name: bosla-marquee-ltr; }
+
 .bosla-marquee-shell:hover .bosla-marquee-track,
 .bosla-marquee-shell:focus-within .bosla-marquee-track,
 .bosla-marquee-track[data-paused='true'] {
   animation-play-state: paused;
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (max-width: 767px), (pointer: coarse) {
+  .bosla-marquee-shell {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: inline proximity;
+  }
+  .bosla-marquee-track > button { scroll-snap-align: start; }
+  .bosla-marquee-track > [aria-hidden='true'], .bosla-trainer-motion { display: none; }
   .bosla-marquee-track {
     animation: none !important;
     transform: none !important;
@@ -2077,7 +2090,7 @@ html[data-bosla-dash-theme='light']:has(.bosla-dash-root) .bosla-toast-viewport 
   box-shadow: var(--bosla-e3);
 }
 
-html[data-bosla-dash-theme='light'] :is(.bosla-dash-root, .bosla-dash-dialog, .bosla-toast-viewport),
+html[data-bosla-dash-theme='light']:has(.bosla-dash-root) :is(.bosla-dash-root, .bosla-dash-dialog, .bosla-toast-viewport),
 html[data-bosla-public-mode='light'] :is(.bosla-public-scope, .bosla-home-scope),
 html[data-bosla-public-mode='light']:not(:has(.bosla-dash-root)) .bosla-toast-viewport {
   --bosla-e2: 0 12px 28px -8px rgb(12 20 68 / 0.16);

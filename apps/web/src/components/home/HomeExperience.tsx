@@ -53,6 +53,14 @@ export interface HomeBundle {
   }>;
   instructors: Array<{
     id: string;
+    publicIntroId?: string | null;
+    headlineEn?: string | null;
+    bioEn?: string | null;
+    instructedCourses?: Array<{
+      id: string;
+      slug: string;
+      publishedVersion: { titleAr: string; titleEn?: string | null } | null;
+    }>;
     fullName: string;
     headlineAr: string | null;
     bioAr: string | null;

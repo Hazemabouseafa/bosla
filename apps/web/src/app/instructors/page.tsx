@@ -2,7 +2,7 @@ import { IntroClip } from '@/components/instructor/TeachingDesk';
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, ChevronDown } from 'lucide-react';
 import { formatLocaleNumber } from '@bosla/shared';
 import { serverApiGet } from '@/lib/api';
 import { buildLocalizedPageMetadata, getRequestI18n } from '@/i18n/server';
@@ -26,15 +26,8 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-const STAGGER_CLASSES = [
-  'scroll-stagger-1',
-  'scroll-stagger-2',
-  'scroll-stagger-3',
-  'scroll-stagger-4',
-];
-
 export default async function InstructorsPage() {
-  const [{ locale, isEn, t }, home] = await Promise.all([
+  const [{ locale, isEn }, home] = await Promise.all([
     getRequestI18n(['common', 'public']),
     serverApiGet<HomeBundle>('/catalog/home'),
   ]);
@@ -55,84 +48,79 @@ export default async function InstructorsPage() {
             title={<LiveI18nText k="instructorsPage.emptyTitle" /> as unknown as string}
             description={<LiveI18nText k="instructorsPage.emptyDesc" /> as unknown as string}
             action={
-              <Link href="/courses">
-                <Button variant="primary">
+              <Button asChild variant="primary"><Link href="/courses">
                   <LiveI18nText k="courses.exploreAll" />
-                </Button>
-              </Link>
+                </Link></Button>
             }
           />
         ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {instructors.map((inst: any, idx: number) => (
+        <div className="grid items-start gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {instructors.map(inst => (
             <Card
               key={inst.id}
               data-bosla-dynamic-source="instructors"
               data-bosla-dynamic-label={isEn ? 'Faculty & Instructors' : 'ملفات المدربين'}
               data-bosla-admin-href="/admin/users"
-              className={`scroll-reveal-up ${STAGGER_CLASSES[idx % 4]} bosla-card-hover group p-6 flex flex-col justify-between`}
+              className="min-w-0 space-y-4 bg-bosla-surface p-5 text-bosla-ink [overflow-wrap:anywhere]"
             >
-              <div className="text-center">
+              <div className="flex items-center gap-4">
                 {inst.avatarUrl ? (
-                  <img
-                    src={inst.avatarUrl}
-                    alt={inst.fullName}
-                    className="mx-auto h-24 w-24 rounded-full border-2 border-[#8CA2FF]/50 object-cover"
-                  />
+                  <img src={inst.avatarUrl} alt="" loading="lazy"
+                    className="h-20 w-20 shrink-0 rounded-full border border-bosla-line object-cover object-top" />
                 ) : (
-                  <div
-                    aria-hidden="true"
-                    className="mx-auto flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#8CA2FF]/50 bg-[#142660] text-xl font-extrabold text-[#EEF0FF]"
-                  >
-                    {String(inst.fullName || 'B').slice(0, 2).toUpperCase()}
+                  <div aria-hidden="true" className="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-bosla-deep text-xl font-bold text-bosla-tealText">
+                    {inst.fullName?.trim().slice(0, 2).toUpperCase()}
                   </div>
                 )}
-                <h2 className="mt-4 text-lg font-extrabold text-[#EEF0FF] group-hover:text-[#8CA2FF] transition-colors">
-                  {inst.fullName}
-                </h2>
-                <p className="mt-1 text-sm font-bold text-[#8CA2FF]">
-                  {(isEn ? inst.headlineEn || inst.headlineAr : inst.headlineAr) ||
-                    (isEn ? 'Certified Expert at BOSLA Academy' : 'مدرب خبير في أكاديمية بوصلة')}
-                </p>
-                {(inst.bioAr || (isEn && inst.bioEn)) && (
-                  <p className="mt-3 text-sm leading-[1.7] text-bosla-muted">{isEn ? inst.bioEn || inst.bioAr : inst.bioAr}</p>
-                )}
+                <div className="min-w-0">
+                  <h2 className="text-lg font-bold leading-relaxed">{inst.fullName}</h2>
+                  <p className="mt-1 text-sm font-semibold text-bosla-tealText">
+                    {(isEn ? inst.headlineEn || inst.headlineAr : inst.headlineAr) ||
+                      (isEn ? 'BOSLA instructor' : 'مدرب في أكاديمية بوصلة')}
+                  </p>
+                </div>
               </div>
-              <IntroClip id={inst.publicIntroId}/>
-              <div className="mt-5 pt-4 border-t border-[#22307A] flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#EEF0FF]">
-                  <BookOpen className="h-4 w-4 text-[#8CA2FF]" />
-                  {t('trainers.publishedCourses', {
-                    count: formatLocaleNumber(inst._count?.instructedCourses ?? 0, locale),
-                  })}
-                </span>
-                <Link href="/courses">
-                  <Button variant="ghost" size="sm">
-                    {isEn ? 'Browse Courses' : 'تصفح الدروس'}
-                  </Button>
-                </Link>
-              </div>
+              {(inst.bioAr || (isEn && inst.bioEn)) && (
+                <p className="text-sm leading-7 text-bosla-muted">{isEn ? inst.bioEn || inst.bioAr : inst.bioAr}</p>
+              )}
+              <IntroClip id={inst.publicIntroId} />
+              {!!inst.instructedCourses?.length && (
+                <details className="group border-t border-bosla-line pt-2">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg text-sm font-bold text-bosla-tealText hover:underline">
+                    <BookOpen aria-hidden className="size-4 shrink-0" />
+                    {isEn ? 'View courses' : 'عرض الكورسات'} ({formatLocaleNumber(inst.instructedCourses.length, locale)})
+                    <ChevronDown aria-hidden className="ms-auto size-4 group-open:rotate-180" />
+                  </summary>
+                  <ul className="divide-y divide-bosla-line">
+                    {inst.instructedCourses.map(course => (
+                      <li key={course.id}>
+                        <Link className="flex min-h-11 items-center py-2 text-sm font-semibold hover:text-bosla-tealText hover:underline" href={'/courses/' + course.slug}>
+                          {(isEn && course.publishedVersion?.titleEn) || course.publishedVersion?.titleAr || course.slug}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </Card>
           ))}
         </div>
         )}
 
-        <Card className="mt-10 p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-[#22307A] bg-[#0B1440]">
+        <Card className="mt-10 p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-bosla-line bg-bosla-deep">
           <div className="space-y-1">
-            <h2 className="text-lg font-bold text-[#EEF0FF]">
+            <h2 className="text-lg font-bold text-bosla-ink">
               {isEn ? 'Share your field expertise with BOSLA trainees' : 'هل لديك خبرة ميدانية متخصصة؟'}
             </h2>
-            <p className="text-sm text-[#A9B1E0]">
+            <p className="text-sm text-bosla-muted">
               {isEn
                 ? 'Explore our 3-step Teach with BOSLA journey and submit your instructor application.'
                 : 'تعرّف على رحلة الانضمام لهيئة التدريب وتابع خطوات تقديم طلبك معنا.'}
             </p>
           </div>
-          <Link href="/teaching" className="shrink-0">
-            <Button variant="primary" size="md">
+          <Button asChild variant="primary" size="md"><Link href="/teaching">
               {isEn ? 'Teach with BOSLA' : 'درّب مع بوصلة'}
-            </Button>
-          </Link>
+            </Link></Button>
         </Card>
       </section>
     </PublicPageLayout>

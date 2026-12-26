@@ -132,7 +132,7 @@ function PasskeySetupContent() {
 
   return (
     <PublicPageLayout>
-      <section className="relative overflow-hidden bg-[#070D2B] py-12 sm:py-16 text-[#EEF0FF]">
+      <section className="relative overflow-hidden bg-bosla-void py-12 sm:py-16 text-bosla-ink">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bosla-blueprint-grid opacity-35"
@@ -155,14 +155,14 @@ function PasskeySetupContent() {
                   </>
                 )}
               </h1>
-              <p className="hero-seq-3 text-sm sm:text-base text-[#A9B1E0] leading-[1.8]">
+              <p className="hero-seq-3 text-sm sm:text-base text-bosla-muted leading-[1.8]">
                 {isEn
                   ? `Welcome ${user.fullName}. To protect your account and prevent unauthorized access, link your device biometrics, face unlock, or screen lock passkey for fast sign-in and easy recovery.`
                   : `أهلاً ${user.fullName}. لحماية حسابك ومنع الوصول غير المصرح به، قم بربطه ببصمة الإصبع أو الوجه أو قفل الشاشة الخاص بجهازك. ستستخدم هذه الطريقة للدخول السريع واستعادة الحساب بسهولة عند الحاجة.`}
               </p>
             </div>
             <div className="hidden lg:flex lg:col-span-4 justify-end">
-              <div className="flex h-24 w-24 items-center justify-center rounded-2xl border border-[#8CA2FF]/30 bg-[#0B1440] p-4 shadow-[0_14px_34px_-12px_rgba(3,7,28,0.8)]">
+              <div className="flex h-24 w-24 items-center justify-center rounded-2xl border border-[#8CA2FF]/30 bg-bosla-deep p-4 shadow-[0_14px_34px_-12px_rgba(3,7,28,0.8)]">
                 <BoslaBrandLogo
                   onDark
                   alt={isEn ? 'BOSLA Academy' : 'أكاديمية بوصلة'}
@@ -180,34 +180,34 @@ function PasskeySetupContent() {
 
               <>
                 <div className="grid gap-3.5 sm:grid-cols-3 text-sm">
-                  <div className="rounded-2xl border border-[#8CA2FF]/18 bg-[#0B1440]/85 p-4">
-                    <Fingerprint className="h-5 w-5 text-[#8CA2FF] mb-2" strokeWidth={1.6} />
-                    <p className="font-bold text-[#EEF0FF]">
+                  <div className="rounded-2xl border border-bosla-line bg-bosla-deep/85 p-4">
+                    <Fingerprint className="h-5 w-5 text-bosla-tealText mb-2" strokeWidth={1.6} />
+                    <p className="font-bold text-bosla-ink">
                       {isEn ? 'Biometrics or Screen Lock' : 'البصمة أو قفل الشاشة'}
                     </p>
-                    <p className="text-[#A9B1E0] mt-1 text-xs sm:text-sm">
+                    <p className="text-bosla-muted mt-1 text-xs sm:text-sm">
                       {isEn
                         ? 'Works seamlessly with your phone fingerprint, Face ID, or device PIN.'
                         : 'يعمل عبر بصمة الهاتف أو الوجه أو رمز قفل جهازك.'}
                     </p>
                   </div>
-                  <div className="rounded-2xl border border-[#8CA2FF]/18 bg-[#0B1440]/85 p-4">
-                    <ShieldCheck className="h-5 w-5 text-[#77E2B5] mb-2" strokeWidth={1.6} />
-                    <p className="font-bold text-[#EEF0FF]">
+                  <div className="rounded-2xl border border-bosla-line bg-bosla-deep/85 p-4">
+                    <ShieldCheck className="h-5 w-5 text-bosla-success mb-2" strokeWidth={1.6} />
+                    <p className="font-bold text-bosla-ink">
                       {isEn ? 'Hardware-Encrypted Security' : 'حماية بالتشفير'}
                     </p>
-                    <p className="text-[#A9B1E0] mt-1 text-xs sm:text-sm">
+                    <p className="text-bosla-muted mt-1 text-xs sm:text-sm">
                       {isEn
                         ? 'Your private cryptographic keys never leave your device.'
                         : 'بيانات القفل تبقى محفوظة على جهازك فقط.'}
                     </p>
                   </div>
-                  <div className="rounded-2xl border border-[#8CA2FF]/18 bg-[#0B1440]/85 p-4">
+                  <div className="rounded-2xl border border-bosla-line bg-bosla-deep/85 p-4">
                     <KeyRound className="h-5 w-5 text-[#C084FC] mb-2" strokeWidth={1.6} />
-                    <p className="font-bold text-[#EEF0FF]">
+                    <p className="font-bold text-bosla-ink">
                       {isEn ? 'Emergency Codes' : 'أكواد طوارئ'}
                     </p>
-                    <p className="text-[#A9B1E0] mt-1 text-xs sm:text-sm">
+                    <p className="text-bosla-muted mt-1 text-xs sm:text-sm">
                       {isEn
                         ? 'You can use this device to sign in again.'
                         : 'يمكنك استخدام هذا الجهاز لتسجيل الدخول لاحقًا.'}

@@ -235,9 +235,19 @@ test('admin changes the responsible instructor and the selection survives reload
   expect(alternative).toBeTruthy();
   const saved = page.waitForResponse(r => r.url().endsWith('/international-price') &&
     r.request().method() === 'PATCH' && r.request().postDataJSON().instructorId === alternative, { timeout: 25000 });
-  await select.selectOption(alternative!);
-  expect((await saved).ok()).toBeTruthy();
-  await page.reload();
-  await page.getByTestId('wizard-step-tab-1').click();
-  await expect(select).toHaveValue(alternative!);
+  try {
+    await select.selectOption(alternative!);
+    expect((await saved).ok()).toBeTruthy();
+    await page.reload();
+    await page.getByTestId('wizard-step-tab-1').click();
+    await expect(select).toHaveValue(alternative!);
+  } finally {
+    // Later instructor tests need the original course owner in the shared test database.
+    if (original && (await select.inputValue()) !== original) {
+      const restored = page.waitForResponse(r => r.url().endsWith('/international-price') &&
+        r.request().method() === 'PATCH' && r.request().postDataJSON().instructorId === original);
+      await select.selectOption(original);
+      expect((await restored).ok()).toBeTruthy();
+    }
+  }
 });

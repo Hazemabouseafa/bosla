@@ -285,13 +285,13 @@ export function AdminFinanceProgramsPanel({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-extrabold text-[#EEF0FF] flex items-center gap-2">
-            <Wallet className="h-5 w-5 text-[#8CA2FF]" />
+          <h2 className="text-xl font-extrabold text-bosla-ink flex items-center gap-2">
+            <Wallet className="h-5 w-5 text-bosla-tealText" />
             {isEn
               ? 'Finance, Instructor Shares & Competency Certificates'
               : 'الإدارة المالية وتوزيع المدربين وشهادات الكفاءة'}
           </h2>
-          <p className="text-xs sm:text-sm text-[#A9B1E0] mt-0.5">
+          <p className="text-xs sm:text-sm text-bosla-muted mt-0.5">
             {isEn
               ? 'Manage multi-instructor revenue sharing per program, monitor independent program and instructor financial accounts, and track separate payment records.'
               : 'إدارة اشتراك أكثر من مدرب في كل برنامج بنسبة مئوية محددة، متابعة الحساب المستقل لكل برنامج ولكل مدرب، وسجل الدفعات المنفصلة.'}
@@ -306,50 +306,50 @@ export function AdminFinanceProgramsPanel({
       {/* Top Financial KPIs */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="p-4 tabular-nums">
-          <p className="text-xs font-bold text-[#A9B1E0]">
+          <p className="text-xs font-bold text-bosla-muted">
             {isEn ? 'Independent Program Accounts' : 'حسابات البرامج المستقلة'}
           </p>
-          <p className="mt-1.5 text-2xl font-bold text-[#8CA2FF]">
+          <p className="mt-1.5 text-2xl font-bold text-bosla-tealText">
             {formatNumber(programAccounts.length)}
           </p>
-          <p className="text-xs text-[#77E2B5] mt-1">
+          <p className="text-xs text-bosla-success mt-1">
             {isEn
               ? `Total revenue: ${formatEgp(totalProgramRevenueCents)}`
               : `إجمالي الإيرادات: ${formatEgp(totalProgramRevenueCents)}`}
           </p>
         </Card>
         <Card className="p-4 tabular-nums">
-          <p className="text-xs font-bold text-[#A9B1E0]">
+          <p className="text-xs font-bold text-bosla-muted">
             {isEn ? 'Independent Instructor Accounts' : 'حسابات المدربين المستقلة'}
           </p>
-          <p className="mt-1.5 text-2xl font-bold text-[#EEF0FF]">
+          <p className="mt-1.5 text-2xl font-bold text-bosla-ink">
             {formatNumber(instructorAccounts.length)}
           </p>
-          <p className="text-xs text-[#F5B94A] mt-1">
+          <p className="text-xs text-bosla-warning mt-1">
             {isEn
               ? `Pending instructor balance: ${formatEgp(totalInstructorsPendingCents)}`
               : `رصيد معلق للمدربين: ${formatEgp(totalInstructorsPendingCents)}`}
           </p>
         </Card>
         <Card className="p-4 tabular-nums">
-          <p className="text-xs font-bold text-[#A9B1E0]">
+          <p className="text-xs font-bold text-bosla-muted">
             {isEn ? 'Separate Payment Records' : 'سجلات الدفعات المنفصلة'}
           </p>
-          <p className="mt-1.5 text-2xl font-bold text-[#77E2B5]">
+          <p className="mt-1.5 text-2xl font-bold text-bosla-success">
             {formatNumber(paymentRecords.length)}
           </p>
-          <p className="text-xs text-[#A9B1E0] mt-1">
+          <p className="text-xs text-bosla-muted mt-1">
             {isEn ? 'Verified standalone entries' : 'دفعة موثقة مستقلة'}
           </p>
         </Card>
         <Card className="p-4 tabular-nums">
-          <p className="text-xs font-bold text-[#A9B1E0]">
+          <p className="text-xs font-bold text-bosla-muted">
             {isEn ? 'Competency Certificate Requests' : 'طلبات شهادة الكفاءة'}
           </p>
-          <p className="mt-1.5 text-2xl font-bold text-[#F5B94A]">
+          <p className="mt-1.5 text-2xl font-bold text-bosla-warning">
             {formatNumber(competencyRequests.length)}
           </p>
-          <p className="text-xs text-[#A9B1E0] mt-1">
+          <p className="text-xs text-bosla-muted mt-1">
             {isEn
               ? `Pending: ${formatNumber(pendingCompetencyCount)}`
               : `قيد الانتظار: ${pendingCompetencyCount}`}
@@ -358,26 +358,26 @@ export function AdminFinanceProgramsPanel({
       </div>
 
       {/* Sub-navigation */}
-      <div className="flex flex-wrap gap-2 border-b border-[#8CA2FF]/16 pb-3">
+      <div className="grid grid-cols-2 gap-2 border-b border-bosla-line pb-4 md:flex md:flex-wrap">
         {(
           [
             {
               id: 'programs_shares',
               label: isEn
-                ? 'Instructors, Shares & Program Accounts'
-                : 'المدربون والنسب + حساب كل برنامج',
+                ? 'Instructor shares'
+                : 'نسب المدربين',
               icon: <Percent className="h-4 w-4" />,
             },
             {
               id: 'instructor_statements',
               label: isEn
                 ? 'Instructor Statements & Payouts'
-                : 'كشوف حسابات المدربين وصرف المستحقات',
+                : 'الكشوف والمستحقات',
               icon: <FileSpreadsheet className="h-4 w-4" />,
             },
             {
               id: 'payment_records',
-              label: isEn ? 'Separate Payment Records' : 'سجل الدفعات المالية المنفصلة',
+              label: isEn ? 'Separate Payment Records' : 'سجل الدفعات',
               icon: <DollarSign className="h-4 w-4" />,
             },
             {
@@ -389,7 +389,7 @@ export function AdminFinanceProgramsPanel({
             },
             {
               id: 'audit',
-              label: isEn ? 'Admin & Financial Audit Log' : 'سجل التغييرات الإدارية والمالية',
+              label: isEn ? 'Admin & Financial Audit Log' : 'سجل التغييرات',
               icon: <History className="h-4 w-4" />,
             },
           ] as const
@@ -397,11 +397,12 @@ export function AdminFinanceProgramsPanel({
           <button
             key={item.id}
             type="button"
+            aria-pressed={subTab === item.id}
             onClick={() => setSubTab(item.id)}
-            className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer ${
+            className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
               subTab === item.id
-                ? 'border-[#7C95FF]/55 bg-[#121F5E] text-[#EEF0FF]'
-                : 'border-[#8CA2FF]/18 bg-[#09123A] text-[#A9B1E0] hover:border-[#8CA2FF]/35 hover:text-[#EEF0FF]'
+                ? 'border-bosla-borderActive bg-bosla-surfaceHover text-bosla-tealText'
+                : 'border-bosla-line bg-bosla-surface text-bosla-muted hover:border-bosla-borderActive hover:text-bosla-ink'
             }`}
           >
             {item.icon}
@@ -415,13 +416,13 @@ export function AdminFinanceProgramsPanel({
         <div className="grid gap-6 xl:grid-cols-12 items-start">
           {/* Multi-instructor Percentage Assignment Form */}
           <Card className="p-6 space-y-4 xl:col-span-6">
-            <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
-              <Users className="h-5 w-5 text-[#8CA2FF]" />
+            <h3 className="text-base font-extrabold text-bosla-ink flex items-center gap-2">
+              <Users className="h-5 w-5 text-bosla-tealText" />
               {isEn
                 ? 'Assign Instructors & Revenue Share per Course / Program'
                 : 'تعيين المدربين ونسبة كل مدرب في الدورة / البرنامج'}
             </h3>
-            <p className="text-xs text-[#A9B1E0]">
+            <p className="text-xs text-bosla-muted">
               {isEn
                 ? 'An instructor can teach multiple programs, and each program can include multiple instructors with custom revenue share percentages.'
                 : 'يمكن للمدرب تقديم عدة برامج، ويمكن للبرنامج أن يشترك فيه أكثر من مدرب مع تحديد النسبة المئوية لكل مدرب.'}
@@ -477,10 +478,10 @@ export function AdminFinanceProgramsPanel({
 
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-xs font-extrabold">
-                  <span className="text-[#EEF0FF]">
+                  <span className="text-bosla-ink">
                     {isEn ? 'Assigned Instructors:' : 'المدربون المشاركون في البرنامج:'}
                   </span>
-                  <span className={totalSharePercent > 100 ? 'text-[#FF9CAA]' : 'text-[#77E2B5]'}>
+                  <span className={totalSharePercent > 100 ? 'text-bosla-danger' : 'text-bosla-success'}>
                     {isEn ? 'Total instructor shares: ' : 'إجمالي نسب المدربين: '}
                     <span dir="ltr" className="inline-block tabular-nums">{totalSharePercent}%</span>{' '}
                     ({isEn ? 'Academy: ' : 'الأكاديمية: '}
@@ -491,7 +492,7 @@ export function AdminFinanceProgramsPanel({
                 {assignmentRows.map((row, idx) => (
                   <div
                     key={idx}
-                    className="space-y-2.5 rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-xs"
+                    className="space-y-2.5 rounded-xl border border-bosla-line bg-bosla-deep p-3 text-xs"
                   >
                     <div className="grid gap-2 sm:grid-cols-2">
                       <select
@@ -522,7 +523,7 @@ export function AdminFinanceProgramsPanel({
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-[#A9B1E0]">
+                        <span className="font-bold text-bosla-muted">
                           {isEn ? 'Share %' : 'النسبة %'}
                         </span>
                         <input
@@ -545,7 +546,7 @@ export function AdminFinanceProgramsPanel({
                       </div>
                       <div className="flex items-center gap-3">
                         <label
-                          className="flex items-center gap-1.5 font-bold text-[#EEF0FF] cursor-pointer"
+                          className="flex items-center gap-1.5 font-bold text-bosla-ink cursor-pointer"
                           title={isEn ? 'Primary' : 'رئيسي'}
                         >
                           <input
@@ -573,7 +574,7 @@ export function AdminFinanceProgramsPanel({
                             })
                           }
                           aria-label={isEn ? 'Remove instructor' : 'حذف المدرب'}
-                          className="p-2 text-[#FF9CAA] hover:bg-[#18266E] rounded-lg cursor-pointer"
+                          className="p-2 text-bosla-danger hover:bg-bosla-surfaceHover rounded-lg cursor-pointer"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -629,8 +630,8 @@ export function AdminFinanceProgramsPanel({
 
           {/* Independent Program Financial Accounts */}
           <Card className="p-6 space-y-4 xl:col-span-6">
-            <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
-              <BookOpen className="h-5 w-5 text-[#77E2B5]" />
+            <h3 className="text-base font-extrabold text-bosla-ink flex items-center gap-2">
+              <BookOpen className="h-5 w-5 text-bosla-success" />
               {isEn
                 ? `Independent Program Financial Accounts (${formatNumber(programAccounts.length)})`
                 : `الحساب المالي المستقل لكل برنامج (${programAccounts.length})`}
@@ -668,12 +669,12 @@ export function AdminFinanceProgramsPanel({
                 return (
                   <div
                     key={acc.id}
-                    className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4 space-y-2.5 text-xs"
+                    className="rounded-xl border border-bosla-line bg-bosla-deep p-4 space-y-2.5 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <p className="text-sm font-extrabold text-[#EEF0FF]">{title}</p>
-                        <p dir="ltr" className="font-mono text-[11px] text-[#8CA2FF]">
+                        <p className="text-sm font-extrabold text-bosla-ink">{title}</p>
+                        <p dir="ltr" className="font-mono text-[11px] text-bosla-tealText">
                           {acc.accountCode}
                         </p>
                       </div>
@@ -691,28 +692,28 @@ export function AdminFinanceProgramsPanel({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 rounded-lg border border-[#22307A]/70 bg-[#0F1A4A] p-2.5 text-center">
+                    <div className="grid grid-cols-3 gap-2 rounded-lg border border-bosla-line/70 bg-bosla-surface p-2.5 text-center">
                       <div>
-                        <p className="text-[11px] text-[#A9B1E0]">
+                        <p className="text-[11px] text-bosla-muted">
                           {isEn ? 'Gross Sales' : 'إجمالي المبيعات'}
                         </p>
-                        <p className="font-extrabold text-[#EEF0FF]">
+                        <p className="font-extrabold text-bosla-ink">
                           {formatEgp(acc.totalGrossRevenueCents)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[11px] text-[#A9B1E0]">
+                        <p className="text-[11px] text-bosla-muted">
                           {isEn ? 'Instructor Shares' : 'حصص المدربين'}
                         </p>
-                        <p className="font-extrabold text-[#F5B94A]">
+                        <p className="font-extrabold text-bosla-warning">
                           {formatEgp(acc.totalInstructorShareCents)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[11px] text-[#A9B1E0]">
+                        <p className="text-[11px] text-bosla-muted">
                           {isEn ? 'Program Net Balance' : 'صافي حساب البرنامج'}
                         </p>
-                        <p className="font-extrabold text-[#77E2B5]">
+                        <p className="font-extrabold text-bosla-success">
                           {formatEgp(acc.netBalanceCents)}
                         </p>
                       </div>
@@ -729,7 +730,7 @@ export function AdminFinanceProgramsPanel({
       {subTab === 'instructor_statements' && (
         <div className="grid gap-6 xl:grid-cols-12 items-start">
           <Card className="p-6 space-y-4 xl:col-span-4">
-            <h3 className="text-base font-extrabold text-[#EEF0FF]">
+            <h3 className="text-base font-extrabold text-bosla-ink">
               {isEn ? 'Record Instructor Payout' : 'صرف دفعة من مستحقات مدرب'}
             </h3>
             <form onSubmit={handleRecordPayout} className="space-y-3">
@@ -792,7 +793,7 @@ export function AdminFinanceProgramsPanel({
           </Card>
 
           <Card className="p-6 space-y-4 xl:col-span-8">
-            <h3 className="text-base font-extrabold text-[#EEF0FF]">
+            <h3 className="text-base font-extrabold text-bosla-ink">
               {isEn
                 ? `Independent Statements for All Instructors (${formatNumber(instructorAccounts.length)})`
                 : `كشوف الحسابات المستقلة لجميع المدربين (${instructorAccounts.length})`}
@@ -801,14 +802,14 @@ export function AdminFinanceProgramsPanel({
               {instructorAccounts.map((acc) => (
                 <div
                   key={acc.id}
-                  className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4 space-y-3 text-xs"
+                  className="rounded-xl border border-bosla-line bg-bosla-deep p-4 space-y-3 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="text-sm font-extrabold text-[#EEF0FF]">
+                      <p className="text-sm font-extrabold text-bosla-ink">
                         {acc.instructor?.fullName}
                       </p>
-                      <p dir="ltr" className="font-mono text-[#8CA2FF]">
+                      <p dir="ltr" className="font-mono text-bosla-tealText">
                         {acc.accountCode} • {acc.instructor?.phoneE164}
                       </p>
                     </div>
@@ -831,13 +832,13 @@ export function AdminFinanceProgramsPanel({
                     </div>
                   </div>
                   {acc.entries?.length > 0 && (
-                    <div className="space-y-1.5 border-t border-[#22307A] pt-2.5">
+                    <div className="space-y-1.5 border-t border-bosla-line pt-2.5">
                       {acc.entries.slice(0, 5).map((e: any) => (
-                        <div key={e.id} className="flex items-center justify-between text-[#A9B1E0]">
+                        <div key={e.id} className="flex items-center justify-between text-bosla-muted">
                           <span className="truncate max-w-[70%]">
                             {isEn ? pick(e, 'description').text || e.descriptionAr : e.descriptionAr}
                           </span>
-                          <strong className={e.netAmountCents >= 0 ? 'text-[#77E2B5]' : 'text-[#F5B94A]'}>
+                          <strong className={e.netAmountCents >= 0 ? 'text-bosla-success' : 'text-bosla-warning'}>
                             {e.netAmountCents >= 0 ? '+' : ''}
                             {formatEgp(e.netAmountCents)}
                           </strong>
@@ -855,7 +856,7 @@ export function AdminFinanceProgramsPanel({
       {/* SUBTAB 3: SEPARATE FINANCIAL PAYMENT RECORDS */}
       {subTab === 'payment_records' && (
         <Card className="p-6 space-y-4">
-          <h3 className="text-base font-extrabold text-[#EEF0FF]">
+          <h3 className="text-base font-extrabold text-bosla-ink">
             {isEn
               ? `Separate Financial Payment Records (${formatNumber(paymentRecords.length)})`
               : `سجل الدفعات المالية المنفصلة (${paymentRecords.length})`}
@@ -871,11 +872,11 @@ export function AdminFinanceProgramsPanel({
               {paymentRecords.map((rec) => (
                 <div
                   key={rec.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#22307A] bg-[#0B1440] p-3.5 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line bg-bosla-deep p-3.5 text-xs"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <code dir="ltr" className="font-mono font-extrabold text-[#8CA2FF]">
+                      <code dir="ltr" className="font-mono font-extrabold text-bosla-tealText">
                         {rec.referenceCode}
                       </code>
                       <Badge tone={rec.direction === 'OUTBOUND' ? 'warning' : 'success'}>
@@ -888,10 +889,10 @@ export function AdminFinanceProgramsPanel({
                             : 'تحصيل برنامج'}
                       </Badge>
                     </div>
-                    <p className="font-bold text-[#EEF0FF]">
+                    <p className="font-bold text-bosla-ink">
                       {rec.programTitleSnapshot || rec.notesAr || rec.paymentMethodAr}
                     </p>
-                    <p className="text-[#A9B1E0]">
+                    <p className="text-bosla-muted">
                       {rec.payer
                         ? isEn
                           ? `Payer: ${rec.payer.fullName}`
@@ -907,11 +908,11 @@ export function AdminFinanceProgramsPanel({
                     </p>
                   </div>
                   <div className="text-end space-y-1">
-                    <p className="text-sm font-extrabold text-[#EEF0FF]">
+                    <p className="text-sm font-extrabold text-bosla-ink">
                       {formatEgp(rec.grossAmountCents)}
                     </p>
                     {rec.direction === 'INBOUND' && (
-                      <p className="text-[#A9B1E0]">
+                      <p className="text-bosla-muted">
                         {isEn
                           ? `Instructor share: ${formatEgp(rec.instructorShareCents)} • Platform: ${formatEgp(rec.platformShareCents)}`
                           : `حصة المدربين: ${formatEgp(rec.instructorShareCents)} • المنصة: ${formatEgp(rec.platformShareCents)}`}
@@ -928,7 +929,7 @@ export function AdminFinanceProgramsPanel({
       {/* SUBTAB 4: COMPETENCY CERTIFICATE REQUESTS */}
       {subTab === 'competency' && (
         <Card className="p-6 space-y-4">
-          <h3 className="text-base font-extrabold text-[#EEF0FF]">
+          <h3 className="text-base font-extrabold text-bosla-ink">
             {isEn
               ? `Professional Competency Certificate Requests (${formatNumber(competencyRequests.length)})`
               : `طلبات شهادات الكفاءة المهنية (${competencyRequests.length})`}
@@ -944,11 +945,11 @@ export function AdminFinanceProgramsPanel({
               {competencyRequests.map((req) => (
                 <div
                   key={req.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#22307A] bg-[#0B1440] p-4 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bosla-line bg-bosla-deep p-4 text-xs"
                 >
                   <div className="space-y-1 max-w-xl">
                     <div className="flex flex-wrap items-center gap-2">
-                      <strong className="text-sm text-[#EEF0FF]">{req.user?.fullName}</strong>
+                      <strong className="text-sm text-bosla-ink">{req.user?.fullName}</strong>
                       <Badge
                         tone={
                           req.status === 'APPROVED'
@@ -971,7 +972,7 @@ export function AdminFinanceProgramsPanel({
                               : 'قيد المراجعة'}
                       </Badge>
                     </div>
-                    <p className="font-bold text-[#8CA2FF]">
+                    <p className="font-bold text-bosla-tealText">
                       {isEn
                         ? pick(
                             req.course?.publishedVersion || req.learningPath || req.diploma,
@@ -987,14 +988,14 @@ export function AdminFinanceProgramsPanel({
                           'برنامج'}
                     </p>
                     {req.studentNotesAr && (
-                      <p className="text-[#A9B1E0]">
+                      <p className="text-bosla-muted">
                         {isEn
                           ? `Learner note: ${req.studentNotesAr}`
                           : `ملاحظة الطالب: ${req.studentNotesAr}`}
                       </p>
                     )}
                     {req.certificate?.certificateCode && (
-                      <p dir="ltr" className="font-mono text-[#77E2B5]">
+                      <p dir="ltr" className="font-mono text-bosla-success">
                         {req.certificate.certificateCode}
                       </p>
                     )}
@@ -1033,8 +1034,8 @@ export function AdminFinanceProgramsPanel({
       {/* SUBTAB 5: AUDIT TRAIL OF FINANCIAL & ADMIN CHANGES (Rule 7) */}
       {subTab === 'audit' && (
         <Card className="p-6 space-y-4">
-          <h3 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-[#8CA2FF]" />
+          <h3 className="text-base font-extrabold text-bosla-ink flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-bosla-tealText" />
             {isEn
               ? `Critical Admin & Financial Audit Trail (${formatNumber(auditLogs.length)})`
               : `سجل التغييرات الإدارية والمالية الهامة (${auditLogs.length})`}
@@ -1043,19 +1044,19 @@ export function AdminFinanceProgramsPanel({
             {auditLogs.map((log) => (
               <div
                 key={log.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-bosla-line bg-bosla-deep p-3 text-xs"
               >
                 <div>
-                  <span className="font-mono font-extrabold text-[#8CA2FF]" dir="ltr">
+                  <span className="font-mono font-extrabold text-bosla-tealText" dir="ltr">
                     {log.action}
                   </span>
-                  <p className="text-[#A9B1E0] mt-0.5">
+                  <p className="text-bosla-muted mt-0.5">
                     {isEn
                       ? `Actor: ${log.actor?.fullName || 'System'} (${log.actorRole || 'SYSTEM'}) • Entity: ${log.entityType}`
                       : `المنفّذ: ${log.actor?.fullName || 'النظام'} (${log.actorRole || 'SYSTEM'}) • الكيان: ${log.entityType}`}
                   </p>
                 </div>
-                <span className="text-[#A9B1E0] tabular-nums">
+                <span className="text-bosla-muted tabular-nums">
                   {formatDateTime(log.createdAt)}
                 </span>
               </div>

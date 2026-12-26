@@ -116,6 +116,12 @@ test.describe('Student & Instructor Driver.js Guided Tour', () => {
     await page.screenshot({ path: path.join(screenshotDir(), '03-student-tour-mobile.png') });
     await popover.locator('.driver-popover-close-btn').click();
 
+    // Restore the seeded student's language for subsequent dashboard journeys.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const restored = page.waitForResponse(r => r.url().endsWith('/auth/preferences') && r.request().method() === 'PATCH');
+    await page.getByTestId('language-switcher').first().click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+    expect((await restored).ok()).toBeTruthy();
     expect(errors).toEqual([]);
     await ctx.close();
   });

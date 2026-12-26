@@ -360,7 +360,7 @@ export default function RecoveryPage() {
 
   return (
     <PublicPageLayout>
-      <section className="relative overflow-hidden bg-[#070D2B] py-12 sm:py-16 text-[#EEF0FF]">
+      <section className="relative overflow-hidden bg-bosla-void py-12 sm:py-16 text-bosla-ink">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bosla-blueprint-grid opacity-35"
@@ -370,7 +370,7 @@ export default function RecoveryPage() {
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-8 space-y-3">
               <p className="hero-seq-1 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#C084FC]">
-                <ShieldCheck className="h-4 w-4 text-[#77E2B5]" />
+                <ShieldCheck className="h-4 w-4 text-bosla-success" />
                 <span>{isEn ? 'Secure Account Recovery' : 'استرداد آمن للحساب'}</span>
               </p>
               <h1 className="hero-seq-2 text-3xl font-extrabold sm:text-4xl leading-[1.38]">
@@ -378,14 +378,14 @@ export default function RecoveryPage() {
                   ? 'Forgot Your Password? Recover Safely'
                   : 'نسيت كلمة المرور؟ استعد حسابك بأمان'}
               </h1>
-              <p className="hero-seq-3 text-sm sm:text-base text-[#A9B1E0]">
+              <p className="hero-seq-3 text-sm sm:text-base text-bosla-muted">
                 {isEn
                   ? 'Use WhatsApp to verify your phone number and reset your password.'
                   : 'استخدم بصمة أو قفل جهازك المسجل، أو أحد أكواد الاسترداد، أو قدّم طلب مراجعة للدعم.'}
               </p>
             </div>
             <div className="hidden lg:flex lg:col-span-4 justify-end">
-              <div className="flex h-24 w-24 items-center justify-center rounded-2xl border border-[#8CA2FF]/30 bg-[#0B1440] p-4 shadow-[0_14px_34px_-12px_rgba(3,7,28,0.8)]">
+              <div className="flex h-24 w-24 items-center justify-center rounded-2xl border border-[#8CA2FF]/30 bg-bosla-deep p-4 shadow-[0_14px_34px_-12px_rgba(3,7,28,0.8)]">
                 <BoslaBrandLogo
                   onDark
                   alt={isEn ? 'BOSLA Academy' : 'أكاديمية بوصلة'}
@@ -406,15 +406,15 @@ export default function RecoveryPage() {
                 key={item.step}
                 className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 ${
                   currentStage >= item.step
-                    ? 'border-[#8CA2FF]/45 bg-[#0F1A4A] text-[#EEF0FF]'
-                    : 'border-[#8CA2FF]/14 bg-[#0B1440]/60 text-[#A9B1E0]'
+                    ? 'border-[#8CA2FF]/45 bg-bosla-surface text-bosla-ink'
+                    : 'border-[#8CA2FF]/14 bg-bosla-deep/60 text-bosla-muted'
                 }`}
               >
                 <span
                   className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold tabular-nums ${
                     currentStage >= item.step
                       ? 'bg-[#6B21A8] text-white'
-                      : 'border border-[#8CA2FF]/20 bg-[#0B1440] text-[#A9B1E0]'
+                      : 'border border-[#8CA2FF]/20 bg-bosla-deep text-bosla-muted'
                   }`}
                 >
                   {formatNumber(item.step)}
@@ -433,10 +433,10 @@ export default function RecoveryPage() {
             {completed ? (
               <div className="space-y-4 text-center py-4">
                 <StatusCheckSvg size={52} tone="emerald" className="mx-auto" />
-                <h2 className="text-xl font-extrabold text-[#EEF0FF]">
+                <h2 className="text-xl font-extrabold text-bosla-ink">
                   {isEn ? 'Password Updated Successfully' : 'تم تحديث كلمة المرور بنجاح'}
                 </h2>
-                <p className="text-sm text-[#A9B1E0]">
+                <p className="text-sm text-bosla-muted">
                   {isEn
                     ? 'All previous sessions have been closed for your security. You can now sign in with your new password.'
                     : 'تم إغلاق جميع الجلسات القديمة لأمانك. يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة.'}
@@ -493,7 +493,7 @@ export default function RecoveryPage() {
               </form>
             ) : !identified ? (
               <div className="space-y-5">
-                <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#8CA2FF]/18 bg-[#0B1440]/85 p-1">
+                <div className="grid grid-cols-2 gap-2 rounded-xl border border-bosla-line bg-bosla-deep/85 p-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -501,7 +501,7 @@ export default function RecoveryPage() {
                       setError(null);
                     }}
                     className={`min-h-[40px] flex items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      channel === 'phone' ? 'bg-[#6B21A8] text-white' : 'text-[#A9B1E0] hover:text-[#EEF0FF]'
+                      channel === 'phone' ? 'bg-[#6B21A8] text-white' : 'text-bosla-muted hover:text-bosla-ink'
                     }`}
                   >
                     <Phone className="h-3.5 w-3.5" />
@@ -514,7 +514,7 @@ export default function RecoveryPage() {
                       setError(null);
                     }}
                     className={`min-h-[40px] flex items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      channel === 'email' ? 'bg-[#6B21A8] text-white' : 'text-[#A9B1E0] hover:text-[#EEF0FF]'
+                      channel === 'email' ? 'bg-[#6B21A8] text-white' : 'text-bosla-muted hover:text-bosla-ink'
                     }`}
                   >
                     <Mail className="h-3.5 w-3.5" />
@@ -582,7 +582,7 @@ export default function RecoveryPage() {
               </div>
             ) : (
               <div className="space-y-5">
-                <div className="flex items-center justify-between text-xs rounded-xl border border-[#8CA2FF]/18 bg-[#0B1440]/85 p-3">
+                <div className="flex items-center justify-between text-xs rounded-xl border border-bosla-line bg-bosla-deep/85 p-3">
                   <span>
                     {isEn ? 'Number: ' : 'الرقم: '}
                     <strong dir="ltr" className="tabular-nums">{phoneNumber}</strong>
@@ -594,7 +594,7 @@ export default function RecoveryPage() {
                       setWaChallenge(null);
                       setWaOtpError(null);
                     }}
-                    className="font-bold text-[#8CA2FF] hover:underline cursor-pointer"
+                    className="font-bold text-bosla-tealText hover:underline cursor-pointer"
                   >
                     {isEn ? 'Change Number' : 'تغيير الرقم'}
                   </button>
@@ -607,7 +607,7 @@ export default function RecoveryPage() {
                     className={`min-h-[44px] rounded-xl border p-2.5 text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
                       activeMethod === 'passkey'
                         ? 'border-[#C084FC]/60 bg-[#6B21A8] text-white'
-                        : 'border-[#8CA2FF]/18 bg-[#0B1440] text-[#EEF0FF] hover:border-[#C084FC]/50'
+                        : 'border-bosla-line bg-bosla-deep text-bosla-ink hover:border-[#C084FC]/50'
                     }`}
                   >
                     <Fingerprint className={`mx-auto h-4 w-4 mb-1 ${activeMethod === 'passkey' ? 'text-white' : 'text-[#C084FC]'}`} />
@@ -620,7 +620,7 @@ export default function RecoveryPage() {
                       className={`min-h-[44px] rounded-xl border p-2.5 text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
                         activeMethod === 'whatsapp'
                           ? 'border-[#C084FC]/60 bg-[#6B21A8] text-white'
-                          : 'border-[#8CA2FF]/18 bg-[#0B1440] text-[#EEF0FF] hover:border-[#C084FC]/50'
+                          : 'border-bosla-line bg-bosla-deep text-bosla-ink hover:border-[#C084FC]/50'
                       }`}
                     >
                       <MessageCircle className={`mx-auto h-4 w-4 mb-1 ${activeMethod === 'whatsapp' ? 'text-white' : 'text-[#21B8D6]'}`} />
@@ -633,7 +633,7 @@ export default function RecoveryPage() {
                     className={`min-h-[44px] rounded-xl border p-2.5 text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
                       activeMethod === 'support'
                         ? 'border-[#C084FC]/60 bg-[#6B21A8] text-white'
-                        : 'border-[#8CA2FF]/18 bg-[#0B1440] text-[#EEF0FF] hover:border-[#C084FC]/50'
+                        : 'border-bosla-line bg-bosla-deep text-bosla-ink hover:border-[#C084FC]/50'
                     }`}
                   >
                     <HelpCircle className={`mx-auto h-4 w-4 mb-1 ${activeMethod === 'support' ? 'text-white' : 'text-[#C084FC]'}`} />
@@ -643,7 +643,7 @@ export default function RecoveryPage() {
 
                 {activeMethod === 'passkey' && (
                   <div className="space-y-4 pt-2">
-                    <p className="text-xs sm:text-sm text-[#A9B1E0] leading-relaxed">
+                    <p className="text-xs sm:text-sm text-bosla-muted leading-relaxed">
                       {isEn
                         ? 'Fastest and highest security method: click below and verify with your registered device biometrics or security key to authorize resetting your password.'
                         : 'الطريقة الأسرع والأعلى أماناً: اضغط بالأسفل وتأكد ببصمة الجهاز أو مفتاح الأمان المسجل للحصول على إذن تغيير كلمة المرور فوراً.'}
@@ -676,7 +676,7 @@ export default function RecoveryPage() {
                   <div className="space-y-4 pt-2">
                     {!waChallenge ? (
                       <>
-                        <p className="text-xs sm:text-sm text-[#A9B1E0] leading-relaxed">
+                        <p className="text-xs sm:text-sm text-bosla-muted leading-relaxed">
                           {isEn
                             ? 'Available exclusively for verified phone numbers. We will send a single-use verification code to your WhatsApp to let you reset your password.'
                             : 'متاح للحسابات ذات رقم الهاتف الموثّق. سنرسل رمز تحقق لمرة واحدة عبر واتساب لتعيين كلمة مرور جديدة.'}
@@ -749,7 +749,7 @@ export default function RecoveryPage() {
                       </AlertBanner>
                     ) : (
                       <form onSubmit={handleSupportSubmit} className="space-y-4">
-                        <p className="text-xs sm:text-sm text-[#A9B1E0]">
+                        <p className="text-xs sm:text-sm text-bosla-muted">
                           {isEn
                             ? 'If you cannot verify your phone, submit a request for review by BOSLA support.'
                             : 'في حال تعذر الوصول إلى جهازك الموثق وأكواد الاسترداد، أرسل طلباً ليراجعه فريق دعم بوصلة.'}
@@ -809,7 +809,7 @@ export default function RecoveryPage() {
             <div className="border-t border-[#8CA2FF]/14 pt-4 text-center">
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#A9B1E0] hover:text-[#EEF0FF]"
+                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-bosla-muted hover:text-bosla-ink"
               >
                 <BackArrowIcon className="h-3.5 w-3.5" />
                 <span>

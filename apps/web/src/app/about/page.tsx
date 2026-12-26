@@ -58,50 +58,50 @@ export default async function AboutPage() {
         )}
         <div className="grid gap-6 sm:grid-cols-3">
           <Card className="scroll-reveal-up scroll-stagger-1 bosla-card-hover p-6 space-y-2.5">
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#22307A] bg-[#0B1440] text-[#8CA2FF]">
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-bosla-line bg-bosla-deep text-bosla-tealText">
               <BookOpen className="h-6 w-6" />
             </span>
-            <h2 className="text-lg font-extrabold text-[#EEF0FF]">
+            <h2 className="text-lg font-extrabold text-bosla-ink">
               <LiveI18nText k="aboutPage.card1Title" />
             </h2>
-            <p className="text-sm leading-[1.7] text-[#A9B1E0]">
+            <p className="text-sm leading-[1.7] text-bosla-muted">
               <LiveI18nText k="aboutPage.card1Desc" />
             </p>
           </Card>
           <Card className="scroll-reveal-up scroll-stagger-2 bosla-card-hover p-6 space-y-2.5">
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#22307A] bg-[#0B1440] text-[#8CA2FF]">
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-bosla-line bg-bosla-deep text-bosla-tealText">
               <ShieldCheck className="h-6 w-6" />
             </span>
-            <h2 className="text-lg font-extrabold text-[#EEF0FF]">
+            <h2 className="text-lg font-extrabold text-bosla-ink">
               <LiveI18nText k="aboutPage.card2Title" />
             </h2>
-            <p className="text-sm leading-[1.7] text-[#A9B1E0]">
+            <p className="text-sm leading-[1.7] text-bosla-muted">
               <LiveI18nText k="aboutPage.card2Desc" />
             </p>
           </Card>
           <Card className="scroll-reveal-up scroll-stagger-3 bosla-card-hover p-6 space-y-2.5">
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#22307A] bg-[#0B1440] text-[#77E2B5]">
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-bosla-line bg-bosla-deep text-bosla-success">
               <Award className="h-6 w-6" />
             </span>
-            <h2 className="text-lg font-extrabold text-[#EEF0FF]">
+            <h2 className="text-lg font-extrabold text-bosla-ink">
               <LiveI18nText k="aboutPage.card3Title" />
             </h2>
-            <p className="text-sm leading-[1.7] text-[#A9B1E0]">
+            <p className="text-sm leading-[1.7] text-bosla-muted">
               <LiveI18nText k="aboutPage.card3Desc" />
             </p>
           </Card>
         </div>
 
-        <Card className="scroll-reveal-up p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4 border-[#8CA2FF]/40 bg-[#0B1440] text-[#EEF0FF]">
+        <Card className="scroll-reveal-up p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4 border-[#8CA2FF]/40 bg-bosla-deep text-bosla-ink">
           <div className="flex items-start gap-3">
-            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#22307A] bg-[#0F1A4A] text-[#8CA2FF]">
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-bosla-line bg-bosla-surface text-bosla-tealText">
               <Users className="h-6 w-6" />
             </span>
             <div>
-              <h2 className="text-lg font-extrabold text-[#EEF0FF]">
+              <h2 className="text-lg font-extrabold text-bosla-ink">
                 <LiveI18nText k="aboutPage.ctaTitle" />
               </h2>
-              <p className="text-sm text-[#A9B1E0] mt-1">
+              <p className="text-sm text-bosla-muted mt-1">
                 <LiveI18nText k="aboutPage.ctaSubtitle" />
               </p>
             </div>

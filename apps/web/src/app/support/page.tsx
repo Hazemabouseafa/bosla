@@ -212,8 +212,8 @@ export default function SupportPortalPage() {
       <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 space-y-8">
         {!loading && !user ? (
           <Card className="p-8 text-center space-y-4">
-            <LifeBuoy className="mx-auto h-10 w-10 text-[#8CA2FF]" />
-            <h2 className="text-xl font-extrabold text-[#EEF0FF]">
+            <LifeBuoy className="mx-auto h-10 w-10 text-bosla-tealText" />
+            <h2 className="text-xl font-extrabold text-bosla-ink">
               {isEn
                 ? 'Sign in to open and track support tickets'
                 : 'سجّل دخولك لفتح ومتابعة تذاكر الدعم'}
@@ -225,16 +225,16 @@ export default function SupportPortalPage() {
         ) : (
           <>
             {isSupportStaff && (
-              <Card className="p-5 border-[#7C95FF]/50 bg-[#0F1A4A] flex flex-wrap items-center justify-between gap-4">
+              <Card className="p-5 border-[#7C95FF]/50 bg-bosla-surface flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-start gap-3">
-                  <ShieldCheck className="h-6 w-6 text-[#8CA2FF] shrink-0 mt-0.5" />
+                  <ShieldCheck className="h-6 w-6 text-bosla-tealText shrink-0 mt-0.5" />
                   <div>
-                    <h2 className="text-base font-extrabold text-[#EEF0FF]">
+                    <h2 className="text-base font-extrabold text-bosla-ink">
                       {isEn
                         ? 'Customer Support & Technical Staff Mode'
                         : 'وضع موظف خدمة العملاء والدعم الفني'}
                     </h2>
-                    <p className="text-xs text-[#A9B1E0]">
+                    <p className="text-xs text-bosla-muted">
                       {isEn
                         ? 'You can view all customer tickets, reply, resolve or close them — or open the integrated support workspace.'
                         : 'لديك صلاحية عرض جميع تذاكر العملاء، الرد عليها، وإغلاقها — كما يمكنك الدخول مباشرة إلى لوحة خدمة العملاء المتكاملة.'}
@@ -267,7 +267,7 @@ export default function SupportPortalPage() {
             {agentMode && canGrantMembership && <AdminSupportManualGrantPanel />}
 
             <Card className="p-6 space-y-4">
-              <h2 className="text-lg font-extrabold text-[#EEF0FF]">
+              <h2 className="text-lg font-extrabold text-bosla-ink">
                 {isEn ? 'Open a New Support Ticket' : 'فتح تذكرة دعم جديدة'}
               </h2>
               <form onSubmit={handleCreateTicket} className="grid gap-4 sm:grid-cols-2">
@@ -342,8 +342,8 @@ export default function SupportPortalPage() {
             </Card>
 
             <div className="space-y-4">
-              <h2 className="text-lg font-extrabold text-[#EEF0FF] flex items-center gap-2">
-                <MessageSquare className="h-5 w-5 text-[#8CA2FF]" />{' '}
+              <h2 className="text-lg font-extrabold text-bosla-ink flex items-center gap-2">
+                <MessageSquare className="h-5 w-5 text-bosla-tealText" />{' '}
                 {isSupportStaff && agentMode
                   ? isEn
                     ? `All Customer Tickets (${formatNumber(tickets.length)})`
@@ -366,10 +366,10 @@ export default function SupportPortalPage() {
                   <Card key={tk.id} className="p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <span dir="ltr" className="text-xs font-mono text-[#8CA2FF]">
+                        <span dir="ltr" className="text-xs font-mono text-bosla-tealText">
                           {tk.ticketNumber}
                         </span>
-                        <h3 className="font-extrabold text-[#EEF0FF]">
+                        <h3 className="font-extrabold text-bosla-ink">
                           <bdi>{tk.subjectAr}</bdi>
                         </h3>
                       </div>
@@ -386,24 +386,24 @@ export default function SupportPortalPage() {
                         </Badge>
                       </div>
                     </div>
-                    <p className="text-sm text-[#A9B1E0]">
+                    <p className="text-sm text-bosla-muted">
                       <bdi>{tk.descriptionAr}</bdi>
                     </p>
 
                     {(tk.replies || []).length > 0 && (
-                      <div className="space-y-2 border-t border-[#22307A] pt-3">
+                      <div className="space-y-2 border-t border-bosla-line pt-3">
                         {tk.replies.map((r: any) => (
                           <div
                             key={r.id}
-                            className="rounded-xl border border-[#22307A] bg-[#0B1440] p-3 text-sm"
+                            className="rounded-xl border border-bosla-line bg-bosla-deep p-3 text-sm"
                           >
-                            <div className="flex justify-between text-xs text-[#8CA2FF] mb-1">
+                            <div className="flex justify-between text-xs text-bosla-tealText mb-1">
                               <span className="font-bold">
                                 <bdi>{r.author?.fullName}</bdi>
                               </span>
                               <span className="tabular-nums">{formatDateTime(r.createdAt)}</span>
                             </div>
-                            <p className="text-[#EEF0FF]">
+                            <p className="text-bosla-ink">
                               <bdi>{r.bodyAr}</bdi>
                             </p>
                           </div>
@@ -451,8 +451,8 @@ export default function SupportPortalPage() {
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#22307A] pt-3 text-xs">
-                      <span className="text-[#A9B1E0]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-bosla-line pt-3 text-xs">
+                      <span className="text-bosla-muted">
                         {isEn ? 'Rate technical support quality:' : 'قيّم جودة الدعم الفني:'}
                       </span>
                       <div className="flex items-center gap-1">

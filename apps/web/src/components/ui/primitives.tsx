@@ -364,10 +364,10 @@ export function NativeModal({
       }}
       {...({ closedby: 'any' } as any)}
       aria-labelledby={headingId}
-      className="bosla-dash-dialog w-[min(94vw,760px)] overflow-hidden rounded-2xl border border-bosla-line bosla-liquid-glass bosla-overlay-elevation p-0 text-bosla-ink"
+      className="bosla-dash-dialog open:flex open:flex-col max-h-[92dvh] w-[min(94vw,760px)] overflow-hidden rounded-2xl border border-bosla-line bosla-liquid-glass bosla-overlay-elevation p-0 text-bosla-ink"
     >
-      <div className="flex items-center justify-between border-b border-bosla-line bg-bosla-deep px-6 py-4 text-bosla-ink">
-        <h2 id={headingId} className="bosla-title-dialog text-bosla-ink">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-bosla-line bg-bosla-deep px-4 py-3 sm:px-6 text-bosla-ink">
+        <h2 id={headingId} className="bosla-title-dialog min-w-0 break-words text-bosla-ink">
           {title}
         </h2>
         <IconButton onClick={onClose} aria-label={t('a11y.closeModal')}>
@@ -377,7 +377,7 @@ export function NativeModal({
       <m.div
         initial={reducedMotion ? false : { opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
-        className="p-6 max-h-[82dvh] overflow-y-auto text-bosla-ink"
+        className="min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 text-bosla-ink"
       >
         {children}
       </m.div>

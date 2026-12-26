@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Award, BookOpen, Pause, Play, Sparkles, Users } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
@@ -22,6 +22,7 @@ export interface HomepageTrainerCard {
     showOnHomepage?: boolean;
     homepageSortOrder?: number;
   } | null;
+  _count?: { instructedCourses: number };
   instructedCourses?: Array<{
     id: string;
     slug: string;
@@ -58,7 +59,8 @@ export function BoslaTrainersMarquee({
   const resolvedSubtitle = subtitleAr?.trim() || t('trainers.subtitle');
   const [motionPaused, setMotionPaused] = useState(false);
   const [selectedTrainer, setSelectedTrainer] = useState<HomepageTrainerCard | null>(null);
-  const [trainerDetail, setTrainerDetail] = useState<any | null>(null);
+  const [trainerDetail, setTrainerDetail] = useState<HomepageTrainerCard | null>(null);
+  const request = useRef(0);
   const [detailLoading, setDetailLoading] = useState(false);
 
   useEffect(() => {
@@ -87,21 +89,22 @@ export function BoslaTrainersMarquee({
   }
 
   const openTrainerProfile = async (trainer: HomepageTrainerCard) => {
+    const current = ++request.current;
     setSelectedTrainer(trainer);
     setTrainerDetail(null);
     setDetailLoading(true);
     try {
-      const res = await apiFetch<any>(`/catalog/instructors/${encodeURIComponent(trainer.id)}`);
-      setTrainerDetail(res);
+      const res = await apiFetch<HomepageTrainerCard>(`/catalog/instructors/${encodeURIComponent(trainer.id)}`);
+      if (current === request.current) setTrainerDetail(res);
     } catch {
-      setTrainerDetail(trainer);
+      if (current === request.current) setTrainerDetail(trainer);
     } finally {
-      setDetailLoading(false);
+      if (current === request.current) setDetailLoading(false);
     }
   };
 
   const renderCard = (trainer: HomepageTrainerCard, isClone = false) => {
-    const coursesCount = trainer.instructedCourses?.length ?? 0;
+    const coursesCount = trainer._count?.instructedCourses ?? trainer.instructedCourses?.length ?? 0;
     const specs = Array.isArray(trainer.instructorProfile?.specializations)
       ? trainer.instructorProfile?.specializations.slice(0, 2)
       : [];
@@ -121,7 +124,7 @@ export function BoslaTrainersMarquee({
             className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#080F3A]/80 via-[#080F3A]/20 to-transparent"
           />
           {coursesCount > 0 && (
-            <span className="absolute bottom-2.5 start-2.5 inline-flex items-center gap-1 rounded-full bg-[rgba(8,15,58,0.88)] border border-[var(--bosla-home-border-strong)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--bosla-color-white)] shadow-sm backdrop-blur-sm">
+            <span className="absolute bottom-2.5 start-2.5 inline-flex items-center gap-1 rounded-full bg-bosla-surface border border-bosla-line px-2 py-1 text-xs font-bold text-bosla-ink shadow-sm backdrop-blur-sm">
               <BookOpen className="h-3 w-3 text-[var(--bosla-color-purple-ink)]" aria-hidden="true" />
               {formatNumber(coursesCount)} {isEn ? 'courses' : 'كورس'}
             </span>
@@ -154,22 +157,14 @@ export function BoslaTrainersMarquee({
       </div>
     );
 
-    if (isClone) {
-      return (
-        <div
-          key={`clone-${trainer.id}`}
-          aria-hidden="true"
-          className="w-[176px] sm:w-[190px] shrink-0 select-none"
-        >
-          {inner}
-        </div>
-      );
-    }
-
     return (
       <button
-        key={trainer.id}
+        key={isClone ? 'copy-' + trainer.id : trainer.id}
+        tabIndex={isClone ? -1 : undefined}
+        aria-hidden={isClone || undefined}
         type="button"
+        aria-haspopup="dialog"
+        data-testid={isClone ? undefined : "trainer-profile-trigger"}
         onClick={() => void openTrainerProfile(trainer)}
         className="w-[176px] sm:w-[190px] shrink-0 text-start cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bosla-color-purple-ink)] rounded-2xl"
       >
@@ -224,7 +219,7 @@ export function BoslaTrainersMarquee({
                   setMotionPaused((p) => !p);
                 }}
                 aria-pressed={motionPaused}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-3.5 text-xs font-extrabold text-[var(--bosla-color-ink)] hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] cursor-pointer"
+                className="bosla-trainer-motion inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] px-3.5 text-xs font-extrabold text-[var(--bosla-color-ink)] hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] cursor-pointer"
               >
                 {motionPaused ? <Play className="h-3.5 w-3.5 text-[var(--bosla-color-purple-ink)]" /> : <Pause className="h-3.5 w-3.5 text-[var(--bosla-color-purple-ink)]" />}
                 <span>
@@ -273,13 +268,14 @@ export function BoslaTrainersMarquee({
       <NativeModal
         open={Boolean(selectedTrainer)}
         onClose={() => {
+          request.current++;
           setSelectedTrainer(null);
           setTrainerDetail(null);
         }}
         title={detail?.fullName || (isEn ? 'Instructor Profile' : 'ملف المدرب')}
       >
         {detail && (
-          <div className="space-y-5 text-sm text-[var(--bosla-color-ink)]">
+          <div className="space-y-5 text-sm text-bosla-ink [overflow-wrap:anywhere]">
             <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
               <div className="w-24 aspect-square shrink-0 overflow-hidden rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-navy-deep)]">
                 <img
@@ -288,9 +284,9 @@ export function BoslaTrainersMarquee({
                   className="h-full w-full object-cover object-top"
                 />
               </div>
-              <div className="space-y-2 flex-1">
+              <div className="min-w-0 space-y-2 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center rounded-full border border-[var(--bosla-home-border-strong)] bg-[var(--bosla-color-purple-soft)] px-3 py-0.5 text-xs font-extrabold text-[var(--bosla-color-purple-ink)]">
+                  <span className="inline-flex items-center rounded-full border border-[var(--bosla-home-border-strong)] bg-bosla-deep px-3 py-1 text-xs font-semibold text-bosla-tealText">
                     {isEn ? 'Verified Expert' : 'خبير معتمد'}
                   </span>
                   {detail.instructorProfile?.yearsExperience && (
@@ -332,11 +328,11 @@ export function BoslaTrainersMarquee({
                 </p>
               ) : (
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {detail.instructedCourses.map((c: any) => (
+                  {detail.instructedCourses.map(c => (
                     <Link
                       key={c.id}
                       href={`/courses/${c.slug}`}
-                      className="rounded-xl border border-[var(--bosla-home-border)] bg-[var(--bosla-color-surface)] p-3 hover:border-[var(--bosla-home-border-strong)] hover:bg-[var(--bosla-color-surface-elevated)] transition-colors flex items-center gap-2.5"
+                      className="flex min-h-12 items-center gap-2.5 rounded-xl border border-bosla-line bg-bosla-deep p-3 transition-colors hover:border-bosla-borderActive hover:bg-bosla-surfaceHover"
                     >
                       <Sparkles className="h-4 w-4 text-[var(--bosla-color-purple-ink)] shrink-0" aria-hidden="true" />
                       <span className="text-xs font-extrabold text-[var(--bosla-color-ink)] line-clamp-2">

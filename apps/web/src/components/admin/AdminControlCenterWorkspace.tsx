@@ -1442,7 +1442,7 @@ export function AdminControlCenterWorkspace({
                               aria-label={
                                 isEn ? `Schedule publish time for ${title}` : `موعد جدولة نشر ${title}`
                               }
-                              className="!w-48 min-h-[38px] rounded-lg border border-[#8CA2FF]/20 bg-[#0B1440] px-2.5 text-xs text-[#EEF0FF] focus:border-[#8CA2FF] focus:outline-none"
+                              className="!w-48 min-h-[38px] rounded-lg border border-[#8CA2FF]/20 bg-bosla-deep px-2.5 text-xs text-bosla-ink focus:border-[#8CA2FF] focus:outline-none"
                               value={scheduleTimes[c.id] || ''}
                               onChange={(e) =>
                                 setScheduleTimes((prev) => ({ ...prev, [c.id]: e.target.value }))
@@ -1622,7 +1622,7 @@ export function AdminControlCenterWorkspace({
                                 className="!min-h-[36px]"
                                 onClick={() => setSelectedUserId(u.id)}
                               >
-                                <UserCog className="h-3.5 w-3.5 text-[#8CA2FF]" />
+                                <UserCog className="h-3.5 w-3.5 text-bosla-tealText" />
                                 {isEn ? 'Manage 360°' : 'إدارة 360°'}
                               </Button>
                               <select
@@ -1632,7 +1632,7 @@ export function AdminControlCenterWorkspace({
                                 onChange={(e) =>
                                   void handleUserRoleChange(u.id, e.target.value, u.status)
                                 }
-                                className="min-h-[36px] rounded-lg border border-[#8CA2FF]/20 bg-[#0B1440] px-2.5 text-xs font-bold text-[#EEF0FF] focus:border-[#8CA2FF] focus:outline-none"
+                                className="min-h-[36px] rounded-lg border border-[#8CA2FF]/20 bg-bosla-deep px-2.5 text-xs font-bold text-bosla-ink focus:border-[#8CA2FF] focus:outline-none"
                               >
                                 {ALL_ASSIGNABLE_ROLES.map((r) => (
                                   <option key={r.code} value={r.code}>
@@ -1646,7 +1646,7 @@ export function AdminControlCenterWorkspace({
                                   <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="!min-h-[36px] !text-[#FF9CAA] hover:!bg-[#FF9CAA]/15"
+                                    className="!min-h-[36px] !text-bosla-danger hover:!bg-[#FF9CAA]/15"
                                     onClick={() => void handleUserRoleChange(u.id, u.role, 'SUSPENDED')}
                                   >
                                     تعليق
@@ -1655,7 +1655,7 @@ export function AdminControlCenterWorkspace({
                                   <Button
                                     variant="outline"
                                     size="sm"
-                                    className="!min-h-[36px] !border-[#77E2B5]/40 !text-[#77E2B5]"
+                                    className="!min-h-[36px] !border-[#77E2B5]/40 !text-bosla-success"
                                     onClick={() => void handleUserRoleChange(u.id, u.role, 'ACTIVE')}
                                   >
                                     تنشيط
@@ -1850,7 +1850,7 @@ export function AdminControlCenterWorkspace({
                             size="sm"
                             onClick={() => setConfirmDeletePathId(p.id)}
                           >
-                            <Trash2 className="h-3.5 w-3.5 text-[#FF9CAA]" />
+                            <Trash2 className="h-3.5 w-3.5 text-bosla-danger" />
                             حذف
                           </Button>
                         )}
@@ -1961,7 +1961,7 @@ export function AdminControlCenterWorkspace({
                             size="sm"
                             onClick={() => setConfirmDeleteDiplomaId(d.id)}
                           >
-                            <Trash2 className="h-3.5 w-3.5 text-[#FF9CAA]" />
+                            <Trash2 className="h-3.5 w-3.5 text-bosla-danger" />
                             حذف
                           </Button>
                         )}

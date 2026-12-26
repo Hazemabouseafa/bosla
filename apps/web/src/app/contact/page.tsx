@@ -53,21 +53,21 @@ export default async function ContactHubPage() {
 
       <section className="mx-auto max-w-5xl px-4 py-12 sm:px-6 space-y-8">
         <div className="grid gap-6 md:grid-cols-2">
-          <Card className="p-6 space-y-4 border-[#22307A]">
+          <Card className="p-6 space-y-4 border-bosla-line">
             <div className="flex items-center gap-3">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#8CA2FF]/30 bg-[#0B1440] text-[#8CA2FF]">
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#8CA2FF]/30 bg-bosla-deep text-bosla-tealText">
                 <LifeBuoy className="h-5 w-5" />
               </span>
               <div>
-                <h2 className="text-lg font-extrabold text-[#EEF0FF]">
+                <h2 className="text-lg font-extrabold text-bosla-ink">
                   <LiveI18nText k="contactPage.supportTitle" />
                 </h2>
-                <p className="text-xs text-[#A9B1E0]">
+                <p className="text-xs text-bosla-muted">
                   <LiveI18nText k="contactPage.supportTag" />
                 </p>
               </div>
             </div>
-            <p className="text-sm leading-relaxed text-[#C2CAF2]">
+            <p className="text-sm leading-relaxed text-bosla-muted">
               <LiveI18nText k="contactPage.supportDesc" />
             </p>
             <div className="flex flex-wrap gap-2.5">
@@ -85,21 +85,21 @@ export default async function ContactHubPage() {
             </div>
           </Card>
 
-          <Card className="p-6 space-y-4 border-[#22307A]">
+          <Card className="p-6 space-y-4 border-bosla-line">
             <div className="flex items-center gap-3">
               <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#C084FC]/30 bg-[#6B21A8]/20 text-[#C084FC]">
                 <Building2 className="h-5 w-5" />
               </span>
               <div>
-                <h2 className="text-lg font-extrabold text-[#EEF0FF]">
+                <h2 className="text-lg font-extrabold text-bosla-ink">
                   <LiveI18nText k="contactPage.corpTitle" />
                 </h2>
-                <p className="text-xs text-[#A9B1E0]">
+                <p className="text-xs text-bosla-muted">
                   <LiveI18nText k="contactPage.corpTag" />
                 </p>
               </div>
             </div>
-            <p className="text-sm leading-relaxed text-[#C2CAF2]">
+            <p className="text-sm leading-relaxed text-bosla-muted">
               <LiveI18nText k="contactPage.corpDesc" />
             </p>
             <div className="flex flex-wrap gap-2.5">
@@ -119,9 +119,9 @@ export default async function ContactHubPage() {
         </div>
 
         {(contact?.whatsapp || contact?.email || contact?.phone || socialItems.length > 0) && (
-          <Card className="p-6 space-y-4 border-[#22307A]">
-            <h2 className="text-base font-extrabold text-[#EEF0FF] flex items-center gap-2">
-              <PhoneCall className="h-4 w-4 text-[#8CA2FF]" />
+          <Card className="p-6 space-y-4 border-bosla-line">
+            <h2 className="text-base font-extrabold text-bosla-ink flex items-center gap-2">
+              <PhoneCall className="h-4 w-4 text-bosla-tealText" />
               <LiveI18nText k="contactPage.officialHeading" />
             </h2>
             <div className="flex flex-wrap gap-3 text-xs">
@@ -130,7 +130,7 @@ export default async function ContactHubPage() {
                   href={`https://wa.me/${contact.whatsapp.replace(/[^\d]/g, '')}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl border border-[#77E2B5]/35 bg-[#77E2B5]/10 px-4 py-2.5 font-bold text-[#77E2B5]"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#77E2B5]/35 bg-[#77E2B5]/10 px-4 py-2.5 font-bold text-bosla-success"
                 >
                   {isEn ? 'WhatsApp:' : 'واتساب:'} <bdi dir="ltr">{contact.whatsapp}</bdi>
                 </a>
@@ -138,9 +138,9 @@ export default async function ContactHubPage() {
               {contact?.email && (
                 <a
                   href={`mailto:${contact.email}`}
-                  className="inline-flex items-center gap-2 rounded-xl border border-[#8CA2FF]/35 bg-[#0B1440] px-4 py-2.5 font-bold text-[#EEF0FF]"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#8CA2FF]/35 bg-bosla-deep px-4 py-2.5 font-bold text-bosla-ink"
                 >
-                  <Mail className="h-3.5 w-3.5 text-[#8CA2FF]" />
+                  <Mail className="h-3.5 w-3.5 text-bosla-tealText" />
                   <bdi dir="ltr">{contact.email}</bdi>
                 </a>
               )}

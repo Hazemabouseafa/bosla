@@ -300,20 +300,20 @@ export default function SubscribersQuoraCommunityPage() {
   return (
     <PublicPageLayout>
       {/* Hero Banner */}
-      <section className="border-b border-[#22307A] bg-[#0B1440] py-12">
+      <section className="border-b border-bosla-line bg-bosla-deep py-12">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-6">
             <div className="max-w-2xl space-y-3">
-              <p className="text-xs sm:text-sm font-medium text-[#8CA2FF] flex items-center gap-2">
+              <p className="text-xs sm:text-sm font-medium text-bosla-tealText flex items-center gap-2">
                 <Users className="h-4 w-4 shrink-0" />
                 {isEn
                   ? 'Interactive Subscribers Community — Practical Q&A'
                   : 'مجتمع المشتركين التفاعلي — أسئلة وأجوبة تطبيقية'}
               </p>
-              <h1 className="text-3xl font-semibold text-[#EEF0FF] sm:text-4xl">
+              <h1 className="text-3xl font-semibold text-bosla-ink sm:text-4xl">
                 {isEn ? 'Subscribers Q&A Community' : 'مجتمع أسئلة وأجوبة المشتركين'}
               </h1>
-              <p className="text-base leading-relaxed text-[#A9B1E0]">
+              <p className="text-base leading-relaxed text-bosla-muted">
                 {isEn
                   ? 'A dedicated space for monthly, annual, and course subscribers to ask field-level questions and exchange solutions directly with certified BOSLA instructors.'
                   : 'مساحة معرفية مخصصة لجميع المشتركين في الباقات الشهرية والسنوية أو الدورات والبرامج الفردية لطرح الأسئلة الميدانية وتبادل الخبرات مع المدربين والزملاء بأسلوب مبسط ومباشر.'}
@@ -346,7 +346,7 @@ export default function SubscribersQuoraCommunityPage() {
                   </Button>
                 </Link>
               )}
-              <p className="text-xs font-semibold text-[#A9B1E0]">{accessReason}</p>
+              <p className="text-xs font-semibold text-bosla-muted">{accessReason}</p>
             </div>
           </div>
         </div>
@@ -356,8 +356,8 @@ export default function SubscribersQuoraCommunityPage() {
         {/* Ask Question Form */}
         {askOpen && canParticipate && (
           <Card className="p-6 border-[#8CA2FF]">
-            <h2 className="text-lg font-extrabold text-[#EEF0FF] mb-4 flex items-center gap-2">
-              <HelpCircle className="h-5 w-5 text-[#8CA2FF]" />
+            <h2 className="text-lg font-extrabold text-bosla-ink mb-4 flex items-center gap-2">
+              <HelpCircle className="h-5 w-5 text-bosla-tealText" />
               {isEn
                 ? 'Ask BOSLA Instructors & Subscribers'
                 : 'اطرح سؤالك على المدربين والمشتركين'}
@@ -458,7 +458,7 @@ export default function SubscribersQuoraCommunityPage() {
         <Card className="p-4 space-y-4">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A9B1E0]" />
+              <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-bosla-muted" />
               <input
                 id="quora-search"
                 type="search"
@@ -494,7 +494,7 @@ export default function SubscribersQuoraCommunityPage() {
                   className={`min-h-[40px] rounded-xl border px-3.5 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
                     filterMode === tab.id
                       ? 'border-[#C084FC]/60 bg-[#6B21A8] text-white'
-                      : 'border-[#22307A] bg-[#0B1440] text-[#A9B1E0] hover:text-[#EEF0FF]'
+                      : 'border-bosla-line bg-bosla-deep text-bosla-muted hover:text-bosla-ink'
                   }`}
                 >
                   {tab.label}
@@ -503,14 +503,14 @@ export default function SubscribersQuoraCommunityPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 border-t border-[#22307A] pt-3">
+          <div className="flex flex-wrap items-center gap-2 border-t border-bosla-line pt-3">
             <button
               type="button"
               onClick={() => setSelectedTopic('all')}
               className={`rounded-full border px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
                 selectedTopic === 'all'
-                  ? 'border-[#8CA2FF] bg-[#18266E] text-[#EEF0FF]'
-                  : 'border-[#22307A] bg-[#0B1440] text-[#A9B1E0] hover:text-[#EEF0FF]'
+                  ? 'border-[#8CA2FF] bg-bosla-surfaceHover text-bosla-ink'
+                  : 'border-bosla-line bg-bosla-deep text-bosla-muted hover:text-bosla-ink'
               }`}
             >
               {isEn ? 'All Topics' : 'جميع المواضيع'}
@@ -522,8 +522,8 @@ export default function SubscribersQuoraCommunityPage() {
                 onClick={() => setSelectedTopic(topic)}
                 className={`rounded-full border px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
                   selectedTopic === topic
-                    ? 'border-[#8CA2FF] bg-[#18266E] text-[#EEF0FF]'
-                    : 'border-[#22307A] bg-[#0B1440] text-[#A9B1E0] hover:text-[#EEF0FF]'
+                    ? 'border-[#8CA2FF] bg-bosla-surfaceHover text-bosla-ink'
+                    : 'border-bosla-line bg-bosla-deep text-bosla-muted hover:text-bosla-ink'
                 }`}
               >
                 {getTopicLabel(topic)}
@@ -534,7 +534,7 @@ export default function SubscribersQuoraCommunityPage() {
 
         {/* Questions Feed */}
         {loading ? (
-          <Card className="p-10 text-center text-sm text-[#A9B1E0]">
+          <Card className="p-10 text-center text-sm text-bosla-muted">
             {isEn ? 'Loading questions and answers...' : 'جاري تحميل الأسئلة والإجابات...'}
           </Card>
         ) : questions.length === 0 ? (
@@ -573,17 +573,17 @@ export default function SubscribersQuoraCommunityPage() {
                       </Link>
                     )}
                   </div>
-                  <span className="text-xs tabular-nums text-[#A9B1E0]">
+                  <span className="text-xs tabular-nums text-bosla-muted">
                     {formatDate(q.createdAt)}
                   </span>
                 </div>
 
                 {/* Author */}
                 <div className="flex items-center gap-2.5 text-xs">
-                  <span className="font-extrabold text-[#EEF0FF]">{q.author.fullName}</span>
+                  <span className="font-extrabold text-bosla-ink">{q.author.fullName}</span>
                   {renderRoleBadge(q.author.role)}
                   {q.author.headlineAr && (
-                    <span className="text-[#A9B1E0]">
+                    <span className="text-bosla-muted">
                       — {pick(q.author, 'headline').text || q.author.headlineAr}
                     </span>
                   )}
@@ -591,16 +591,16 @@ export default function SubscribersQuoraCommunityPage() {
 
                 {/* Question Title & Body (User-Generated Content preserved as posted) */}
                 <div className="space-y-2">
-                  <h2 className="text-xl font-extrabold text-[#EEF0FF] leading-snug">
+                  <h2 className="text-xl font-extrabold text-bosla-ink leading-snug">
                     <bdi>{q.titleAr}</bdi>
                   </h2>
-                  <p className="text-sm sm:text-base leading-relaxed text-[#A9B1E0] whitespace-pre-line">
+                  <p className="text-sm sm:text-base leading-relaxed text-bosla-muted whitespace-pre-line">
                     <bdi>{q.bodyAr}</bdi>
                   </p>
                 </div>
 
                 {/* Question Actions */}
-                <div className="flex flex-wrap items-center gap-3 border-y border-[#22307A] py-3">
+                <div className="flex flex-wrap items-center gap-3 border-y border-bosla-line py-3">
                   <Button
                     type="button"
                     size="sm"
@@ -611,8 +611,8 @@ export default function SubscribersQuoraCommunityPage() {
                     {isEn ? 'Upvote' : 'تأييد السؤال'} (
                     <span className="tabular-nums">{formatNumber(q.upvoteCount)}</span>)
                   </Button>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold tabular-nums text-[#A9B1E0]">
-                    <MessageSquare className="h-4 w-4 text-[#8CA2FF]" />
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold tabular-nums text-bosla-muted">
+                    <MessageSquare className="h-4 w-4 text-bosla-tealText" />
                     {isEn
                       ? `${formatNumber(q.answers.length)} answers`
                       : `${formatNumber(q.answers.length)} إجابة`}
@@ -635,14 +635,14 @@ export default function SubscribersQuoraCommunityPage() {
                           key={ans.id}
                           className={`rounded-xl border p-4 space-y-2.5 ${
                             isAccepted
-                              ? 'border-[#77E2B5] bg-[#0B1440]'
-                              : 'border-[#22307A] bg-[#0B1440]/80'
+                              ? 'border-[#77E2B5] bg-bosla-deep'
+                              : 'border-bosla-line bg-bosla-deep/80'
                           }`}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-2 text-xs">
-                              <UserCheck className="h-4 w-4 text-[#8CA2FF]" />
-                              <strong className="text-[#EEF0FF]">{ans.author.fullName}</strong>
+                              <UserCheck className="h-4 w-4 text-bosla-tealText" />
+                              <strong className="text-bosla-ink">{ans.author.fullName}</strong>
                               {renderRoleBadge(ans.author.role)}
                               {isAccepted && (
                                 <Badge tone="success">
@@ -651,12 +651,12 @@ export default function SubscribersQuoraCommunityPage() {
                                 </Badge>
                               )}
                             </div>
-                            <span className="text-xs tabular-nums text-[#A9B1E0]">
+                            <span className="text-xs tabular-nums text-bosla-muted">
                               {formatDate(ans.createdAt)}
                             </span>
                           </div>
 
-                          <p className="text-sm sm:text-base leading-relaxed text-[#EEF0FF] whitespace-pre-line">
+                          <p className="text-sm sm:text-base leading-relaxed text-bosla-ink whitespace-pre-line">
                             <bdi>{ans.bodyAr}</bdi>
                           </p>
 
@@ -682,7 +682,7 @@ export default function SubscribersQuoraCommunityPage() {
                                   void handleAcceptAnswer(q.id, isAccepted ? null : ans.id)
                                 }
                               >
-                                <CheckCircle2 className="h-4 w-4 text-[#77E2B5]" />
+                                <CheckCircle2 className="h-4 w-4 text-bosla-success" />
                                 {isAccepted
                                   ? isEn
                                     ? 'Unmark Solution'
