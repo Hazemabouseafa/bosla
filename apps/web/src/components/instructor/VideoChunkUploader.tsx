@@ -11,7 +11,7 @@ import {
   Wrench,
   XCircle,
 } from 'lucide-react';
-import { forgetUpload, observeUploads, startUploads } from '@/lib/video-uploads';
+import { forgetUpload, observeUploads, startUploads, uploadIssueText } from '@/lib/video-uploads';
 import { FilePreview, UploadSuccess } from './UploadFeedback';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
@@ -117,12 +117,14 @@ export function VideoChunkUploader({
   const temporary = queue.some(q => q.stage === 'UPLOADING' && q.temporary);
   useEffect(() => {
     if (!user) return;
-    return observeUploads(user.id, scope, ({ job, percent, failed }) => {
+    return observeUploads(user.id, scope, ({ job, percent, failed, issue, retrySeconds }) => {
       if (cancelledIdsRef.current.has(job.localId)) return;
       const item: UploadQueueItem = {
         ...job, uploadPercent: percent,
         stage: failed ? 'FAILED' : job.videoAssetId ? 'UPLOADED_PROCESSING' : 'UPLOADING',
-        errorMessage: failed ? (isEn ? 'Retry to resume the upload.' : 'اضغط إعادة المحاولة لاستكمال الرفع.') : undefined,
+        errorMessage: failed ? uploadIssueText(issue, isEn) : retrySeconds
+          ? (isEn ? 'Retrying automatically in ' + retrySeconds + 's.' : 'هنستكمل تلقائيًا بعد ' + retrySeconds + ' ثانية.')
+          : undefined,
       };
       setQueue(prev => prev.some(q => q.localId === job.localId)
         ? prev.map(q => q.localId === job.localId ? { ...item, file: q.file.size ? q.file : item.file } : q) : [...prev, item]);
@@ -580,7 +582,7 @@ export function VideoChunkUploader({
                 )}
 
                 {item.errorMessage && (
-                  <p className="text-xs font-semibold text-rose-400">{item.errorMessage}</p>
+                  <p className={item.stage === 'UPLOADING' ? 'text-xs text-bosla-muted' : 'text-xs font-semibold text-rose-700 dark:text-rose-300'}>{item.errorMessage}</p>
                 )}
 
                 {/* Per-Item Recovery Actions: Cancel / Retry / Re-transcode */}

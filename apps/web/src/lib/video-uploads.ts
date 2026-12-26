@@ -1,13 +1,36 @@
-import { apiFetch, API_BASE_URL, ensureCsrfToken } from './api';
+import { ApiError, apiFetch, API_BASE_URL, ensureCsrfToken } from './api';
 
-const chunkSize = 1024 * 1024;
+const mib = 1024 * 1024;
+// Fewer requests for large files. Persisted sessions always keep their original boundaries.
+const defaultChunkSize = 4 * mib;
+type UploadIssue = { status: number; detail?: string };
+export function uploadIssueText(issue: UploadIssue | undefined, isEn: boolean) {
+  switch (issue?.status) {
+    case 400: return issue.detail || (isEn ? 'Check the file and storage quota.' : 'راجع حجم الملف والمساحة المتاحة.');
+    case 401:
+    case 403: return isEn ? 'Check your sign-in and upload permission.' : 'راجع تسجيل الدخول وصلاحية رفع الفيديو.';
+    case 413: return isEn ? 'Server rejected the upload size (413).' : 'السيرفر رفض حجم طلب الرفع (413).';
+    case 429: return isEn ? 'Too many requests. Resume in a minute.' : 'طلبات كتير في وقت قصير. استكمل الرفع بعد دقيقة.';
+    case 507: return isEn ? 'Server storage is full.' : 'مساحة التخزين على السيرفر ممتلئة.';
+    default: return (isEn ? 'Retry to resume the upload.' : 'اضغط إعادة المحاولة لاستكمال الرفع.') +
+      (issue?.status ? ' (' + issue.status + ')' : '');
+  }
+}
+
+function retryDelay(response: Response | null, attempt: number) {
+  const header = response?.headers.get('Retry-After');
+  const fallback = 1000 * 2 ** attempt;
+  if (!header) return fallback;
+  const ms = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+  return Number.isFinite(ms) ? Math.max(fallback, ms) : fallback;
+}
 const lifetime = 48 * 60 * 60 * 1000;
 export type VideoJob = {
   owner: string; scope: string; localId: string; file: File; titleAr: string;
   sectionId?: string; sectionName?: string; sessionId?: string; videoAssetId?: string;
   started: number; fileSize: number; temporary?: boolean;
 };
-type Progress = { job: VideoJob; percent: number; failed?: boolean };
+type Progress = { job: VideoJob; percent: number; failed?: boolean; issue?: UploadIssue; retrySeconds?: number };
 type Notify = (name: string, result: 'success' | 'error' | 'temporary') => void;
 const listeners = new Set<(data: Progress) => void>();
 const active = new Map<string, Progress>();
@@ -88,7 +111,7 @@ type Asset = { id?: string; videoAssetId?: string };
 type Session = { status: string; receivedChunks: number[]; chunkSizeBytes: number;
   totalBytes: number; videoAsset?: Asset | null; };
 const base = '/instructor/videos/uploads';
-async function transfer(job: VideoJob) {
+async function transfer(job: VideoJob, chunkSize = defaultChunkSize): Promise<void> {
   const stopped = () => job.owner !== owner || cancelled.has(job.localId);
   if (stopped()) return;
   if (job.videoAssetId) { receive({ job, percent: 100 }); return; }
@@ -119,7 +142,7 @@ async function transfer(job: VideoJob) {
     const url = base + '/' + job.sessionId;
     const total = Math.ceil(job.file.size / size);
     const received = new Set(session?.receivedChunks ?? []);
-    const csrf = await ensureCsrfToken();
+    let csrf = await ensureCsrfToken();
     for (let i = 0; i < total && !session?.videoAsset; i++) {
       if (stopped()) return;
       if (received.has(i)) continue;
@@ -132,9 +155,26 @@ async function transfer(job: VideoJob) {
         if (stopped()) return;
         const response = await sendChunk().catch(() => null);
         if (response?.ok) break;
-        const transient = !response || response.status === 408 || response.status >= 500;
-        if (!transient || attempt >= 3 || navigator.onLine === false) throw Error('Chunk unavailable');
-        await new Promise(resolve => window.setTimeout(resolve, 1000 * 2 ** attempt));
+        if (stopped()) return;
+        const status = response?.status ?? 0;
+        // Some reverse proxies accept only 1 MiB. Never re-slice a partially received upload.
+        if (status === 413 && i === 0 && !received.size && size > mib && chunkSize > mib) {
+          await apiFetch(url + '/cancel', { method: 'POST' });
+          if (stopped()) return;
+          job.sessionId = undefined;
+          await save(job);
+          return transfer(job, mib);
+        }
+        const transient = !response || status === 408 || status === 429 || status >= 500;
+        const delay = retryDelay(response, attempt);
+        if (!transient || attempt >= 6 || delay > 300_000 || !navigator.onLine) {
+          throw new ApiError(status, 'Chunk unavailable');
+        }
+        emit({ job: { ...job }, percent: active.get(job.localId)?.percent ?? 1,
+          retrySeconds: Math.ceil(delay / 1000) });
+        await new Promise(resolve => window.setTimeout(resolve, delay));
+        if (stopped()) return;
+        csrf = await ensureCsrfToken();
       }
       if (stopped()) return;
       received.add(i);
@@ -153,9 +193,12 @@ async function transfer(job: VideoJob) {
     if (stopped()) return;
     report(100);
     notify?.(job.file.name, 'success');
-  } catch {
+  } catch (error) {
     if (stopped()) return;
-    emit({ job, percent: active.get(job.localId)?.percent ?? 0, failed: true });
+    const issue = error instanceof ApiError
+      ? { status: error.status, detail: error.status === 400 ? error.message : undefined }
+      : undefined;
+    emit({ job, percent: active.get(job.localId)?.percent ?? 0, failed: true, issue });
     notify?.(job.file.name, 'error');
   }
 }
