@@ -42,7 +42,7 @@ import {
 import { PaymentSettingsService } from '../membership/payment-settings.service';
 import { PaymobClient } from '../membership/paymob.client';
 import { Sha7nawyClient } from '../membership/sha7nawy.client';
-import { EasykashClient } from '../membership/easykash.client';
+import { EasykashCheckoutError, EasykashClient } from '../membership/easykash.client';
 import {
   coursePaymentReference, createHostedCourseCheckout,
   listHostedCourseGateways, supportsUsdCourseCheckout, verifyHostedCourseCheckout, type HostedCourseGateway,
@@ -884,6 +884,32 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
       }
     }
 
+    const isElectronicMethod =
+      priced.data.paymentMethod === 'PAYMOB_CARD' ||
+      priced.data.paymentMethod === 'PAYMOB_WALLET' ||
+      priced.data.paymentMethod === 'KASHIER' ||
+      priced.data.paymentMethod === 'SHA7NAWY' ||
+      priced.data.paymentMethod === 'EASYKASH' ||
+      Boolean(priced.data.gateway);
+
+    const explicitGateway: ElectronicPaymentGatewayKey | undefined =
+      priced.data.gateway ??
+      (priced.data.paymentMethod === 'KASHIER'
+        ? 'KASHIER'
+        : priced.data.paymentMethod === 'SHA7NAWY'
+          ? 'SHA7NAWY'
+          : priced.data.paymentMethod === 'EASYKASH'
+            ? 'EASYKASH'
+            : undefined);
+
+    const chosenGateway = priced.totalPiasters > 0 && isElectronicMethod && !hostedProvider
+      ? await this.getSettingsService()
+        .resolveCheckoutGateway(explicitGateway)
+        .catch((err: any) => {
+          throw new BadRequestException(err?.message || 'بوابة الدفع المحددة غير متاحة حالياً');
+        })
+      : null;
+
     const seq = Math.floor(1000 + Math.random() * 9000);
     const orderNumber = `ORD-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}-${seq}`;
 
@@ -1067,31 +1093,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
 
     // Online payment initiation (Paymob / Kashier / Sha7nawy / EasyKash) — route via active ready gateway
     let checkoutUrl: string | null = null;
-    const isElectronicMethod =
-      priced.data.paymentMethod === 'PAYMOB_CARD' ||
-      priced.data.paymentMethod === 'PAYMOB_WALLET' ||
-      priced.data.paymentMethod === 'KASHIER' ||
-      priced.data.paymentMethod === 'SHA7NAWY' ||
-      priced.data.paymentMethod === 'EASYKASH' ||
-      Boolean(priced.data.gateway);
-
-    if (priced.totalPiasters > 0 && isElectronicMethod) {
-      const explicitGateway: ElectronicPaymentGatewayKey | undefined =
-        priced.data.gateway ??
-        (priced.data.paymentMethod === 'KASHIER'
-          ? 'KASHIER'
-          : priced.data.paymentMethod === 'SHA7NAWY'
-            ? 'SHA7NAWY'
-            : priced.data.paymentMethod === 'EASYKASH'
-              ? 'EASYKASH'
-              : undefined);
-
-      const chosenGateway = await this.getSettingsService()
-        .resolveCheckoutGateway(explicitGateway)
-        .catch((err: any) => {
-          throw new BadRequestException(err?.message || 'بوابة الدفع المحددة غير متاحة حالياً');
-        });
-
+    if (chosenGateway) {
       const resolvedChannel =
         chosenGateway.id === 'KASHIER'
           ? 'KASHIER'
@@ -1191,6 +1193,37 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
             email: user.email || 'student@bosla-academy.com',
             phoneE164: user.phoneE164 || '+201000000000',
           },
+        }).catch(async (error: unknown) => {
+          // No checkout link has been issued to the buyer. Undo only this unpaid reservation.
+          await this.prisma.$transaction(async (tx) => {
+            const cancelled = await tx.order.updateMany({
+              where: { id: created.id, status: 'PENDING_PAYMENT', paidAmount: '0.00' },
+              data: { status: 'CANCELLED' },
+            });
+            if (!cancelled.count) return;
+            await tx.orderPayment.updateMany({
+              where: { id: pendingPayment.id, status: 'PENDING' },
+              data: { status: 'FAILED', notesAr: error instanceof EasykashCheckoutError ? error.message : null },
+            });
+            if (created.couponId) {
+              const released = await tx.couponRedemption.deleteMany({ where: { orderId: created.id } });
+              if (released.count) await tx.coupon.updateMany({
+                where: { id: created.couponId, usageCount: { gt: 0 } }, data: { usageCount: { decrement: 1 } },
+              });
+            }
+            if (created.sellerCodeId) await tx.sellerCode.updateMany({
+              where: { id: created.sellerCodeId, usageCount: { gt: 0 } }, data: { usageCount: { decrement: 1 } },
+            });
+            if (created.referralId) await tx.sellerReferral.updateMany({
+              where: { id: created.referralId, consumedOrderId: created.id }, data: { consumedOrderId: null },
+            });
+            await tx.cartItem.createMany({
+              data: created.items.map(({ courseId }) => ({ userId: user.id, courseId })),
+              skipDuplicates: true,
+            });
+          });
+          throw new BadRequestException(error instanceof EasykashCheckoutError
+            ? error.message : 'تعذر تجهيز رابط الدفع عبر EasyKash');
         });
         checkoutUrl = res.checkoutUrl;
         await this.prisma.orderPayment.update({

@@ -70,6 +70,7 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
     payRequests: [] as any[],
     inquireRequests: [] as any[],
     inquiryFailure: false,
+    rejectMobile: false,
     numericOnly: false,
   };
 
@@ -250,6 +251,11 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
         }
 
         if (req.method === 'POST' && url.pathname === '/api/directpayv1/pay') {
+          if (easykashState.rejectMobile) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ message: 'Invalid mobile PRIVATE_DATA' }));
+            return;
+          }
           easykashState.payRequests.push(body);
           const ref = String(body.customerReference || '');
           const token = `EK${Date.now()}${easykashState.payRequests.length}`;
@@ -857,6 +863,26 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
       .set('X-CSRF-Token', student.csrf)
       .send({ courseId: otherCourse!.id })
       .expect(201);
+
+    easykashState.rejectMobile = true;
+    const rejected = await student.agent.post('/api/v1/commerce/orders')
+      .set('X-CSRF-Token', student.csrf)
+      .send({ courseIds: [otherCourse!.id], paymentMethod: 'EASYKASH', gateway: 'EASYKASH' })
+      .expect(400);
+    easykashState.rejectMobile = false;
+    expect(rejected.text).toContain('mobile');
+    expect(rejected.text).not.toContain('PRIVATE_DATA');
+    const diagnosis = await admin.agent.post('/api/v1/admin/payments/gateways/easykash/verify')
+      .set('X-CSRF-Token', admin.csrf).expect(201);
+    expect(diagnosis.body.connectionVerified).toBe(false);
+    expect(diagnosis.body.messageAr).toContain('mobile');
+    expect(diagnosis.text).not.toContain('PRIVATE_DATA');
+    expect(await prisma.cartItem.count({
+      where: { userId: student.user.id, courseId: otherCourse!.id },
+    })).toBe(1);
+    expect(await prisma.orderPayment.findFirst({
+      where: { provider: 'EASYKASH', status: 'FAILED', order: { userId: student.user.id, status: 'CANCELLED' } },
+    })).toBeTruthy();
 
     const ordRes = await student.agent
       .post('/api/v1/commerce/orders')

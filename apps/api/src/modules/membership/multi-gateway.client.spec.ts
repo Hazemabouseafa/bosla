@@ -201,6 +201,44 @@ describe('EasyKash inquiry compatibility', () => {
     return { client, request };
   }
 
+  const checkout = {
+    amountCents: 12345, merchantOrderId: 'ORD-123', returnUrl: 'https://bosla.academy/cart',
+    billingUser: { fullName: 'Test Buyer', phoneE164: '+201001234567', email: 'test@example.org' },
+  };
+
+  it('uses the documented payload and preserves the digits on explicit numeric rejection', async () => {
+    const { client, request } = setup(200, { redirectUrl: 'https://www.easykash.net/DirectPayV1/TEST' });
+    request.mockResolvedValueOnce(Response.json({ message: 'customerReference must be a number' }, { status: 400 }));
+    const session = await client.createDirectPaySession(checkout);
+    expect(request).toHaveBeenCalledTimes(2);
+    const [first, second] = request.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+    expect(first).toMatchObject({
+      customerReference: expect.stringMatching(/^\d{14}$/), amount: 123.45, currency: 'EGP',
+      mobile: '01001234567', redirectUrl: checkout.returnUrl, paymentOptions: [2],
+    });
+    expect(second).toEqual({ ...first, customerReference: Number(session.customerReference) });
+    expect(first.customerReference).toBe(session.customerReference);
+  });
+
+  it.each([
+    [400, 'customerReference already exists'],
+    [401, 'customerReference must be a number'],
+    [500, 'customerReference must be a number'],
+  ] as const)('does not retry checkout on ambiguous or unauthorized HTTP %i', async (status, message) => {
+    const { client, request } = setup(status, { message });
+    await expect(client.createDirectPaySession(checkout)).rejects.toThrow('HTTP ' + status);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('never substitutes the internal order ID when an inquiry fails', async () => {
+    const { client, request } = setup(400, { message: 'unknown reference' });
+    const params = { merchantOrderId: 'ORD-123' };
+    expect((await client.reconcilePayment(params)).outcome).toBe('PENDING');
+    expect(request).not.toHaveBeenCalled();
+    expect((await client.reconcilePayment({ ...params, customerReference: '1234' })).outcome).toBe('PENDING');
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   it('does not send a made-up transaction when there is no prior EasyKash reference', async () => {
     const { client, request } = setup(400, { message: 'customerReference' });
     expect(await client.verifyCredentialsNonCharging()).toMatchObject({

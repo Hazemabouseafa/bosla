@@ -24,6 +24,22 @@ function referenceValidation(value: unknown, depth = 0, field = false): string |
   }
 }
 
+export class EasykashCheckoutError extends Error {}
+
+function checkoutFailure(status: number, body: unknown): EasykashCheckoutError {
+  const detail = JSON.stringify(body ?? '').slice(0, 4096);
+  const field = ['customerReference', 'paymentOptions', 'cashExpiry', 'redirectUrl',
+    'mobile', 'email', 'currency', 'amount', 'name'].find(key =>
+      new RegExp('\\b' + key + '\\b', 'i').test(detail));
+  const reason = status === 401 || status === 403 ? 'رفضت البوابة التفويض'
+    : status === 429 ? 'طلبات كثيرة، حاول لاحقًا'
+    : status >= 500 ? 'الخدمة غير متاحة مؤقتًا'
+    : status >= 200 && status < 300 ? 'لم يرجع رابط دفع صالح'
+    : field ? 'راجع الحقل الوارد في رد البوابة ' + field
+    : 'تعذر إنشاء رابط الدفع';
+  return new EasykashCheckoutError(`EasyKash (HTTP ${status}) — ${reason}`);
+}
+
 export interface EasykashRuntimeCredentials {
   isEnabled: boolean;
   mode: 'TEST' | 'LIVE';
@@ -198,7 +214,7 @@ export class EasykashClient {
     } catch {
       // Invalid URL falls through to explicit gateway error below
     }
-    throw new Error('تعذر الحصول على رابط دفع صالح من EasyKash');
+    throw new EasykashCheckoutError('تعذر الحصول على رابط دفع صالح من EasyKash');
   }
 
   /**
@@ -207,10 +223,10 @@ export class EasykashClient {
   async createDirectPaySession(input: EasykashCreatePayInput): Promise<EasykashCreatePayResult> {
     const creds = await this.resolveRuntimeCredentials();
     if (!creds.isEnabled) {
-      throw new Error('بوابة EasyKash معطلة حالياً من إعدادات الإدارة');
+      throw new EasykashCheckoutError('بوابة EasyKash معطلة حالياً من إعدادات الإدارة');
     }
     if (!this.isConfigured(creds)) {
-      throw new Error('بيانات ربط بوابة EasyKash غير مكتملة');
+      throw new EasykashCheckoutError('بيانات ربط بوابة EasyKash غير مكتملة');
     }
 
     const baseUrl = this.getBaseUrl();
@@ -234,31 +250,38 @@ export class EasykashClient {
       customerReference,
     };
 
-    const res = await fetch(`${baseUrl}/api/directpayv1/pay`, {
-      method: 'POST',
-      redirect: 'error',
-      headers: {
-        authorization: creds.apiKey,
-        'content-type': 'application/json',
-        accept: 'application/json',
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(15_000),
-    });
-
-    const rawText = await res.text();
-    let data: Record<string, any> = {};
-    try {
-      data = rawText ? (JSON.parse(rawText) as Record<string, any>) : {};
-    } catch {
-      data = {};
+    const post = async (reference: string | number) => {
+      try {
+        const res = await fetch(`${baseUrl}/api/directpayv1/pay`, {
+          method: 'POST', redirect: 'error',
+          headers: { authorization: creds.apiKey, 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ ...payload, customerReference: reference }),
+          signal: AbortSignal.timeout(15_000),
+        });
+        const text = await res.text();
+        let body: unknown = text;
+        try { body = JSON.parse(text); } catch { /* Plain text validation errors */ }
+        const data = body && typeof body === 'object' ? body as Record<string, unknown> : {};
+        return { res, data, body };
+      } catch {
+        throw new EasykashCheckoutError('تعذر الاتصال بـ EasyKash لتجهيز رابط الدفع');
+      }
+    };
+    let result = await post(customerReference);
+    const numeric = Number(customerReference);
+    // Only a definitive type rejection permits a second request. Never retry ambiguous outcomes.
+    if ([400, 422].includes(result.res.status) && !result.data.redirectUrl &&
+        !result.data.easykashRef && !result.data.productCode && !result.data.ProductCode &&
+        ![401, 403].includes(Number(result.data.statusCode)) && referenceValidation(result.body) &&
+        Number.isSafeInteger(numeric) && numeric > 0 && String(numeric) === customerReference) {
+      result = await post(numeric);
     }
-
-    if (!res.ok || !data?.redirectUrl) {
-      this.logger.error(`EasyKash DirectPayV1 failed HTTP ${res.status}`);
-      throw new Error('تعذر إنشاء جلسة الدفع عبر EasyKash حالياً');
+    const { res, data, body } = result;
+    if (!res.ok || !data.redirectUrl) {
+      const error = checkoutFailure(res.status, body);
+      this.logger.warn(error.message);
+      throw error;
     }
-
     const checkoutUrl = this.assertValidCheckoutUrl(data.redirectUrl);
 
     return {
@@ -291,7 +314,7 @@ export class EasykashClient {
     const validation = [400, 422].includes(first.httpStatus)
       ? referenceValidation(first.data ?? first.errorText) : undefined;
     const numeric = Number(customerReference);
-    // Keep the documented string by default. Never retry /pay or change any reference digits.
+    // Keep the documented string by default. Never change any reference digits.
     if (validation && ![401, 403].includes(Number(first.data?.statusCode)) &&
         Number.isSafeInteger(numeric) && numeric > 0 && String(numeric) === customerReference) {
       const retry = await this.postInquiry(numeric, apiKey);
@@ -422,23 +445,21 @@ export class EasykashClient {
       rawPayload?: Record<string, any> | null;
     }
   > {
-    const keys = [params.customerReference, params.merchantOrderId].filter(
-      (k): k is string => Boolean(k && String(k).trim()),
-    );
-    for (const key of keys) {
-      const info = await this.inquirePayment(key).catch(() => ({ httpStatus: 0, data: null }));
-      if (info.httpStatus >= 200 && info.httpStatus < 300 && info.data) {
-        const row = info.data.data ?? info.data;
-        if (info.data.success === false || info.data.error || row.success === false || row.error ||
-            (row.customerReference != null && String(row.customerReference) !== key)) {
-          return { outcome: 'PENDING', rawPayload: null };
-        }
-        const parsed = this.parseTransactionOutcome(info.data);
-        if (parsed.outcome === 'PAID' && !parsed.amountCents) {
-          return { outcome: 'PENDING', rawPayload: null };
-        }
-        return { ...parsed, rawPayload: info.data };
+    // Direct Pay receives customerReference only. Internal order IDs are not inquiry keys.
+    const key = params.customerReference?.trim();
+    if (!key || !/^\d{4,20}$/.test(key)) return { outcome: 'PENDING', rawPayload: null };
+    const info = await this.inquirePayment(key).catch(() => ({ httpStatus: 0, data: null }));
+    if (info.httpStatus >= 200 && info.httpStatus < 300 && info.data) {
+      const row = info.data.data ?? info.data;
+      if (info.data.success === false || info.data.error || row.success === false || row.error ||
+          (row.customerReference != null && String(row.customerReference) !== key)) {
+        return { outcome: 'PENDING', rawPayload: null };
       }
+      const parsed = this.parseTransactionOutcome(info.data);
+      if (parsed.outcome === 'PAID' && !parsed.amountCents) {
+        return { outcome: 'PENDING', rawPayload: null };
+      }
+      return { ...parsed, customerReference: key, rawPayload: info.data };
     }
     return { outcome: 'PENDING', rawPayload: null };
   }
@@ -456,6 +477,25 @@ export class EasykashClient {
     ]);
     return [payment, order].sort((a,b) => (b?.createdAt.getTime() ?? 0) - (a?.createdAt.getTime() ?? 0))
       .find(row => /^\d{4,20}$/.test(row?.providerSessionId ?? ''))?.providerSessionId;
+  }
+
+  private async lastCheckoutFailure() {
+    if (!this.prisma) return;
+    const query = {
+      where: { provider: 'EASYKASH', providerSessionId: null, status: 'FAILED' },
+      orderBy: { createdAt: 'desc' },
+    } as const;
+    const [payment, order] = await Promise.all([
+      this.prisma.paymentTransaction.findFirst({ ...query, select: { failureReason: true, createdAt: true } }),
+      this.prisma.orderPayment.findFirst({ ...query, select: { notesAr: true, createdAt: true } }),
+    ]);
+    const message = (payment?.createdAt.getTime() ?? 0) > (order?.createdAt.getTime() ?? 0)
+      ? payment?.failureReason : order?.notesAr;
+    // Rebuild from known fields only. Never display arbitrary logs or order notes.
+    const match = message?.match(/^EasyKash \(HTTP (\d{3})\) — /);
+    if (match) return checkoutFailure(Number(match[1]), message).message;
+    if (message === 'تعذر الاتصال بـ EasyKash لتجهيز رابط الدفع' ||
+        message === 'تعذر الحصول على رابط دفع صالح من EasyKash') return message;
   }
 
   // Inquiry only. Never creates a payment, reconciles an order or writes credentials.
@@ -479,10 +519,13 @@ export class EasykashClient {
     const reference = await this.latestReference();
     // /inquire looks up an existing Direct Pay transaction. It is not a key validation endpoint.
     if (!reference) {
+      const failure = await this.lastCheckoutFailure();
       return {
         savedCredentialsPresent: true, missing: [], connectionVerified: false,
         referenceSource: 'none', status: 'NO_TRANSACTION',
-        messageAr: 'الإعدادات محفوظة. لا توجد عملية EasyKash سابقة بمرجع صالح للاستعلام. بعد أول طلب دفع عبر بوصلة، أعد التحقق. لم يتم اختبار المفتاح أو التحصيل.',
+        messageAr: failure
+          ? `آخر محاولة لإنشاء رابط الدفع فشلت. ${failure}. لم يتم التحقق من التحصيل.`
+          : 'لم يصدر رابط دفع بعد. اختر كورسًا مدفوعًا بالجنيه واضغط الدفع عبر EasyKash حتى تفتح صفحة البوابة، ثم أعد التحقق. لا يلزم إتمام الدفع لاختبار إنشاء الرابط.',
       };
     }
     const common = {
