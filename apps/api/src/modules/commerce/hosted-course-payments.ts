@@ -1,3 +1,4 @@
+import { easykashCheckoutUrl } from '../membership/easykash-checkout-url';
 import { BadGatewayException, BadRequestException, ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 
@@ -89,8 +90,12 @@ export async function createHostedCourseCheckout(input: {
       }),
     });
     if (!response.ok) throw new BadGatewayException('تعذر بدء الدفع عبر إيزي كاش');
-    return { checkoutUrl: assertCheckoutUrl(asRecord(await response.json()).redirectUrl,
-      ['easykash.net', 'www.easykash.net'], '/DirectPayV1/'), sessionId: input.reference };
+    const data = asRecord(await response.json());
+    try {
+      return { checkoutUrl: easykashCheckoutUrl(data.redirectUrl), sessionId: input.reference };
+    } catch {
+      throw new BadGatewayException('تعذر التحقق من وجهة الدفع عبر EasyKash');
+    }
   }
 
   const callbackUrl = new URL('/api/v1/commerce/webhooks/geidea', input.publicOrigin);

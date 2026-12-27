@@ -267,7 +267,7 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
             status: 'NEW',
             easykashRef: String(1000000 + easykashState.payRequests.length),
             customerReference: ref,
-            redirectUrl: `https://easykash.net/DirectPayV1/${token}`,
+            redirectUrl: `https://www.easykash.net/directpayv1/${token}`,
           };
           easykashState.transactions.set(ref, rec);
           res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -896,7 +896,7 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
       .expect(201);
 
     expect(ordRes.body.order.orderNumber).toBeTruthy();
-    expect(ordRes.body.checkoutUrl).toContain('https://easykash.net/DirectPayV1/');
+    expect(ordRes.body.checkoutUrl).toContain('https://www.easykash.net/directpayv1/');
     const lastPayReq = easykashState.payRequests[easykashState.payRequests.length - 1];
     expect(lastPayReq.paymentOptions).toEqual([2, 3, 4]);
     expect(lastPayReq.cashExpiry).toBe(6);
@@ -1030,7 +1030,7 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
       .set('X-CSRF-Token', student.csrf)
       .send({ planId: plan!.id, gateway: 'EASYKASH', locale: 'ar' })
       .expect(201);
-    expect(memInit.body.checkoutUrl).toContain('https://easykash.net/DirectPayV1/');
+    expect(memInit.body.checkoutUrl).toContain('https://www.easykash.net/directpayv1/');
 
     const memPayReq = easykashState.payRequests[easykashState.payRequests.length - 1];
     const memCustRef = String(memPayReq.customerReference);

@@ -206,6 +206,28 @@ describe('EasyKash inquiry compatibility', () => {
     billingUser: { fullName: 'Test Buyer', phoneE164: '+201001234567', email: 'test@example.org' },
   };
 
+  it.each([
+    ['https://www.easykash.net/directpayv1/T1?sig=A%2BB', 'https://www.easykash.net/directpayv1/T1?sig=A%2BB'],
+    ['//easykash.net/DirectPayV2/T2', 'https://easykash.net/DirectPayV2/T2'],
+    ['/DirectPayV1?productCode=T3', 'https://www.easykash.net/DirectPayV1?productCode=T3'],
+    ['www.easykash.net/#/DirectPayV1/T4', 'https://www.easykash.net/#/DirectPayV1/T4'],
+    ['https://easykash.net/ar/checkout/T5', 'https://easykash.net/ar/checkout/T5'],
+  ])('accepts trusted checkout variant %s without another payment request', async (redirectUrl, expected) => {
+    const { client, request } = setup(200, { redirectUrl });
+    expect((await client.createDirectPaySession(checkout)).checkoutUrl).toBe(expected);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    '//evil.example/DirectPayV1/private', 'https://user@easykash.net/DirectPayV1/private',
+    'https://www.easykash.net:9000/pay/private', 'https://easykash.net.example/checkout/private',
+    'https://easykash.net/DirectPayV1/', 'https://easykash.net/login/private', 'https://easykash.net/',
+  ])('rejects unsafe or incomplete destinations without exposing tokens or retrying %s', async redirectUrl => {
+    const { client, request } = setup(200, { redirectUrl });
+    await expect(client.createDirectPaySession(checkout)).rejects.toThrow(/^(?!.*private).*EasyKash/);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   it('uses the documented payload and preserves the digits on explicit numeric rejection', async () => {
     const { client, request } = setup(200, { redirectUrl: 'https://www.easykash.net/DirectPayV1/TEST' });
     request.mockResolvedValueOnce(Response.json({ message: 'customerReference must be a number' }, { status: 400 }));

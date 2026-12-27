@@ -1,3 +1,4 @@
+import { EasykashCheckoutError, easykashCheckoutUrl, isCheckoutUrlFailure } from './easykash-checkout-url';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { EASYKASH_DEFAULT_PAYMENT_OPTIONS } from '@bosla/shared';
@@ -24,7 +25,7 @@ function referenceValidation(value: unknown, depth = 0, field = false): string |
   }
 }
 
-export class EasykashCheckoutError extends Error {}
+export { EasykashCheckoutError } from './easykash-checkout-url';
 
 function checkoutFailure(status: number, body: unknown): EasykashCheckoutError {
   const detail = JSON.stringify(body ?? '').slice(0, 4096);
@@ -196,25 +197,7 @@ export class EasykashClient {
   }
 
   assertValidCheckoutUrl(rawUrl: unknown): string {
-    const text = String(rawUrl || '').trim();
-    const customHost = process.env.EASYKASH_ALLOWED_CHECKOUT_HOST?.trim().toLowerCase();
-    const allowedHosts = ['easykash.net', 'www.easykash.net', ...(customHost ? [customHost] : [])];
-    try {
-      const parsed = new URL(text);
-      if (
-        parsed.protocol === 'https:' &&
-        !parsed.username &&
-        !parsed.password &&
-        (!parsed.port || Boolean(customHost)) &&
-        allowedHosts.includes(parsed.hostname.toLowerCase()) &&
-        parsed.pathname.startsWith('/DirectPayV1/')
-      ) {
-        return parsed.href;
-      }
-    } catch {
-      // Invalid URL falls through to explicit gateway error below
-    }
-    throw new EasykashCheckoutError('تعذر الحصول على رابط دفع صالح من EasyKash');
+    return easykashCheckoutUrl(rawUrl);
   }
 
   /**
@@ -494,6 +477,7 @@ export class EasykashClient {
     // Rebuild from known fields only. Never display arbitrary logs or order notes.
     const match = message?.match(/^EasyKash \(HTTP (\d{3})\) — /);
     if (match) return checkoutFailure(Number(match[1]), message).message;
+    if (message && isCheckoutUrlFailure(message)) return message;
     if (message === 'تعذر الاتصال بـ EasyKash لتجهيز رابط الدفع' ||
         message === 'تعذر الحصول على رابط دفع صالح من EasyKash') return message;
   }
