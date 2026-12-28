@@ -1875,7 +1875,12 @@ export class MembershipService {
   async processEasykashWebhook(payload: Record<string, any>) {
     const easyClient = this.getEasykashClient();
     const creds = await easyClient.resolveRuntimeCredentials();
-    const parsedFromBody = easyClient.parseTransactionOutcome(payload);
+    // The callback signs top-level fields only. Inquiry responses may use a data wrapper.
+    const parsedFromBody = easyClient.parseTransactionOutcome({
+      Amount: payload?.Amount, PaymentMethod: payload?.PaymentMethod, status: payload?.status,
+      easykashRef: payload?.easykashRef, customerReference: payload?.customerReference,
+      ProductCode: payload?.ProductCode,
+    });
 
     let signatureVerified = Boolean(
       creds.hmacSecret && easyClient.verifyWebhookSignature(payload, creds.hmacSecret),
@@ -1941,10 +1946,7 @@ export class MembershipService {
     const existingTx = customerRef
       ? await this.prisma.paymentTransaction.findFirst({
           where: {
-            OR: [
-              { merchantOrderId: customerRef },
-              { provider: 'EASYKASH', providerSessionId: customerRef },
-            ],
+            provider: 'EASYKASH', providerSessionId: customerRef,
           },
           include: {
             plan: true,

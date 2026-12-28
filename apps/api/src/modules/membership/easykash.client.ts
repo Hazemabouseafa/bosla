@@ -351,7 +351,12 @@ export class EasykashClient {
 
   verifyWebhookSignature(payload: Record<string, any>, hmacSecret: string): boolean {
     const supplied = String(payload?.signatureHash || '').trim().toLowerCase();
-    if (!supplied || !hmacSecret) return false;
+    if (!/^[a-f0-9]{128}$/.test(supplied) || !hmacSecret) return false;
+    const signed = [payload.ProductCode, payload.Amount, payload.ProductType, payload.PaymentMethod,
+      payload.status, payload.easykashRef, payload.customerReference];
+    if (!signed.every(value => typeof value === 'string' ? value.trim().length > 0 : Number.isFinite(value))) {
+      return false;
+    }
     const expected = this.computeWebhookSignature(payload, hmacSecret).toLowerCase();
     const a = Buffer.from(expected, 'utf8');
     const b = Buffer.from(supplied, 'utf8');

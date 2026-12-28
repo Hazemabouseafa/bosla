@@ -999,6 +999,8 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
         .digest('hex'),
     };
     await http.get(callback).query(zeroAmount).expect(400);
+    // Only the signed top-level values can settle this order.
+    await http.post(callback).send({ ...zeroAmount, data: validPayload }).expect(400);
 
     // Valid HMAC settles even while EasyKash is disabled for new checkouts
     await http.get(callback).query(validPayload).expect(200, { ok: true });

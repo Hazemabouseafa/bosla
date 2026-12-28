@@ -131,6 +131,20 @@ describe('KashierClient & Sha7nawyClient Cryptography and Protocol Compliance', 
     ).toBe('PENDING');
   });
 
+  it('matches the published EasyKash callback verification example byte for byte', () => {
+    // Public test vector from Direct Payment Hosted / Callback response verification.
+    const client = new EasykashClient();
+    const sample = {
+      ProductCode: 'EDV4471', Amount: '11.00', ProductType: 'Direct Pay',
+      PaymentMethod: 'Cash Through Fawry', status: 'PAID', easykashRef: '2911105009',
+      customerReference: 'TEST11111',
+      signatureHash: '0bd9ce502950ffa358314c170dace42e7ba3e0c776f5a32eb15c3d496bc9c294835036dd90d4f287233b800c9bde2f6591b6b8a1f675b6bfe64fd799da29d1d0',
+    };
+    const exampleKey = 'da9fe30575517d987762a859842b5631';
+    expect(client.verifyWebhookSignature(sample, exampleKey)).toBe(true);
+    expect(client.verifyWebhookSignature({ ...sample, Amount: '11' }, exampleKey)).toBe(false);
+  });
+
   it('computes and verifies EasyKash HMAC-SHA512 signatureHash and enforces redirectUrl security', () => {
     const client = new EasykashClient();
     const hmacSecret = 'ek_unit_test_hmac_secret_512';

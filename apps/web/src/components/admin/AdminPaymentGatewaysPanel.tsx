@@ -1097,8 +1097,8 @@ export function AdminPaymentGatewaysPanel() {
             label={isEn ? 'Payment Options IDs (paymentOptions)' : 'أكواد قنوات الدفع المفعّلة (paymentOptions)'}
             hint={
               isEn
-                ? 'Comma-separated numeric payment option IDs supported on your EasyKash merchant account (default from EasyKash DirectPayV1 docs: 2, 3, 4, 5, 6).'
-                : 'أرقام قنوات الدفع المفعّلة لحساب بوصلة في EasyKash مفصولة بفاصلة (الافتراضي في توثيق DirectPayV1: 2, 3, 4, 5, 6 للبطاقات والمحافظ وفوري وأمان وميزة).'
+                ? 'Enter only IDs enabled on your account, separated by commas. 1 Aman, 2 cards, 3 Qassatly, 4 mobile wallets, 5 Fawry, 6 Meeza.'
+                : 'اكتب أكواد الوسائل المفعّلة في حسابك وافصل بينها بفاصلة. 1 أمان، 2 بطاقات، 3 قسطلي، 4 محافظ، 5 فوري، 6 ميزة.'
             }
           >
             <TextInput

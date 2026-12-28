@@ -1380,7 +1380,7 @@ export class CommerceService implements OnModuleInit, OrderGatewayWebhookDelegat
     const order = await this.prisma.order.findFirst({
       where: {
         OR: [
-          ...(params.orderNumber ? [{ orderNumber: params.orderNumber }] : []),
+          ...(params.provider !== 'EASYKASH' && params.orderNumber ? [{ orderNumber: params.orderNumber }] : []),
           ...(params.providerSessionId
             ? [
                 {
