@@ -1,4 +1,4 @@
-import { allocateShares } from './allocate-shares';
+import { allocateShares, DEFAULT_COURSE_SHARE } from './allocate-shares';
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@bosla/db';
 import { toPiasters } from '@bosla/shared';
@@ -21,7 +21,7 @@ export async function creditCartInstructorShares(
     },
   });
   const assignments = course.instructorAssignments.length ? course.instructorAssignments
-    : [{ instructorId: course.instructorId, revenueSharePercent: 35 }];
+    : [{ instructorId: course.instructorId, revenueSharePercent: DEFAULT_COURSE_SHARE }];
   for (const { instructorId, sharePercent: percent, netAmountCents: net } of allocateShares(gross, assignments)) {
     const earningKey = 'cart:' + item.id + ':' + instructorId;
     if (await tx.instructorStatementEntry.findUnique({ where: { earningKey }, select: { id: true } })) continue;

@@ -114,6 +114,47 @@ function getReconciliationCheckLabel(chk: any, isEn: boolean): string {
   return chk.nameAr;
 }
 
+const permissionNames: Record<string, string> = {
+  'rbac.manage': 'إدارة الأدوار والصلاحيات',
+  'audit.read': 'قراءة سجل التدقيق',
+  'settings.manage': 'إدارة الإعدادات',
+  'courses.manage': 'إدارة الكورسات',
+  'courses.publish': 'نشر الكورسات',
+  'courses.teach_assigned': 'تدريس الكورسات المسندة',
+  'training.coordinate': 'تنسيق التدريب',
+  'attendance.manage': 'إدارة الحضور',
+  'lms.grade': 'تقييم المتدربين',
+  'certificates.issue': 'إصدار الشهادات',
+  'certificates.revoke': 'إلغاء الشهادات',
+  'events.manage': 'إدارة الفعاليات',
+  'community.moderate': 'الإشراف على المجتمع',
+  'orders.read': 'عرض الطلبات',
+  'orders.manual_payment': 'تسجيل دفع يدوي',
+  'orders.refund': 'رد مبالغ الطلبات',
+  'payments.allocate_manual': 'توزيع الدفعات اليدوية',
+  'finance.dashboard.read': 'عرض التقارير المالية',
+  'finance.expenses.manage': 'إدارة المصروفات',
+  'finance.period.close': 'إقفال الفترة المالية',
+  'finance.reconcile': 'مطابقة المدفوعات',
+  'instructor.finance.manage': 'إدارة حسابات المدربين',
+  'sellers.manage': 'إدارة البائعين',
+  'sellers.portal': 'لوحة البائع',
+  'commissions.rules.manage': 'إدارة قواعد العمولات',
+  'commissions.approve': 'اعتماد العمولات',
+  'settlements.create': 'إنشاء التسويات',
+  'settlements.approve': 'اعتماد التسويات',
+  'settlements.payout': 'صرف التسويات',
+  'crm.manage': 'إدارة العملاء',
+  'b2b.manage': 'إدارة الشركات',
+  'b2b.org_admin': 'إدارة حساب الشركة',
+  'support.manage': 'إدارة الدعم',
+  'membership.grant': 'منح العضويات',
+  'recommendations.manage': 'إدارة التوصيات',
+  'careers.manage': 'إدارة الوظائف',
+  'careers.applications.manage': 'إدارة طلبات التوظيف',
+  'learning.access': 'الوصول إلى التعلم',
+};
+
 export function AdminEnterpriseSuitePanel({
   initialSection = 'sellers',
   forcedSection,
@@ -662,49 +703,38 @@ export function AdminEnterpriseSuitePanel({
           <Card className="p-5 space-y-4 overflow-x-auto">
             <h3 className="text-base font-extrabold text-[#EEF0FF]">
               {isEn
-                ? 'Fine-Grained Role & Permission Matrix (RBAC v1.2)'
-                : 'مصفوفة الأدوار والصلاحيات الدقيقة (RBAC v1.2)'}
+                ? 'Role permissions'
+                : 'صلاحيات كل دور'}
             </h3>
             {matrix?.roles && (
               <div className="space-y-4">
                 {matrix.roles.map((r: any) => {
                   const roleMeta = ALL_ASSIGNABLE_ROLES.find((ar) => ar.code === r.code);
                   return (
-                  <div key={r.id} className="rounded-xl border border-[#22307A] bg-[#0B1440] p-4 space-y-3">
-                    <div className="flex flex-wrap justify-between items-center gap-2">
-                      <div>
-                        <p className="font-extrabold text-[#EEF0FF]">
-                          {isEn ? roleMeta?.labelEn || r.nameAr : r.nameAr}
-                        </p>
-                        <p className="text-xs text-[#A9B1E0]">
-                          {isEn ? roleMeta?.descriptionEn || r.descriptionAr : r.descriptionAr}
-                        </p>
-                      </div>
-                      <Badge tone="purple">
-                        {isEn ? `${formatNumber(r.permissions.length)} permissions` : `${r.permissions.length} صلاحية`}
-                      </Badge>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(matrix.permissions || []).map((p: any) => {
+                  <details key={r.id} className="rounded-xl border border-bosla-line bg-bosla-surface p-4">
+                    <summary className="cursor-pointer font-bold text-bosla-ink">
+                      {isEn ? roleMeta?.labelEn || r.nameAr : r.nameAr}
+                      <span className="mx-3 text-xs font-medium text-bosla-muted">{r.permissions.length} / {matrix.permissions.length}</span>
+                      {['SUPER_ADMIN', 'ADMIN'].includes(r.code) && <span className="text-xs text-bosla-muted">{isEn ? 'Read only' : 'صلاحيات ثابتة'}</span>}
+                    </summary>
+                    <p className="my-3 text-xs text-bosla-muted">{isEn ? 'Changes are saved immediately.' : 'تُحفظ التغييرات فورًا لكل أصحاب الدور.'}</p>
+                    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                      {matrix.permissions.map((p: { code: string }) => {
                         const granted = r.permissions.includes(p.code);
+                        const locked = ['SUPER_ADMIN', 'ADMIN'].includes(r.code) ||
+                          (r.code === 'SUPPORT' && ['settlements.approve', 'settlements.payout'].includes(p.code));
                         return (
-                          <button
-                            key={p.code}
-                            type="button"
-                            disabled={busy}
-                            onClick={() => handleToggleRolePermission(r.code, r.permissions, p.code)}
-                            className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                              granted
-                                ? 'bg-[#7C95FF]/25 text-[#EEF0FF] border border-[#8CA2FF]'
-                                : 'bg-[#0F1A4A] text-[#7D88BD] border border-[#22307A]'
-                            }`}
-                          >
-                            {granted ? '✓ ' : '+ '}{p.code}
-                          </button>
+                          <label key={p.code} className={`flex min-h-11 items-center gap-3 rounded-lg border p-3 text-sm text-bosla-ink ${granted ? 'border-bosla-borderActive bg-bosla-surfaceHover' : 'border-bosla-line'} ${locked ? 'cursor-default' : 'cursor-pointer'}`}>
+                            <input type="checkbox" disabled={busy || locked} checked={granted}
+                              className="h-4 w-4 shrink-0 accent-indigo-600"
+                              onChange={() => handleToggleRolePermission(r.code, r.permissions, p.code)} />
+                            <span className="break-words">{isEn ? p.code.replace(/[._]/g, ' ') : permissionNames[p.code] || p.code}</span>
+                            <span className="ms-auto text-xs text-bosla-muted">{granted ? (isEn ? 'On' : 'مفعّل') : (isEn ? 'Off' : 'معطّل')}</span>
+                          </label>
                         );
                       })}
                     </div>
-                  </div>
+                  </details>
                   );
                 })}
               </div>
@@ -809,13 +839,10 @@ export function AdminEnterpriseSuitePanel({
                                     setBusy(false);
                                   }
                                 }}
-                                className={`rounded-lg px-2 py-1 text-[11px] font-bold transition ${
-                                  active
-                                    ? 'border border-[#8CA2FF] bg-[#7C95FF]/25 text-[#EEF0FF]'
-                                    : 'border border-[#22307A] bg-[#0B1440] text-[#7D88BD] hover:text-[#EEF0FF]'
-                                }`}
-                              >
-                                {active ? '✓ ' : '+ '}{isEn ? r.labelEn : r.label}
+                                aria-pressed={active}
+                  className={`min-h-10 rounded-lg border px-3 py-2 text-xs font-semibold ${active ? 'border-bosla-borderActive bg-bosla-surfaceHover text-bosla-ink' : 'border-bosla-line text-bosla-muted'}`}
+                >
+                  {active ? (isEn ? 'Assigned · ' : 'مُسنَد · ') : (isEn ? 'Add · ' : 'إضافة · ')}{isEn ? r.labelEn : r.label}
                               </button>
                             );
                           })}

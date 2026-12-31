@@ -177,6 +177,8 @@ describe('resolvePlanCourseIds', () => {
 
 describe('selectTranscodeQualities', () => {
   it('never upscales low-resolution sources', () => {
+    expect(selectTranscodeQualities(2160, ['1080p', '480p', '720p', '720p']).map(q => q.name))
+      .toEqual(['480p', '720p']);
     const q720 = selectTranscodeQualities(720, ['480p', '720p', '1080p']);
     expect(q720.map((x) => x.name)).toEqual(['480p', '720p']);
 

@@ -80,7 +80,7 @@ export async function resolveUserAccess(
         continue;
       }
       const dbRole = dbByCode.get(roleCode);
-      if (dbRole && dbRole.permissions.length > 0) {
+      if (dbRole) {
         for (const rp of dbRole.permissions) {
           if (VALID_PERMS.has(rp.permission.code)) {
             permSet.add(rp.permission.code as PermissionCode);
@@ -158,6 +158,13 @@ export async function syncUserRoleAssignmentsAndProvision(
         nameAr: meta.nameAr,
         descriptionAr: meta.descriptionAr,
         isSystem: true,
+        permissions: {
+          create: (DEFAULT_ROLE_PERMISSIONS[roleCode as SystemRoleCode] ?? []).map(code => ({
+            permission: { connectOrCreate: {
+              where: { code }, create: { code, module: code.split('.')[0], nameAr: code, descriptionAr: code },
+            } },
+          })),
+        },
       },
     });
     roleIds.push(rd.id);

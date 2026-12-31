@@ -98,9 +98,11 @@ function LoginContent() {
         ? '/admin'
         : '/apply-instructor';
 
+    const instructorHome = allRoles.has('INSTRUCTOR') && !allRoles.has('ADMIN') && !allRoles.has('SUPER_ADMIN')
+      ? '/instructor' : null;
     if (requiresPasskey) {
       const postPasskeyNext =
-        nextPath || (entryPortal === 'instructor' ? instructorPortalTarget : null);
+        instructorHome || nextPath || (entryPortal === 'instructor' ? instructorPortalTarget : null);
       if (postPasskeyNext) {
         savePendingPostAuthNext(postPasskeyNext);
         window.location.assign(`/security/passkey-setup?next=${encodeURIComponent(postPasskeyNext)}`);
@@ -111,7 +113,7 @@ function LoginContent() {
       return;
     }
 
-    const resolvedNext = nextPath || readPendingPostAuthNext();
+    const resolvedNext = instructorHome || nextPath || readPendingPostAuthNext();
     clearPendingPostAuthNext();
     if (resolvedNext) {
       window.location.assign(resolvedNext);

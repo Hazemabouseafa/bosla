@@ -382,7 +382,7 @@ export class EasykashClient {
 
     const statusUpper = String(root.status || '').trim().toUpperCase();
     let outcome: 'PAID' | 'FAILED' | 'REFUNDED' | 'PENDING' = 'PENDING';
-    if (statusUpper === 'PAID' || statusUpper === 'DELIVERED') {
+    if (statusUpper === 'PAID') {
       outcome = 'PAID';
     } else if (statusUpper === 'REFUNDED') {
       outcome = 'REFUNDED';
@@ -444,7 +444,7 @@ export class EasykashClient {
         return { outcome: 'PENDING', rawPayload: null };
       }
       const parsed = this.parseTransactionOutcome(info.data);
-      if (parsed.outcome === 'PAID' && !parsed.amountCents) {
+      if (parsed.outcome === 'PAID' && (!parsed.amountCents || !row.easykashRef)) {
         return { outcome: 'PENDING', rawPayload: null };
       }
       return { ...parsed, customerReference: key, rawPayload: info.data };

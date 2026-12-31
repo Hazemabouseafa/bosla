@@ -1,5 +1,6 @@
 'use client';
 
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { IconButton } from '@/components/ui/primitives';
 import {
   BookOpen,
@@ -17,7 +18,7 @@ import { NotificationBell } from '@/components/community/NotificationBell';
 import { useAuth } from '@/lib/auth-context';
 import { usePathname } from 'next/navigation';
 import { normalizeLiveEditorPageKey } from '@bosla/shared';
-import { useI18nScopes } from '@/i18n/I18nProvider';
+import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { BoslaSiteEditTrigger } from '@/components/live-editor/BoslaSiteEditTrigger';
 import { BoslaBrandLogo } from './BoslaBrand';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -76,6 +77,7 @@ export function DashboardShell({
   children: React.ReactNode;
 }) {
   const { t } = useI18nScopes(['learning', 'dashboard']);
+  const { isEn } = useI18n();
   const isAdminVariant = variant === 'admin';
   const router = useRouter();
   const pathname = usePathname();
@@ -137,7 +139,6 @@ export function DashboardShell({
 
   const handleLogout = async () => {
     await logout();
-    window.location.assign('/');
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -372,8 +373,9 @@ export function DashboardShell({
 
                 <NotificationBell />
 
-                <Link
-                  href={pathname?.startsWith('/instructor') ? '/instructor/profile' : variant === 'admin' ? '/admin/settings' : '/student/settings'}
+                <DropdownMenu.Root dir={isEn ? 'ltr' : 'rtl'}>
+                  <DropdownMenu.Trigger asChild>
+                <button type="button"
                   data-bosla-tour={pathname?.startsWith('/instructor') ? 'instructor-profile' : undefined}
                   aria-label={t('dash.profileTooltip')}
                   className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-bosla-borderActive/50 bg-bosla-surfaceHover text-sm font-semibold text-bosla-ink hover:border-bosla-borderActive transition-colors"
@@ -381,7 +383,27 @@ export function DashboardShell({
                   {user?.avatarUrl
                     ? <img src={user.avatarUrl} alt="" className="h-full w-full rounded-full object-cover" />
                     : displayInitial}
-                </Link>
+                </button>
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Portal>
+                    <DropdownMenu.Content align="end" sideOffset={8} collisionPadding={12}
+                      className="z-[1000] min-w-52 rounded-xl border border-bosla-line bg-bosla-surface p-1.5 text-sm text-bosla-ink shadow-xl">
+                      <DropdownMenu.Item asChild>
+                        <Link href={pathname?.startsWith('/instructor') ? '/instructor/profile' : isAdminVariant ? '/admin/settings' : '/student/settings'}
+                          className="block rounded-lg p-3 data-[highlighted]:bg-bosla-surfaceHover">{t('dash.profileTooltip')}</Link>
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item asChild>
+                        <Link href="/security/password" className="block rounded-lg p-3 data-[highlighted]:bg-bosla-surfaceHover">
+                          {isEn ? 'Change password' : 'تغيير كلمة المرور'}
+                        </Link>
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Separator className="my-1 h-px bg-bosla-line" />
+                      <DropdownMenu.Item onSelect={() => void handleLogout()} className="flex cursor-pointer items-center gap-2 rounded-lg p-3 text-bosla-danger data-[highlighted]:bg-bosla-surfaceHover">
+                        <LogOut className="h-4 w-4" />{t('nav.logout')}
+                      </DropdownMenu.Item>
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Portal>
+                </DropdownMenu.Root>
               </div>
             </div>
           </header>

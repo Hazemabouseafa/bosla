@@ -18,6 +18,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { ApiError, apiFetch } from '@/lib/api';
+import { getDefaultDashboardForUser } from '@/lib/labels';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { DashboardShell, type DashboardNavItem } from '@/components/layout/DashboardShell';
@@ -496,18 +497,19 @@ export default function StudentSettingsPage() {
     );
   }
 
+  const dashboard = getDefaultDashboardForUser(user, locale);
   const navItems: DashboardNavItem[] = [
     {
       id: 'home',
-      label: isEn ? 'Learning Dashboard' : 'لوحة التعلم',
-      group: isEn ? 'My Learning Space' : 'مساحتي التعليمية',
+      label: dashboard.label,
+      group: isEn ? 'Dashboard' : 'لوحة التحكم',
       icon: <LayoutDashboard className="h-4 w-4" />,
-      href: '/student',
+      href: dashboard.href,
     },
     {
       id: 'courses',
       label: isEn ? 'Browse Courses' : 'تصفح الكورسات',
-      group: isEn ? 'My Learning Space' : 'مساحتي التعليمية',
+      group: isEn ? 'Dashboard' : 'لوحة التحكم',
       icon: <BookOpen className="h-4 w-4" />,
       href: '/courses',
     },
@@ -520,6 +522,13 @@ export default function StudentSettingsPage() {
       active: true,
     },
     {
+      id: 'password',
+      label: isEn ? 'Change password' : 'تغيير كلمة المرور',
+      group: isEn ? 'Account & Security' : 'الحساب والأمان',
+      icon: <ShieldCheck className="h-4 w-4" />,
+      href: '/security/password',
+    },
+    {
       id: 'notifications',
       label: isEn ? 'Notifications' : 'الإشعارات',
       group: isEn ? 'Account & Security' : 'الحساب والأمان',
@@ -530,7 +539,7 @@ export default function StudentSettingsPage() {
 
   return (
     <DashboardShell
-      portalBadge={t('learn.portalBadge')}
+      portalBadge={dashboard.label}
       portalTitle={isEn ? 'Profile & Account Security' : 'الملف الشخصي وأمان الحساب'}
       portalSubtitle={
         isEn

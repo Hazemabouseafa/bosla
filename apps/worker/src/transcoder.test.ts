@@ -40,8 +40,9 @@ describe('Worker HLS Transcoder (Real FFmpeg + FFprobe)', () => {
     }
   });
 
-  it('probes 720p MP4 and transcodes to 480p + 720p HLS without upscaling to 1080p', async () => {
-    const mediaRoot = path.join(tmpRoot, 'media-1');
+  it.each([720, 1080])('limits %ip sources to 480p + 720p HLS', async height => {
+    const width = height === 1080 ? 1920 : 1280;
+    const mediaRoot = path.join(tmpRoot, 'media-' + height);
     const sourcesDir = path.join(mediaRoot, 'sources');
     await fs.mkdir(sourcesDir, { recursive: true });
 
@@ -53,13 +54,14 @@ describe('Worker HLS Transcoder (Real FFmpeg + FFprobe)', () => {
       '-f',
       'lavfi',
       '-i',
-      'testsrc=duration=2:size=1280x720:rate=24',
+      `testsrc=duration=2:size=${width}x${height}:rate=24`,
       '-f',
       'lavfi',
       '-i',
       'sine=frequency=440:duration=2',
       '-c:v',
       'libx264',
+      '-threads', '1', '-preset', 'ultrafast',
       '-pix_fmt',
       'yuv420p',
       '-c:a',
@@ -68,8 +70,8 @@ describe('Worker HLS Transcoder (Real FFmpeg + FFprobe)', () => {
     ]);
 
     const probe = await probeVideoMetadata(sourceAbs, ffprobePath);
-    expect(probe.width).toBe(1280);
-    expect(probe.height).toBe(720);
+    expect(probe.width).toBe(width);
+    expect(probe.height).toBe(height);
     expect(probe.durationSeconds).toBeGreaterThanOrEqual(2);
     expect(probe.hasAudio).toBe(true);
 

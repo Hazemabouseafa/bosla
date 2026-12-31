@@ -1,4 +1,4 @@
-import { allocateShares } from '../finance/allocate-shares';
+import { allocateShares, DEFAULT_COURSE_SHARE } from '../finance/allocate-shares';
 import { publicOffers } from './public-offers';
 import { membershipEnd } from './period-end';
 import {
@@ -2048,7 +2048,7 @@ export class MembershipService {
         select: { instructorId: true },
       });
       if (course?.instructorId) {
-        assignments.push({ instructorId: course.instructorId, revenueSharePercent: 35 });
+        assignments.push({ instructorId: course.instructorId, revenueSharePercent: DEFAULT_COURSE_SHARE });
       }
     }
 

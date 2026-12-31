@@ -42,7 +42,7 @@ const envSchema = z.object({
   FFPROBE_PATH: z.string().default('ffprobe'),
   FFMPEG_THREADS: z.coerce.number().int().min(1).max(8).default(1),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(1),
-  ALLOWED_VIDEO_QUALITIES: z.string().default('480p,720p,1080p'),
+  ALLOWED_VIDEO_QUALITIES: z.string().default('480p,720p'),
   DISK_ALERT_THRESHOLD_PERCENT: z.coerce.number().int().min(50).max(99).default(85),
   NGINX_INTERNAL_HLS_PREFIX: z.string().default('/_internal_hls'),
   NGINX_INTERNAL_ATTACHMENTS_PREFIX: z.string().default('/_internal_attachments'),

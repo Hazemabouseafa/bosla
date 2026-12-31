@@ -11,6 +11,7 @@ import {
   BookOpen,
   UserCheck,
 } from 'lucide-react';
+import { getDefaultDashboardForUser } from '@/lib/labels';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n, I18nScopeLoader } from '@/i18n/I18nProvider';
 import { useBoslaLiveTheme } from '@/components/layout/BoslaLiveThemeProvider';
@@ -85,6 +86,7 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
   const { liveConfig, editorContentLocale, liveLayoutMeta } = useBoslaLiveTheme();
   const activeLocale = editorContentLocale ?? locale;
   const isUnlocked = Boolean(user && !requiresPasskeyEnrollment);
+  const footerHome = getDefaultDashboardForUser(user, activeLocale);
   const [showFooterCta, setShowFooterCta] = useState(true);
   const [fallbackLiveMeta, setFallbackLiveMeta] = useState<any | null>(null);
 
@@ -250,9 +252,9 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
             <div className="flex flex-wrap gap-2.5 shrink-0">
               {isUnlocked ? (
                 <>
-                  <Link href="/student">
+                  <Link href={footerHome.href}>
                     <Button variant="primary" size="md">
-                      {t('dashRoute.STUDENT')}
+                      {footerHome.label}
                     </Button>
                   </Link>
                   <Link href="/courses">
@@ -353,7 +355,7 @@ export function SiteFooter({ isRolePortal = false }: { isRolePortal?: boolean })
               <span data-bosla-i18n-key="footer.supportHeading">{t('footer.supportHeading')}</span>
             </p>
             <ul className="space-y-1.5 text-sm">
-              <li><Link href="/student" prefetch={false} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="dashRoute.STUDENT">{t('dashRoute.STUDENT')}</span></Link></li>
+              <li><Link href={footerHome.href} prefetch={false} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span>{footerHome.label}</span></Link></li>
               <li><Link href="/business-training" prefetch={false} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="nav.orgsB2b">{t('nav.orgsB2b')}</span></Link></li>
               <li><BoslaEditorialLink href={fLink('footer.support', '/support')} linkId={!isRolePortal ? 'footer.support' : undefined} className="inline-block py-1 hover:text-bosla-tealText transition-colors"><span data-bosla-i18n-key="dashRoute.SUPPORT">{t('dashRoute.SUPPORT')}</span></BoslaEditorialLink></li>
               <li><Link href="/recovery" className="inline-block py-1 hover:text-bosla-tealText transition-colors">{t('auth.recoveryTitle')}</Link></li>

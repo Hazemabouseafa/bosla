@@ -57,6 +57,8 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const { locale, setLocale, t } = useI18n();
+  const [signingOut, setSigningOut] = useState(false);
+  const logoutTask = useRef<Promise<void> | null>(null);
   const localeRef = useRef(locale);
   const setLocaleRef = useRef(setLocale);
   localeRef.current = locale;
@@ -141,24 +143,31 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     void refreshSession();
   }, [refreshSession]);
 
-  const logout = useCallback(async () => {
-    try {
+  const logout = useCallback(() => {
+    if (logoutTask.current) return logoutTask.current;
+    setSigningOut(true);
+    logoutTask.current = (async () => {
+      await new Promise(resolve => window.setTimeout(resolve, 2000));
       await apiFetch('/auth/logout', { method: 'POST' });
-    } catch {
-      // Clear local state regardless
-    }
-    setClientCsrfToken(null);
-    setUser(null);
-    setRequiresPasskeyEnrollment(false);
-    try {
-      localStorage.removeItem('bosla_dashboard_theme');
-    } catch {
-      // ignore
-    }
-    document.documentElement.dataset.boslaDashTheme = 'light';
-    window.dispatchEvent(new CustomEvent('bosla-dash-theme-changed', { detail: 'light' }));
-    queryClient.clear();
-    pushToast(t('common.toastLogoutSuccess'), 'info');
+      setClientCsrfToken(null);
+      setUser(null);
+      setRequiresPasskeyEnrollment(false);
+      try {
+        localStorage.removeItem('bosla_dashboard_theme');
+      } catch {
+        // ignore
+      }
+      document.documentElement.dataset.boslaDashTheme = 'light';
+      window.dispatchEvent(new CustomEvent('bosla-dash-theme-changed', { detail: 'light' }));
+      queryClient.clear();
+      pushToast(t('common.toastLogoutSuccess'), 'info');
+      window.location.replace('/');
+    })().catch(() => {
+      pushToast(localeRef.current === 'en' ? 'Sign out failed. Try again.' : 'تعذر تسجيل الخروج، حاول مرة أخرى', 'error');
+      setSigningOut(false);
+      logoutTask.current = null;
+    });
+    return logoutTask.current;
   }, [pushToast, queryClient, t]);
 
   return (
@@ -176,6 +185,12 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         <MotionConfig reducedMotion="user" transition={{ duration: 0.16, ease: 'easeOut' }}>
           <LazyMotion features={domAnimation}>{children}</LazyMotion>
         </MotionConfig>
+        {signingOut && <div className="fixed inset-0 z-[99999] grid place-items-center bg-black/60 backdrop-blur-sm" role="status">
+          <div className="flex items-center gap-3 rounded-2xl bg-bosla-surface p-6 font-bold text-bosla-ink">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            {locale === 'en' ? 'Signing out…' : 'جارٍ تسجيل الخروج…'}
+          </div>
+        </div>}
         <AppToaster />
       </AuthContext.Provider>
     </QueryClientProvider>

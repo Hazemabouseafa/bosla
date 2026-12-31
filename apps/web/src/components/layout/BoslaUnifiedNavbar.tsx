@@ -7,7 +7,7 @@ import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   BookOpen,
   ChevronDown,
@@ -86,7 +86,6 @@ export function BoslaUnifiedNavbar({
   onMobileOpenChange,
 }: BoslaUnifiedNavbarProps) {
   const pathname = usePathname() || '/';
-  const router = useRouter();
   const { user, isLoading: loadingSession, requiresPasskeyEnrollment, logout } = useAuth();
   const { locale, t } = useI18n();
   const reducedMotion = useReducedMotion();
@@ -464,7 +463,6 @@ export function BoslaUnifiedNavbar({
     setMobileOpen(false);
     setAccountMenuOpen(false);
     await logout();
-    router.push('/');
   };
 
   const firstName = (effectiveUser?.fullName || '').trim().split(/\s+/)[0] || '';
@@ -896,12 +894,16 @@ export function BoslaUnifiedNavbar({
                                 <span>{t('nav.sellerPortal')}</span>
                               </Link>
                             )}
+                            {!allRoles.has('INSTRUCTOR') && (
                             <Link
                               href="/student"
                               className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold text-bosla-ink bg-[#5E22DC]/25 hover:bg-[#5E22DC]/40"
                             >
                               <GraduationCap className="h-4 w-4 shrink-0" />
                               <span>{t('nav.myLearning', { firstName })}</span>
+                            </Link>)}
+                            <Link href="/security/password" className="rounded-xl px-3.5 py-2.5 text-xs font-semibold text-bosla-ink hover:bg-bosla-surfaceHover">
+                              {isEn ? 'Change password' : 'تغيير كلمة المرور'}
                             </Link>
                             <Link
                               href="/notifications"
@@ -1135,7 +1137,7 @@ export function BoslaUnifiedNavbar({
                               </Link>
                             </Button>
                           )}
-                          <Button asChild variant="primary" className="w-full">
+                          {(!allRoles.has('INSTRUCTOR') || requiresPasskeyEnrollment) && (<Button asChild variant="primary" className="w-full">
                             <Link
                               href={requiresPasskeyEnrollment ? '/security/passkey-setup' : '/student'}
                               onClick={() => setMobileOpen(false)}
@@ -1144,7 +1146,10 @@ export function BoslaUnifiedNavbar({
                                 ? t('nav.completeVerification')
                                 : t('dashRoute.STUDENT')}
                             </Link>
-                          </Button>
+                          </Button>)}
+                          <Link href="/security/password" onClick={() => setMobileOpen(false)} className="p-3 text-center text-sm text-bosla-ink">
+                            {isEn ? 'Change password' : 'تغيير كلمة المرور'}
+                          </Link>
                           <Button
                             type="button"
                             variant="ghost"

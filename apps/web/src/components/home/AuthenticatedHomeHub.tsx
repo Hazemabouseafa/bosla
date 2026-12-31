@@ -2,6 +2,7 @@
 
 import { TextInput } from '@/components/ui/FormControls';
 import React, { useMemo, useState } from 'react';
+import { getDefaultDashboardForUser } from '@/lib/labels';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -23,7 +24,7 @@ export function AuthenticatedHomeHub({
   user,
 }: {
   data: HomeBundle;
-  user: { fullName: string };
+  user: { fullName: string; role?: string; roles?: string[] };
 }) {
   const sec = resolveSectionVisibility(
     data?.sectionVisibility ??
@@ -81,10 +82,10 @@ export function AuthenticatedHomeHub({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <Link href="/student">
+              <Link href={getDefaultDashboardForUser(user).href}>
                 <Button variant="primary" size="lg">
                   <GraduationCap className="h-4 w-4" />
-                  الدخول إلى لوحة التعلم
+                  {getDefaultDashboardForUser(user).label}
                 </Button>
               </Link>
               <Link href="/courses">

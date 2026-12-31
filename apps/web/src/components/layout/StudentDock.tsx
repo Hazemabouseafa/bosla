@@ -10,7 +10,7 @@ export function StudentDock() {
   const path = usePathname();
   const { user } = useAuth();
   const { isEn } = useI18n();
-  if (user?.role !== 'STUDENT' || !path ||
+  if (user?.role !== 'STUDENT' || user.roles?.includes('INSTRUCTOR') || !path ||
     !/^\/(?:$|(?:student|courses|cart|paths|learning-paths|diplomas|pricing|events|notifications|community)(?:\/|$))/.test(path)) return null;
 
   const links = [

@@ -90,6 +90,8 @@ const DEFAULT_ROLE_PERMS: Record<UserRole, string[]> = {
 
 export async function seedEnterpriseData(prisma: PrismaClient, ctx: SeedEnterpriseContext) {
   // 1. Seed Roles, Permissions & RolePermission matrix
+  // Preserve administrator changes, including an intentionally empty permission set.
+  const existingRoles = new Set((await prisma.roleDefinition.findMany({ select: { code: true } })).map(r => r.code));
   const roleMap = new Map<UserRole, string>();
   for (const r of ROLE_DEFS) {
     const saved = await prisma.roleDefinition.upsert({
@@ -111,6 +113,7 @@ export async function seedEnterpriseData(prisma: PrismaClient, ctx: SeedEnterpri
   }
 
   for (const [roleCode, permCodes] of Object.entries(DEFAULT_ROLE_PERMS) as Array<[UserRole, string[]]>) {
+    if (existingRoles.has(roleCode)) continue;
     const roleId = roleMap.get(roleCode);
     if (!roleId) continue;
     for (const permCode of permCodes) {

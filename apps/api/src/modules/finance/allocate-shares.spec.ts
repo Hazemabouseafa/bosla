@@ -22,3 +22,12 @@ it('preserves the platform share and merges historical duplicates', () => {
   ]);
   expect(() => allocateShares(10, split(51, 50))).toThrow();
 });
+
+it('uses the actual paid amount for each instructor and preserves the academy remainder', () => {
+  const amounts = allocateShares(60000, split(30, 20));
+  expect(amounts.map(a => a.netAmountCents)).toEqual([18000, 12000]);
+  expect(allocateShares(10000, split(17.25, 0))).toEqual([
+    { instructorId: 'a', sharePercent: 17.25, netAmountCents: 1725 },
+  ]);
+  expect(allocateShares(0, split(35, 10))).toEqual([]);
+});

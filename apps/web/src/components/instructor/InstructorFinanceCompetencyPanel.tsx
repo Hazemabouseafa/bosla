@@ -148,10 +148,10 @@ export function InstructorFinanceCompetencyPanel() {
                   <span className="font-semibold text-bosla-ink truncate">
                     {pick(a.course?.publishedVersion, 'title').text ||
                       pick(a.learningPath, 'title').text ||
-                      pick(a.diploma, 'title').text ||
+                      pick(a.diploma, 'title').text || a.course?.slug ||
                       (isEn ? 'Training Program' : 'برنامج تدريبي')}
                   </span>
-                  <Badge tone="purple">{formatNumber(a.revenueSharePercent ?? a.sharePercent ?? 0)}%</Badge>
+                  <Badge tone="purple">{a.isDefault && (isEn ? 'Default ' : 'افتراضي ')}<bdi>{Number(a.revenueSharePercent ?? a.sharePercent ?? 0)}%</bdi></Badge>
                 </div>
               ))}
             </div>
@@ -169,7 +169,14 @@ export function InstructorFinanceCompetencyPanel() {
                 className="flex items-center justify-between rounded-xl border border-bosla-line px-3 py-2"
               >
                 <span className="text-bosla-muted">
-                  {pick(entry, 'description').text || entry.entryType}
+                  {entry.type === 'DEBIT_INSTRUCTOR_SHARE' ? (
+                    <>
+                      <strong className="block text-bosla-ink">{entry.programTitleSnapshot}</strong>
+                      <bdi>{Number(entry.sharePercent)}%</bdi>
+                      {isEn ? ' of ' : ' من '}
+                      {entry.account?.currency === 'USD' ? formatUsd(entry.grossAmountCents) : formatEgp(entry.grossAmountCents)}
+                    </>
+                  ) : pick(entry, 'description').text || entry.type}
                 </span>
                 <span className="font-bold text-bosla-tealText">
                   {entry.account?.currency === 'USD' ? formatUsd(entry.netAmountCents) : formatEgp(Number(entry.netAmountCents ?? 0))}

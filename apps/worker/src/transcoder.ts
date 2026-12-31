@@ -198,7 +198,7 @@ export async function transcodeVideoToHls(params: {
 
     const configuredQualities = (
       params.config?.allowedQualities ??
-      (process.env.ALLOWED_VIDEO_QUALITIES || '480p,720p,1080p')
+      (process.env.ALLOWED_VIDEO_QUALITIES || '480p,720p')
         .split(',')
         .map((q) => q.trim())
         .filter((q): q is VideoQualityProfile =>

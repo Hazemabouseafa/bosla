@@ -500,7 +500,7 @@ export function getDefaultDashboardForUser(
         : 'متابعة حصرية لأكوادك، روابط الإحالة، رموز QR، الطلبات المنسوبة، والعمولات الشهرية',
     };
   }
-  if (primary === 'INSTRUCTOR') {
+  if (allRoles.has('INSTRUCTOR')) {
     return {
       href: '/instructor',
       label: isEn ? 'Instructor Portal' : 'بوابة المدرب',

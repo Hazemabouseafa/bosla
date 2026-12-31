@@ -568,6 +568,8 @@ export async function seedProductionDatabase(options: {
   }
 
   // 1. RBAC RoleDefinitions, PermissionDefinitions, and RolePermissions (always idempotent)
+  // Preserve administrator changes, including an intentionally empty permission set.
+  const existingRoles = new Set((await prisma.roleDefinition.findMany({ select: { code: true } })).map(r => r.code));
   const roleMap = new Map<UserRole, string>();
   for (const r of ROLE_DEFS) {
     const saved = await prisma.roleDefinition.upsert({
@@ -589,6 +591,7 @@ export async function seedProductionDatabase(options: {
   }
 
   for (const [roleCode, permCodes] of Object.entries(DEFAULT_ROLE_PERMS) as Array<[UserRole, string[]]>) {
+    if (existingRoles.has(roleCode)) continue;
     const roleId = roleMap.get(roleCode);
     if (!roleId) continue;
     for (const permCode of permCodes) {

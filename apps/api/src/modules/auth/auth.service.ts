@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { passwordSchema } from '@bosla/shared';
 import { securityAlert, staffMfaRequired } from '../../core/security-policy';
 import {
   BadRequestException,
@@ -173,8 +175,9 @@ export class AuthService {
     ipAddress?: string;
     userAgent?: string;
   }) {
+    const access = await resolveUserAccess(this.prisma, params.user.id, params.user.role);
     if (!params.staffVerified && process.env.STAFF_MFA_REQUIRED === 'true' &&
-        staffMfaRequired((await resolveUserAccess(this.prisma, params.user.id, params.user.role)).roles)) {
+        staffMfaRequired(access.roles)) {
       throw new ForbiddenException('استخدم كلمة المرور ورمز التحقق لتسجيل دخول الفريق.');
     }
     const rawToken = randomBytes(32).toString('base64url');
@@ -206,6 +209,7 @@ export class AuthService {
         phoneE164: params.user.phoneE164,
         phoneVerifiedAt: params.user.phoneVerifiedAt ?? null,
         role: params.user.role,
+        roles: access.roles,
         status: params.user.status,
         authProvider: params.user.authProvider,
         preferredLocale: params.user.preferredLocale ?? 'ar',
@@ -213,6 +217,43 @@ export class AuthService {
       },
       csrfSecret,
     };
+  }
+
+  async changePassword(userId: string, input: unknown, ip?: string) {
+    const parsed = z.object({
+      currentPassword: z.string().min(1).max(128),
+      newPassword: passwordSchema,
+      confirmPassword: z.string().max(128),
+    }).safeParse(input);
+    if (!parsed.success) throw new BadRequestException(parsed.error.issues[0].message);
+    const { currentPassword, newPassword, confirmPassword } = parsed.data;
+    if (newPassword !== confirmPassword) throw new BadRequestException('كلمتا المرور غير متطابقتين');
+    if (currentPassword === newPassword) throw new BadRequestException('اختر كلمة مرور مختلفة عن الحالية');
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || user.status !== 'ACTIVE' || (user.lockedUntil && user.lockedUntil > new Date())) {
+      throw new ForbiddenException('الحساب غير متاح حاليًا');
+    }
+    const oldHash = user.passwordHash;
+    if (!oldHash) throw new BadRequestException('استخدم استعادة الحساب لتعيين كلمة مرور أولًا');
+    if (!(await argon2.verify(oldHash, currentPassword))) {
+      await this.recordPasswordFailure(userId);
+      throw new BadRequestException('كلمة المرور الحالية غير صحيحة');
+    }
+    const passwordHash = await argon2.hash(newPassword, {
+      type: argon2.argon2id, memoryCost: 65536, timeCost: 3, parallelism: 1,
+    });
+    const now = new Date();
+    await this.prisma.$transaction(async tx => {
+      const result = await tx.user.updateMany({
+        where: { id: userId, passwordHash: oldHash, status: 'ACTIVE' },
+        data: { passwordHash, failedLoginAttempts: 0, lockedUntil: null },
+      });
+      if (!result.count) throw new ConflictException('تغيرت بيانات الحساب، سجّل الدخول مجددًا');
+      await tx.passwordResetToken.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: now } });
+      await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } });
+    });
+    await this.audit.log({ actorId: userId, action: 'PASSWORD_CHANGED', entityType: 'User', entityId: userId, ipAddress: ip });
+    return { ok: true };
   }
 
   async revokeSession(sessionId: string, userId: string, ip?: string) {
@@ -415,7 +456,9 @@ export class AuthService {
       params.ip,
       params.ua,
     );
-    return { ...authResult, nextPath };
+    const roles = authResult.user.roles;
+    const instructor = roles.includes('INSTRUCTOR') && !roles.includes('ADMIN') && !roles.includes('SUPER_ADMIN');
+    return { ...authResult, nextPath: instructor ? '/instructor' : nextPath };
   }
 
   private async verifyGoogleCredential(credential: string): Promise<{

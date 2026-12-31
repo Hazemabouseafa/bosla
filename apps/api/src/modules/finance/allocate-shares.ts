@@ -1,5 +1,8 @@
 import { Prisma } from '@bosla/db';
 
+// Applies to the course owner only when no explicit program split exists.
+export const DEFAULT_COURSE_SHARE = 35;
+
 type Share = { instructorId: string; revenueSharePercent: number };
 
 // Round the combined entitlement once, then allocate spare cents by largest remainder.

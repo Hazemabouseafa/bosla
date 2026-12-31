@@ -605,6 +605,13 @@ export class AuthController {
     };
   }
 
+  @Post('change-password')
+  @UseGuards(SessionAuthGuard, CsrfGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  changePassword(@CurrentUser() user: AuthenticatedContextUser, @Body() body: unknown, @Req() req: Request) {
+    return this.authService.changePassword(user.id, body, req.ip);
+  }
+
   @Post('phone/request-otp')
   @UseGuards(SessionAuthGuard, CsrfGuard)
   @AllowPendingEnrollment()

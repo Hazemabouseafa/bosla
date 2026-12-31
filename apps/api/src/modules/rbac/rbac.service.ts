@@ -32,6 +32,7 @@ export class RbacService {
     const count = await this.prisma.roleDefinition.count();
     if (count >= ALL_SYSTEM_ROLES.length) return;
 
+    const existingCodes = new Set((await this.prisma.roleDefinition.findMany({ select: { code: true } })).map(r => r.code));
     for (const code of ALL_SYSTEM_ROLES) {
       const meta = ROLE_METADATA[code];
       await this.prisma.roleDefinition.upsert({
@@ -65,6 +66,7 @@ export class RbacService {
     const permByCode = new Map(perms.map((p) => [p.code, p.id]));
 
     for (const r of roles) {
+      if (existingCodes.has(r.code)) continue;
       const existing = await this.prisma.rolePermission.count({ where: { roleId: r.id } });
       if (existing > 0) continue;
       const defaults = DEFAULT_ROLE_PERMISSIONS[r.code as SystemRoleCode] ?? [];

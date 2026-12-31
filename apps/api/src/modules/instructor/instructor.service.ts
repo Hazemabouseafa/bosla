@@ -1,3 +1,4 @@
+import { DEFAULT_COURSE_SHARE } from '../finance/allocate-shares';
 import { deleteUnusedCourse, removedCourse } from './course-deletion';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -2174,7 +2175,11 @@ export class InstructorService {
       },
     });
 
-    const [programAssignments, payouts, entries, accounts] = await Promise.all([
+    const [ownerCourses, programAssignments, payouts, entries, accounts] = await Promise.all([
+      this.prisma.course.findMany({
+        where: { instructorId, NOT: removedCourse, instructorAssignments: { none: {} } },
+        select: { id: true, slug: true, priceCents: true, publishedVersion: { select: { titleAr: true } } },
+      }),
       this.prisma.programInstructorAssignment.findMany({
         where: { instructorId },
         include: {
@@ -2217,7 +2222,13 @@ export class InstructorService {
       },
       entries,
       payouts,
-      programAssignments,
+      programAssignments: [
+        ...programAssignments,
+        ...ownerCourses.map(course => ({
+          id: 'owner-' + course.id, course, instructorId, courseId: course.id,
+          revenueSharePercent: DEFAULT_COURSE_SHARE, isDefault: true,
+        })),
+      ],
     };
   }
 

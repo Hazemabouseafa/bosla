@@ -306,7 +306,7 @@ describe('EasyKash inquiry compatibility', () => {
   });
 
   it('reconciles a numeric-only inquiry with the exact same reference', async () => {
-    const { client, request } = setup(200, { status: 'PAID', customerReference: 1234, Amount: 99 });
+    const { client, request } = setup(200, { status: 'PAID', easykashRef: 'EK1234', customerReference: 1234, Amount: 99 });
     request.mockResolvedValueOnce(Response.json({
       errors: [{ param: 'customerReference', msg: 'must be a number' }],
     }, { status: 422 }));

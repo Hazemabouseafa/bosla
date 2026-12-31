@@ -183,7 +183,7 @@ export async function runLocalHlsTranscode(params: {
         stagingThumbPath,
       ]);
 
-      const configuredQualities = (process.env.ALLOWED_VIDEO_QUALITIES || '480p,720p,1080p')
+      const configuredQualities = (process.env.ALLOWED_VIDEO_QUALITIES || '480p,720p')
         .split(',')
         .map((q) => q.trim())
         .filter((q): q is VideoQualityProfile =>

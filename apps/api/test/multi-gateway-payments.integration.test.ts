@@ -313,6 +313,7 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
       password: 'bosla_gw_password',
       port: dbPort,
       persistent: false,
+      postgresFlags: ['-c', 'shared_buffers=12MB', '-c', 'max_connections=30'],
       initdbFlags: ['--encoding=UTF8', '--no-locale'],
       onLog: () => {},
     });
@@ -857,6 +858,10 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
       },
     });
     expect(otherCourse).toBeTruthy();
+    await admin.agent.put(`/api/v1/admin/programs/COURSE/${otherCourse!.id}/instructors`)
+      .set('X-CSRF-Token', admin.csrf)
+      .send({ assignments: [{ instructorId: otherCourse!.instructorId, roleTitleAr: 'مدرب رئيسي',
+        revenueSharePercent: 17.25, isPrimary: true }] }).expect(200);
 
     await student.agent
       .post('/api/v1/commerce/cart/items')
@@ -1017,6 +1022,13 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
       where: { userId_courseId: { userId: student.user.id, courseId: otherCourse!.id } },
     });
     expect(enrollment).toBeTruthy();
+    const entries = await prisma.instructorStatementEntry.findMany({
+      where: { orderItemId: ordRes.body.order.items[0].id },
+    });
+    expect(entries).toHaveLength(1);
+    const gross = Math.round(Number(ordRes.body.order.totalAmount) * 100);
+    expect(entries[0]).toMatchObject({ instructorId: otherCourse!.instructorId, sharePercent: 17.25,
+      grossAmountCents: gross, netAmountCents: Math.round(gross * 1725 / 10000) });
 
     // Also verify non-webhook return reconciliation via POST /api/cash-api/inquire on a direct membership transaction
     await admin.agent
@@ -1037,6 +1049,15 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
     const memPayReq = easykashState.payRequests[easykashState.payRequests.length - 1];
     const memCustRef = String(memPayReq.customerReference);
     const txRec = easykashState.transactions.get(memCustRef)!;
+    const beforeReturn = await prisma.subscription.count({ where: { userId: student.user.id } });
+    for (const state of ['NEW', 'DELIVERED', 'PENDING']) {
+      txRec.status = state;
+      const unpaid = await student.agent
+        .get(`/api/v1/memberships/transactions/${encodeURIComponent(memInit.body.merchantOrderId)}?status=success`)
+        .expect(200);
+      expect(unpaid.body.status).toBe('PENDING');
+      expect(await prisma.subscription.count({ where: { userId: student.user.id } })).toBe(beforeReturn);
+    }
     txRec.status = 'PAID';
 
     const statusRes = await student.agent
@@ -1044,5 +1065,33 @@ describe('BOSLA Multi-Gateway Payments (Paymob + Kashier v3 + Sha7nawy v2) & Her
       .expect(200);
     expect(statusRes.body.status).toBe('PAID');
     expect(easykashState.inquireRequests.some((r) => r.customerReference === memCustRef)).toBe(true);
+  });
+
+  it('keeps an intentionally empty role empty, and restores explicitly granted access', async () => {
+    const update = (permissions: string[]) => admin.agent.put('/api/v1/rbac/roles/STUDENT/permissions')
+      .set('X-CSRF-Token', admin.csrf).send({ permissions }).expect(200);
+    const before = await student.agent.get('/api/v1/rbac/me').expect(200);
+    expect(before.body.permissions).toContain('learning.access');
+    await update([]);
+    const after = await student.agent.get('/api/v1/rbac/me').expect(200);
+    expect(after.body.permissions).not.toContain('learning.access');
+    await update(['learning.access']);
+    const restored = await student.agent.get('/api/v1/rbac/me').expect(200);
+    expect(restored.body.permissions).toContain('learning.access');
+  });
+
+  it('changes own password for both learner and admin and revokes active sessions', async () => {
+    for (const [account, phone, old] of [
+      [student, '+201000000201', 'BoslaStudent#2026'],
+      [admin, '+201000000001', 'BoslaAdmin#2026'],
+    ] as const) {
+      const change = (currentPassword: string) => account.agent.post('/api/v1/auth/change-password')
+        .set('X-CSRF-Token', account.csrf)
+        .send({ currentPassword, newPassword: 'Changed#2678', confirmPassword: 'Changed#2678' });
+      await change('Incorrect#1').expect(400);
+      await change(old).expect(201);
+      expect(await prisma.session.count({ where: { userId: account.user.id, revokedAt: null } })).toBe(0);
+      expect((await loginPhone(app, phone, 'Changed#2678')).user.id).toBe(account.user.id);
+    }
   });
 });

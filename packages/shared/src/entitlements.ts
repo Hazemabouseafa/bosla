@@ -114,7 +114,7 @@ export function resolvePlanCourseIds(params: {
  */
 export function selectTranscodeQualities(
   sourceHeight: number,
-  configuredQualities: VideoQualityProfile[] = ['480p', '720p', '1080p'],
+  configuredQualities: VideoQualityProfile[] = ['480p', '720p'],
 ): Array<{ name: VideoQualityProfile; height: number; videoBitrateKbps: number; audioBitrateKbps: number }> {
   const catalog: Record<
     VideoQualityProfile,
@@ -125,7 +125,8 @@ export function selectTranscodeQualities(
     '1080p': { name: '1080p', height: 1080, videoBitrateKbps: 4500, audioBitrateKbps: 192 },
   };
 
-  const selected = configuredQualities
+  const selected = Array.from(new Set(configuredQualities))
+    .filter(q => q === '480p' || q === '720p')
     .map((q) => catalog[q])
     .filter((profile) => profile && profile.height <= sourceHeight)
     .sort((a, b) => a.height - b.height);

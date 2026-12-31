@@ -13,6 +13,7 @@ import {
   readPendingPostAuthNext,
   sanitizeRelativeNextPath,
 } from '@/lib/post-auth-redirect';
+import { getDefaultDashboardForUser } from '@/lib/labels';
 import { useI18n, useI18nScopes } from '@/i18n/I18nProvider';
 import { BoslaBrandLogo } from '@/components/layout/BoslaBrand';
 import { PublicPageLayout } from '@/components/layout/SiteShell';
@@ -77,7 +78,7 @@ function PasskeySetupContent() {
         'success',
       );
       clearPendingPostAuthNext();
-      window.location.assign(postAuthHref);
+      window.location.assign(postAuthHref === '/student' ? getDefaultDashboardForUser(user).href : postAuthHref);
     } catch (err: any) {
       setError(
         formatApiError(
