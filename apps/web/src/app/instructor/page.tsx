@@ -13,7 +13,6 @@ import {
   Edit3,
   Eye,
   FileVideo,
-  GraduationCap,
   Layers,
   Plus,
   User as UserIcon,
@@ -221,16 +220,6 @@ export default function InstructorDashboardPage() {
       navItems={navItems}
       headerActions={
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 sm:gap-2">
-          <Link href="/student" data-testid="instructor-open-student-portal">
-            <Button
-              variant="outline"
-              size="sm"
-              className="!min-h-[38px] !px-2.5 text-xs whitespace-nowrap"
-            >
-              <GraduationCap className="h-4 w-4 shrink-0" />
-              <span>{isEn ? 'Student Portal' : 'واجهة المتدرب'}</span>
-            </Button>
-          </Link>
           <DashboardTour
             isEn={isEn}
             tourKey="instructor"

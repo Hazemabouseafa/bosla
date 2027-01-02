@@ -434,7 +434,7 @@ test.describe('BOSLA Apply as Instructor E2E Lifecycle', () => {
     await approvedCta.click();
 
     await expect(existingStudent).toHaveURL(/\/instructor/, { timeout: 15_000 });
-    await expect(existingStudent.getByTestId('instructor-open-student-portal')).toBeVisible();
+    await expect(existingStudent.getByTestId('instructor-open-student-portal')).toHaveCount(0);
     await assertNoHorizontalOverflow(existingStudent, 'newly approved instructor portal');
     await existingStudent.screenshot({
       path: path.join(SCREENSHOT_DIR, '05-newly-approved-instructor-portal-ar.png'),
@@ -454,24 +454,15 @@ test.describe('BOSLA Apply as Instructor E2E Lifecycle', () => {
       timeout: 15_000,
     });
 
-    // Return to /instructor and switch back to Student Portal -> course access intact + "لوحة المدرب" switch visible
-    await existingStudent.goto('/instructor');
-    await expect(existingStudent.getByTestId('instructor-open-student-portal')).toBeVisible({
-      timeout: 15_000,
-    });
-    await existingStudent.getByTestId('instructor-open-student-portal').click();
-    await expect(existingStudent).toHaveURL(/\/student/, { timeout: 15_000 });
-    await expect(existingStudent.getByTestId('student-open-instructor-portal')).toBeVisible({
-      timeout: 15_000,
-    });
-    await expect(existingStudent.locator('main')).toContainText(
-      /إدارة مزارع الدواجن|كورسات|متدرب|تصفح الكورسات/,
-      { timeout: 20_000 },
-    );
+    // A dual-role instructor keeps course access without a learner dashboard switch.
+    await existingStudent.goto('/student');
+    await expect(existingStudent).toHaveURL(/\/instructor$/, { timeout: 15_000 });
+    await expect(existingStudent.getByTestId('instructor-new-course-wizard-btn')).toBeVisible();
+    await expect(existingStudent.locator('a[href="/student"]')).toHaveCount(0);
     const dashAfter = await apiJson(existingStudent, '/learning/dashboard');
     expect(dashAfter.ok).toBe(true);
     await existingStudent.screenshot({
-      path: path.join(SCREENSHOT_DIR, '06-dual-role-student-portal-ar.png'),
+      path: path.join(SCREENSHOT_DIR, '06-dual-role-instructor-portal-ar.png'),
     });
 
     // =========================================================================
@@ -490,6 +481,7 @@ test.describe('BOSLA Apply as Instructor E2E Lifecycle', () => {
     await existingStudent.goto('/apply-instructor');
     // Dual-role redirects approved instructor to /instructor on mobile too
     await expect(existingStudent).toHaveURL(/\/instructor/, { timeout: 15_000 });
+    await expect(existingStudent.locator('a[href="/student"]')).toHaveCount(0);
     await assertNoHorizontalOverflow(existingStudent, 'mobile 390px instructor portal');
 
     await logoutFromHeader(applicant);
